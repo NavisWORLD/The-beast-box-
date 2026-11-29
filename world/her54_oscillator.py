@@ -96,11 +96,13 @@ class HER54Engine:
             self.drive_amp
             * np.sin(self.entity_frequencies * t + self.entity_phases)
         )[:, None]
-        coupled12 = 0.35 * (
+        # Candidate B only: reverse the received coupling contribution for entities 4-7.
+        coupling_sign = np.array([1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0])[:, None]
+        coupled12 = 0.35 * coupling_sign * (
             affinity12
             @ np.sin(2.0 * math.pi * self.f12[None, :] * t + x12 + drive)
         )
-        coupled42 = 0.35 * (
+        coupled42 = 0.35 * coupling_sign * (
             affinity42
             @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42 + drive)
         )
