@@ -14,7 +14,7 @@ G_HER = 6.78
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
 N = 8
 DT = 0.01
-STEP_SCALE = 10.0
+STEP_SCALE = 1.0
 NOISE_SIGMA = 0.003
 KERNEL_SIGMA = 0.5
 
@@ -133,13 +133,13 @@ class HER54Engine:
         if self.noise_sigma:
             self.x12 += self.rng.normal(0.0, self.noise_sigma, self.x12.shape)
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
-        self.time += self.dt
+        self.time += h
         self.steps += 1
         return self.snapshot(energy_deterministic=energy_deterministic)
 
     @staticmethod
     def _energy_metric(x12, x42):
-        return float(np.mean(x12**2) + np.mean(x42**2))
+        return float(0.5 * (np.mean(x12**2) + np.mean(x42**2)))
 
     def snapshot(self, energy_deterministic=None) -> HER54Snapshot:
         projection12 = np.sum(self.x12 * self.w12[None, :], axis=-1)
