@@ -18,16 +18,24 @@ def test_contract_and_drive_bounds():
 
 def test_marathon_5000_steps_seed7():
     engine = HER54Engine(seed=7, dt=0.01, step_scale=10.0, noise_sigma=0.003)
+    # Deterministic seeded burn-in puts the measurement window on the attractor.
+    burn_in_steps = 500
+    for _ in range(burn_in_steps):
+        engine.step()
+    energy_at_measurement_start = engine.snapshot().energy
+
     energy = np.empty(5000)
     breathing = np.empty(5000)
-    entropy = np.empty(5000)
+    entropy54 = np.empty(5000)
+    polarity_entropy8 = np.empty(5000)
     condition_max = np.empty(5000)
     poles = None
     for index in range(5000):
         snapshot = engine.step()
         energy[index] = snapshot.energy
         breathing[index] = snapshot.breathing
-        entropy[index] = snapshot.entropy
+        entropy54[index] = snapshot.entropy54
+        polarity_entropy8[index] = snapshot.polarity_entropy8
         condition_max[index] = np.max(np.abs(snapshot.condition54))
         poles = snapshot.polarity.copy()
 
@@ -42,7 +50,12 @@ def test_marathon_5000_steps_seed7():
             "energy_first500_mean": float(energy[:500].mean()),
             "energy_last500_mean": float(energy[-500:].mean()),
             "energy_mean_delta": float(energy_delta),
-            "entropy_final": float(entropy[-1]),
+            "burn_in_steps": burn_in_steps,
+            "energy_at_measurement_start": float(energy_at_measurement_start),
+            "entropy54_final": float(entropy54[-1]),
+            "entropy54_max_theoretical": float(np.log(54.0)),
+            "polarity_entropy8_final": float(polarity_entropy8[-1]),
+            "polarity_entropy8_max_theoretical": float(np.log(8.0)),
             "max_abs_condition54": float(condition_max.max()),
             "breathing_last1000_mean": float(breathing[-1000:].mean()),
             "polarity_snapshot": poles.tolist(),
