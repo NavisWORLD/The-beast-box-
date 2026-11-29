@@ -104,6 +104,8 @@ class HER54Engine:
             affinity42
             @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42 + drive)
         )
+        # Canonical Phase 1 baseline: scalar global means shared by all entities.
+        # Candidate desynchronization variants must branch from this unchanged law.
         directive12 = 0.4 * np.sin(
             G_HER * np.sin(float(np.mean(x42)))
         )
