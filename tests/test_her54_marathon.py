@@ -112,7 +112,8 @@ def test_marathon_5000_steps_seed7():
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
     assert mixed_pole_frames > 0
-    assert np.all(polarity_stats["std"] > 0.1), f"centered polarity std below 0.1: {polarity_stats['std']}"
+    per_entity_stds = np.asarray(polarity_stats["std"], dtype=np.float64)
+    assert np.all(per_entity_stds > 0.1), f"centered polarity std below 0.1: {per_entity_stds.tolist()}"
     assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize after trailing-500 centering: {sign_switch_counts.tolist()}"
 
 
