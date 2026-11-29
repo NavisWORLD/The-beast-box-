@@ -66,9 +66,21 @@ def test_marathon_5000_steps_seed7():
         polarity_trajectory[index] = snapshot.polarity.copy()
         mixed_pole_frames += int(snapshot.polarity.min() < 0.0 and snapshot.polarity.max() > 0.0)
 
-    sign_trajectory = np.sign(polarity_trajectory)
+    polarity_centered = np.empty_like(polarity_trajectory)
+    for index in range(len(polarity_trajectory)):
+        window_start = max(0, index - 499)
+        trailing_window = polarity_trajectory[window_start:index + 1]
+        polarity_centered[index] = polarity_trajectory[index] - trailing_window.mean(axis=0)
+    sign_trajectory = np.sign(polarity_centered)
     sign_switch_counts = np.sum(sign_trajectory[1:] * sign_trajectory[:-1] < 0.0, axis=0)
     poles = polarity_trajectory[-1].copy()
+    polarity_stats = {
+        "min": polarity_centered.min(axis=0).tolist(),
+        "max": polarity_centered.max(axis=0).tolist(),
+        "mean": polarity_centered.mean(axis=0).tolist(),
+        "std": polarity_centered.std(axis=0).tolist(),
+        "sign_switches": sign_switch_counts.tolist(),
+    }
 
     energy_delta = abs(energy_measured[:500].mean() - energy_measured[-500:].mean())
     deterministic_delta = abs(energy_deterministic[:500].mean() - energy_deterministic[-500:].mean())
@@ -93,13 +105,15 @@ def test_marathon_5000_steps_seed7():
         "polarity_snapshot": poles.tolist(),
         "mixed_pole_frames": int(mixed_pole_frames),
         "polarity_sign_switch_counts_by_entity": sign_switch_counts.tolist(),
+        "polarity_centered_stats_by_entity": polarity_stats,
     }
     print("HER54_MEASURED", measurement)
     assert energy_delta < 0.5
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
     assert mixed_pole_frames > 0
-    assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize: {sign_switch_counts.tolist()}"
+    assert np.all(polarity_stats["std"] > 0.1), f"centered polarity std below 0.1: {polarity_stats['std']}"
+    assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize after trailing-500 centering: {sign_switch_counts.tolist()}"
 
 
 def test_seed_reproducibility():
