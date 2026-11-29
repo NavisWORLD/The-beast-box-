@@ -106,11 +106,12 @@ class HER54Engine:
         )
         # Canonical Phase 1 baseline: scalar global means shared by all entities.
         # Candidate desynchronization variants must branch from this unchanged law.
+        phase_lag = self.entity_phases[:, None]
         directive12 = 0.4 * np.sin(
-            G_HER * np.sin(float(np.mean(x42)))
+            G_HER * np.sin(float(np.mean(x42))) + phase_lag
         )
         directive42 = 0.5 * np.sin(
-            G_HER * np.sin(float(np.mean(x12)))
+            G_HER * np.sin(float(np.mean(x12))) + phase_lag
         )
         phase12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
         phase42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
