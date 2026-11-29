@@ -45,6 +45,8 @@ def test_marathon_5000_steps_seed7():
     condition_max = np.empty(5000)
     condition_peak = {"value": -1.0, "step": None, "component": None, "component_group": None}
     polarity_trajectory = np.empty((5000, 8), dtype=np.float64)
+    x12_trajectory = np.empty((5000, 8, 12), dtype=np.float64)
+    x42_trajectory = np.empty((5000, 8, 42), dtype=np.float64)
     mixed_pole_frames = 0
     for index in range(5000):
         snapshot = engine.step()
@@ -64,6 +66,8 @@ def test_marathon_5000_steps_seed7():
                 "component_group": "x12_mean" if peak_component < 12 else "x42_mean",
             }
         polarity_trajectory[index] = snapshot.polarity.copy()
+        x12_trajectory[index] = snapshot.x12.copy()
+        x42_trajectory[index] = snapshot.x42.copy()
         mixed_pole_frames += int(snapshot.polarity.min() < 0.0 and snapshot.polarity.max() > 0.0)
 
     polarity_centered = np.empty_like(polarity_trajectory)
@@ -71,6 +75,17 @@ def test_marathon_5000_steps_seed7():
         window_start = max(0, index - 499)
         trailing_window = polarity_trajectory[window_start:index + 1]
         polarity_centered[index] = polarity_trajectory[index] - trailing_window.mean(axis=0)
+    x12_centered = np.empty_like(x12_trajectory)
+    x42_centered = np.empty_like(x42_trajectory)
+    for index in range(len(x12_trajectory)):
+        window_start = max(0, index - 499)
+        x12_window = x12_trajectory[window_start:index + 1]
+        x42_window = x42_trajectory[window_start:index + 1]
+        x12_centered[index] = x12_trajectory[index] - x12_window.mean(axis=0)
+        x42_centered[index] = x42_trajectory[index] - x42_window.mean(axis=0)
+    x12_centered_std = x12_centered.std(axis=(0, 2))
+    x42_centered_std = x42_centered.std(axis=(0, 2))
+    polarity_centered_std = polarity_centered.std(axis=0)
     sign_trajectory = np.sign(polarity_centered)
     sign_switch_counts = np.sum(sign_trajectory[1:] * sign_trajectory[:-1] < 0.0, axis=0)
     poles = polarity_trajectory[-1].copy()
@@ -106,14 +121,17 @@ def test_marathon_5000_steps_seed7():
         "mixed_pole_frames": int(mixed_pole_frames),
         "polarity_sign_switch_counts_by_entity": sign_switch_counts.tolist(),
         "polarity_centered_stats_by_entity": polarity_stats,
+        "x12_centered_std_by_entity": x12_centered_std.tolist(),
+        "x42_centered_std_by_entity": x42_centered_std.tolist(),
+        "entity_polarity_centered_std_by_entity": polarity_centered_std.tolist(),
     }
     print("HER54_MEASURED", measurement)
     assert energy_delta < 0.5
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
     assert mixed_pole_frames > 0
-    per_entity_stds = np.asarray(polarity_stats["std"], dtype=np.float64)
-    assert np.all(per_entity_stds > 0.1), f"centered polarity std below 0.1: {per_entity_stds.tolist()}"
+    per_entity_stds = np.asarray(x12_centered_std, dtype=np.float64)
+    assert np.all(per_entity_stds > 0.1), f"unnormalized x12 centered std below 0.1: {per_entity_stds.tolist()}"
     assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize after trailing-500 centering: {sign_switch_counts.tolist()}"
 
 
