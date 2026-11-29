@@ -81,7 +81,7 @@ class HER54Engine:
     @staticmethod
     def _bounded_drive(drive, shape):
         if drive is None:
-            return np.zeros(shape, dtype=np.float64)
+            return None
         drive = np.asarray(drive, dtype=np.float64)
         if drive.shape != shape:
             raise ValueError(f"external drive shape must be {shape}, got {drive.shape}")
@@ -90,33 +90,44 @@ class HER54Engine:
         return np.tanh(drive)
 
     def _derivatives(self, x12, x42, t, ext12, ext42):
-        omega12 = _omega(x12, self.w12)
-        omega42 = _omega(x42, self.w42)
-        coupling12 = omega12 @ np.sin(2.0 * math.pi * self.f12[None, :] * t + x12)
-        coupling42 = omega42 @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42)
-        mean42 = x42.mean(axis=-1, keepdims=True)
-        mean12 = x12.mean(axis=-1, keepdims=True)
-        mean42_dev = mean42 - mean42.mean(axis=0, keepdims=True)
-        mean12_dev = mean12 - mean12.mean(axis=0, keepdims=True)
-        omega12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
-        omega42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
-        entity_pump = (self.drive_amp * np.sin(self.entity_frequencies * t + self.entity_phases))[:, None]
+        affinity12 = _omega(x12, self.w12)
+        affinity42 = _omega(x42, self.w42)
+        drive = (
+            self.drive_amp
+            * np.sin(self.entity_frequencies * t + self.entity_phases)
+        )[:, None]
+        coupled12 = 0.35 * (
+            affinity12
+            @ np.sin(2.0 * math.pi * self.f12[None, :] * t + x12 + drive)
+        )
+        coupled42 = 0.35 * (
+            affinity42
+            @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42 + drive)
+        )
+        directive12 = 0.4 * np.sin(
+            G_HER * np.sin(float(np.mean(x42)))
+        )
+        directive42 = 0.5 * np.sin(
+            G_HER * np.sin(float(np.mean(x12)))
+        )
+        phase12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
+        phase42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
         dx12 = (
             -0.08 * x12
-            + np.sin(omega12 + 0.5 * np.sin(x12))
-            + entity_pump
-            + 0.4 * np.sin(G_HER * np.sin(mean42_dev))
-            + 0.3 * np.sin(x12)
-            + ext12
+            + coupled12
+            + directive12
+            + 0.3 * np.sin(phase12)
         )
         dx42 = (
             -0.10 * x42
-            + np.sin(omega42 + 0.5 * np.sin(x42))
-            + entity_pump
-            + 0.5 * np.sin(G_HER * np.sin(mean12_dev))
-            + 0.3 * np.sin(x42)
-            + ext42
+            + coupled42
+            + directive42
+            + 0.3 * np.sin(phase42)
         )
+        if ext12 is not None:
+            dx12 += ext12
+        if ext42 is not None:
+            dx42 += ext42
         return dx12, dx42
 
     def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
