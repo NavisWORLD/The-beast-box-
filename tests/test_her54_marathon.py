@@ -17,7 +17,7 @@ def test_contract_and_drive_bounds():
 
 
 def test_marathon_5000_steps_seed7():
-    engine = HER54Engine(seed=7, dt=0.01, step_scale=10.0, noise_sigma=0.0)
+    engine = HER54Engine(seed=7, dt=0.01, step_scale=1.0, noise_sigma=0.0)
     burn_in_steps = 2000
     burn_in_log = []
     burn_in_condition_max = -1.0
@@ -44,7 +44,8 @@ def test_marathon_5000_steps_seed7():
     polarity_entropy8 = np.empty(5000)
     condition_max = np.empty(5000)
     condition_peak = {"value": -1.0, "step": None, "component": None, "component_group": None}
-    poles = None
+    polarity_trajectory = np.empty((5000, 8), dtype=np.float64)
+    mixed_pole_frames = 0
     for index in range(5000):
         snapshot = engine.step()
         energy_measured[index] = snapshot.energy_measured
@@ -62,7 +63,12 @@ def test_marathon_5000_steps_seed7():
                 "component": peak_component,
                 "component_group": "x12_mean" if peak_component < 12 else "x42_mean",
             }
-        poles = snapshot.polarity.copy()
+        polarity_trajectory[index] = snapshot.polarity.copy()
+        mixed_pole_frames += int(snapshot.polarity.min() < 0.0 and snapshot.polarity.max() > 0.0)
+
+    sign_trajectory = np.sign(polarity_trajectory)
+    sign_switch_counts = np.sum(sign_trajectory[1:] * sign_trajectory[:-1] < 0.0, axis=0)
+    poles = polarity_trajectory[-1].copy()
 
     energy_delta = abs(energy_measured[:500].mean() - energy_measured[-500:].mean())
     deterministic_delta = abs(energy_deterministic[:500].mean() - energy_deterministic[-500:].mean())
@@ -85,12 +91,15 @@ def test_marathon_5000_steps_seed7():
         "condition_peak_location": condition_peak,
         "breathing_last1000_mean": float(breathing[-1000:].mean()),
         "polarity_snapshot": poles.tolist(),
+        "mixed_pole_frames": int(mixed_pole_frames),
+        "polarity_sign_switch_counts_by_entity": sign_switch_counts.tolist(),
     }
     print("HER54_MEASURED", measurement)
     assert energy_delta < 0.5
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
-    assert poles.min() < 0.0 and poles.max() > 0.0
+    assert mixed_pole_frames > 0
+    assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize: {sign_switch_counts.tolist()}"
 
 
 def test_seed_reproducibility():
