@@ -40,27 +40,25 @@ def test_marathon_5000_steps_seed7():
         poles = snapshot.polarity.copy()
 
     energy_delta = abs(energy[:500].mean() - energy[-500:].mean())
+    measurement = {
+        "energy_first500_mean": float(energy[:500].mean()),
+        "energy_last500_mean": float(energy[-500:].mean()),
+        "energy_mean_delta": float(energy_delta),
+        "burn_in_steps": burn_in_steps,
+        "energy_at_measurement_start": float(energy_at_measurement_start),
+        "entropy54_final": float(entropy54[-1]),
+        "entropy54_max_theoretical": float(np.log(54.0)),
+        "polarity_entropy8_final": float(polarity_entropy8[-1]),
+        "polarity_entropy8_max_theoretical": float(np.log(8.0)),
+        "max_abs_condition54": float(condition_max.max()),
+        "breathing_last1000_mean": float(breathing[-1000:].mean()),
+        "polarity_snapshot": poles.tolist(),
+    }
+    print("HER54_MEASURED", measurement)
     assert energy_delta < 0.5
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
     assert poles.min() < 0.0 and poles.max() > 0.0
-    print(
-        "HER54_MEASURED",
-        {
-            "energy_first500_mean": float(energy[:500].mean()),
-            "energy_last500_mean": float(energy[-500:].mean()),
-            "energy_mean_delta": float(energy_delta),
-            "burn_in_steps": burn_in_steps,
-            "energy_at_measurement_start": float(energy_at_measurement_start),
-            "entropy54_final": float(entropy54[-1]),
-            "entropy54_max_theoretical": float(np.log(54.0)),
-            "polarity_entropy8_final": float(polarity_entropy8[-1]),
-            "polarity_entropy8_max_theoretical": float(np.log(8.0)),
-            "max_abs_condition54": float(condition_max.max()),
-            "breathing_last1000_mean": float(breathing[-1000:].mean()),
-            "polarity_snapshot": poles.tolist(),
-        },
-    )
 
 
 def test_seed_reproducibility():
