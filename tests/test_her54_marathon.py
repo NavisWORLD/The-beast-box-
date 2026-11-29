@@ -20,8 +20,17 @@ def test_marathon_5000_steps_seed7():
     engine = HER54Engine(seed=7, dt=0.01, step_scale=10.0, noise_sigma=0.0)
     burn_in_steps = 2000
     burn_in_log = []
+    burn_in_condition_max = -1.0
+    burn_in_condition_step = None
+    burn_in_condition_component = None
     for step in range(1, burn_in_steps + 1):
         snapshot = engine.step()
+        burn_peak_component = int(np.argmax(np.abs(snapshot.condition54)))
+        burn_peak_value = float(abs(snapshot.condition54[burn_peak_component]))
+        if burn_peak_value > burn_in_condition_max:
+            burn_in_condition_max = burn_peak_value
+            burn_in_condition_step = step
+            burn_in_condition_component = burn_peak_component
         if step % 100 == 0:
             burn_in_log.append({"step": step, "energy_deterministic": snapshot.energy_deterministic})
     energy_at_measurement_start = engine.snapshot().energy_measured
@@ -34,6 +43,7 @@ def test_marathon_5000_steps_seed7():
     entropy54 = np.empty(5000)
     polarity_entropy8 = np.empty(5000)
     condition_max = np.empty(5000)
+    condition_peak = {"value": -1.0, "step": None, "component": None, "component_group": None}
     poles = None
     for index in range(5000):
         snapshot = engine.step()
@@ -43,6 +53,15 @@ def test_marathon_5000_steps_seed7():
         entropy54[index] = snapshot.entropy54
         polarity_entropy8[index] = snapshot.polarity_entropy8
         condition_max[index] = np.max(np.abs(snapshot.condition54))
+        peak_component = int(np.argmax(np.abs(snapshot.condition54)))
+        peak_value = float(abs(snapshot.condition54[peak_component]))
+        if peak_value > condition_peak["value"]:
+            condition_peak = {
+                "value": peak_value,
+                "step": index + 1,
+                "component": peak_component,
+                "component_group": "x12_mean" if peak_component < 12 else "x42_mean",
+            }
         poles = snapshot.polarity.copy()
 
     energy_delta = abs(energy_measured[:500].mean() - energy_measured[-500:].mean())
@@ -57,11 +76,13 @@ def test_marathon_5000_steps_seed7():
         "burn_in_steps": burn_in_steps,
         "E_burnin_end": float(energy_at_measurement_start),
         "burn_in_energy_log_100step": burn_in_log,
+        "burn_in_condition_peak": {"value": burn_in_condition_max, "step": burn_in_condition_step, "component": burn_in_condition_component, "component_group": "x12_mean" if burn_in_condition_component is not None and burn_in_condition_component < 12 else "x42_mean"},
         "entropy54_final": float(entropy54[-1]),
         "entropy54_max_theoretical": float(np.log(54.0)),
         "polarity_entropy8_final": float(polarity_entropy8[-1]),
         "polarity_entropy8_max_theoretical": float(np.log(8.0)),
         "max_abs_condition54": float(condition_max.max()),
+        "condition_peak_location": condition_peak,
         "breathing_last1000_mean": float(breathing[-1000:].mean()),
         "polarity_snapshot": poles.tolist(),
     }
