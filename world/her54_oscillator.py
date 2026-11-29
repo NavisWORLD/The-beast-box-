@@ -139,7 +139,7 @@ class HER54Engine:
             dx12 += ext12
         if ext42 is not None:
             dx42 += ext42
-        e_current = float(np.mean(x12 ** 2) + np.mean(x42 ** 2)
+        e_current = float(np.mean(x12 ** 2) + np.mean(x42 ** 2))
         excess = (
             max(0.0, e_current - self.e_target)
             if self.e_target is not None
