@@ -102,14 +102,14 @@ class HER54Engine:
         entity_drive = np.sin(self.entity_frequencies * t + self.entity_phases)[:, None]
         dx12 = (
             -0.08 * x12
-            + np.sin(omega12 + 0.5 * np.sin(x12) + 0.3 * entity_drive)
+            + np.sin(omega12 + 0.5 * np.sin(x12) + 0.6 * entity_drive)
             + 0.4 * np.sin(G_HER * np.sin(mean42_dev))
             + 0.3 * np.sin(x12)
             + ext12
         )
         dx42 = (
             -0.10 * x42
-            + np.sin(omega42 + 0.5 * np.sin(x42) + 0.3 * entity_drive)
+            + np.sin(omega42 + 0.5 * np.sin(x42) + 0.6 * entity_drive)
             + 0.5 * np.sin(G_HER * np.sin(mean12_dev))
             + 0.3 * np.sin(x42)
             + ext42
