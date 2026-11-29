@@ -17,14 +17,19 @@ def test_contract_and_drive_bounds():
 
 
 def test_marathon_5000_steps_seed7():
-    engine = HER54Engine(seed=7, dt=0.01, step_scale=10.0, noise_sigma=0.003)
-    # Deterministic seeded burn-in puts the measurement window on the attractor.
-    burn_in_steps = 500
-    for _ in range(burn_in_steps):
-        engine.step()
-    energy_at_measurement_start = engine.snapshot().energy
+    engine = HER54Engine(seed=7, dt=0.01, step_scale=10.0, noise_sigma=0.0)
+    burn_in_steps = 2000
+    burn_in_log = []
+    for step in range(1, burn_in_steps + 1):
+        snapshot = engine.step()
+        if step % 100 == 0:
+            burn_in_log.append({"step": step, "energy_deterministic": snapshot.energy_deterministic})
+    energy_at_measurement_start = engine.snapshot().energy_measured
+    # Measurement noise is enabled only after deterministic burn-in.
+    engine.noise_sigma = 0.003
 
-    energy = np.empty(5000)
+    energy_measured = np.empty(5000)
+    energy_deterministic = np.empty(5000)
     breathing = np.empty(5000)
     entropy54 = np.empty(5000)
     polarity_entropy8 = np.empty(5000)
@@ -32,20 +37,26 @@ def test_marathon_5000_steps_seed7():
     poles = None
     for index in range(5000):
         snapshot = engine.step()
-        energy[index] = snapshot.energy
+        energy_measured[index] = snapshot.energy_measured
+        energy_deterministic[index] = snapshot.energy_deterministic
         breathing[index] = snapshot.breathing
         entropy54[index] = snapshot.entropy54
         polarity_entropy8[index] = snapshot.polarity_entropy8
         condition_max[index] = np.max(np.abs(snapshot.condition54))
         poles = snapshot.polarity.copy()
 
-    energy_delta = abs(energy[:500].mean() - energy[-500:].mean())
+    energy_delta = abs(energy_measured[:500].mean() - energy_measured[-500:].mean())
+    deterministic_delta = abs(energy_deterministic[:500].mean() - energy_deterministic[-500:].mean())
     measurement = {
-        "energy_first500_mean": float(energy[:500].mean()),
-        "energy_last500_mean": float(energy[-500:].mean()),
-        "energy_mean_delta": float(energy_delta),
+        "E_first_500_mean": float(energy_measured[:500].mean()),
+        "E_last_500_mean": float(energy_measured[-500:].mean()),
+        "E_measured_delta": float(energy_delta),
+        "E_deterministic_first_500_mean": float(energy_deterministic[:500].mean()),
+        "E_deterministic_last_500_mean": float(energy_deterministic[-500:].mean()),
+        "E_deterministic_delta": float(deterministic_delta),
         "burn_in_steps": burn_in_steps,
-        "energy_at_measurement_start": float(energy_at_measurement_start),
+        "E_burnin_end": float(energy_at_measurement_start),
+        "burn_in_energy_log_100step": burn_in_log,
         "entropy54_final": float(entropy54[-1]),
         "entropy54_max_theoretical": float(np.log(54.0)),
         "polarity_entropy8_final": float(polarity_entropy8[-1]),
