@@ -99,17 +99,19 @@ class HER54Engine:
         mean12_dev = mean12 - mean12.mean(axis=0, keepdims=True)
         omega12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
         omega42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
-        entity_drive = np.sin(self.entity_frequencies * t + self.entity_phases)[:, None]
+        entity_pump = (0.45 * np.sin(self.entity_frequencies * t + self.entity_phases))[:, None]
         dx12 = (
             -0.08 * x12
-            + np.sin(omega12 + 0.5 * np.sin(x12) + 0.6 * entity_drive)
+            + np.sin(omega12 + 0.5 * np.sin(x12))
+            + entity_pump
             + 0.4 * np.sin(G_HER * np.sin(mean42_dev))
             + 0.3 * np.sin(x12)
             + ext12
         )
         dx42 = (
             -0.10 * x42
-            + np.sin(omega42 + 0.5 * np.sin(x42) + 0.6 * entity_drive)
+            + np.sin(omega42 + 0.5 * np.sin(x42))
+            + entity_pump
             + 0.5 * np.sin(G_HER * np.sin(mean12_dev))
             + 0.3 * np.sin(x42)
             + ext42
