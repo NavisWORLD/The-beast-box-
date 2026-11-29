@@ -72,6 +72,7 @@ class HER54Engine:
         self.f42 = _frequencies(42, 2.0)
         self.entity_frequencies = np.array([0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1], dtype=np.float64)
         self.entity_phases = np.linspace(0.0, 2.0 * math.pi, N, endpoint=False)
+        self.drive_amp = 1.2
         self.x12 = self.rng.normal(0.0, 0.25, (N, 12)).astype(np.float64)
         self.x42 = self.rng.normal(0.0, 0.25, (N, 42)).astype(np.float64)
         self.time = 0.0
@@ -99,7 +100,7 @@ class HER54Engine:
         mean12_dev = mean12 - mean12.mean(axis=0, keepdims=True)
         omega12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
         omega42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
-        entity_pump = (0.45 * np.sin(self.entity_frequencies * t + self.entity_phases))[:, None]
+        entity_pump = (self.drive_amp * np.sin(self.entity_frequencies * t + self.entity_phases))[:, None]
         dx12 = (
             -0.08 * x12
             + np.sin(omega12 + 0.5 * np.sin(x12))
