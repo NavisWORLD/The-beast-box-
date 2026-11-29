@@ -91,19 +91,21 @@ class HER54Engine:
         omega42 = _omega(x42, self.w42)
         coupling12 = omega12 @ np.sin(2.0 * math.pi * self.f12[None, :] * t + x12)
         coupling42 = omega42 @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42)
-        mean42 = float(np.mean(x42))
-        mean12 = float(np.mean(x12))
+        mean42 = x42.mean(axis=-1, keepdims=True)
+        mean12 = x12.mean(axis=-1, keepdims=True)
+        mean42_centered = mean42 - mean42.mean(axis=0, keepdims=True)
+        mean12_centered = mean12 - mean12.mean(axis=0, keepdims=True)
         dx12 = (
             -0.08 * x12
             + 0.35 * coupling12
-            + G_HER * math.sin(mean42)
+            + G_HER * np.sin(mean42_centered)
             + 0.3 * np.sin(2.0 * math.pi * 0.5 * t + self.f12[None, :])
             + ext12
         )
         dx42 = (
             -0.10 * x42
             + 0.35 * coupling42
-            + G_HER * math.sin(mean12)
+            + G_HER * np.sin(mean12_centered)
             + 0.3 * np.sin(2.0 * math.pi * 0.8 * t + self.f42[None, :])
             + ext42
         )
