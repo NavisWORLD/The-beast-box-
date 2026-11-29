@@ -17,7 +17,6 @@ DT = 0.01
 STEP_SCALE = 10.0
 NOISE_SIGMA = 0.003
 KERNEL_SIGMA = 0.5
-RK4_SUBSTEPS = 8
 
 
 def _weights(dim: int) -> np.ndarray:
@@ -46,7 +45,8 @@ class HER54Snapshot:
     polarity: np.ndarray
     energy: float
     breathing: float
-    entropy: float
+    entropy54: float
+    polarity_entropy8: float
 
 
 class HER54Engine:
@@ -111,25 +111,23 @@ class HER54Engine:
     def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
-        h = self.dt / RK4_SUBSTEPS
+        h = self.dt
         t = self.time
-        for _ in range(RK4_SUBSTEPS):
-            k1_12, k1_42 = self._derivatives(self.x12, self.x42, t, drive12, drive42)
-            k2_12, k2_42 = self._derivatives(
-                self.x12 + 0.5 * h * k1_12, self.x42 + 0.5 * h * k1_42,
-                t + 0.5 * h, drive12, drive42
-            )
-            k3_12, k3_42 = self._derivatives(
-                self.x12 + 0.5 * h * k2_12, self.x42 + 0.5 * h * k2_42,
-                t + 0.5 * h, drive12, drive42
-            )
-            k4_12, k4_42 = self._derivatives(
-                self.x12 + h * k3_12, self.x42 + h * k3_42,
-                t + h, drive12, drive42
-            )
-            self.x12 += (h / 6.0) * (k1_12 + 2.0 * k2_12 + 2.0 * k3_12 + k4_12)
-            self.x42 += (h / 6.0) * (k1_42 + 2.0 * k2_42 + 2.0 * k3_42 + k4_42)
-            t += h
+        k1_12, k1_42 = self._derivatives(self.x12, self.x42, t, drive12, drive42)
+        k2_12, k2_42 = self._derivatives(
+            self.x12 + 0.5 * h * k1_12, self.x42 + 0.5 * h * k1_42,
+            t + 0.5 * h, drive12, drive42
+        )
+        k3_12, k3_42 = self._derivatives(
+            self.x12 + 0.5 * h * k2_12, self.x42 + 0.5 * h * k2_42,
+            t + 0.5 * h, drive12, drive42
+        )
+        k4_12, k4_42 = self._derivatives(
+            self.x12 + h * k3_12, self.x42 + h * k3_42,
+            t + h, drive12, drive42
+        )
+        self.x12 += (h / 6.0) * (k1_12 + 2.0 * k2_12 + 2.0 * k3_12 + k4_12)
+        self.x42 += (h / 6.0) * (k1_42 + 2.0 * k2_42 + 2.0 * k3_42 + k4_42)
         if self.noise_sigma:
             self.x12 += self.rng.normal(0.0, self.noise_sigma, self.x12.shape)
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
@@ -147,9 +145,12 @@ class HER54Engine:
             np.mean(np.abs(self.x12.mean(axis=0)))
             + np.mean(np.abs(self.x42.mean(axis=0)))
         )
+        state_mass = np.abs(condition54)
+        state_mass /= state_mass.sum() + 1e-12
+        entropy54 = float(-np.sum(state_mass * np.log(state_mass + 1e-12)))
         pole_mass = np.abs(polarity)
         pole_mass /= pole_mass.sum() + 1e-12
-        entropy = float(-np.sum(pole_mass * np.log(pole_mass + 1e-12)))
+        polarity_entropy8 = float(-np.sum(pole_mass * np.log(pole_mass + 1e-12)))
         return HER54Snapshot(
             time=self.time,
             x12=self.x12.copy(),
@@ -158,5 +159,6 @@ class HER54Engine:
             polarity=polarity,
             energy=energy,
             breathing=breathing,
-            entropy=entropy,
+            entropy54=entropy54,
+            polarity_entropy8=polarity_entropy8,
         )
