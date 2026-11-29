@@ -73,6 +73,8 @@ class HER54Engine:
         self.entity_frequencies = np.array([0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1], dtype=np.float64)
         self.entity_phases = np.linspace(0.0, 2.0 * math.pi, N, endpoint=False)
         self.drive_amp = 1.2
+        self.k_energy = 0.05
+        self.e_target = None
         self.x12 = self.rng.normal(0.0, 0.25, (N, 12)).astype(np.float64)
         self.x42 = self.rng.normal(0.0, 0.25, (N, 42)).astype(np.float64)
         self.time = 0.0
@@ -137,7 +139,26 @@ class HER54Engine:
             dx12 += ext12
         if ext42 is not None:
             dx42 += ext42
+        e_current = float(np.mean(x12 ** 2) + np.mean(x42 ** 2)
+        excess = (
+            max(0.0, e_current - self.e_target)
+            if self.e_target is not None
+            else 0.0
+        )
+        dx12 = dx12 - self.k_energy * excess * x12
+        dx42 = dx42 - self.k_energy * excess * x42
         return dx12, dx42
+
+    def burn_in(self, steps: int = 2000, target_lock_step: int = 100):
+        if steps < target_lock_step or target_lock_step < 1:
+            raise ValueError("burn-in steps must include a positive target lock step")
+        snapshots = []
+        for idx in range(1, steps + 1):
+            snapshot = self.step()
+            snapshots.append(snapshot)
+            if idx == target_lock_step:
+                self.e_target = self._energy_metric(self.x12, self.x42)
+        return snapshots
 
     def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
