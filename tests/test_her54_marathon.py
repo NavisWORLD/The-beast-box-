@@ -110,6 +110,10 @@ def test_marathon_5000_steps_seed7():
         "E_burnin_end": float(energy_at_measurement_start),
         "burn_in_energy_log_100step": burn_in_log,
         "burn_in_condition_peak": {"value": burn_in_condition_max, "step": burn_in_condition_step, "component": burn_in_condition_component, "component_group": "x12_mean" if burn_in_condition_component is not None and burn_in_condition_component < 12 else "x42_mean"},
+        "H_54": float(entropy54[-1]),
+        "H_54_max": float(np.log(54.0)),
+        "H_8": float(polarity_entropy8[-1]),
+        "H_8_max": float(np.log(8.0)),
         "entropy54_final": float(entropy54[-1]),
         "entropy54_max_theoretical": float(np.log(54.0)),
         "polarity_entropy8_final": float(polarity_entropy8[-1]),
@@ -133,6 +137,8 @@ def test_marathon_5000_steps_seed7():
     per_entity_stds = np.asarray(x12_centered_std, dtype=np.float64)
     assert np.all(per_entity_stds > 0.1), f"unnormalized x12 centered std below 0.1: {per_entity_stds.tolist()}"
     assert np.all(sign_switch_counts > 0), f"entities failed to re-polarize after trailing-500 centering: {sign_switch_counts.tolist()}"
+    assert 0.0 < entropy54[-1] < np.log(54.0), f"H_54 outside non-trivial bounds: {entropy54[-1]}"
+    assert 0.0 < polarity_entropy8[-1] < np.log(8.0), f"H_8 outside non-trivial bounds: {polarity_entropy8[-1]}"
 
 
 def test_seed_reproducibility():
