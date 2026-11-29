@@ -40,5 +40,12 @@
     "feature_flags_mutated": false,
     "checkpoints_overwritten": false,
     "phase0_status": "IMPLEMENTED baseline receipt captured; raw heldout manifest SHA-256 remains NULL"
+  },
+  "phase1_energy_definition": {
+    "metric": "E(x12, x42) = 0.5 * (mean(x12**2) + mean(x42**2))",
+    "implementation": "float(0.5 * (np.mean(x12**2) + np.mean(x42**2)))",
+    "normalization": "Mean over all elements in each tensor independently, then average the two means with factor 0.5.",
+    "status": "PHASE1_METRIC_EXPLICITLY_SELECTED_FOR_THIS_IMPLEMENTATION; original handover formula not independently recovered or verified",
+    "note": "This records the requested current Phase 1 metric. It is not represented as a verbatim historical handover formula."
   }
 }
