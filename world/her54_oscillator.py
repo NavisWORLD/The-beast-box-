@@ -43,7 +43,8 @@ class HER54Snapshot:
     x42: np.ndarray
     condition54: np.ndarray
     polarity: np.ndarray
-    energy: float
+    energy_measured: float
+    energy_deterministic: float
     breathing: float
     entropy54: float
     polarity_entropy8: float
@@ -69,8 +70,8 @@ class HER54Engine:
         self.w42 = _weights(42)
         self.f12 = _frequencies(12)
         self.f42 = _frequencies(42, 2.0)
-        self.x12 = self.rng.normal(0.0, 0.05, (N, 12)).astype(np.float64)
-        self.x42 = self.rng.normal(0.0, 0.05, (N, 42)).astype(np.float64)
+        self.x12 = self.rng.normal(0.0, 0.25, (N, 12)).astype(np.float64)
+        self.x42 = self.rng.normal(0.0, 0.25, (N, 42)).astype(np.float64)
         self.time = 0.0
         self.steps = 0
 
@@ -98,20 +99,20 @@ class HER54Engine:
             + G_HER * math.sin(mean42)
             + 0.3 * np.sin(2.0 * math.pi * 0.5 * t + self.f12[None, :])
             + ext12
-        ) * self.step_scale
+        )
         dx42 = (
             -0.10 * x42
             + 0.35 * coupling42
             + G_HER * math.sin(mean12)
             + 0.3 * np.sin(2.0 * math.pi * 0.8 * t + self.f42[None, :])
             + ext42
-        ) * self.step_scale
+        )
         return dx12, dx42
 
     def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
-        h = self.dt
+        h = self.dt * self.step_scale
         t = self.time
         k1_12, k1_42 = self._derivatives(self.x12, self.x42, t, drive12, drive42)
         k2_12, k2_42 = self._derivatives(
@@ -128,19 +129,26 @@ class HER54Engine:
         )
         self.x12 += (h / 6.0) * (k1_12 + 2.0 * k2_12 + 2.0 * k3_12 + k4_12)
         self.x42 += (h / 6.0) * (k1_42 + 2.0 * k2_42 + 2.0 * k3_42 + k4_42)
+        energy_deterministic = self._energy_metric(self.x12, self.x42)
         if self.noise_sigma:
             self.x12 += self.rng.normal(0.0, self.noise_sigma, self.x12.shape)
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
         self.time += self.dt
         self.steps += 1
-        return self.snapshot()
+        return self.snapshot(energy_deterministic=energy_deterministic)
 
-    def snapshot(self) -> HER54Snapshot:
+    @staticmethod
+    def _energy_metric(x12, x42):
+        return float(np.mean(x12**2) + np.mean(x42**2))
+
+    def snapshot(self, energy_deterministic=None) -> HER54Snapshot:
         projection12 = np.sum(self.x12 * self.w12[None, :], axis=-1)
         projection42 = np.sum(self.x42 * self.w42[None, :], axis=-1)
         polarity = 0.4 * projection12 + 0.6 * projection42
         condition54 = np.concatenate((self.x12.mean(axis=0), self.x42.mean(axis=0)))
-        energy = float(np.mean(self.x12**2) + np.mean(self.x42**2))
+        energy_measured = self._energy_metric(self.x12, self.x42)
+        if energy_deterministic is None:
+            energy_deterministic = energy_measured
         breathing = float(
             np.mean(np.abs(self.x12.mean(axis=0)))
             + np.mean(np.abs(self.x42.mean(axis=0)))
@@ -157,7 +165,8 @@ class HER54Engine:
             x42=self.x42.copy(),
             condition54=condition54,
             polarity=polarity,
-            energy=energy,
+            energy_measured=energy_measured,
+            energy_deterministic=float(energy_deterministic),
             breathing=breathing,
             entropy54=entropy54,
             polarity_entropy8=polarity_entropy8,
