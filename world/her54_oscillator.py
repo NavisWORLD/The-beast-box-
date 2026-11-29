@@ -104,26 +104,33 @@ class HER54Engine:
             affinity42
             @ np.sin(2.0 * math.pi * self.f42[None, :] * t + x42 + drive)
         )
-        # Canonical Phase 1 baseline: scalar global means shared by all entities.
-        # Candidate desynchronization variants must branch from this unchanged law.
-        directive12 = 0.4 * np.sin(
+        entity_sign = np.array(
+            [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0],
+            dtype=np.float64,
+        )[:, None]
+        directive12 = entity_sign * 0.4 * np.sin(
             G_HER * np.sin(float(np.mean(x42)))
         )
-        directive42 = 0.5 * np.sin(
+        directive42 = entity_sign * 0.5 * np.sin(
             G_HER * np.sin(float(np.mean(x12)))
         )
+        direct_drive = (
+            0.26 * np.sin(self.entity_frequencies * t + self.entity_phases)
+        )[:, None]
         phase12 = 2.0 * math.pi * 0.5 * t + self.f12[None, :]
         phase42 = 2.0 * math.pi * 0.8 * t + self.f42[None, :]
         dx12 = (
             -0.08 * x12
             + coupled12
             + directive12
+            + direct_drive
             + 0.3 * np.sin(phase12)
         )
         dx42 = (
             -0.10 * x42
             + coupled42
             + directive42
+            + direct_drive
             + 0.3 * np.sin(phase42)
         )
         if ext12 is not None:
