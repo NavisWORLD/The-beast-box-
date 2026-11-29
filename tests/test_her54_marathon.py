@@ -89,6 +89,13 @@ def test_marathon_5000_steps_seed7():
     sign_trajectory = np.sign(polarity_centered)
     sign_switch_counts = np.sum(sign_trajectory[1:] * sign_trajectory[:-1] < 0.0, axis=0)
     poles = polarity_trajectory[-1].copy()
+    polarity_correlation = np.corrcoef(polarity_trajectory.T)
+    off_diagonal = ~np.eye(8, dtype=bool)
+    polarity_correlation_stats = {
+        "mean_signed_off_diagonal": float(polarity_correlation[off_diagonal].mean()),
+        "mean_absolute_off_diagonal": float(np.abs(polarity_correlation[off_diagonal]).mean()),
+        "matrix": polarity_correlation.tolist(),
+    }
     polarity_stats = {
         "min": polarity_centered.min(axis=0).tolist(),
         "max": polarity_centered.max(axis=0).tolist(),
@@ -123,6 +130,7 @@ def test_marathon_5000_steps_seed7():
         "breathing_last1000_mean": float(breathing[-1000:].mean()),
         "polarity_snapshot": poles.tolist(),
         "mixed_pole_frames": int(mixed_pole_frames),
+        "polarity_correlation": polarity_correlation_stats,
         "polarity_sign_switch_counts_by_entity": sign_switch_counts.tolist(),
         "polarity_centered_stats_by_entity": polarity_stats,
         "x12_centered_std_by_entity": x12_centered_std.tolist(),
