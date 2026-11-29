@@ -23,8 +23,8 @@ def test_marathon_5000_steps_seed7():
     burn_in_condition_max = -1.0
     burn_in_condition_step = None
     burn_in_condition_component = None
-    for step in range(1, burn_in_steps + 1):
-        snapshot = engine.step()
+    burn_in_snapshots = engine.burn_in(steps=burn_in_steps, target_lock_step=100)
+    for step, snapshot in enumerate(burn_in_snapshots, start=1):
         burn_peak_component = int(np.argmax(np.abs(snapshot.condition54)))
         burn_peak_value = float(abs(snapshot.condition54[burn_peak_component]))
         if burn_peak_value > burn_in_condition_max:
