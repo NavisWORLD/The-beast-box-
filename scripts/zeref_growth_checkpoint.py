@@ -22,6 +22,8 @@ from rawrphos.architecture.model import RawrphosConfig, RawrphosLM, grow_depth
 from rawrphos.training.checkpoint import load_checkpoint, parameter_hash, hash_file
 
 PIN_STEP = 48304
+PIN_LAYERS = 44
+PIN_PARAMETER_COUNT = 22653912
 PIN_SHA = "84fae433b0639b3b9bc19dd787e3d4961854c35e73824116d931763bcab5cdd4"
 PIN_ARCHIVE_SHA = "6194f4eb1747f187e88d0786dc7148e2d5394fe1c1e339ada98f8792fb367489"
 PIN_URL = (
@@ -246,6 +248,10 @@ def grow_checkpoint(checkpoint: Path, output: Path, generations: int = 2, add_la
     metadata = loaded["metadata"]
     if metadata.get("training_steps") != expected_step:
         raise ValueError("unexpected source checkpoint optimizer step")
+    if metadata.get("parameter_count") != PIN_PARAMETER_COUNT:
+        raise ValueError("pinned checkpoint parameter count differs from the verified 44-layer receipt")
+    if loaded["config"].n_layers != PIN_LAYERS:
+        raise ValueError("pinned checkpoint layer count differs from the verified receipt")
     model = loaded["model"].cpu().eval()
     base_sha = metadata["checkpoint_sha256"]
     records = verify_lineage(output, base_sha)
@@ -271,6 +277,7 @@ def grow_checkpoint(checkpoint: Path, output: Path, generations: int = 2, add_la
         "base_checkpoint_sha256": base_sha,
         "base_training_steps": expected_step,
         "base_parameters": loaded["metadata"]["parameter_count"],
+        "base_layers": loaded["config"].n_layers,
         "latest_generation": records[-1]["generation"],
         "latest_layers": model.config.n_layers,
         "latest_parameters": model.parameter_count(),
