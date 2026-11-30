@@ -13,6 +13,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Set source commit for PR runs
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [ -n "$PR_HEAD_SHA" ]; then
+            echo "RECEIPT_SOURCE_SHA=$PR_HEAD_SHA" >> "$GITHUB_ENV"
+          else
+            echo "RECEIPT_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
