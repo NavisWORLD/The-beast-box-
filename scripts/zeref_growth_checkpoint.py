@@ -103,6 +103,22 @@ def verify_lineage(output: Path, base_sha: str) -> list[dict]:
         expected = sha256_bytes(previous.encode("ascii") + canonical(record))
         if chain_sha != expected:
             raise ValueError("generation lineage hash mismatch")
+        folder = output / ("generation-%08d" % record["generation"])
+        manifest_path = folder / "manifest.json"
+        if not manifest_path.is_file() or manifest_path.is_symlink():
+            raise ValueError("generation snapshot manifest is missing")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("schema") != "rawrphos-growth-snapshot-v1":
+            raise ValueError("generation snapshot manifest schema is invalid")
+        files = manifest.get("files", {})
+        if set(files) != {"model.safetensors", "config.json", "receipt.json"}:
+            raise ValueError("generation snapshot manifest file set is invalid")
+        for name, digest in files.items():
+            target = folder / name
+            if target.is_symlink() or not target.is_file() or hash_file(target) != digest:
+                raise ValueError("generation snapshot file hash mismatch: " + name)
+        if files["model.safetensors"] != record["model_file_sha256"]:
+            raise ValueError("generation model file hash differs from lineage record")
         record["chain_sha256"] = chain_sha
         previous = chain_sha
         records.append(record)
