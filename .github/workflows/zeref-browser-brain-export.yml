@@ -99,8 +99,8 @@ jobs:
                   print(f"export PR already open for step {pin['training_steps']}; waiting for its checks and review")
                   needed = False
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"export_needed={'true' if needed else 'false'}\\n")
-              f.write(f"pin_step={pin['training_steps']}\\n")
+              f.write(f"export_needed={'true' if needed else 'false'}\n")
+              f.write(f"pin_step={pin['training_steps']}\n")
           print("export needed:", needed)
           PY
       - name: Install runtime (CPU torch, repo, onnx stack)
