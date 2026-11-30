@@ -90,7 +90,7 @@ def test_tampered_chain_rejected(tmp_path):
     path = tmp_path / "generations.jsonl"
     value = json.loads(path.read_text())
     value["parameters"] += 1
-    path.write_text(json.dumps(value) + "\\n")
+    path.write_text(json.dumps(value) + "\n")
     with pytest.raises(ValueError, match="hash mismatch"):
         verify_lineage(tmp_path, BASE_SHA)
 
@@ -105,5 +105,5 @@ def test_snapshot_is_not_overwritten(tmp_path):
 def test_growth_module_has_no_em_dash():
     source = Path(__file__).with_name("test_zeref_growth_checkpoint.py").read_text(encoding="utf-8")
     module = Path(__file__).parents[1] / "scripts" / "zeref_growth_checkpoint.py"
-    assert "\\u2014" not in source
-    assert "\\u2014" not in module.read_text(encoding="utf-8")
+    assert chr(0x2014) not in source
+    assert chr(0x2014) not in module.read_text(encoding="utf-8")
