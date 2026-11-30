@@ -36,7 +36,7 @@ jobs:
             --workdir build/pinned-growth-source \
             --output build/real-growth-snapshots \
             --generations 2 \
-            --add-layers 2
+            --add-layers 2 \\\n            --until-parameters 10000000
       - name: Run checkpoint growth unit tests
         run: python -m pytest -q tests/test_zeref_growth_checkpoint.py
       - name: Upload immutable generation snapshots and SHA lineage
