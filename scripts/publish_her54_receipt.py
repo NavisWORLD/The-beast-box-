@@ -33,7 +33,8 @@ def main() -> None:
 
     energy_delta = abs(float(np.mean(energy[:500])) - float(np.mean(energy[-500:])))
     created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    sha = os.environ.get("GITHUB_SHA", "unknown")
+    source_sha = os.environ.get("RECEIPT_SOURCE_SHA", os.environ.get("GITHUB_SHA", "unknown"))
+    tested_sha = os.environ.get("GITHUB_SHA", "unknown")
     run_id = os.environ.get("GITHUB_RUN_ID", "unknown")
     repository = os.environ.get("GITHUB_REPOSITORY", "NavisWORLD/The-beast-box-")
     run_url = f"https://github.com/{repository}/actions/runs/{run_id}" if run_id != "unknown" else None
@@ -44,7 +45,8 @@ def main() -> None:
         "generated_at_utc": created,
         "run_id": run_id,
         "run_url": run_url,
-        "commit": sha,
+        "commit": source_sha,
+        "tested_commit": tested_sha,
         "source": "reproducible seed-7 HER54 marathon measurement after green Phase 2 CI",
         "phase2": {
             "status": "PASS",
@@ -89,7 +91,8 @@ def main() -> None:
     print(f"Receipt written: {out}")
     print(f"Receipt generated at UTC: {created}")
     print(f"Run: {run_id}")
-    print(f"Commit: {sha}")
+    print(f"Source commit: {source_sha}")
+    print(f"Tested commit: {tested_sha}")
     print(f"Energy delta: {energy_delta:.12f}")
     print(f"Breathing: {receipt['measurement']['breathing_last_1000_mean']:.12f}")
     print(f"H54: {h54[-1]:.12f}")
