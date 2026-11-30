@@ -80,6 +80,7 @@ class HER54Engine:
         self.time = 0.0
         self.steps = 0
         self._polarity_history = []
+        self._sense_baseline = np.zeros(5, dtype=np.float64)
         self._active_feed_flags = {name: False for name in ("sight", "hearing", "flow", "thermal", "magnetic")}
 
     @staticmethod
@@ -152,6 +153,7 @@ class HER54Engine:
         return dx12, dx42
 
     def burn_in(self, steps: int = 2000, target_lock_step: int = 100):
+        self._sense_baseline.fill(0.0)
         if steps < target_lock_step or target_lock_step < 1:
             raise ValueError("burn-in steps must include a positive target lock step")
         snapshots = []
@@ -171,10 +173,33 @@ class HER54Engine:
         if sensor_input is not None:
             if ext_drive12 is not None or ext_drive42 is not None:
                 raise ValueError("provide sensor_input or explicit external drives, not both")
-            from world.sensorium_bridge import sensor_payloads_to_her54_drives
+            from world.sensorium_bridge import sensor_payloads_to_her54_drives, HER54_CHANNEL_TO_ENTITY
             ext_drive12, ext_drive42, active_flags = sensor_payloads_to_her54_drives(sensor_input)
+            channel_order = ("sight", "hearing", "flow", "thermal", "magnetic")
+            if ext_drive12 is not None:
+                for channel_index, channel in enumerate(channel_order):
+                    payload = sensor_input.get(channel)
+                    if not active_flags[channel] or payload is None:
+                        self._sense_baseline[channel_index] *= 0.95
+                        continue
+                    values = payload.get("values") or {}
+                    raw_values = np.asarray(list(values.values()), dtype=np.float64).reshape(-1)
+                    if raw_values.size == 0:
+                        self._sense_baseline[channel_index] *= 0.95
+                        continue
+                    raw = float(raw_values[0])
+                    baseline = self._sense_baseline[channel_index]
+                    phasic = raw - baseline
+                    self._sense_baseline[channel_index] += 0.05 * phasic
+                    transduced = 0.18 * np.tanh(phasic) + 0.04 * np.tanh(raw)
+                    entity = HER54_CHANNEL_TO_ENTITY[channel]
+                    ext_drive12[entity] = np.resize(transduced, 12)
+                    ext_drive42[entity] = np.resize(transduced, 42)
+            else:
+                self._sense_baseline *= 0.95
             self._active_feed_flags = active_flags
         else:
+            self._sense_baseline *= 0.95
             self._active_feed_flags = {name: False for name in self._active_feed_flags}
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
