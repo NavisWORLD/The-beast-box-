@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: zeref-real-checkpoint-growth-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pinned-checkpoint-growth:
     runs-on: ubuntu-latest
