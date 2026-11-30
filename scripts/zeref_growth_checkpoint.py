@@ -128,6 +128,15 @@ def load_latest_generation(records: list[dict], output: Path) -> RawrphosLM | No
     folder = output / ("generation-%08d" % last["generation"])
     if not folder.is_dir():
         raise ValueError("latest append-only generation snapshot is missing")
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema") != "rawrphos-growth-snapshot-v1":
+        raise ValueError("latest snapshot manifest schema is invalid")
+    for name, digest in manifest.get("files", {}).items():
+        target = folder / name
+        if target.is_symlink() or not target.is_file() or hash_file(target) != digest:
+            raise ValueError("latest snapshot file hash mismatch: " + name)
+    if manifest["files"].get("model.safetensors") != last["model_file_sha256"]:
+        raise ValueError("lineage model file SHA-256 does not match snapshot manifest")
     config = RawrphosConfig.from_dict(json.loads((folder / "config.json").read_text(encoding="utf-8")))
     model = RawrphosLM(config)
     weights = load_file(str(folder / "model.safetensors"), device="cpu")
