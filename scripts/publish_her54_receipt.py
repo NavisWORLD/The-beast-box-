@@ -56,11 +56,7 @@ def main() -> None:
                 "P2-G5": "PASS",
                 "P2-G6": "PASS"
             },
-            "python_matrix": {
-                "3.10": {"passed": 1935, "skipped": 3, "conclusion": "success"},
-                "3.11": {"passed": 1935, "skipped": 3, "conclusion": "success"},
-                "3.12": {"passed": 1935, "skipped": 3, "conclusion": "success"}
-            },
+            "python_matrix": "Not asserted by this standalone HER54 workflow; verify Product CI matrix separately",
             "dedicated_her54_workflow": "success"
         },
         "measurement": {
