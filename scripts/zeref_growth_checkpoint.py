@@ -215,9 +215,12 @@ def create_generation(model: RawrphosLM, output: Path, generation: int, add_laye
 
 
 def grow_checkpoint(checkpoint: Path, output: Path, generations: int = 2, add_layers: int = 2,
+                    until_parameters: int | None = None,
                     expected_sha: str = PIN_SHA, expected_step: int = PIN_STEP) -> dict:
     if generations < 1 or add_layers < 1:
         raise ValueError("generations and add_layers must be positive")
+    if until_parameters is not None and until_parameters < 1:
+        raise ValueError("until_parameters must be positive when set")
     if output.exists() and not output.is_dir():
         raise ValueError("output path must be a directory")
     output.mkdir(parents=True, exist_ok=True)
@@ -239,7 +242,8 @@ def grow_checkpoint(checkpoint: Path, output: Path, generations: int = 2, add_la
         parent_sha = base_sha
         next_generation = 1
     created = []
-    for generation in range(next_generation, next_generation + generations):
+    while len(created) < generations or (until_parameters is not None and model.parameter_count() <= until_parameters):
+        generation = next_generation + len(created)
         grown, record = create_generation(model, output, generation, add_layers, parent_sha, base_sha)
         chained = append_lineage(output, record, records[-1]["chain_sha256"] if records else base_sha)
         records.append(chained)
@@ -273,6 +277,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--generations", type=int, default=2)
     parser.add_argument("--add-layers", type=int, default=2)
+    parser.add_argument("--until-parameters", type=int, help="keep appending generations until the parameter count exceeds this target")
     parser.add_argument("--expected-sha256", default=PIN_SHA)
     parser.add_argument("--expected-step", type=int, default=PIN_STEP)
     args = parser.parse_args()
@@ -280,7 +285,7 @@ def main() -> None:
     if checkpoint is None:
         parser.error("provide --checkpoint or --download-pinned")
     result = grow_checkpoint(checkpoint, args.output, args.generations, args.add_layers,
-                             args.expected_sha256, args.expected_step)
+                             args.until_parameters, args.expected_sha256, args.expected_step)
     print(json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False))
 
 
