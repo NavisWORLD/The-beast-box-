@@ -1,0 +1,33 @@
+name: Publish Zeref HER54 receipt artifact
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install receipt dependencies
+        run: python -m pip install numpy
+      - name: Generate reproducible receipt
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/publish_her54_receipt.py
+      - name: Upload live receipt JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-her54-live-receipt
+          path: live/zeref_pin_weights.json
+          if-no-files-found: error
+          retention-days: 90
