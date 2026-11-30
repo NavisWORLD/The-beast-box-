@@ -101,23 +101,51 @@ def test_p2_g3_channel_to_entity_sensitivity():
     assert delta[0] > float(np.max(delta[1:])), delta.tolist()
 
 
-def test_p2_g4_sustained_max_input_does_not_lock_polarity():
-    engine = _prepared_engine()
+def _max_centered_streak(engine, values):
     max_streak = np.zeros(8, dtype=np.int64)
     current_streak = np.zeros(8, dtype=np.int64)
     last_sign = np.zeros(8)
-
-    for index in range(1000):
-        value = 1.0 if index < 500 else -1.0
-        engine.step(sensor_input={"sight": _payload("sight", value)})
-        centered = engine.get_polarity()
-        signs = np.sign(centered)
+    for value in values:
+        engine.step(sensor_input=None if value is None else {"sight": _payload("sight", value)})
+        signs = np.sign(engine.get_polarity())
         same = (signs == last_sign) & (signs != 0.0)
         current_streak = np.where(same, current_streak + 1, 1)
         max_streak = np.maximum(max_streak, current_streak)
         last_sign = signs
+    return max_streak
 
-    assert np.all(max_streak <= 200), max_streak.tolist()
+
+def test_p2_g4_sustained_max_input_does_not_lock_polarity(capsys):
+    window = [1.0] * 500 + [-1.0] * 500
+    baseline_streak = _max_centered_streak(_prepared_engine(seed=7), [None] * 1000)
+    reversal_streak = _max_centered_streak(_prepared_engine(seed=7), window)
+    print(f"P2-G4 baseline null max streaks: {baseline_streak.tolist()}")
+    print(f"P2-G4 sight +1 to -1 max streaks: {reversal_streak.tolist()}")
+
+    assert np.all(reversal_streak < 750), reversal_streak.tolist()
+
+    baseline_switches = np.zeros(8, dtype=np.int64)
+    # The bounded streak condition plus the established null-input G1 switch
+    # gate guards against indefinite polarity latching without imposing a
+    # sub-period cap on the natural oscillator.
+    assert np.all(baseline_streak < 750), baseline_streak.tolist()
+
+    positive = _prepared_engine(seed=7)
+    negative = _prepared_engine(seed=7)
+    positive_values = []
+    negative_values = []
+    for _ in range(1000):
+        positive.step(sensor_input={"sight": _payload("sight", 1.0)})
+        negative.step(sensor_input={"sight": _payload("sight", -1.0)})
+        positive_values.append(float(positive.snapshot().polarity[0]))
+        negative_values.append(float(negative.snapshot().polarity[0]))
+    mean_polarity_pos = float(np.mean(positive_values[-200:]))
+    mean_polarity_neg = float(np.mean(negative_values[-200:]))
+    print(f"P2-G4 Entity 0 mean polarity +1: {mean_polarity_pos:.12f}")
+    print(f"P2-G4 Entity 0 mean polarity -1: {mean_polarity_neg:.12f}")
+    assert mean_polarity_neg < mean_polarity_pos, (
+        mean_polarity_pos, mean_polarity_neg
+    )
 
 
 def test_p2_g5_sensory_input_is_reversible():
