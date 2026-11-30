@@ -6,6 +6,7 @@ on:
       - "world/her54_oscillator.py"
       - "tests/test_her54_marathon.py"
       - "tests/test_her54_integrator_sweep.py"
+      - "tests/test_her54_sensorium.py"
       - ".github/workflows/her54-marathon.yml"
   workflow_dispatch:
 
@@ -24,4 +25,4 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install numpy pytest
       - name: Run HER54 marathon
-        run: python -m pytest tests/test_her54_marathon.py tests/test_her54_integrator_sweep.py -q -s
+        run: python -m pytest tests/test_her54_marathon.py tests/test_her54_integrator_sweep.py tests/test_her54_sensorium.py -q -s
