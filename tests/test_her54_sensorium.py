@@ -105,26 +105,30 @@ def _max_centered_streak(engine, values):
     max_streak = np.zeros(8, dtype=np.int64)
     current_streak = np.zeros(8, dtype=np.int64)
     last_sign = np.zeros(8)
+    sign_switches = np.zeros(8, dtype=np.int64)
     for value in values:
         engine.step(sensor_input=None if value is None else {"sight": _payload("sight", value)})
         signs = np.sign(engine.get_polarity())
+        sign_switches += ((signs * last_sign) < 0.0).astype(np.int64)
         same = (signs == last_sign) & (signs != 0.0)
         current_streak = np.where(same, current_streak + 1, 1)
         max_streak = np.maximum(max_streak, current_streak)
         last_sign = signs
-    return max_streak
+    return max_streak, sign_switches
 
 
 def test_p2_g4_sustained_max_input_does_not_lock_polarity(capsys):
     window = [1.0] * 500 + [-1.0] * 500
-    baseline_streak = _max_centered_streak(_prepared_engine(seed=7), [None] * 1000)
-    reversal_streak = _max_centered_streak(_prepared_engine(seed=7), window)
+    baseline_streak, baseline_switches = _max_centered_streak(_prepared_engine(seed=7), [None] * 1000)
+    reversal_streak, reversal_switches = _max_centered_streak(_prepared_engine(seed=7), window)
     print(f"P2-G4 baseline null max streaks: {baseline_streak.tolist()}")
     print(f"P2-G4 sight +1 to -1 max streaks: {reversal_streak.tolist()}")
+    print(f"P2-G4 baseline null sign switches: {baseline_switches.tolist()}")
+    print(f"P2-G4 sight reversal sign switches: {reversal_switches.tolist()}")
 
+    assert np.all(reversal_switches >= 1), reversal_switches.tolist()
     assert np.all(reversal_streak < 750), reversal_streak.tolist()
 
-    baseline_switches = np.zeros(8, dtype=np.int64)
     # The bounded streak condition plus the established null-input G1 switch
     # gate guards against indefinite polarity latching without imposing a
     # sub-period cap on the natural oscillator.
