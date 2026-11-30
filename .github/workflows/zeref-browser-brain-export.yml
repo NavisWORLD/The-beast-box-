@@ -48,6 +48,8 @@ name: Zeref browser brain export refresh
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
   push:
     branches: [main]
     paths:
@@ -72,8 +74,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Check the pin moved past the landed manifest
+      - name: Check the pin moved past the landed manifest and has no open export PR
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
           python - <<'PY'
@@ -83,9 +87,20 @@ jobs:
           print("pin:", pin["training_steps"], pin["checkpoint_sha256"][:12], pin["promotion"]["release_tag"])
           print("landed manifest:", man["provenance"]["training_steps"], man["provenance"]["checkpoint_sha256"][:12])
           needed = pin["training_steps"] > man["provenance"]["training_steps"]
+          if needed:
+              import subprocess
+              branch = f"zeref/browser-brain-export-{pin['training_steps']}"
+              result = subprocess.run(
+                  ["gh", "pr", "list", "--repo", os.environ["GITHUB_REPOSITORY"],
+                   "--head", f"{os.environ['GITHUB_REPOSITORY_OWNER']}:{branch}",
+                   "--state", "open", "--json", "number", "--jq", "length"],
+                  check=True, capture_output=True, text=True)
+              if int(result.stdout.strip() or "0") > 0:
+                  print(f"export PR already open for step {pin['training_steps']}; waiting for its checks and review")
+                  needed = False
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"export_needed={'true' if needed else 'false'}\n")
-              f.write(f"pin_step={pin['training_steps']}\n")
+              f.write(f"export_needed={'true' if needed else 'false'}\\n")
+              f.write(f"pin_step={pin['training_steps']}\\n")
           print("export needed:", needed)
           PY
       - name: Install runtime (CPU torch, repo, onnx stack)
