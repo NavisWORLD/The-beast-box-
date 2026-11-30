@@ -89,7 +89,7 @@ def main() -> None:
 
     out = Path("live/zeref_pin_weights.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Receipt written: {out}")
     print(f"Receipt generated at UTC: {created}")
     print(f"Run: {run_id}")
