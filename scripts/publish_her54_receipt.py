@@ -22,6 +22,8 @@ def main() -> None:
     h8 = []
     condition54_max = []
     polarity = None
+    previous_polarity = None
+    sign_switch_counts = np.zeros(8, dtype=int)
     for _ in range(5000):
         snap = engine.step(sensor_input=None)
         energy.append(float(snap.energy_measured))
@@ -29,9 +31,18 @@ def main() -> None:
         h54.append(float(snap.entropy54))
         h8.append(float(snap.polarity_entropy8))
         condition54_max.append(float(np.max(np.abs(snap.condition54))))
-        polarity = snap.polarity.astype(float).tolist()
+        current_polarity = snap.polarity.astype(float)
+        if previous_polarity is not None:
+            sign_switch_counts += (current_polarity != previous_polarity).astype(int)
+        previous_polarity = current_polarity.copy()
+        polarity = current_polarity.tolist()
 
     energy_delta = abs(float(np.mean(energy[:500])) - float(np.mean(energy[-500:])))
+    if energy_delta >= 0.5 or float(np.mean(breathing[-1000:])) <= 0.1 or max(condition54_max) >= 10.0:
+        raise RuntimeError("live HER54 measurement failed an energy, breathing, or condition gate")
+    if np.any(sign_switch_counts < 1):
+        raise RuntimeError("live HER54 measurement failed the 8-entity sign-switch gate")
+
     created = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     source_sha = os.environ.get("RECEIPT_SOURCE_SHA", os.environ.get("GITHUB_SHA", "unknown"))
     tested_sha = os.environ.get("GITHUB_SHA", "unknown")
@@ -68,6 +79,7 @@ def main() -> None:
             "dt": 0.01,
             "noise_sigma": 0.003,
             "polarity_snapshot_8": polarity,
+            "sign_switch_counts_8": sign_switch_counts.astype(int).tolist(),
             "energy_first_500_mean": float(np.mean(energy[:500])),
             "energy_last_500_mean": float(np.mean(energy[-500:])),
             "energy_delta": energy_delta,
@@ -78,7 +90,8 @@ def main() -> None:
             "H8_final": h8[-1],
             "H8_max_theoretical": float(np.log(8.0)),
             "condition54_max_abs": max(condition54_max),
-            "condition54_gate_limit": 10.0
+            "condition54_gate_limit": 10.0,
+            "all_eight_entities_switched": bool(np.all(sign_switch_counts > 0))
         },
         "phase1_physics_unchanged": True,
         "phase1_test_frozen": True,
