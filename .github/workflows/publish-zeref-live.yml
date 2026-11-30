@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   receipt:
@@ -22,6 +23,17 @@ jobs:
             echo "RECEIPT_SOURCE_SHA=$PR_HEAD_SHA" >> "$GITHUB_ENV"
           else
             echo "RECEIPT_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
+          fi
+      - name: Require current Product CI and HER54 checks to be green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          PRODUCT=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow product-ci.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
+          HER54=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow her54-marathon.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
+          if [ "$PRODUCT" != "$SOURCE_SHA" ] || [ "$HER54" != "$SOURCE_SHA" ]; then
+            echo "::error::Publisher requires successful Product CI and HER54 oscillator tests on the exact source commit."
+            exit 1
           fi
       - uses: actions/setup-python@v5
         with:
