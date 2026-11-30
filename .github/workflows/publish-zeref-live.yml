@@ -30,10 +30,22 @@ jobs:
           SOURCE_SHA: ${{ github.sha }}
         run: |
           PRODUCT=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow product-ci.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
-          HER54=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow her54-marathon.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
-          if [ "$PRODUCT" != "$SOURCE_SHA" ] || [ "$HER54" != "$SOURCE_SHA" ]; then
-            echo "::error::Publisher requires successful Product CI and HER54 oscillator tests on the exact source commit."
+          if [ "$PRODUCT" != "$SOURCE_SHA" ]; then
+            echo "::error::Publisher requires successful Product CI on the exact source commit."
             exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            HER54=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow her54-marathon.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
+            if [ "$HER54" != "$SOURCE_SHA" ]; then
+              echo "::error::Manual live publication requires a completed successful HER54 oscillator workflow on the exact source commit."
+              exit 1
+            fi
+          else
+            MARATHON=$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | select(.name == "marathon") | .conclusion' | head -n 1)
+            if [ "$MARATHON" != "success" ]; then
+              echo "::error::Reusable receipt publication requires its parent HER54 marathon job to have passed."
+              exit 1
+            fi
           fi
       - uses: actions/setup-python@v5
         with:
