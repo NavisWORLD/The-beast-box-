@@ -36,6 +36,22 @@ LINEAGE_FILE = "generations.jsonl"
 TOLERANCE = 1e-5
 
 
+
+def build_growth_manifest(run_id: str, layers_before: int, layers_after: int, notes: str) -> dict:
+    return {
+        "run_id": run_id,
+        "layers_before": layers_before,
+        "layers_after": layers_after,
+        "notes": notes,
+    }
+
+
+def write_growth_manifest(manifest_dict: dict, manifest_path: Path) -> None:
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest_dict, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+
+
 def canonical(value: dict) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -191,7 +207,7 @@ def create_generation(model: RawrphosLM, output: Path, generation: int, add_laye
         temp_weights = staging / "model.safetensors"
         save_file({k: v.detach().cpu().contiguous() for k, v in grown.state_dict().items()}, str(temp_weights))
         config = grown.config.to_dict()
-        (staging / "config.json").write_text(json.dumps(config, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        write_growth_manifest(config, staging / "config.json")
         weights_sha = hash_file(temp_weights)
         checkpoint_sha = parameter_hash(grown)
         record = {
@@ -214,7 +230,7 @@ def create_generation(model: RawrphosLM, output: Path, generation: int, add_laye
             "status": "inference-only initialization snapshot, not trained or promoted",
             "max_parameters": None,
         }
-        (staging / "receipt.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        write_growth_manifest(record, staging / "receipt.json")
         manifest = {
             "schema": "rawrphos-growth-snapshot-v1",
             "files": {
@@ -223,7 +239,7 @@ def create_generation(model: RawrphosLM, output: Path, generation: int, add_laye
                 "receipt.json": hash_file(staging / "receipt.json"),
             },
         }
-        (staging / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        write_growth_manifest(manifest, staging / "manifest.json")
         os.replace(staging, folder)
     finally:
         if staging.exists():
