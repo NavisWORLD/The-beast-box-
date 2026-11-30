@@ -1,6 +1,6 @@
 import json
 
-from scripts.zeref_growth_checkpoint import build_growth_manifest, write_growth_manifest
+from scripts.growth_manifest import build_growth_manifest, write_growth_manifest
 
 
 def test_manifest_is_valid_json_with_multiline_fields(tmp_path):
