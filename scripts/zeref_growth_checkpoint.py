@@ -38,7 +38,10 @@ TOLERANCE = 1e-5
 
 
 
-from scripts.growth_manifest import build_growth_manifest, write_growth_manifest
+if __package__ in (None, ""):
+    from growth_manifest import build_growth_manifest, write_growth_manifest
+else:
+    from scripts.growth_manifest import build_growth_manifest, write_growth_manifest
 
 def canonical(value: dict) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
