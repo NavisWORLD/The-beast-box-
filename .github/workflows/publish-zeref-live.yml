@@ -23,6 +23,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONPATH: .
         run: python scripts/publish_her54_receipt.py
       - name: Upload live receipt JSON
         uses: actions/upload-artifact@v4
