@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 71333,
+ "disk_free_mb": 71073,
  "last_batch": {
   "grad_norm": 6.802414894104004,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 8.892640113830566, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 1, \"zeref-world-001\": 1}, \"step\": 319}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.802414894104004, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 1}, \"step\": 320}",
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 320, \"train_loss\": 2.6683778762817383, \"anchor_drift\": 0.11171671748161316, \"grad_norm\": 6.802414894104004}"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.35897, -0.290841, 0.26949, -0.252848, 0.381515, -0.351881, 0.25, 0.377048, 0.32574, -0.361268, -0.341057, 0.442452], \"gain_slots0_11_kept\": [-0.359185, -0.290973, 0.26977, -0.25267, 0.381856, -0.352179, 0.250006,",
+  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.3681808423995974, \"best_in_cycle_step\": 32}, \"chat_a_nll\": 3.3681808423995974, \"elapsed_s\": 4121.9, \"index\": 2, \"lr\": 8e-05, \"lr_min_fraction\": 0.3, \"seed\": 269008281730096, \"skipped_batches\": 71}",
+  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.367267287969589, \"index\": 0, \"parent_checkpoint_sha256\": \"2aa2dca98a6892ab65c8147cdf1471d41fc7ee40da21692f448c73e695b35906\"}"
  ],
- "log_bytes": 498267,
- "mem_available_mb": 10017,
+ "log_bytes": 500201,
+ "mem_available_mb": 14869,
  "run_id": "46307824879",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5056,
- "ts": 1796001709.1527927
+ "trainer_rss_mb": null,
+ "ts": 1796001721.4347022
 }
