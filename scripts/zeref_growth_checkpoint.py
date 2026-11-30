@@ -159,43 +159,49 @@ def create_generation(model: RawrphosLM, output: Path, generation: int, add_laye
     if params_after <= params_before:
         raise AssertionError("generation must add parameters")
 
-    folder.mkdir(parents=True)
-    temp_weights = folder / "model.safetensors"
-    save_file({k: v.detach().cpu().contiguous() for k, v in grown.state_dict().items()}, str(temp_weights))
-    config = grown.config.to_dict()
-    (folder / "config.json").write_text(json.dumps(config, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    weights_sha = hash_file(temp_weights)
-    checkpoint_sha = parameter_hash(grown)
-    record = {
-        "schema": "rawrphos-growth-generation-v1",
-        "generation": generation,
-        "source_pin_sha256": source_pin_sha,
-        "parent_checkpoint_sha256": parent_sha,
-        "checkpoint_sha256": checkpoint_sha,
-        "model_file_sha256": weights_sha,
-        "parent_parameters": params_before,
-        "parameters": params_after,
-        "parent_layers": model.config.n_layers,
-        "layers": grown.config.n_layers,
-        "added_layers": add_layers,
-        "qc67_seed": seed,
-        "qc67_seed_source": QC67_REPO + "@" + QC67_REV,
-        "qc67_seed_note": "Revision-derived deterministic test workload seed; no QPU data used in this test.",
-        "parity_max_abs": max_abs,
-        "parity_tolerance": TOLERANCE,
-        "status": "inference-only initialization snapshot, not trained or promoted",
-        "max_parameters": None,
-    }
-    (folder / "receipt.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    manifest = {
-        "schema": "rawrphos-growth-snapshot-v1",
-        "files": {
-            "model.safetensors": weights_sha,
-            "config.json": hash_file(folder / "config.json"),
-            "receipt.json": hash_file(folder / "receipt.json"),
-        },
-    }
-    (folder / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    staging = Path(tempfile.mkdtemp(prefix=".generation-stage-", dir=output))
+    try:
+        temp_weights = staging / "model.safetensors"
+        save_file({k: v.detach().cpu().contiguous() for k, v in grown.state_dict().items()}, str(temp_weights))
+        config = grown.config.to_dict()
+        (staging / "config.json").write_text(json.dumps(config, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        weights_sha = hash_file(temp_weights)
+        checkpoint_sha = parameter_hash(grown)
+        record = {
+            "schema": "rawrphos-growth-generation-v1",
+            "generation": generation,
+            "source_pin_sha256": source_pin_sha,
+            "parent_checkpoint_sha256": parent_sha,
+            "checkpoint_sha256": checkpoint_sha,
+            "model_file_sha256": weights_sha,
+            "parent_parameters": params_before,
+            "parameters": params_after,
+            "parent_layers": model.config.n_layers,
+            "layers": grown.config.n_layers,
+            "added_layers": add_layers,
+            "qc67_seed": seed,
+            "qc67_seed_source": QC67_REPO + "@" + QC67_REV,
+            "qc67_seed_note": "Revision-derived deterministic test workload seed; no QPU data used in this test.",
+            "parity_max_abs": max_abs,
+            "parity_tolerance": TOLERANCE,
+            "status": "inference-only initialization snapshot, not trained or promoted",
+            "max_parameters": None,
+        }
+        (staging / "receipt.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        manifest = {
+            "schema": "rawrphos-growth-snapshot-v1",
+            "files": {
+                "model.safetensors": weights_sha,
+                "config.json": hash_file(staging / "config.json"),
+                "receipt.json": hash_file(staging / "receipt.json"),
+            },
+        }
+        (staging / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        os.replace(staging, folder)
+    finally:
+        if staging.exists():
+            import shutil
+            shutil.rmtree(staging)
     return grown, record
 
 
