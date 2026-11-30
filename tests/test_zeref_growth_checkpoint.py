@@ -95,6 +95,16 @@ def test_tampered_chain_rejected(tmp_path):
         verify_lineage(tmp_path, BASE_SHA)
 
 
+
+def test_snapshot_tamper_rejected(tmp_path):
+    model = tiny_model()
+    _, receipt = create_generation(model, tmp_path, 1, 1, BASE_SHA, BASE_SHA)
+    append_lineage(tmp_path, receipt, BASE_SHA)
+    weights = tmp_path / "generation-00000001" / "model.safetensors"
+    weights.write_bytes(weights.read_bytes() + b"tamper")
+    with pytest.raises(ValueError, match="snapshot file hash mismatch"):
+        verify_lineage(tmp_path, BASE_SHA)
+
 def test_snapshot_is_not_overwritten(tmp_path):
     model = tiny_model()
     create_generation(model, tmp_path, 1, 1, BASE_SHA, BASE_SHA)
