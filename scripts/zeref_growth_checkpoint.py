@@ -258,6 +258,8 @@ def grow_checkpoint(checkpoint: Path, output: Path, generations: int = 2, add_la
         "latest_generation": records[-1]["generation"],
         "latest_layers": model.config.n_layers,
         "latest_parameters": model.parameter_count(),
+        "target_parameters": until_parameters,
+        "target_exceeded": (until_parameters is None or model.parameter_count() > until_parameters),
         "generations_created": len(created),
         "generation_receipts": created,
         "lineage_file": str(output / LINEAGE_FILE),
