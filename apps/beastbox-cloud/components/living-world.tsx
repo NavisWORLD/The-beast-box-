@@ -142,7 +142,7 @@ export default function LivingWorld({genome,beastKey,beastName,onClose,embedded=
     const status=await statusRes.json();
     const getter=(window as any).__lwZerefJsonl;
     if(typeof getter!=='function')return;
-    const records=String(getter()).split('\\n').filter(Boolean).map((line:string)=>{try{return JSON.parse(line);}catch{return null;}}).filter(Boolean);
+    const records=String(getter()).split('\n').filter(Boolean).map((line:string)=>{try{return JSON.parse(line);}catch{return null;}}).filter(Boolean);
     const head=status?.head?.hash||null;
     let start=0;
     if(head){const at=records.findIndex((r:any)=>r.hash===head);if(at<0)return;start=at+1;}
