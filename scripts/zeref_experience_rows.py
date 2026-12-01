@@ -20,8 +20,17 @@ from zeref_experience_bridge import verify_stream
 MAX_FRACTION=0.05;MAX_ROWS=150
 def verified_live_experiences(exps):
  records=[e.get("record") for e in exps if e.get("kind")=="live-experience" and isinstance(e.get("record"),dict)]
- records.sort(key=lambda r:int(r.get("step",-1)))
  if not records:return []
+ by_prev={}
+ for record in records:
+  key=record.get("prev_hash")
+  if key in by_prev:return []
+  by_prev[key]=record
+ ordered=[];cursor=None
+ while cursor in by_prev:
+  record=by_prev[cursor];ordered.append(record);cursor=record.get("hash")
+ if len(ordered)!=len(records):return []
+ records=ordered
  chain=verify_stream(records)
  if not chain.get("ok"):return []
  for r in records:
