@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 70626,
+ "disk_free_mb": 70627,
  "last_batch": {
   "grad_norm": 4.507261753082275,
   "sources": {
@@ -18,14 +18,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.359166, -0.290806, 0.269856, -0.252713, 0.382274, -0.352415, 0.250184, 0.377274, 0.326211, -0.361981, -0.341315, 0.442624], \"gain_slots0_11_kept\": [-0.359449, -0.290767, 0.270261, -0.252445, 0.382902, -0.352949, ",
-  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.3834907740354536, \"best_in_cycle_step\": 64}, \"chat_a_nll\": 3.3834907740354536, \"elapsed_s\": 2551.0, \"index\": 3, \"lr\": 5e-05, \"lr_min_fraction\": 0.5, \"seed\": 207439035738285, \"skipped_batches\": 108}",
-  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.334802597761154, \"index\": 0, \"parent_checkpoint_sha256\": \"1603e313636c4da1730a9bd1b12006a97078e167b9b484ff14982cd6fed987dc\"}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.334802597761154, \"index\": 0, \"parent_checkpoint_sha256\": \"1603e313636c4da1730a9bd1b12006a97078e167b9b484ff14982cd6fed987dc\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.334802597761154, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"4cb3906ac11526a9deedd8f50edac2715d5c03dae17dee88bb98ba7e82de8333\", \"drop\": 0.5, \"first_tick\": 23703, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 24303, \"pairing\": \"by training-step time, not by meaning (no owner sens"
  ],
- "log_bytes": 686386,
- "mem_available_mb": 14573,
+ "log_bytes": 687683,
+ "mem_available_mb": 13608,
  "run_id": "46561727041",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1796105518.0749996
+ "trainer_rss_mb": 1172,
+ "ts": 1796105584.8584428
 }
