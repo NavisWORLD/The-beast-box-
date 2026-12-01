@@ -39,7 +39,9 @@ test('recorded origin-heart 12D vector is validated and changes live recurrent s
     moment => moment.label === 'SIMULATED'
       && moment.provenance.includes('origin-heart 12D vector REPLAYED from RECORDED bio spark')
   ));
-});\n\ntest('same inputs give the same output', () => {
+});
+
+test('same inputs give the same output', () => {
   assert.equal(j(runLoop(createLoop({seed:SEED}),300,feed)),j(runLoop(createLoop({seed:SEED}),300,feed)));
 });
 
