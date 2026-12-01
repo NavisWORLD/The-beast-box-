@@ -15,7 +15,6 @@ Usage: zeref_experience_rows.py CHAT_MIX_JSONL EXPERIENCES_JSONL [NATIVE_MANIFES
 import hashlib,json,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
-from zeref_teacher_distill import persona_style,SECRET,held
 from zeref_experience_bridge import verify_stream
 MAX_FRACTION=0.05;MAX_ROWS=150
 def verified_live_experiences(exps):
@@ -84,6 +83,10 @@ def main(mix,exp_path,native_path=None):
  native=json.loads(Path(native_path).read_text()) if native_path and Path(native_path).is_file() else None
  cap=min(MAX_ROWS,int(len(rows)*MAX_FRACTION));seen=set();add=[];skipped=0
  live_records=verified_live_experiences(exps)
+ # Load the teacher/model evaluation stack only when building a training mix.
+ # Importing this module for chain verification and unit tests must not require
+ # optional checkpoint dependencies such as safetensors.
+ from zeref_teacher_distill import persona_style,SECRET,held
  for kind,q,a in reversed(rows_from(exps,native,live_records)):  # newest first
   a2=persona_style(a)
   if not a2 or q.lower() in held or q.lower() in seen or SECRET.search(q+" "+a):skipped+=1;continue
