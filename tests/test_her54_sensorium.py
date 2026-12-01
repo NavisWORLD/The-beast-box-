@@ -4,6 +4,10 @@ The Phase 1 energy scale mismatch is intentionally preserved: _derivatives()
 uses mean(x12**2) + mean(x42**2), while _energy_metric() reports half that
 quantity. Do not normalize or otherwise alter that historical behavior here.
 """
+import json
+import os
+from pathlib import Path
+
 import numpy as np
 
 from world.her54_oscillator import HER54Engine
@@ -27,6 +31,80 @@ def _random_payloads(rng):
         for name in ("sight", "hearing", "flow", "thermal", "magnetic")
     }
 
+def _gain_summary(samples):
+    values = np.asarray(samples, dtype=np.float64)
+    columns = {
+        "mean_x12": 0,
+        "mean_x42": 1,
+        "directive12": 2,
+        "directive42": 3,
+        "gain12_signed": 4,
+        "gain42_signed": 5,
+        "gain12_abs": 6,
+        "gain42_abs": 7,
+    }
+    result = {}
+    for key, index in columns.items():
+        column = values[:, index]
+        result[key] = {
+            "min": float(column.min()),
+            "median": float(np.median(column)),
+            "p95": float(np.quantile(column, 0.95)),
+            "max": float(column.max()),
+        }
+        if key.endswith("_signed"):
+            result[key]["fraction_positive"] = float(np.mean(column > 0.0))
+            result[key]["fraction_negative"] = float(np.mean(column < 0.0))
+            result[key]["fraction_abs_gt_1"] = float(np.mean(np.abs(column) > 1.0))
+        elif key.endswith("_abs"):
+            result[key]["fraction_gt_1"] = float(np.mean(column > 1.0))
+    return result
+
+
+def _write_gain_receipt(name, samples, summary):
+    values = np.asarray(samples, dtype=np.float64)
+    keys = (
+        "mean_x12", "mean_x42", "directive12", "directive42",
+        "gain12_signed", "gain42_signed", "gain12_abs", "gain42_abs",
+    )
+    bounds = {
+        "gain12_signed": 2.712,
+        "gain42_signed": 3.39,
+        "gain12_abs": 2.712,
+        "gain42_abs": 3.39,
+    }
+    histograms = {}
+    for key, bound in bounds.items():
+        signed = key.endswith("_signed")
+        edges = np.linspace(-bound if signed else 0.0, bound, 21)
+        counts, edges = np.histogram(values[:, keys.index(key)], bins=edges)
+        histograms[key] = {
+            "bin_edges": edges.tolist(),
+            "counts": counts.astype(int).tolist(),
+        }
+    payload = {
+        "schema": "her54-effective-gain-telemetry/v1",
+        "run": name,
+        "steps": int(values.shape[0]),
+        "columns": list(keys),
+        "summary": summary,
+        "histograms": histograms,
+        "samples": [
+            {"step": index + 1, **{key: float(value) for key, value in zip(keys, row)}}
+            for index, row in enumerate(values)
+        ],
+        "interpretation": (
+            "Signed and absolute local scalar feedback slopes, conditioned on "
+            "the opposite state's global mean. These are not the full 54D "
+            "Jacobian and are not a learned model gain."
+        ),
+    }
+    output_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "her54-effective-gain"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"{name}.json"
+    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return str(output_path)
+
 
 def test_p2_g1_null_input_reproduces_run29_gates():
     engine = _prepared_engine()
@@ -36,9 +114,17 @@ def test_p2_g1_null_input_reproduces_run29_gates():
     polarity = np.empty((5000, 8))
     x12 = np.empty((5000, 8, 12))
     mixed_frames = 0
+    gain_samples = []
 
     for index in range(5000):
         snap = engine.step(sensor_input=None)
+        gain = engine.effective_gain_telemetry()
+        gain_samples.append((
+            gain["mean_x12"], gain["mean_x42"],
+            gain["directive12"], gain["directive42"],
+            gain["gain12_signed"], gain["gain42_signed"],
+            gain["gain12_abs"], gain["gain42_abs"],
+        ))
         state = engine.get_state()
         energy[index] = snap.energy_measured
         breathing[index] = snap.breathing
@@ -65,6 +151,13 @@ def test_p2_g1_null_input_reproduces_run29_gates():
     assert mixed_frames > 4000
     assert np.all(centered_x12_std > 0.1), centered_x12_std.tolist()
     assert np.all(centered_polarity_std > 0.1), centered_polarity_std.tolist()
+    gain_report = _gain_summary(gain_samples)
+    receipt_path = _write_gain_receipt("null-run29", gain_samples, gain_report)
+    print("HER54_EFFECTIVE_GAIN_NULL_RUN29", gain_report)
+    print("HER54_EFFECTIVE_GAIN_RECEIPT", receipt_path)
+    assert np.isfinite(np.asarray(gain_samples)).all()
+    assert gain_report["gain12_abs"]["max"] <= 0.4 * 6.78 + 1e-12
+    assert gain_report["gain42_abs"]["max"] <= 0.5 * 6.78 + 1e-12
 
 
 def test_p2_g2_bounded_random_input_stability():
@@ -73,9 +166,17 @@ def test_p2_g2_bounded_random_input_stability():
     energy = np.empty(5000)
     breathing = np.empty(5000)
     max_condition = 0.0
+    gain_samples = []
 
     for index in range(5000):
         snap = engine.step(sensor_input=_random_payloads(rng))
+        gain = engine.effective_gain_telemetry()
+        gain_samples.append((
+            gain["mean_x12"], gain["mean_x42"],
+            gain["directive12"], gain["directive42"],
+            gain["gain12_signed"], gain["gain42_signed"],
+            gain["gain12_abs"], gain["gain42_abs"],
+        ))
         energy[index] = snap.energy_measured
         breathing[index] = snap.breathing
         max_condition = max(max_condition, float(np.max(np.abs(snap.condition54))))
@@ -84,6 +185,13 @@ def test_p2_g2_bounded_random_input_stability():
     assert delta < 0.5, delta
     assert max_condition < 10.0, max_condition
     assert breathing[-1000:].mean() > 0.1
+    gain_report = _gain_summary(gain_samples)
+    receipt_path = _write_gain_receipt("random-sensor-run", gain_samples, gain_report)
+    print("HER54_EFFECTIVE_GAIN_RANDOM_SENSOR_RUN", gain_report)
+    print("HER54_EFFECTIVE_GAIN_RECEIPT", receipt_path)
+    assert np.isfinite(np.asarray(gain_samples)).all()
+    assert gain_report["gain12_abs"]["max"] <= 0.4 * 6.78 + 1e-12
+    assert gain_report["gain42_abs"]["max"] <= 0.5 * 6.78 + 1e-12
 
 
 def test_p2_g3_channel_to_entity_sensitivity():
@@ -196,3 +304,22 @@ def test_p2_g6_bit_for_bit_determinism():
     polarity_diff = np.max(np.abs(np.asarray(polarity_first) - np.asarray(polarity_second)))
     assert condition_diff == 0.0
     assert polarity_diff == 0.0
+
+
+def test_p2_g7_effective_gain_matches_finite_difference():
+    engine = HER54Engine(seed=7, dt=0.01, step_scale=1.0, noise_sigma=0.0)
+    telemetry = engine.effective_gain_telemetry()
+    eps = 1e-6
+
+    mean42 = float(np.mean(engine.x42))
+    mean12 = float(np.mean(engine.x12))
+    directive12 = lambda value: 0.4 * np.sin(6.78 * np.sin(value))
+    directive42 = lambda value: 0.5 * np.sin(6.78 * np.sin(value))
+
+    numeric12 = (directive12(mean42 + eps) - directive12(mean42 - eps)) / (2.0 * eps)
+    numeric42 = (directive42(mean12 + eps) - directive42(mean12 - eps)) / (2.0 * eps)
+
+    assert np.isclose(telemetry["gain12_signed"], numeric12, rtol=1e-7, atol=1e-9)
+    assert np.isclose(telemetry["gain42_signed"], numeric42, rtol=1e-7, atol=1e-9)
+    assert telemetry["gain12_abs"] <= 0.4 * 6.78 + 1e-12
+    assert telemetry["gain42_abs"] <= 0.5 * 6.78 + 1e-12
