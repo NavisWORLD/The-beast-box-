@@ -133,6 +133,11 @@ def test_p2_g1_null_input_reproduces_run29_gates():
         x12[index] = snap.x12
         mixed_frames += int(snap.polarity.min() < 0.0 and snap.polarity.max() > 0.0)
 
+    gain_report = _gain_summary(gain_samples)
+    receipt_path = _write_gain_receipt("null-run29", gain_samples, gain_report)
+    print("HER54_EFFECTIVE_GAIN_NULL_RUN29", gain_report)
+    print("HER54_EFFECTIVE_GAIN_RECEIPT", receipt_path)
+
     x12_centered = np.empty_like(x12)
     for index in range(5000):
         start = max(0, index - 499)
@@ -151,10 +156,6 @@ def test_p2_g1_null_input_reproduces_run29_gates():
     assert mixed_frames > 4000
     assert np.all(centered_x12_std > 0.1), centered_x12_std.tolist()
     assert np.all(centered_polarity_std > 0.1), centered_polarity_std.tolist()
-    gain_report = _gain_summary(gain_samples)
-    receipt_path = _write_gain_receipt("null-run29", gain_samples, gain_report)
-    print("HER54_EFFECTIVE_GAIN_NULL_RUN29", gain_report)
-    print("HER54_EFFECTIVE_GAIN_RECEIPT", receipt_path)
     assert np.isfinite(np.asarray(gain_samples)).all()
     assert gain_report["gain12_abs"]["max"] <= 0.4 * 6.78 + 1e-12
     assert gain_report["gain42_abs"]["max"] <= 0.5 * 6.78 + 1e-12
@@ -181,14 +182,15 @@ def test_p2_g2_bounded_random_input_stability():
         breathing[index] = snap.breathing
         max_condition = max(max_condition, float(np.max(np.abs(snap.condition54))))
 
-    delta = abs(energy[:500].mean() - energy[-500:].mean())
-    assert delta < 0.5, delta
-    assert max_condition < 10.0, max_condition
-    assert breathing[-1000:].mean() > 0.1
     gain_report = _gain_summary(gain_samples)
     receipt_path = _write_gain_receipt("random-sensor-run", gain_samples, gain_report)
     print("HER54_EFFECTIVE_GAIN_RANDOM_SENSOR_RUN", gain_report)
     print("HER54_EFFECTIVE_GAIN_RECEIPT", receipt_path)
+
+    delta = abs(energy[:500].mean() - energy[-500:].mean())
+    assert delta < 0.5, delta
+    assert max_condition < 10.0, max_condition
+    assert breathing[-1000:].mean() > 0.1
     assert np.isfinite(np.asarray(gain_samples)).all()
     assert gain_report["gain12_abs"]["max"] <= 0.4 * 6.78 + 1e-12
     assert gain_report["gain42_abs"]["max"] <= 0.5 * 6.78 + 1e-12
