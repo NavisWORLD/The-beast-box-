@@ -56,7 +56,7 @@ export async function POST(request:Request){
   let accepted=0,duplicates=0;
   for(const rec of body.records){
    if(!validRecord(rec))return safeJson(400,{ok:false,error:'record_invalid',accepted});
-   if(rec.prev_hash!==head.hash||rec.step!==head.step+1){
+   if(rec.prev_hash!==head.hash||rec.step<head.step){
     if(rec.hash===head.hash){duplicates++;continue;}
     return safeJson(409,{ok:false,error:'chain_head_mismatch',head:{hash:head.hash,step:head.step},accepted});
    }
@@ -64,7 +64,7 @@ export async function POST(request:Request){
    const existing=await getBlob(cfg,path);
    if(existing&&existing.text!==JSON.stringify(rec))return safeJson(409,{ok:false,error:'hash_collision',accepted});
    if(!existing)await putBlob(cfg,path,JSON.stringify(rec),{ifNoneMatch:'*',contentType:'application/json; charset=utf-8'});
-   const next={hash:rec.hash,step:rec.step,updated_at:new Date().toISOString()};
+   const next={hash:rec.hash,step:Math.max(head.step,rec.step),updated_at:new Date().toISOString()};
    try{
     if(hb?.etag)hb={text:JSON.stringify(next),etag:await putBlob(cfg,HEAD,JSON.stringify(next),{ifMatch:hb.etag})||''};
     else {const etag=await putBlob(cfg,HEAD,JSON.stringify(next),{ifNoneMatch:'*'});hb={text:JSON.stringify(next),etag:etag||''};}
