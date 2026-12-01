@@ -23,7 +23,23 @@ test('the public bio spark is numbers only and equals the recorded evidence', ()
   assert.ok(!('envelope_1s' in SPARK)&&!('samples' in SPARK));
 });
 
-test('recorded origin-heart 12D vector is validated and changes live recurrent state', () => {\n  const vector=SPARK.bio_vector_12;\n  assert.equal(normalizeInputs({origin_vector:vector}).origin_vector.length,12);\n  assert.equal(normalizeInputs({origin_vector:[1,2]}).origin_vector,null);\n  const a=stepLoop(createLoop({seed:SEED}),{});\n  const b=stepLoop(createLoop({seed:SEED}),{origin_vector:vector});\n  assert.notEqual(a.head,b.head);\n  assert.notDeepEqual(a.creatures[0].brain,b.creatures[0].brain);\n  const replay=runLoop(createLoop({seed:SEED}),40,()=>({origin_vector:vector}));\n  assert.equal(replay.tick,40);\n  assert.ok(replay.moment_archive.some(m=>m.label==='SIMULATED'&&m.provenance.includes('origin-heart 12D vector REPLAYED from RECORDED bio spark')));\n});\n\ntest('same inputs give the same output', () => {
+test('recorded origin-heart 12D vector is validated and changes live recurrent state', () => {
+  const vector = SPARK.bio_vector_12;
+  assert.equal(normalizeInputs({ origin_vector: vector }).origin_vector.length, 12);
+  assert.equal(normalizeInputs({ origin_vector: [1, 2] }).origin_vector, null);
+
+  const baseline = stepLoop(createLoop({ seed: SEED }), {});
+  const driven = stepLoop(createLoop({ seed: SEED }), { origin_vector: vector });
+  assert.notEqual(baseline.head, driven.head);
+  assert.notDeepEqual(baseline.creatures[0].brain, driven.creatures[0].brain);
+
+  const replay = runLoop(createLoop({ seed: SEED }), 40, () => ({ origin_vector: vector }));
+  assert.equal(replay.tick, 40);
+  assert.ok(replay.moment_archive.some(
+    moment => moment.label === 'SIMULATED'
+      && moment.provenance.includes('origin-heart 12D vector REPLAYED from RECORDED bio spark')
+  ));
+});\n\ntest('same inputs give the same output', () => {
   assert.equal(j(runLoop(createLoop({seed:SEED}),300,feed)),j(runLoop(createLoop({seed:SEED}),300,feed)));
 });
 
