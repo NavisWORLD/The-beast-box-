@@ -10,29 +10,29 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 1468,
- "xp": 18236,
+ "tick": 1469,
+ "xp": 18246,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 15,
-  "signal": 81,
+  "signal": 78,
   "memory": 100,
   "resonance": 95
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1357,
+  "Rift Gate": 1358,
   "Lattice Arch": 644,
-  "Echo Prism": 1539,
+  "Echo Prism": 1541,
   "Tidewell": 689,
   "Quartz Choir": 477,
-  "Violet Shard": 1080,
+  "Violet Shard": 1082,
   "Selene Pool": 145
  },
- "last_tick_at": "2026-12-01T00:51:37.933Z",
- "last_entry_hash": "c793ef951f92043e9df8ed0d1c62a553338e56fb3408c3dc00f5492a8d30f32c",
+ "last_tick_at": "2026-12-01T01:31:51.420Z",
+ "last_entry_hash": "f042fbc23e58282569887d408533ff57a172c05cb46f1995790448a7822929b3",
  "universe_growth": 605,
  "combos_total": 461,
  "next_stage": null,
@@ -40,7 +40,7 @@
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 20515,
+  "moves_succeeded": 20527,
   "moves_blocked": 1080,
   "blocked_rate": 0.05,
   "favorite_spot": "Rift Gate",
@@ -51,7 +51,7 @@
    "rest": 0.05,
    "play": 0.937
   },
-  "decisions": 12271,
+  "decisions": 12276,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,77 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 1469,
+   "at": "2026-12-01T01:31:51.420Z",
+   "hour_local": 19,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 15,
+    "signal": 78,
+    "memory": 100,
+    "resonance": 95
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Echo Prism",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 461,
+   "xp_gain": 10,
+   "xp": 18246,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "deterministic-fallback",
+    "simulated": false,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": null,
+    "error": "ResourceExistsError: (SubscriptionDisabled) This Azure subscription is disabled and marked as read-only. Please re-enable the subscription to use Azure Quantum.\nCode: SubscriptionDisabled\nMessage: This Azure subscription is disabled and marked as read-only. Ple"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 12,
+    "moves_blocked": 0,
+    "goals": {
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Rift Gate",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.937
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "thought": {
+    "text": "The moon pool was warm tonight. Spent most of the tick at Echo Prism.",
+    "by": "deterministic-template"
+   },
+   "prev_hash": "c793ef951f92043e9df8ed0d1c62a553338e56fb3408c3dc00f5492a8d30f32c",
+   "hash": "f042fbc23e58282569887d408533ff57a172c05cb46f1995790448a7822929b3"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -856,79 +927,8 @@
    },
    "prev_hash": "20e5adbeef633ca143a1500c604125c7bb786729105b3a10f45b5e8ac91a6f35",
    "hash": "b2806ae7231182d603fe23280f34eea6988605213c3a62c9b9247611c0ed395e"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 1457,
-   "at": "2026-11-30T18:17:22.965Z",
-   "hour_local": 12,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 27,
-    "signal": 72,
-    "memory": 100,
-    "resonance": 97
-   },
-   "bond": 100,
-   "mood": "sleepy",
-   "place": "Rift Gate",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 461,
-   "xp_gain": 10,
-   "xp": 18126,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "deterministic-fallback",
-    "simulated": false,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": null,
-    "error": "ResourceExistsError: (SubscriptionDisabled) This Azure subscription is disabled and marked as read-only. Please re-enable the subscription to use Azure Quantum.\nCode: SubscriptionDisabled\nMessage: This Azure subscription is disabled and marked as read-only. Ple"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 8,
-    "moves_blocked": 0,
-    "goals": {
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Rift Gate",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.059,
-     "play": 0.937
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "thought": {
-    "text": "Slow blinks. Soft stars. Spent most of the tick at Rift Gate. The pocket feels smaller than it used to.",
-    "by": "deterministic-template"
-   },
-   "prev_hash": "6172b4e2445007df7c6a3cba6e2384c9109a1557939c515d21a4667187cf0f05",
-   "hash": "20e5adbeef633ca143a1500c604125c7bb786729105b3a10f45b5e8ac91a6f35"
   }
  ],
- "generated_at": "2026-12-01T00:51:37.933Z",
+ "generated_at": "2026-12-01T01:31:51.420Z",
  "thought_source_note": "rawrphos-http-402"
 }
