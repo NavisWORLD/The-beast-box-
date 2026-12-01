@@ -45,14 +45,17 @@ if(j>0){const ex=[];
   const b=await getBlob(cfg,n).catch(()=>null);if(!b)continue;
   try{const r=JSON.parse(b.text);if(r.qbeast_id==='bb-deada969'&&r.origin==='live_browser'&&recordHash(r)===r.hash)live.push(r);}catch{}
  }
- live.sort((a,b)=>a.step-b.step);
- const chain=live.length?verifyStream(live):{ok:true,count:0};
- if(chain.ok&&live.every(r=>r.decision?.policy==='living-world-events/v1'&&r.consent?.scope==='public_game_event'&&r.action?.key==='WAIT')){
-  for(const record of live)ex.push({kind:'live-experience',record});
+ const byPrev=new Map();let fork=false;
+ for(const record of live){const key=record.prev_hash??'__GENESIS__';if(byPrev.has(key))fork=true;else byPrev.set(key,record);}
+ const ordered=[];let cursor='__GENESIS__';
+ while(byPrev.has(cursor)){const record=byPrev.get(cursor);ordered.push(record);cursor=record.hash;}
+ const chain=live.length?(fork||ordered.length!==live.length?{ok:false,reason:'fork_or_gap'}:verifyStream(ordered)):{ok:true,count:0};
+ if(chain.ok&&ordered.every(r=>r.decision?.policy==='living-world-events/v1'&&r.consent?.scope==='public_game_event'&&r.action?.key==='WAIT')){
+  for(const record of ordered)ex.push({kind:'live-experience',record});
  }else if(live.length){
   console.log('ZEREF_LIVE_EXPERIENCE_CHAIN_REJECTED='+JSON.stringify({count:live.length,reason:chain.reason||'scope'}));
  }
- console.log('ZEREF_LIVE_EXPERIENCE_EXPORT='+JSON.stringify({records:chain.ok?live.length:0,verified:chain.ok}));
+ console.log('ZEREF_LIVE_EXPERIENCE_EXPORT='+JSON.stringify({records:chain.ok?ordered.length:0,verified:chain.ok}));
  writeFileSync(process.argv[j+1],ex.map(r=>JSON.stringify(r)).join('\n')+(ex.length?'\n':''));
  console.log('ZEREF_EXPERIENCE_EXPORT='+JSON.stringify({diary_ticks:ex.filter(r=>r.kind==='diary').length,training_cycles:ex.filter(r=>r.kind==='training-cycle').length}));}
 const files=[];
