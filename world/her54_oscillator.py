@@ -152,6 +152,29 @@ class HER54Engine:
         dx42 = dx42 - self.k_energy * excess * x42
         return dx12, dx42
 
+    def effective_gain_telemetry(self) -> dict:
+        """Return the exact local slopes of the two scalar feedback directives.
+
+        These are derivatives with respect to the opposite state's global
+        mean, not the full 54D system Jacobian and not a fitted model gain.
+        """
+        mean12 = float(np.mean(self.x12))
+        mean42 = float(np.mean(self.x42))
+        phase12 = G_HER * math.sin(mean42)
+        phase42 = G_HER * math.sin(mean12)
+        slope12 = 0.4 * G_HER * math.cos(phase12) * math.cos(mean42)
+        slope42 = 0.5 * G_HER * math.cos(phase42) * math.cos(mean12)
+        return {
+            "mean_x12": mean12,
+            "mean_x42": mean42,
+            "directive12": 0.4 * math.sin(phase12),
+            "directive42": 0.5 * math.sin(phase42),
+            "gain12_signed": slope12,
+            "gain42_signed": slope42,
+            "gain12_abs": abs(slope12),
+            "gain42_abs": abs(slope42),
+        }
+
     def burn_in(self, steps: int = 2000, target_lock_step: int = 100):
         self._sense_baseline.fill(0.0)
         if steps < target_lock_step or target_lock_step < 1:
