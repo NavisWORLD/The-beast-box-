@@ -38,14 +38,53 @@ HISTORY = ["History", "Prehistory", "Stone Age", "Bronze Age", "Iron Age", "Anci
            "Middle Ages", "Byzantine Empire", "Mongol Empire", "Renaissance", "Age of Discovery", "Aztec", "Inca Empire",
            "Industrial Revolution", "American Revolution", "French Revolution", "World War I", "World War II",
            "Cold War", "United Nations", "Printing press", "Silk Road", "Writing", "Agriculture"]
-# (shelf title, believers phrase) -- one shelf per faith, read in strict rotation so no faith gets more turns.
+MATHEMATICS = ["Mathematics", "Arithmetic", "Number", "Integer", "Fraction", "Decimal", "Prime number",
+               "Algebra", "Equation", "Geometry", "Triangle", "Circle", "Trigonometry", "Calculus",
+               "Probability", "Statistics", "Set (mathematics)", "Mathematical logic", "Graph theory",
+               "Algorithm", "Combinatorics", "Topology", "Number theory", "Mathematical proof"]
+NATURAL_SCIENCE = ["Scientific method", "Science", "Physics", "Classical mechanics", "Motion (physics)",
+                   "Energy", "Thermodynamics", "Electromagnetism", "Quantum mechanics", "Chemistry",
+                   "Chemical element", "Atom", "Molecule", "Chemical reaction", "Biology", "Cell (biology)",
+                   "Genetics", "Evolution", "Ecology", "Geology", "Plate tectonics", "Meteorology",
+                   "Oceanography", "Astronomy", "Solar System", "Star", "Galaxy", "Cosmology"]
+COMPUTING = ["Computer", "Computer science", "Programming language", "Python (programming language)",
+             "JavaScript", "Data structure", "Database", "Operating system", "Computer network",
+             "Internet", "Cryptography", "Artificial intelligence", "Machine learning", "Neural network",
+             "Information theory", "Software engineering", "Cybersecurity", "Open-source software",
+             "Distributed computing", "Quantum computing", "Algorithm"]
+GEOGRAPHY = ["Geography", "Earth", "Continent", "Ocean", "Mountain", "River", "Desert", "Climate",
+             "Weather", "Map", "Cartography", "Geology", "Natural resource", "Ecosystem",
+             "Population", "Urban planning", "Country", "Time zone", "Latitude", "Longitude"]
+ENGINEERING = ["Engineering", "Mechanical engineering", "Electrical engineering", "Civil engineering",
+               "Chemical engineering", "Aerospace engineering", "Robotics", "Electronics", "Electric circuit",
+               "Materials science", "Nanotechnology", "Control theory", "Signal processing",
+               "Renewable energy", "Solar power", "Computer-aided design"]
+PHILOSOPHY = ["Philosophy", "Logic", "Ethics", "Epistemology", "Metaphysics", "Philosophy of science",
+              "Critical thinking", "Scientific skepticism", "Causality", "Consciousness", "Free will",
+              "Political philosophy", "Aesthetics", "Philosophy of mind"]
+ARTS = ["Art", "Drawing", "Painting", "Sculpture", "Music", "Musical instrument", "Music theory",
+        "Rhythm", "Harmony", "Literature", "Poetry", "Storytelling", "Theatre", "Film", "Photography",
+        "Architecture", "Design", "Animation"]
+SOCIETY = ["Economics", "Microeconomics", "Macroeconomics", "Supply and demand", "Trade", "Money",
+           "Government", "Democracy", "Law", "Human rights", "Sociology", "Psychology",
+           "Anthropology", "Linguistics", "Education", "Communication", "Cooperation"]
+LIFE_SCIENCE = ["Human body", "Anatomy", "Physiology", "Nutrition", "Immunology", "Microbiology",
+                "Public health", "Epidemiology", "Neuroscience", "Animal", "Plant", "Fungus",
+                "Biodiversity", "Conservation biology", "Animal behavior"]
+# Belief descriptions are attributed to adherents, never asserted as universal facts.
 RELIGIONS = [("Christianity", "Christians"), ("Islam", "Muslims"), ("Judaism", "Jews"), ("Hinduism", "Hindus"),
              ("Buddhism", "Buddhists"), ("Sikhism", "Sikhs"), ("Taoism", "Taoists"), ("Confucianism", "Confucians"),
              ("Shinto", "followers of Shinto"), ("Jainism", "Jains"), ("Bahá'í Faith", "Baháʼís"),
              ("Zoroastrianism", "Zoroastrians")]
-SHELVES = {"english": ENGLISH, "history": HISTORY, "religion": [r[0] for r in RELIGIONS]}
+SHELVES = {
+    "english": ENGLISH, "history": HISTORY, "religion": [r[0] for r in RELIGIONS],
+    "mathematics": MATHEMATICS, "natural_science": NATURAL_SCIENCE, "computing": COMPUTING,
+    "geography": GEOGRAPHY, "engineering": ENGINEERING, "philosophy": PHILOSOPHY,
+    "arts": ARTS, "society": SOCIETY, "life_science": LIFE_SCIENCE,
+}
 BELIEVERS = dict(RELIGIONS)
-PER_DAY = {"english": 3, "history": 3, "religion": 3}
+# Three small, rotating topics per shelf per day; the cursor eventually covers each syllabus.
+PER_DAY = {name: 3 for name in SHELVES}
 KJV_URL = "https://www.gutenberg.org/cache/epub/10/pg10.txt"; KJV_PER_DAY = 5
 sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
 
