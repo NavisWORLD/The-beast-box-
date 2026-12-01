@@ -75,5 +75,5 @@ test('storage errors and identity mismatch never silently discard existing memor
   identity:'bb-7f9c2a03',events:[{type:'new-cell',cell:3}],pocket,learner,energy:72
  });
  assert.equal(result.ok,false);
- assert.equal(result.reason,'identity');
+ assert.equal(result.reason,'identity_mismatch');
 });
