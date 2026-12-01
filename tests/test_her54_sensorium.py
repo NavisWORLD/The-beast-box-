@@ -106,6 +106,34 @@ def _write_gain_receipt(name, samples, summary):
     return str(output_path)
 
 
+
+def test_effective_gain_matches_finite_difference():
+    engine = _prepared_engine()
+    engine.x12 = np.linspace(-0.2, 0.3, 12, dtype=np.float64)
+    engine.x42 = np.linspace(0.15, 0.55, 42, dtype=np.float64)
+    telemetry = engine.effective_gain_telemetry()
+    epsilon = 1e-6
+
+    original = engine.x42.copy()
+    engine.x42 = original + epsilon
+    plus12 = engine.effective_gain_telemetry()["directive12"]
+    engine.x42 = original - epsilon
+    minus12 = engine.effective_gain_telemetry()["directive12"]
+    engine.x42 = original
+    finite12 = (plus12 - minus12) / (2.0 * epsilon)
+
+    original = engine.x12.copy()
+    engine.x12 = original + epsilon
+    plus42 = engine.effective_gain_telemetry()["directive42"]
+    engine.x12 = original - epsilon
+    minus42 = engine.effective_gain_telemetry()["directive42"]
+    engine.x12 = original
+    finite42 = (plus42 - minus42) / (2.0 * epsilon)
+
+    assert np.isclose(finite12, telemetry["gain12_signed"], rtol=1e-7, atol=1e-9)
+    assert np.isclose(finite42, telemetry["gain42_signed"], rtol=1e-7, atol=1e-9)
+
+
 def test_p2_g1_null_input_reproduces_run29_gates():
     engine = _prepared_engine()
     energy = np.empty(5000)
