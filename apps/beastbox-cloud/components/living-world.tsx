@@ -147,8 +147,8 @@ export default function LivingWorld({genome,beastKey,beastName,onClose,embedded=
     let start=0;
     if(head){const at=records.findIndex((r:any)=>r.hash===head);if(at<0)return;start=at+1;}
     else if(records.length&&records[0].prev_hash!==null)return;
-    for(let i=start;i<records.length;i+=32){
-     const batch=records.slice(i,i+32);
+    for(let i=start;i<records.length;i+=12){
+     const batch=records.slice(i,i+12);
      const response=await fetch('/api/zeref/experience',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({records:batch})});
      if(!response.ok)break;
     }
