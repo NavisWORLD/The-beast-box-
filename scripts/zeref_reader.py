@@ -6,8 +6,8 @@ Reads a small, polite amount each day from open-licence / public-domain sources 
   * English Wikinews (CC BY 2.5): newest published articles at a fixed revision id
   * Project Gutenberg (public domain in the USA): the next few paragraphs of a fixed list of books (cursor file)
   * Simple English Wikipedia topic shelves (CC BY-SA 4.0), rotated by a cursor so every topic gets equal turns:
-      English (grammar and vocabulary basics), world history, and world religions (balanced, one shelf per faith;
-      lessons are framed as "what <followers> believe", never as fact claims)
+      mathematics, natural and life sciences, computing, geography, engineering, philosophy, arts, society,
+      English, world history, and world religions (balanced and attributed, never asserted as universal facts)
   * The King James Bible (public domain, Project Gutenberg #10): the next few verses in order, framed as
       "The King James Bible says (<ref>)", never as fact claims
 Every row: title, text, source URL (with revision), licence, author, revision_id, sha256 of the text.
