@@ -162,3 +162,68 @@ def build_active_sense_payload(source_kind: str, mode: str, values: dict | None)
         "mode": mode,
         "values": {k: float(v) for k, v in values.items()},
     }
+
+
+
+# Minimal Phase 2 routing. The registry remains the source of channel names,
+# modes, and inactive-feed semantics. Each active channel drives one entity.
+HER54_CHANNEL_TO_ENTITY = {
+    "sight": 0,
+    "hearing": 1,
+    "flow": 2,
+    "thermal": 3,
+    "magnetic": 4,
+}
+
+
+def sensor_payloads_to_her54_drives(
+    payloads: dict[str, dict | None],
+) -> tuple[object | None, object | None, dict[str, bool]]:
+    """Convert active DERIVED or MEASURED channel payloads to per-entity drives.
+
+    Inactive channels remain absent from the external drive. Active channels
+    affect only their assigned entity. Entities 5-7 remain reserved and receive
+    no external drive. Values are bounded by HER54Engine._bounded_drive using
+    np.tanh before they enter dx12 or dx42.
+    """
+    import numpy as np
+
+    if not isinstance(payloads, dict):
+        raise TypeError("sensor payloads must be a channel-to-payload dictionary")
+
+    active_flags = {name: False for name in HER54_CHANNEL_TO_ENTITY}
+    rows12 = np.zeros((8, 12), dtype=np.float64)
+    rows42 = np.zeros((8, 42), dtype=np.float64)
+    active_count = 0
+
+    for channel, payload in payloads.items():
+        if channel not in HER54_CHANNEL_TO_ENTITY:
+            continue
+        if payload is None:
+            continue
+        if not isinstance(payload, dict):
+            raise TypeError(f"{channel} payload must be a dictionary or None")
+        mode = payload.get("mode")
+        values = payload.get("values")
+        if mode not in SENSE_MODES:
+            raise ValueError(f"{channel} mode must be DERIVED or MEASURED")
+        if not values:
+            continue
+        if not isinstance(values, dict):
+            raise TypeError(f"{channel} payload values must be a dictionary")
+
+        feature_values = np.asarray(list(values.values()), dtype=np.float64).reshape(-1)
+        if feature_values.size == 0:
+            continue
+        if not np.isfinite(feature_values).all():
+            raise ValueError(f"{channel} payload contains non-finite values")
+
+        entity = HER54_CHANNEL_TO_ENTITY[channel]
+        rows12[entity] = np.resize(feature_values, 12)
+        rows42[entity] = np.resize(feature_values, 42)
+        active_flags[channel] = True
+        active_count += 1
+
+    if active_count == 0:
+        return None, None, active_flags
+    return rows12, rows42, active_flags

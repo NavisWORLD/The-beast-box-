@@ -79,6 +79,9 @@ class HER54Engine:
         self.x42 = self.rng.normal(0.0, 0.25, (N, 42)).astype(np.float64)
         self.time = 0.0
         self.steps = 0
+        self._polarity_history = []
+        self._sense_baseline = np.zeros(5, dtype=np.float64)
+        self._active_feed_flags = {name: False for name in ("sight", "hearing", "flow", "thermal", "magnetic")}
 
     @staticmethod
     def _bounded_drive(drive, shape):
@@ -150,6 +153,7 @@ class HER54Engine:
         return dx12, dx42
 
     def burn_in(self, steps: int = 2000, target_lock_step: int = 100):
+        self._sense_baseline.fill(0.0)
         if steps < target_lock_step or target_lock_step < 1:
             raise ValueError("burn-in steps must include a positive target lock step")
         snapshots = []
@@ -160,7 +164,43 @@ class HER54Engine:
                 self.e_target = self._energy_metric(self.x12, self.x42)
         return snapshots
 
-    def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
+    def step(self, ext_drive12=None, ext_drive42=None, sensor_input=None) -> HER54Snapshot:
+        """Advance one RK4 step with optional bounded named sensory feeds.
+
+        sensor_input is a channel-to-payload mapping from the sensorium bridge.
+        Existing ext_drive12 and ext_drive42 callers remain supported.
+        """
+        if sensor_input is not None:
+            if ext_drive12 is not None or ext_drive42 is not None:
+                raise ValueError("provide sensor_input or explicit external drives, not both")
+            from world.sensorium_bridge import sensor_payloads_to_her54_drives, HER54_CHANNEL_TO_ENTITY
+            ext_drive12, ext_drive42, active_flags = sensor_payloads_to_her54_drives(sensor_input)
+            channel_order = ("sight", "hearing", "flow", "thermal", "magnetic")
+            if ext_drive12 is not None:
+                for channel_index, channel in enumerate(channel_order):
+                    payload = sensor_input.get(channel)
+                    if not active_flags[channel] or payload is None:
+                        self._sense_baseline[channel_index] *= 0.95
+                        continue
+                    values = payload.get("values") or {}
+                    raw_values = np.asarray(list(values.values()), dtype=np.float64).reshape(-1)
+                    if raw_values.size == 0:
+                        self._sense_baseline[channel_index] *= 0.95
+                        continue
+                    raw = float(raw_values[0])
+                    baseline = self._sense_baseline[channel_index]
+                    phasic = raw - baseline
+                    self._sense_baseline[channel_index] += 0.05 * phasic
+                    transduced = 0.18 * np.tanh(phasic) + 0.04 * np.tanh(raw)
+                    entity = HER54_CHANNEL_TO_ENTITY[channel]
+                    ext_drive12[entity] = np.resize(transduced, 12)
+                    ext_drive42[entity] = np.resize(transduced, 42)
+            else:
+                self._sense_baseline *= 0.95
+            self._active_feed_flags = active_flags
+        else:
+            self._sense_baseline *= 0.95
+            self._active_feed_flags = {name: False for name in self._active_feed_flags}
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
         h = self.dt * self.step_scale
@@ -186,7 +226,39 @@ class HER54Engine:
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
         self.time += h
         self.steps += 1
-        return self.snapshot(energy_deterministic=energy_deterministic)
+        result = self.snapshot(energy_deterministic=energy_deterministic)
+        self._polarity_history.append(result.polarity.copy())
+        if len(self._polarity_history) > 500:
+            del self._polarity_history[:-500]
+        return result
+
+    def get_polarity(self) -> np.ndarray:
+        """Return per-entity polarity centered on each trailing 500-step mean."""
+        current = self.snapshot().polarity
+        if not self._polarity_history:
+            return np.zeros((N,), dtype=np.float64)
+        history = np.asarray(self._polarity_history[-500:], dtype=np.float64)
+        return current - history.mean(axis=0)
+
+    def get_state(self) -> dict:
+        """Return oscillator state and existing telemetry names."""
+        snap = self.snapshot()
+        return {
+            "condition54": snap.condition54.copy(),
+            "x12": snap.x12.copy(),
+            "x42": snap.x42.copy(),
+            "entity_polarity": snap.polarity.copy(),
+            "centered_polarity": self.get_polarity(),
+            "energy": snap.energy_measured,
+            "energy_deterministic": snap.energy_deterministic,
+            "condition": float(np.max(np.abs(snap.condition54))),
+            "breathing": snap.breathing,
+            "entropy": snap.entropy54,
+            "polarity_entropy8": snap.polarity_entropy8,
+            "time": snap.time,
+            "steps": self.steps,
+            "active_feeds": dict(self._active_feed_flags),
+        }
 
     @staticmethod
     def _energy_metric(x12, x42):
