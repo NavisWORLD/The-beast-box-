@@ -15,11 +15,11 @@ export const LIVE_POCKET_STORE_MAX_BYTES=2_500_000;
 const validIdentity=id=>/^bb-[0-9a-f]{8}$/.test(String(id||''));
 
 export function loadLivePocketStore(storage,key,identity){
- if(!validIdentity(identity))return {ok:false,reason:'identity',records:[],head:null};
+ if(!validIdentity(identity))return {ok:false,reason:'identity',identity:null,records:[],head:null};
  if(!storage||typeof storage.getItem!=='function')return {ok:false,reason:'storage_unavailable',records:[],head:null};
  let raw;
  try{raw=storage.getItem(key);}catch{return {ok:false,reason:'storage_read',records:[],head:null};}
- if(raw==null)return {ok:true,records:[],head:null};
+ if(raw==null)return {ok:true,identity,records:[],head:null};
  let parsed;
  try{parsed=JSON.parse(raw);}catch{return {ok:false,reason:'invalid_json',records:[],head:null};}
  if(parsed?.schema!==LIVE_POCKET_STORE_SCHEMA||parsed.identity!==identity||!Array.isArray(parsed.records))
@@ -30,7 +30,7 @@ export function loadLivePocketStore(storage,key,identity){
   return {ok:false,reason:'record_scope',records:[],head:null};
  const verified=verifyStream(records);
  if(!verified.ok)return {ok:false,reason:'chain_'+verified.reason,records:[],head:null};
- return {ok:true,records,head:verified.head};
+ return {ok:true,identity,records,head:verified.head};
 }
 
 /**
@@ -40,6 +40,7 @@ export function loadLivePocketStore(storage,key,identity){
 export function appendLivePocketEvents(storage,key,chain,{identity,events,pocket,learner,energy}={}){
  if(!chain?.ok)return {ok:false,reason:chain?.reason||'chain_unavailable',chain};
  if(!validIdentity(identity))return {ok:false,reason:'identity',chain};
+ if(chain.identity!==identity)return {ok:false,reason:'identity_mismatch',chain};
  const added=pocketEventRecords(events,{qbeast_id:identity,origin:'live_browser',p:pocket,learner,energy,prev:chain.head});
  if(!added.length)return {ok:true,added:0,chain};
  let previous=chain.head;
@@ -54,5 +55,5 @@ export function appendLivePocketEvents(storage,key,chain,{identity,events,pocket
  if(new TextEncoder().encode(serialized).byteLength>LIVE_POCKET_STORE_MAX_BYTES)
   return {ok:false,reason:'storage_limit',chain};
  try{storage.setItem(key,serialized);}catch{return {ok:false,reason:'storage_write',chain};}
- return {ok:true,added:added.length,chain:{ok:true,records,head:previous},records:added};
+ return {ok:true,added:added.length,chain:{ok:true,identity,records,head:previous},records:added};
 }
