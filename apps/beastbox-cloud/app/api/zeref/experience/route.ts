@@ -32,16 +32,11 @@ function validRecord(r:any):boolean{
  return bytes<=4096&&recordHash(r)===r.hash;
 }
 
-async function ownerAndConfig(){
- if(!await isOwner())return {error:safeJson(401,{ok:false,error:'owner'})};
- const cfg=storageConfig();
- if(!cfg)return {error:safeJson(503,{ok:false,error:'storage'})};
- return {cfg};
-}
 export async function GET(){
- const checked=await ownerAndConfig();if(checked.error)return checked.error;
+ if(!await isOwner())return safeJson(401,{ok:false,error:'owner'});
+ const cfg=storageConfig();if(!cfg)return safeJson(503,{ok:false,error:'storage'});
  try{
-  const b=await getBlob(checked.cfg!,HEAD);
+  const b=await getBlob(cfg,HEAD);
   const head=b?JSON.parse(b.text):null;
   return safeJson(200,{ok:true,head:head?{hash:head.hash,step:head.step}:null});
  }catch{return safeJson(502,{ok:false,error:'storage_read'});}
@@ -54,8 +49,7 @@ export async function POST(request:Request){
  const raw=await request.text();if(raw.length>64_000)return safeJson(413,{ok:false,error:'size'});
  let body:any;try{body=JSON.parse(raw);}catch{return safeJson(400,{ok:false,error:'json'});}
  if(!Array.isArray(body?.records)||body.records.length<1||body.records.length>32)return safeJson(400,{ok:false,error:'records'});
- const checked=await ownerAndConfig();if(checked.error)return checked.error;
- const cfg=checked.cfg!;
+ const cfg=storageConfig();if(!cfg)return safeJson(503,{ok:false,error:'storage'});
  try{
   let hb=await getBlob(cfg,HEAD);
   let head=hb?JSON.parse(hb.text):{hash:null,step:0};
