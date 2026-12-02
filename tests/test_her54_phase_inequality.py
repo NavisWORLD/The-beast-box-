@@ -24,6 +24,15 @@ class HER54PhaseInequalityTests(unittest.TestCase):
         self.assertTrue(math.isfinite(phases[0]))
         self.assertAlmostEqual(phases[0], phases[1], places=14)
 
+    def test_engine_exposes_observational_diagnostic_without_advancing(self):
+        engine = HER54Engine(seed=321, noise_sigma=0.0)
+        time_before = engine.time
+        steps_before = engine.steps
+        diagnostic = engine.sine_product_diagnostic(n=0.5, p=0.5, omega0=1.0)
+        self.assertIn(diagnostic["status"], {"ABOVE", "BELOW", "BOUNDARY"})
+        self.assertEqual(engine.time, time_before)
+        self.assertEqual(engine.steps, steps_before)
+
     def test_phase_tracks_12d_and_42d_state(self):
         x12 = np.ones((8, 12), dtype=float)
         x42 = np.ones((8, 42), dtype=float) * 2.0
