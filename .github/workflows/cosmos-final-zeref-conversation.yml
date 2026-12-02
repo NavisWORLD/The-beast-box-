@@ -1,5 +1,7 @@
 name: COSMOS FINAL ORGANISM - TALK TO ZEREF
 
+# Re-trigger marker: execute the sealed full-stack conversation on this branch.
+
 on:
   push:
     branches:
@@ -19,7 +21,7 @@ env:
   FINAL_BRANCH: cory-davis-cosmos-reality-bridge-final-organism-001
   TALK4_SHA256: 9944d1d6e69e50f7b4a026a06719a3093a34607bc416ad788c2c658e67b6f55f
   TALK5_SHA256: 767d1c958add10eac026e7e080dd3a82564ff9d6066f0422073e917f6e24de36
-  ACTIVE_SHA256: 454f3017618a81fb9a13393b215d448f365534baf5b607e19d1438955921e425
+  ACTIVE_SHA256: 454f3017618a81fb9a13393b215d448f365534baf5b607e19e1438955921e425
   WORLD_SOURCE_SET_SHA256: 07216bb2a4ca979ca1ea4304efb92b09ee8aad74685df43196d694f3bd7ef8ba
   WORLD_RUN_ID: '33132618727'
   WORLD_ARTIFACT: zeref-world-r12-downstream-diagnostic-33132618727
@@ -90,7 +92,7 @@ jobs:
               fi
             done < <(find "$root" -type f -name "$pattern" -print0)
             test -n "$found"
-            printf '%s\n' "$found"
+            printf '%s\\n' "$found"
           }
 
           TALK4="$(find_hash _final_zeref_talk/talk4 "$TALK4_SHA256" '*.pt')"
@@ -101,12 +103,12 @@ jobs:
           WORLD_SUMMARY="$(find _final_zeref_talk/world -type f -name 'ingestion-summary.json' -print -quit)"
           test -f "$WORLD_DB" -a -f "$WORLD_EVIDENCE" -a -f "$WORLD_SUMMARY"
 
-          printf '%s\n' "$TALK4" > _final_zeref_talk/talk4.path
-          printf '%s\n' "$TALK5" > _final_zeref_talk/talk5.path
-          printf '%s\n' "$ACTIVE" > _final_zeref_talk/active.path
-          printf '%s\n' "$WORLD_DB" > _final_zeref_talk/world-db.path
-          printf '%s\n' "$WORLD_EVIDENCE" > _final_zeref_talk/world-evidence.path
-          printf '%s\n' "$WORLD_SUMMARY" > _final_zeref_talk/world-summary.path
+          printf '%s\\n' "$TALK4" > _final_zeref_talk/talk4.path
+          printf '%s\\n' "$TALK5" > _final_zeref_talk/talk5.path
+          printf '%s\\n' "$ACTIVE" > _final_zeref_talk/active.path
+          printf '%s\\n' "$WORLD_DB" > _final_zeref_talk/world-db.path
+          printf '%s\\n' "$WORLD_EVIDENCE" > _final_zeref_talk/world-evidence.path
+          printf '%s\\n' "$WORLD_SUMMARY" > _final_zeref_talk/world-summary.path
 
           python - <<'PY'
           import hashlib,json,os
@@ -114,7 +116,7 @@ jobs:
           summary=Path('_final_zeref_talk/world-summary.path').read_text().strip()
           s=json.loads(Path(summary).read_text())
           ids=list(s['accepted_source_ids']); shas=list(s['accepted_source_sha256'])
-          digest=hashlib.sha256(''.join(f'{i}\t{h}\n' for i,h in zip(ids,shas,strict=True)).encode()).hexdigest()
+          digest=hashlib.sha256(''.join(f'{i}\\t{h}\\n' for i,h in zip(ids,shas,strict=True)).encode()).hexdigest()
           assert len(ids)==4096, len(ids)
           assert digest==os.environ['WORLD_SOURCE_SET_SHA256'], digest
           print(json.dumps({'historical_world_records':len(ids),'source_set_sha256':digest},sort_keys=True))
@@ -182,9 +184,9 @@ jobs:
               'known_demonstrated_blockers':[],
               'exact_resume_instruction':'Run the frozen untouched HOLDOUT against selected Zeref only. Do not use conversation outputs for training, tuning, threshold selection, or adaptation.',
           })
-          (root/'resume-state.json').write_text(json.dumps(resume,indent=2,sort_keys=True)+'\n')
+          (root/'resume-state.json').write_text(json.dumps(resume,indent=2,sort_keys=True)+'\\n')
           rsha=hashlib.sha256((root/'resume-state.json').read_bytes()).hexdigest()
-          (root/'RESUME_SHA256SUMS').write_text(f'{rsha}  resume-state.json\n')
+          (root/'RESUME_SHA256SUMS').write_text(f'{rsha}  resume-state.json\\n')
           print(json.dumps({'full_stack_conversation_verified':True,'resume_sha256':rsha},sort_keys=True))
           PY
           (cd evidence/final-reality-bridge && sha256sum -c RESUME_SHA256SUMS)
