@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 70125,
+ "disk_free_mb": 69865,
  "last_batch": {
   "grad_norm": 131.5984344482422,
   "sources": {
@@ -18,14 +18,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.3445807194709776, \"index\": 3, \"parent_checkpoint_sha256\": \"edeea265e0ecc0c5d89f7cee4709681a8d59c1a905e8dca832072bedafc65998\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 3, \"chat_a_nll\": 3.3445807194709776, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"4cb3906ac11526a9deedd8f50edac2715d5c03dae17dee88bb98ba7e82de8333\", \"drop\": 0.5, \"first_tick\": 23703, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 24303, \"pairing\": \"by training-step time, not by meaning (no owner sens"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 101, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"edeea265e0ecc0c5d89f7cee4709681a8d59c1a905e8dca832072bedafc65998\", \"candidate\": \"dc8592ddd52b26d22cfcdfdcde803a9cfd695d4601b38c58dfa65730c31f",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 7, \"B\": 13, \"DOWN\": 12, \"LEFT\": 7, \"RIGHT\": 4, \"UP\": 13}, \"unique_before_frame_summaries\": 26, \"unique_after_frame_summaries\": 27, \"different_before_after_summarie",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 320, \"checkpoint_preserved\": true}"
  ],
- "log_bytes": 666310,
- "mem_available_mb": 13564,
+ "log_bytes": 668845,
+ "mem_available_mb": 14540,
  "run_id": "46799128242",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1169,
- "ts": 1796193683.120096
+ "trainer_rss_mb": null,
+ "ts": 1796193712.5647347
 }
