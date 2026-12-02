@@ -240,6 +240,33 @@ class HER54Engine:
         history = np.asarray(self._polarity_history[-500:], dtype=np.float64)
         return current - history.mean(axis=0)
 
+    def phase_observable(self, omega0: float) -> float:
+        """Return the observational HER54 phase using deterministic dynamics.
+
+        omega0 is a fixed, experiment-declared reference angular frequency.
+        This method does not advance the oscillator or consume RNG state.
+        """
+        from world.her54_phase_inequality import her54_phase
+
+        dx12, dx42 = self._derivatives(
+            self.x12, self.x42, self.time, None, None
+        )
+        return her54_phase(
+            self.x12, self.x42, dx12, dx42,
+            self.w12, self.w42, omega0=omega0,
+        )
+
+    def sine_product_diagnostic(
+        self, n: float, p: float, omega0: float
+    ) -> dict:
+        """Evaluate sin(phi_HER54) > n*p without changing engine state."""
+        from world.her54_phase_inequality import evaluate_sine_product
+
+        phase = self.phase_observable(omega0=omega0)
+        result = evaluate_sine_product(phase, n, p)
+        result.update({"time": self.time, "steps": self.steps})
+        return result
+
     def get_state(self) -> dict:
         """Return oscillator state and existing telemetry names."""
         snap = self.snapshot()
