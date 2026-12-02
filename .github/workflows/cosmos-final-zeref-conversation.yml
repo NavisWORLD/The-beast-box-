@@ -92,7 +92,7 @@ jobs:
               fi
             done < <(find "$root" -type f -name "$pattern" -print0)
             test -n "$found"
-            printf '%s\\n' "$found"
+            printf '%s\n' "$found"
           }
 
           TALK4="$(find_hash _final_zeref_talk/talk4 "$TALK4_SHA256" '*.pt')"
@@ -103,12 +103,12 @@ jobs:
           WORLD_SUMMARY="$(find _final_zeref_talk/world -type f -name 'ingestion-summary.json' -print -quit)"
           test -f "$WORLD_DB" -a -f "$WORLD_EVIDENCE" -a -f "$WORLD_SUMMARY"
 
-          printf '%s\\n' "$TALK4" > _final_zeref_talk/talk4.path
-          printf '%s\\n' "$TALK5" > _final_zeref_talk/talk5.path
-          printf '%s\\n' "$ACTIVE" > _final_zeref_talk/active.path
-          printf '%s\\n' "$WORLD_DB" > _final_zeref_talk/world-db.path
-          printf '%s\\n' "$WORLD_EVIDENCE" > _final_zeref_talk/world-evidence.path
-          printf '%s\\n' "$WORLD_SUMMARY" > _final_zeref_talk/world-summary.path
+          printf '%s\n' "$TALK4" > _final_zeref_talk/talk4.path
+          printf '%s\n' "$TALK5" > _final_zeref_talk/talk5.path
+          printf '%s\n' "$ACTIVE" > _final_zeref_talk/active.path
+          printf '%s\n' "$WORLD_DB" > _final_zeref_talk/world-db.path
+          printf '%s\n' "$WORLD_EVIDENCE" > _final_zeref_talk/world-evidence.path
+          printf '%s\n' "$WORLD_SUMMARY" > _final_zeref_talk/world-summary.path
 
           python - <<'PY'
           import hashlib,json,os
@@ -116,7 +116,7 @@ jobs:
           summary=Path('_final_zeref_talk/world-summary.path').read_text().strip()
           s=json.loads(Path(summary).read_text())
           ids=list(s['accepted_source_ids']); shas=list(s['accepted_source_sha256'])
-          digest=hashlib.sha256(''.join(f'{i}\\t{h}\\n' for i,h in zip(ids,shas,strict=True)).encode()).hexdigest()
+          digest=hashlib.sha256(''.join(f'{i}\t{h}\n' for i,h in zip(ids,shas,strict=True)).encode()).hexdigest()
           assert len(ids)==4096, len(ids)
           assert digest==os.environ['WORLD_SOURCE_SET_SHA256'], digest
           print(json.dumps({'historical_world_records':len(ids),'source_set_sha256':digest},sort_keys=True))
@@ -184,9 +184,9 @@ jobs:
               'known_demonstrated_blockers':[],
               'exact_resume_instruction':'Run the frozen untouched HOLDOUT against selected Zeref only. Do not use conversation outputs for training, tuning, threshold selection, or adaptation.',
           })
-          (root/'resume-state.json').write_text(json.dumps(resume,indent=2,sort_keys=True)+'\\n')
+          (root/'resume-state.json').write_text(json.dumps(resume,indent=2,sort_keys=True)+'\n')
           rsha=hashlib.sha256((root/'resume-state.json').read_bytes()).hexdigest()
-          (root/'RESUME_SHA256SUMS').write_text(f'{rsha}  resume-state.json\\n')
+          (root/'RESUME_SHA256SUMS').write_text(f'{rsha}  resume-state.json\n')
           print(json.dumps({'full_stack_conversation_verified':True,'resume_sha256':rsha},sort_keys=True))
           PY
           (cd evidence/final-reality-bridge && sha256sum -c RESUME_SHA256SUMS)
