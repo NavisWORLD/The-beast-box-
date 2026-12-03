@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Mapping
 
 
 @dataclass
@@ -23,7 +23,7 @@ class RuntimeConfig:
     extras: dict[str, object] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, path: str | Path) -> "RuntimeConfig":
+    def load(cls, path: str | Path) -> RuntimeConfig:
         p = Path(path)
         if not p.exists():
             cfg = cls()
@@ -31,7 +31,7 @@ class RuntimeConfig:
             return cfg
         return cls(**json.loads(p.read_text(encoding="utf-8")))
 
-    def with_env(self, environ: Mapping[str, str] | None = None) -> "RuntimeConfig":
+    def with_env(self, environ: Mapping[str, str] | None = None) -> RuntimeConfig:
         env = os.environ if environ is None else environ
         return replace(
             self,
