@@ -8,7 +8,7 @@ on:
     - cron: '47 */4 * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/zeref_growing.py', 'scripts/zeref_lessons.py', 'scripts/zeref_world_rows.py', '.github/workflows/zeref-growing.yml', 'tests/test_zeref_lessons.py']
+    paths: ['scripts/zeref_growing.py', 'scripts/zeref_growth_quality.py', 'scripts/zeref_lessons.py', 'scripts/zeref_world_rows.py', '.github/workflows/zeref-growing.yml', 'tests/test_zeref_lessons.py', 'tests/test_zeref_growth_quality.py']
 permissions:
   contents: write   # only to publish zeref-growing-NNN release assets
 concurrency:
@@ -32,7 +32,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install -e . -e ./models/rawrphos pytest
       - name: Lesson builder tests
-        run: python -m pytest -q tests/test_zeref_lessons.py
+        run: python -m pytest -q tests/test_zeref_lessons.py tests/test_zeref_growth_quality.py
       - name: Resume from the newest growing checkpoint (or the pin on the first run)
         run: |
           set -Eeuo pipefail
