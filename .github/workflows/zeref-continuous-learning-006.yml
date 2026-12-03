@@ -5,11 +5,24 @@ on:
     paths:
       - 'apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'
       - 'scripts/zeref_continuation_006.py'
+      - 'scripts/zeref_chat_corpus.py'
+      - 'scripts/zeref_served_shape.py'
+      - 'scripts/zeref_resume_parent.py'
+      - 'tests/test_zeref_resume_parent.py'
+      - 'tests/test_zeref_served_shape.py'
       - '.github/workflows/zeref-continuous-learning-006.yml'
       - 'tests/zeref_continuation_006_contract.test.cjs'
       - 'scripts/zeref_round_recovery.py'
       - 'models/rawrphos/tests/test_round_recovery.py'
       - 'tests/zeref_round_recovery_contract.test.cjs'
+      - 'scripts/zeref_promotion_rule.py'
+      - 'tests/test_zeref_promotion_rule.py'
+      - 'tests/zeref_recovery_decision_contract.test.cjs'
+      - 'scripts/zeref_english_mix.py'
+      - 'scripts/zeref_english_clarity.py'
+      - 'scripts/zeref_english_corpus_build.py'
+      - 'tests/test_zeref_english_corpus.py'
+      - 'evidence/zeref-english-001/**'
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -23,16 +36,33 @@ jobs:
     concurrency:
       group: zeref-006-single-approved-learning-lineage
       cancel-in-progress: false
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/zeref-resumable-continuous-learning-006-20261011' || startsWith(github.head_ref, 'feature/zeref-manual-cpu-'))) }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/zeref-resumable-continuous-learning-006-20261011' || startsWith(github.head_ref, 'feature/zeref-manual-cpu-') || startsWith(github.head_ref, 'cursor/w4-training-'))) }}
     runs-on: ubuntu-24.04
-    # A round includes a control AND multiple 320-attempt variants, not one 64-step run.
-    # Existing per-variant 2700s and candidate-start 2400s bounds can consume almost
-    # 7800s together. 90 minutes killed slow-runner rounds before any gate score.
-    timeout-minutes: 180
+    # A round is one 320-attempt control plus four 320-attempt candidates.
+    # 2026-11-18 (Emeth, under Cory's "you decide what to fix" delegation):
+    # the envelope was raised because post-#997 variants outgrew the 2700s cap
+    # (slowest scored pre-fix variant 2228s). Correction, same day: run
+    # 44352488666 then died ~2,746s into the step under the new 3600s cap, so
+    # the budget boundary was NOT the trigger; the runner vanishes ~45 min in
+    # and uploads no log. The heartbeat diagnostic in the train step exists to
+    # catch that death with evidence.
+    # 2026-11-19 correction (EPYC runner): the 7.77 s/attempt number was measured on Intel
+    # Xeon (AVX-512) runners. Run 44526017452, the first round on the fix, landed on an AMD
+    # EPYC 7763 (AVX2 only, no AVX-512; ZEREF_RUNNER_CPU in the job log) and ran ~13.4
+    # s/attempt, so every variant still burned its full 3600s cap at 267-275 of 320 attempts
+    # (see docs/zeref-gate-owner-decisions.md). The per-variant budget is now 4400s and the
+    # final reserve is 900s (final scoring took 163s in that round), so a full EPYC variant
+    # (~4,320s) fits its cap and the guard still admits control + candidates 0-2 while
+    # skipping candidate 3 to protect scoring. Each workload runs in its own step with a
+    # 150-minute clock; the job-clock guard never starts a candidate that could not finish
+    # before scoring.
+    timeout-minutes: 340
     env:
       GH_TOKEN: ${{ github.token }}
-      OMP_NUM_THREADS: '2'
-      MKL_NUM_THREADS: '2'
+      # 4 logical CPUs on the hosted runner. 2 left half of them idle in the update loop.
+      # Clocks, learning steps, the pin, and the gates are unchanged.
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
       TOKENIZERS_PARALLELISM: 'false'
       NAVISWORLD_NATIVE_TRAINING_BEAST: zeref
       NAVISWORLD_NATIVE_TRAINING_CYCLE: ${{ github.run_id }}
@@ -43,6 +73,8 @@ jobs:
       - name: Record training scope and non-promotional experiment boundaries
         run: |
           echo 'ZEREF_TRAINING_SCOPE=CPU_ONLY_NATIVE_GAME_OBSERVATION_IMITATION'
+          # Job clock origin for the split-round guard (2026-11-18 clock fix); the first step, before checkout.
+          echo "ZEREF_006_JOB_T0_UNIX=$(date +%s)" >> "$GITHUB_ENV"
           echo 'ZEREF_PRIVATE_CAMERA_MICROPHONE_CHAT=NOT_INCLUDED'
           echo 'ZEREF_QUANTUM_PROVIDER_JOBS_SUBMITTED=0'
           echo 'ZEREF_011_REJECTED_CANDIDATE=NOT_PARENT_OR_PROMOTED'
@@ -66,7 +98,9 @@ jobs:
           set -Eeuo pipefail
           node --test tests/zeref_continuation_006_contract.test.cjs
           node --check apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs
-          python -m py_compile scripts/zeref_continuation_006.py
+          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py
+          python -m unittest discover -s tests -p test_zeref_resume_parent.py
+          python -m unittest discover -s tests -p test_zeref_served_shape.py
       - name: Resume ONLY the canonical SHA-pinned Zeref 006 model and AdamW state
         run: |
           set -Eeuo pipefail
@@ -76,45 +110,83 @@ jobs:
           # An EXACT fixed artifact name keeps canonical descendants
           # discoverable regardless of unrelated repo CI artifact volume.
           canonical_name="zeref-006-canonical-37ca3f8f"
-          # Training fix 002 (2026-10-17): parent AND anchor = the PUBLIC PIN's approved release.
-          # Unpromoted cycles never become parents (chaining off them drifted chat 3.946 -> 4.573).
+          # 2026-11-09: the public pin stays the gate bar. Weights may resume from a
+          # later accepted zeref-006-cycle release, but only when its recorded
+          # parent sha chain leads back to this pin, its gate record accepted it,
+          # and the tarball and model shas match. A same-cycle sibling that fails
+          # that chain falls through. Nothing qualifying falls back to the pin.
+          # The pin file is not modified. Unpromoted weights still cannot move the bar.
           pin_tag="$(python -c "import json;p=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'));print((p.get('promotion') or {}).get('release_tag') or '')")"
+          pin_ok=0
+          PIN=""
+          train_tag=""
           if [ -n "$pin_tag" ] && gh release view "$pin_tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "RESUME_PUBLIC_PIN_RELEASE=$pin_tag"
-            mkdir -p build/zeref-006/previous build/zeref-006/release
-            gh release download "$pin_tag" --repo "${{ github.repository }}" -D build/zeref-006/release
-            (cd build/zeref-006/release && sha256sum -c ./*.sha256)
-            tar -C build/zeref-006/previous -xzf build/zeref-006/release/*.tar.gz
-            canonical_name="__pin_used__"
+            mkdir -p build/zeref-006/pin-release build/zeref-006/pin
+            gh release download "$pin_tag" --repo "${{ github.repository }}" -D build/zeref-006/pin-release
+            (cd build/zeref-006/pin-release && sha256sum -c ./*.sha256)
+            tar -C build/zeref-006/pin -xzf build/zeref-006/pin-release/*.tar.gz
+            rm -f build/zeref-006/pin-release/*.tar.gz
+            PIN="$(find build/zeref-006/pin -type d -name accepted-checkpoint -print -quit)"
+            test -n "$PIN"
+            pin_ok=1
+            pin_sha="$(python -c "import json;print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['checkpoint_sha256'])")"
+            pin_cycle="$(python -c "import json,re;t=(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json')).get('promotion') or {}).get('release_tag') or '';m=re.fullmatch(r'zeref-006-cycle-(\d+)-[0-9a-f]+',t);print(m.group(1) if m else 0)")"
+            # Lineage check, not "newest tag at this cycle". A same-cycle sibling
+            # whose parent sha does not lead back to the pin is rejected. An empty
+            # result falls back to the pin below.
+            # 2026-11-19: --pin-report also skips a descendant whose own recorded set A / set B
+            # chat NLL is worse than the pin's (it would start every round behind the bar).
+            python scripts/zeref_resume_parent.py \
+              --repo "${{ github.repository }}" \
+              --pin-sha "$pin_sha" \
+              --pin-cycle "$pin_cycle" \
+              --pin-tag "$pin_tag" \
+              --work build/zeref-006/resume-candidates \
+              --pin-report "$(dirname "$PIN")/report.json" \
+              > build/zeref-006/train-parent-tag.txt
+            train_tag="$(tr -d '[:space:]' < build/zeref-006/train-parent-tag.txt)"
+            if [ -z "$train_tag" ]; then train_tag="$pin_tag"; fi
           fi
-          canonical_run=""; [ "$canonical_name" = "__pin_used__" ] || canonical_run="$(gh api "repos/${{ github.repository }}/actions/artifacts?name=$canonical_name&per_page=100" --jq '.artifacts | map(select(.expired == false and .name == "zeref-006-canonical-37ca3f8f")) | sort_by(.created_at) | last | .workflow_run.id // empty')"
-          if [ "$canonical_name" = "__pin_used__" ]; then
-            PARENT="$(find build/zeref-006/previous -type d -name accepted-checkpoint -print -quit)"
-          elif [ -n "$canonical_run" ]; then
-            case "$canonical_run" in ''|*[!0-9]*) echo "Invalid canonical lineage run id"; exit 1;; esac
-            echo "RESUME_CANONICAL_ZEREF_DESCENDANT_RUN=$canonical_run"
-            gh run download "$canonical_run" --repo "${{ github.repository }}" -n "$canonical_name" -D build/zeref-006/previous
-            PARENT="$(find build/zeref-006/previous -type d -name accepted-checkpoint -print -quit)"
-          elif rel="$(gh release list --repo "${{ github.repository }}" -L 100 --json tagName,createdAt --jq 'map(select(.tagName|startswith("zeref-006-cycle-")))|sort_by(.createdAt)|last|.tagName // empty')" && [ -n "$rel" ]; then
-            # Canonical artifact expired: resume from the newest DURABLE approved release.
-            echo "RESUME_DURABLE_RELEASE=$rel"
-            mkdir -p build/zeref-006/previous
-            gh release download "$rel" --repo "${{ github.repository }}" -D build/zeref-006/release
-            (cd build/zeref-006/release && sha256sum -c ./*.sha256)
-            tar -C build/zeref-006/previous -xzf build/zeref-006/release/*.tar.gz
+          if [ "$pin_ok" = 1 ] && [ "$train_tag" = "$pin_tag" ]; then
+            echo "RESUME_TRAINING_PARENT_IS_PIN=1"
+            PARENT="$PIN"
+          elif [ "$pin_ok" = 1 ]; then
+            echo "RESUME_ACCEPTED_TRAINING_PARENT=$train_tag"
+            mkdir -p build/zeref-006/parent-release build/zeref-006/previous
+            gh release download "$train_tag" --repo "${{ github.repository }}" -D build/zeref-006/parent-release
+            (cd build/zeref-006/parent-release && sha256sum -c ./*.sha256)
+            tar -C build/zeref-006/previous -xzf build/zeref-006/parent-release/*.tar.gz
+            rm -f build/zeref-006/parent-release/*.tar.gz
             PARENT="$(find build/zeref-006/previous -type d -name accepted-checkpoint -print -quit)"
           else
-            # Initial independently approved 006 child: 14K+004+006.
-            # NEVER fall back to 004, a sibling fork or randomly new weights.
-            echo "RESUME_PINNED_APPROVED_ZEREF_006_ROOT=37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48"
-            gh run download 38129248023 --repo "${{ github.repository }}" -n zeref-006-accepted-checkpoint-38129248023 -D build/zeref-006/bootstrap
-            PARENT="$(find build/zeref-006/bootstrap -type d -name accepted-checkpoint -print -quit)"
+            canonical_run="$(gh api "repos/${{ github.repository }}/actions/artifacts?name=$canonical_name&per_page=100" --jq '.artifacts | map(select(.expired == false and .name == "zeref-006-canonical-37ca3f8f")) | sort_by(.created_at) | last | .workflow_run.id // empty')"
+            if [ -n "$canonical_run" ]; then
+              case "$canonical_run" in ''|*[!0-9]*) echo "Invalid canonical lineage run id"; exit 1;; esac
+              echo "RESUME_CANONICAL_ZEREF_DESCENDANT_RUN=$canonical_run"
+              gh run download "$canonical_run" --repo "${{ github.repository }}" -n "$canonical_name" -D build/zeref-006/previous
+              PARENT="$(find build/zeref-006/previous -type d -name accepted-checkpoint -print -quit)"
+            elif rel="$(gh release list --repo "${{ github.repository }}" -L 100 --json tagName,createdAt --jq 'map(select(.tagName|startswith("zeref-006-cycle-")))|sort_by(.createdAt)|last|.tagName // empty')" && [ -n "$rel" ]; then
+              echo "RESUME_DURABLE_RELEASE=$rel"
+              mkdir -p build/zeref-006/previous build/zeref-006/release
+              gh release download "$rel" --repo "${{ github.repository }}" -D build/zeref-006/release
+              (cd build/zeref-006/release && sha256sum -c ./*.sha256)
+              tar -C build/zeref-006/previous -xzf build/zeref-006/release/*.tar.gz
+              PARENT="$(find build/zeref-006/previous -type d -name accepted-checkpoint -print -quit)"
+            else
+              # Initial independently approved 006 child: 14K+004+006.
+              # NEVER fall back to 004, a sibling fork or randomly new weights.
+              echo "RESUME_PINNED_APPROVED_ZEREF_006_ROOT=37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48"
+              gh run download 38129248023 --repo "${{ github.repository }}" -n zeref-006-accepted-checkpoint-38129248023 -D build/zeref-006/bootstrap
+              PARENT="$(find build/zeref-006/bootstrap -type d -name accepted-checkpoint -print -quit)"
+            fi
           fi
           test -n "$PARENT" || { echo "Canonical checkpoint artifact missing; refusing training"; exit 1; }
           test -s "$PARENT/manifest.json"
           test -s "$PARENT/training_state.pt"
           test -s "$(dirname "$PARENT")/approval.json"
           export BEAST_006_PARENT_PATH="$PARENT"
+          if [ "$pin_ok" = 1 ]; then export ZEREF_006_PIN_DIR="$PIN"; fi
           python - <<'PY'
           import os,json,hashlib
           from pathlib import Path
@@ -130,18 +202,27 @@ jobs:
            assert m['approved_cycle_count']==1 and a['approved_cycle_count']==1
           else:
            assert m['canonical_lineage_root_sha256']==a['canonical_lineage_root_sha256']==root
-          # Always-latest-pin guard (2026-10-19): when a public pin exists the parent MUST be exactly that checkpoint.
           pin=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))
-          if (pin.get('promotion') or {}).get('release_tag'):
-           assert actual==pin['checkpoint_sha256'],'parent is not the current public pin; refusing to train from a stale checkpoint'
-           # 2026-10-24: the parent's step count must equal the pin's step count too (additive guard; Gate v2 and the bar are untouched).
-           if pin.get('training_steps') is not None and m.get('training_steps') is not None:
-            assert int(m['training_steps'])==int(pin['training_steps']),'parent step count %s != pin step count %s'%(m['training_steps'],pin['training_steps'])
-          print('ZEREF_PARENT_IS_CURRENT_PIN='+json.dumps({'pin_steps':pin.get('training_steps'),'parent_steps':m.get('training_steps'),'sha256':actual}),flush=True)
+          pin_actual=None
+          if os.environ.get('ZEREF_006_PIN_DIR'):
+           pin_dir=Path(os.environ['ZEREF_006_PIN_DIR'])
+           pm=json.loads((pin_dir/'metadata.json').read_text())
+           pa=json.loads((pin_dir.parent/'approval.json').read_text())
+           pin_actual=hashlib.sha256((pin_dir/'model.safetensors').read_bytes()).hexdigest()
+           assert pm['checkpoint_sha256']==pa['checkpoint_sha256']==pin_actual==pin['checkpoint_sha256']
+           assert pa['approved'] is True and pm['canonical_lineage_root_sha256']==root
+           if pin.get('training_steps') is not None:
+            assert int(pm['training_steps'])==int(pin['training_steps'])
+           assert int(m.get('training_steps') or 0)>=int(pm['training_steps']), 'training parent steps %s are behind the pin %s'%(m.get('training_steps'), pm['training_steps'])
+           if actual!=pin_actual:
+            assert int(m['approved_cycle_count'])>int(pm['approved_cycle_count']), 'training parent cycle is not ahead of the pin'
+            assert int(m['training_steps'])>int(pm['training_steps']), 'training parent steps are not ahead of the pin'
+          print('ZEREF_006_RESUME='+json.dumps({'gate_bar':'public_pin' if pin_actual else 'training_parent','pin_steps':pin.get('training_steps'),'pin_sha256':pin.get('checkpoint_sha256'),'training_parent_steps':m.get('training_steps'),'training_parent_sha256':actual,'training_parent_cycle':m.get('approved_cycle_count')}),flush=True)
           print('ZEREF_010_VERIFIED_CANONICAL_PARENT='+json.dumps({
            'sha256':actual,'canonical_root':root,'approved_cycle_count':m['approved_cycle_count']}),flush=True)
           PY
           echo "BEAST_006_PARENT_PATH=$PARENT" >> "$GITHUB_ENV"
+          if [ "$pin_ok" = 1 ]; then echo "ZEREF_006_PIN_DIR=$PIN" >> "$GITHUB_ENV"; fi
       - name: Build EXISTING Beast Box without changing original native cartridge
         working-directory: apps/beastbox-cloud
         run: |
@@ -212,10 +293,21 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install -e . -e ./models/rawrphos
       - name: Build bounded chat mix (reviewed Zeref dialogue + Dolly-15k CC BY-SA 3.0, pinned)
+        env:
+          # Zeref Funny 001 ON (Cory, 2026-11-22 "make everything live"): teacher-written dad-and-son
+          # humor pairs at a 0.05 share (146 rows; verified byte-identical OFF at 0).
+          # One-line revert: set this to '0' (byte-identical mix to before this PR).
+          ZEREF_FUNNY_SHARE: '0.05'
         run: |
           set -Eeuo pipefail
           curl -fsSL --retry 3 -o build/zeref-006/dolly.jsonl "https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl"
-          ZEREF_CHAT_ROTATE_SEED="zeref-gate-v2-20261023" python scripts/zeref_chat_corpus.py build/zeref-006/dolly.jsonl build/zeref-006/chat-mix.jsonl
+          # Real lesson rotation (Cory, 2026-11-12): the window seed is derived from the cycle this round
+          # trains toward (training parent's approved cycle + 1), never the run id, so successive cycles
+          # walk through every authored lesson. Held-out, gate and eval prompts stay excluded (`held`), unchanged.
+          parent_cycle="$(python -c "import json,os;print(int(json.load(open(os.path.join(os.environ['BEAST_006_PARENT_PATH'],'metadata.json')))['approved_cycle_count']))")"
+          rotate_seed="zeref-gate-v2-20261023-cycle-$((parent_cycle + 1))"
+          echo "ZEREF_CHAT_ROTATE_SEED=${rotate_seed} (parent cycle ${parent_cycle})"
+          ZEREF_CHAT_ROTATE_SEED="${rotate_seed}" python scripts/zeref_chat_corpus.py build/zeref-006/dolly.jsonl build/zeref-006/chat-mix.jsonl
       - name: Teacher distillation stage (approved teacher pairs only; teachers inform knowledge, not Zeref's voice)
         env:
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
@@ -232,7 +324,24 @@ jobs:
           python -u scripts/zeref_teacher_distill.py build/zeref-006/chat-mix.jsonl build/zeref-006/teacher-pairs.jsonl evidence/teacher-distill/approved.jsonl
           # 2026-10-22: Zeref's own experiences (bb-deada969 diary, training cycles, this capture, universe genesis), capped 5%.
           python -u scripts/zeref_experience_rows.py build/zeref-006/chat-mix.jsonl build/zeref-006/experiences.jsonl build/zeref-006/inputs/native-evidence-manifest.json
-          python -c "import json;m=json.load(open('build/zeref-006/chat-mix.manifest.json'));print('ZEREF_INGEST_BY_SOURCE='+json.dumps({'rows':m.get('rows'),'teacher_distill':m.get('teacher_distill',{}).get('rows'),'experience':m.get('experience_rows',{}).get('by_kind'),'extra':m.get('extra_sources',{}).get('rows_by_source'),'music_001':m.get('music_rows'),'warm_001':m.get('warm_rows'),'dad_voice':m.get('dad_voice_rows'),'knowledge':m.get('knowledge_rows')}),flush=True)"
+          python -c "import json;m=json.load(open('build/zeref-006/chat-mix.manifest.json'));print('ZEREF_INGEST_BY_SOURCE='+json.dumps({'rows':m.get('rows'),'teacher_distill':m.get('teacher_distill',{}).get('rows'),'experience':m.get('experience_rows',{}).get('by_kind'),'extra':m.get('extra_sources',{}).get('rows_by_source'),'music_001':m.get('music_rows'),'warm_001':m.get('warm_rows'),'dad_voice':m.get('dad_voice_rows'),'knowledge':m.get('knowledge_rows'),'served_shape':m.get('served_shape')}),flush=True)"
+      - name: Zeref chooses chats (scrubbed self-learn rows into the 006 mix)
+        # Cory, 2026-11-12 11:10 PM CT: chatting should teach him. Fail open.
+        # Transport: data-only zeref-self-learn branch, then optional authenticated export.
+        # Zeref picks with zeref_self_select; rows train only through the fair gate.
+        # Stdout is counts only; candidate text is never printed. Pin, eval, G1–G10 unchanged.
+        env:
+          ZEREF_SELF_LEARN_EXPORT_URL: ${{ secrets.ZEREF_SELF_LEARN_EXPORT_URL }}
+          ZEREF_SELF_LEARN_EXPORT_TOKEN: ${{ secrets.ZEREF_SELF_LEARN_EXPORT_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_self_learn_join.py \
+            --mix build/zeref-006/chat-mix.jsonl \
+            --out build/zeref-006/chat-mix.jsonl \
+            --checkpoint "${BEAST_006_PARENT_PATH}" \
+            --branch-url "https://raw.githubusercontent.com/${{ github.repository }}/zeref-self-learn/candidates.jsonl" \
+            --export-url "${ZEREF_SELF_LEARN_EXPORT_URL:-}" \
+            --receipt build/zeref-006/self-learn-join.json || echo 'ZEREF_SELF_LEARN_JOIN_UNAVAILABLE (continuing without it)'
       - name: Free pretraining slice (TinyStories past the first 50k, CDLA-Sharing-1.0, rotated per run)
         run: |
           set -Eeuo pipefail
@@ -240,6 +349,24 @@ jobs:
           if curl -fsSL --retry 3 -r "${off}-$((off+1999999))" -o build/zeref-006/tinystories-range.txt "https://huggingface.co/datasets/roneneldan/TinyStories/resolve/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64/TinyStories-train.txt"; then
             python scripts/zeref_pretrain_slice.py build/zeref-006/tinystories-range.txt build/zeref-006/pretrain-slice.jsonl "$off"
           else echo 'ZEREF_PRETRAIN_SLICE_UNAVAILABLE (continuing without it)'; fi
+      - name: English foundation share (RECORDED corpus, people-written; Cory 2026-11-12 5:51 PM CT)
+        # Public-domain books (Project Gutenberg, header/licence stripped) + Taskmaster-1 human dialogue (CC BY 4.0),
+        # PII/toxicity-screened, deduped, sha-pinned (evidence/zeref-english-001/manifest.json). Not Zeref's experience;
+        # no model-generated text. Fills ZEREF_ENGLISH_SHARE (default 0.5) of the SAME pretrain pool (still 2 rows per
+        # batch next to 4 game + 12 chat rows), rotated per cycle. Gate, pin, eval sets and flags unchanged.
+        # One-line revert: ZEREF_ENGLISH_SHARE: '0' (exact old pool).
+        env:
+          ZEREF_ENGLISH_SHARE: '0.5'
+        run: |
+          set -Eeuo pipefail
+          m=evidence/zeref-english-001/manifest.json
+          commit="$(python -c "import json;print(json.load(open('$m'))['data_branch']['commit'])")"
+          case "$commit" in *[!0-9a-f]*|'') echo 'bad corpus commit'; exit 1;; esac
+          if curl -fsSL --retry 3 --max-time 180 -o build/zeref-006/english-train.jsonl.gz "https://raw.githubusercontent.com/${{ github.repository }}/${commit}/zeref-english-001/train.jsonl.gz"; then
+            parent_cycle="$(python -c "import json,os;print(int(json.load(open(os.path.join(os.environ['BEAST_006_PARENT_PATH'],'metadata.json')))['approved_cycle_count']))")"
+            python scripts/zeref_english_mix.py build/zeref-006/english-train.jsonl.gz "$m" build/zeref-006/pretrain-slice.jsonl "zeref-english-001-cycle-$((parent_cycle + 1))" build/zeref-006/english-mix.json
+            rm -f build/zeref-006/english-train.jsonl.gz
+          else echo 'ZEREF_ENGLISH_CORPUS_UNAVAILABLE (continuing with the old pretrain slice)'; fi
       - name: Install pinned PUBLIC 14000 (fixed anti-ratchet chat reference + promotion baseline)
         run: |
           set -Eeuo pipefail
@@ -267,11 +394,16 @@ jobs:
           curl -fsSL --max-time 60 https://raw.githubusercontent.com/${{ github.repository }}/zeref-spark/zeref/ticks.jsonl -o build/zeref-006/spark-ticks.jsonl \
             && echo "ZEREF_SPARK_TICKS=$(wc -l < build/zeref-006/spark-ticks.jsonl) lines (SIMULATED, bb-deada969)" \
             || { echo 'ZEREF_SPARK_TICKS_UNAVAILABLE (training continues unconditioned)'; : > build/zeref-006/spark-ticks.jsonl; }
-      - name: Resume exact AdamW state, train 320-attempt variants and score unchanged gates
-        id: continuation
-        # Leave setup/upload reserve inside the 180-minute job; an independent
-        # 30-minute scoring job handles a saved partial candidate if this expires.
-        timeout-minutes: 145
+      # 2026-11-18 late, round-clock fix (Cory: "the memory killer is dead, the clock is the killer now").
+      # Run 44401951155 died at its step clock: one 300-minute step held all five 320-attempt workloads,
+      # each burned its 3600s cap at ~21.8 s/attempt (164-166 of 320 attempts) and candidate 3 was killed
+      # with no receipt. Now each workload is its OWN step with its own 150-minute clock, resumes the same
+      # accepted training parent from disk, and writes its ZEREF_006_CANDIDATE receipt + recovery snapshots
+      # exactly as before; best-in-cycle is persisted in build/zeref-006/cycle/ across the steps. A candidate
+      # step that fails or times out is recorded and the round still scores the candidates that finished.
+      # The trainer itself is faster with the same math (selective checkpointing + length-grouped batches);
+      # measured numbers are in docs/zeref-gate-owner-decisions.md (2026-11-18 round-clock entry).
+      - name: Split-round clock, training env and phase runner (one slow variant can never kill a round)
         env:
           ZEREF_COND54: '1'  # routed 54D conditioning with learnable zero-init gain; gate scoring stays unconditioned
           ZEREF_SPARK_TICKS: build/zeref-006/spark-ticks.jsonl
@@ -280,17 +412,122 @@ jobs:
           ZEREF_HEBBIAN: '1'
           ZEREF_TRINITY: '1'
           ZEREF_006_LR: '0.00005'  # 008: local EMA trial passed chat A/B at 5e-5 step 64 (A 2.842, B 2.897)
+          # Gear LR ON (Cory, 2026-11-12 4:03 PM CT: "Turn on the gear learning rate"). Gears = each block's
+          # state-attention gate_logit/log_sigma and the dyn12/Trinity k, g12/gamma, at 10x the base LR, still anchored.
+          # One-line revert: set this to '0' (the exact old [base, hebbian] optimizer groups).
+          ZEREF_GEAR_LR_MULT: '10'
+          # 12D into the mouth, training side only (Cory, 2026-11-12 4:03 PM CT "Yes, wire his 12D state into his mouth for real";
+          # 6:23 PM CT "Just continue"). Serving is unchanged; gate scoring stays unconditioned; promotion only via the loose-rule gate.
+          # One-line revert: set this to '0' (byte-identical training).
+          ZEREF_12D_MOUTH: '1'
+          # H1 fix ON (Cory, 2026-11-19 3:22 PM CT "Bring him to life" task 1; 2026-11-12 "Yes, wire his 12D state into his mouth for real").
+          # Upgrades a cond54 parent to cond54_direct (zero-init cond_in: identical logits at upgrade; gate scoring unconditioned).
+          # One-line revert: set this to '0' (byte-identical training to before this PR).
+          ZEREF_12D_DIRECT: '1'
           ZEREF_GROW_LAYERS: ${{ steps.growth.outputs.add_layers || '0' }}
           ZEREF_GROWTH_WIP_IN: ${{ steps.growth.outputs.wip || '' }}
           ZEREF_GROWTH_WIP_OUT: build/zeref-006/growth/growth-wip-new.pt
-          # 2026-10-25 multi-candidate rounds: 4 candidates (seed/lr/lr-floor variants) resume from the SAME live pin;
-          # the best on set A goes to the UNCHANGED Gate v2 (set B strict, pin re-scored). Rounds are 320 updates from cycle 45.
+          # 2026-10-25 multi-candidate rounds: 4 candidates (seed/lr/lr-floor variants) resume the accepted training parent;
+          # the best on set A goes to the UNCHANGED Gate v2 (set B within 0.5%, pin re-scored). Rounds are 320 updates from cycle 45.
           ZEREF_006_CANDIDATES: '4'
-          ZEREF_006_CANDIDATE_BUDGET_S: '2400'  # existing candidate-start window; excludes control (not a whole-job budget)
-          ZEREF_006_TIME_BUDGET_S: '2700'  # existing per-variant window; immutable snapshots also support independent scoring
+          # Stop STARTING new candidates once this many seconds have passed since the control finished
+          # (persisted across the split steps in build/zeref-006/cycle/clock.json). Unchanged value.
+          ZEREF_006_CANDIDATE_BUDGET_S: '15000'
+          # Per-variant training cap (4400s since 2026-11-19). The 7.77 s/attempt number was Intel Xeon
+          # (AVX-512); run 44526017452 ran on an AMD EPYC 7763 (AVX2 only) at ~13.4 s/attempt, so a full
+          # 320-attempt variant needs ~4,320s: it fits the 4400s cap with ~80s of margin, and it did NOT
+          # fit the old 3600s cap (267-275 of 320 attempts). Intel variants finish in ~2,490s. The cap
+          # is a backstop, not the pace; the job-clock guard below still skips a candidate that could
+          # not finish before the final scoring reserve.
+          ZEREF_006_TIME_BUDGET_S: '4400'
+          # Same-math speedups (2026-11-18 clock fix). One-line reverts: GRAD_CKPT_EVERY '1' (#1001: every
+          # block recomputed) and LENGTH_GROUPING '0' (one batch padded to its longest row).
+          ZEREF_006_GRAD_CKPT_EVERY: '2'
+          ZEREF_006_LENGTH_GROUPING: '1'
+          ZEREF_006_GROUP_MAX_TOKENS: '3072'
+          # 2026-11-19 no-promotion fix (PR #1005, task 2): every row weighs the same in the loss, so long served/pretrain
+          # rows stop outvoting short chat replies. Hosted A/B from the pin: token-weighted EMA drifts set A 3.53 -> 3.58;
+          # row-weighted EMA stays 3.505-3.522. One-line revert: 'token' (the exact old token-mean).
+          ZEREF_006_LOSS_WEIGHTING: 'row'
+          # Job clock guard: a candidate step only starts if a full variant + the final scoring reserve
+          # still fits inside the 340-minute job (20400s). The reserve was 2700s; final scoring took
+          # 163s in run 44526017452, so 900s is still 5.5x the measured cost and frees 1,800s of
+          # guard headroom. Guard arithmetic at EPYC pace (~4,320s/variant): c0 admitted ~4,700s,
+          # c1 ~9,020s, c2 ~13,340s (19,240 <= 20,400, 1,160s margin), c3 skipped ~17,660s.
+          ZEREF_006_JOB_DEADLINE_S: '20400'
+          ZEREF_006_FINAL_RESERVE_S: '900'
+          ZEREF_006_VARIANT_SLACK_S: '600'
+          # Hard per-step backstop below the step's own 150-minute clock, so a stuck trainer is stopped cleanly.
+          ZEREF_006_PHASE_TIMEOUT_S: '8700'
         run: |
           set -Eeuo pipefail
-          python -u scripts/zeref_continuation_006.py
+          mkdir -p build/zeref-006
+          : > build/zeref-006/trainer.log
+          {
+            printf 'export ZEREF_006_JOB_T0_UNIX=%q\n' "${ZEREF_006_JOB_T0_UNIX:-0}"
+            for k in ZEREF_COND54 ZEREF_SPARK_TICKS ZEREF_006_PUBLIC_REF_DIR ZEREF_HEBBIAN ZEREF_TRINITY ZEREF_006_LR ZEREF_GEAR_LR_MULT \
+                     ZEREF_12D_MOUTH ZEREF_12D_DIRECT ZEREF_GROW_LAYERS ZEREF_GROWTH_WIP_IN ZEREF_GROWTH_WIP_OUT ZEREF_006_CANDIDATES ZEREF_006_CANDIDATE_BUDGET_S \
+                     ZEREF_006_TIME_BUDGET_S ZEREF_006_GRAD_CKPT_EVERY ZEREF_006_LENGTH_GROUPING ZEREF_006_GROUP_MAX_TOKENS ZEREF_006_LOSS_WEIGHTING \
+                     ZEREF_006_JOB_DEADLINE_S ZEREF_006_FINAL_RESERVE_S ZEREF_006_VARIANT_SLACK_S ZEREF_006_PHASE_TIMEOUT_S; do
+              printf 'export %s=%q\n' "$k" "${!k}"
+            done
+          } > build/zeref-006/train-env.sh
+          # ZEREF_006_JOB_T0_UNIX is stamped by the job's first step, so the guard measures the whole job clock.
+          # Each phase runs the trainer in the background under the one-minute heartbeat
+          # (scripts/zeref_round_heartbeat.py, 2026-11-18 diagnostic; report-only, exit code is the trainer's).
+          cat > build/zeref-006/run-phase.sh <<'SH'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          source build/zeref-006/train-env.sh
+          export ZEREF_006_PHASE="$1"
+          if [ -n "${2:-}" ]; then export ZEREF_006_PHASE_CANDIDATE="$2"; fi
+          echo "ZEREF_006_PHASE_START=$1${2:+ $2} $(date -u +%FT%TZ)" >> build/zeref-006/trainer.log
+          timeout -k 60 "$ZEREF_006_PHASE_TIMEOUT_S" python -u scripts/zeref_continuation_006.py >> build/zeref-006/trainer.log 2>&1 &
+          TRAIN_PID=$!
+          tail -n 0 -f build/zeref-006/trainer.log &
+          TAIL_PID=$!
+          ( while kill -0 "$TRAIN_PID" 2>/dev/null; do sleep 60; python3 scripts/zeref_round_heartbeat.py || true; done ) &
+          WATCH_PID=$!
+          set +e
+          wait "$TRAIN_PID"
+          TRAIN_RC=$?
+          set -e
+          kill "$TAIL_PID" "$WATCH_PID" 2>/dev/null || true
+          python3 scripts/zeref_round_heartbeat.py || true
+          echo "ZEREF_006_PHASE_END=$1${2:+ $2} rc=$TRAIN_RC $(date -u +%FT%TZ)" | tee -a build/zeref-006/trainer.log
+          exit "$TRAIN_RC"
+          SH
+          chmod +x build/zeref-006/run-phase.sh
+          echo "ZEREF_006_SPLIT_ROUND_READY=control,candidate-0..3,final (150-minute clock per step)"
+      - name: Train the report-only control (own 150-minute clock)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: build/zeref-006/run-phase.sh control
+      - name: Train candidate 0, 320 attempts (own 150-minute clock)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: build/zeref-006/run-phase.sh candidate 0
+      - name: Train candidate 1, 320 attempts (own 150-minute clock)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: build/zeref-006/run-phase.sh candidate 1
+      - name: Train candidate 2, 320 attempts (own 150-minute clock)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: build/zeref-006/run-phase.sh candidate 2
+      - name: Train candidate 3, 320 attempts (own 150-minute clock)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: build/zeref-006/run-phase.sh candidate 3
+      - name: Select best-in-cycle across the steps and score it against the unchanged gates
+        id: continuation
+        # Was one 300-minute step for all five workloads (see the comment above the split-round step).
+        # Scoring only: no training here. The independent 30-minute scoring job still handles a saved
+        # partial candidate if the round is interrupted.
+        timeout-minutes: 60
+        run: |
+          set -Eeuo pipefail
+          build/zeref-006/run-phase.sh final
           test -s build/zeref-006/report.json
       - name: Prepare latest complete checkpoint for independent interruption scoring
         id: prepare-recovery
@@ -320,6 +557,8 @@ jobs:
             build/zeref-006/promotion-decision.json
             build/zeref-006/character-check.json
             build/zeref-006/identity-probe.json
+            build/zeref-006/trainer.log
+            build/zeref-006/heartbeat.json
           retention-days: 90
           if-no-files-found: warn
       - name: Chat test vs public 14000 (decides ONLY whether a promotion PR may be proposed)
@@ -328,19 +567,10 @@ jobs:
           set -Eeuo pipefail
           test -s build/public-14k/model.safetensors
           python -u scripts/rawrphos_chat_eval.py build/public-14k build/zeref-006/accepted-checkpoint build/zeref-006/chat-eval.json
-          # Absolute promotion bar (fix 002): not worse than 14000 on every metric AND ref_nll below the CURRENT pin's.
-          python - <<'PY'
-          import json
-          pin=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'));ev=json.load(open('build/zeref-006/chat-eval.json'))
-          # Gate v2 (2026-10-23): the bar is the PIN re-scored in THIS run on the 100-item set A by the
-          # training gate (same pair_nll formula as the candidate), not a stored number from the old 20-item set.
-          rep=json.load(open('build/zeref-006/report.json'));g=rep.get('recipe') or {}
-          bar=g.get('chat_before_nll') or (pin.get('promotion') or {}).get('candidate_ref_nll') or ev['baseline']['ref_nll']
-          c=ev['candidate']['ref_nll'];tol=0.005;ok=bool(ev['chat_not_worse'] and c<=bar*(1+tol))  # 2026-10-22: 0.5% tolerance on the selection set; the strict check is fresh set B in the training gate
-          d={'schema':'zeref-promotion-decision-v1','candidate_ref_nll':c,'pin_ref_nll_bar':bar,'tolerance':tol,'rule':'within 0.5% of pin on set A AND fresh held-out set B not worse (training gate)','chat_not_worse_vs_14000':ev['chat_not_worse'],'promote':ok}
-          json.dump(d,open('build/zeref-006/promotion-decision.json','w'),indent=1)
-          print('ZEREF_PROMOTION_DECISION='+json.dumps(d),flush=True)
-          PY
+          # Promotion predicate lives in scripts/zeref_promotion_rule.py (loosened by Cory 2026-11-12 2:37 PM CT;
+          # the old strict rule is kept there as STRICT_2026_10_22 for a one-line revert). Leaks stay a hard zero.
+          # The bar is still the pin re-scored in THIS run; the module prints ZEREF_PROMOTION_DECISION=.
+          python -u scripts/zeref_promotion_rule.py apps/beastbox-cloud/lib/rawrphos-public-pin.json build/zeref-006/report.json build/zeref-006/chat-eval.json build/zeref-006/promotion-decision.json
       - name: Persist final scored evidence (after chat evaluation, including honest rejection)
         if: always() && hashFiles('build/zeref-006/report.json') != ''
         uses: actions/upload-artifact@v4
@@ -393,6 +623,29 @@ jobs:
               --title "Zeref 006 approved cycle $cyc (CPU, not production-promoted)" \
               --notes "Approved Zeref (bb-deada969) RAWRPHOS checkpoint ${sha}. CPU-only behavioral cloning on real native-game observations; batch order seeded from RECORDED Rigetti SIMULATOR counts (rigetti.sim.qvm, not QPU). Not production-promoted. Run ${{ github.run_id }}." \
               "build/$tag.tar.gz" "build/$tag.tar.gz.sha256"
+      - name: English clarity vs the pin (REPORT-ONLY, never a gate input; runs after publication)
+        if: always() && hashFiles('build/zeref-006/report.json') != ''
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          set -Eeuo pipefail
+          cand=build/zeref-006/accepted-checkpoint
+          [ -s "$cand/model.safetensors" ] || cand=build/zeref-006/unreviewed-candidate
+          args=""
+          if [ -n "${ZEREF_006_PIN_DIR:-}" ]; then args="pin=$ZEREF_006_PIN_DIR"; fi
+          if [ -s "$cand/model.safetensors" ]; then args="$args candidate=$cand"; fi
+          test -n "$args"
+          python -c "import json;d=json.load(open('build/zeref-006/promotion-decision.json'));print('ZEREF_GATE_NEXT_TO_CLARITY='+json.dumps({k:d.get(k) for k in ('promote','promotion_rule','candidate_ref_nll','pin_ref_nll_bar','delta_vs_pin_nats','candidate_action_leaks')}))" || true
+          python -u scripts/zeref_english_clarity.py build/zeref-006/english-clarity.json $args
+      - name: Persist English clarity and mix receipts (report-only)
+        if: always() && hashFiles('build/zeref-006/english-clarity.json', 'build/zeref-006/english-mix.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-english-clarity-${{ github.run_id }}
+          path: |
+            build/zeref-006/english-clarity.json
+            build/zeref-006/english-mix.json
+          if-no-files-found: warn
 
   recovery-contract:
     if: github.event_name == 'pull_request'
@@ -413,7 +666,12 @@ jobs:
       - run: |
           node --test tests/zeref_continuation_006_contract.test.cjs tests/zeref_round_recovery_contract.test.cjs tests/zeref_recovery_decision_contract.test.cjs
           PYTHONPATH=.:models python -m unittest discover -s models/rawrphos/tests -p test_round_recovery.py
-          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py
+          python -m unittest discover -s tests -p test_zeref_resume_parent.py
+          python -m unittest discover -s tests -p test_zeref_served_shape.py
+          python -m unittest discover -s tests -p test_zeref_promotion_rule.py
+          python -m unittest discover -s tests -p test_rawrphos_public_pin.py
+          python -m unittest discover -s tests -p test_zeref_english_corpus.py
+          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.
@@ -425,8 +683,9 @@ jobs:
       contents: read
       actions: read
     env:
-      OMP_NUM_THREADS: '2'
-      MKL_NUM_THREADS: '2'
+      # Same thread count as the train job, so a round that hits a limit is scored on the same count.
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
       TOKENIZERS_PARALLELISM: 'false'
       NAVISWORLD_NATIVE_TRAINING_BEAST: zeref
       NAVISWORLD_NATIVE_TRAINING_CYCLE: ${{ github.run_id }}
@@ -443,14 +702,50 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - uses: actions/download-artifact@v4
+        id: download-recovery
+        continue-on-error: true
         with:
           name: zeref-006-recovery-${{ github.run_id }}
           path: build/
+      - name: Record honest failure when no recovery bundle was produced
+        if: steps.download-recovery.outcome != 'success'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/zeref-006
+          python - <<'PYEOF'
+          import json, os
+          d = {'schema': 'zeref-006-interrupted-failure-v1',
+               'run_id': os.environ.get('GITHUB_RUN_ID', ''),
+               'result': 'train-zeref failed before a recovery bundle was produced',
+               'scored': False, 'promoted': False,
+               'reason': 'no saved checkpoint existed to score; the pin and every gate are untouched'}
+          json.dump(d, open('build/zeref-006/failure.json', 'w'), indent=1)
+          print('ZEREF_006_HONEST_FAILURE=' + json.dumps(d), flush=True)
+          PYEOF
       - name: Install the same CPU scoring runtime
+        if: steps.download-recovery.outcome == 'success'
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install -e . -e ./models/rawrphos
+      - name: Download the public pin as the unchanged gate bar
+        if: steps.download-recovery.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          pin_tag="$(python -c "import json;p=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'));print((p.get('promotion') or {}).get('release_tag') or '')")"
+          test -n "$pin_tag"
+          echo "RESUME_PUBLIC_PIN_RELEASE=$pin_tag"
+          mkdir -p build/zeref-006/pin-release build/zeref-006/pin
+          gh release download "$pin_tag" --repo "${{ github.repository }}" -D build/zeref-006/pin-release
+          (cd build/zeref-006/pin-release && sha256sum -c ./*.sha256)
+          tar -C build/zeref-006/pin -xzf build/zeref-006/pin-release/*.tar.gz
+          rm -f build/zeref-006/pin-release/*.tar.gz
+          PIN="$(find build/zeref-006/pin -type d -name accepted-checkpoint -print -quit)"
+          test -n "$PIN"
+          echo "ZEREF_006_PIN_DIR=$PIN" >> "$GITHUB_ENV"
       - name: Score latest saved raw checkpoint against the same unchanged gates
+        if: steps.download-recovery.outcome == 'success'
         run: |
           set -Eeuo pipefail
           python -u scripts/zeref_continuation_006.py --score-recovery
@@ -458,20 +753,11 @@ jobs:
           test -s build/zeref-006/recovery-score.json
           test ! -f build/zeref-006/approval.json
       - name: Same promotion rule on the recovered checkpoint (numbers only; never promotes)
+        if: steps.download-recovery.outcome == 'success'
         run: |
           set -Eeuo pipefail
-          # Byte-identical rule to the training job's promotion step (contract-tested); report-only here.
-          python - <<'PY'
-          import json
-          pin=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'));ev=json.load(open('build/zeref-006/recovery-chat-eval.json'))
-          rep=json.load(open('build/zeref-006/report.json'));g=rep.get('recipe') or {}
-          bar=g.get('chat_before_nll') or (pin.get('promotion') or {}).get('candidate_ref_nll') or ev['baseline']['ref_nll']
-          c=ev['candidate']['ref_nll'];tol=0.005;ok=bool(ev['chat_not_worse'] and c<=bar*(1+tol))  # 2026-10-22: 0.5% tolerance on the selection set; the strict check is fresh set B in the training gate
-          d={'schema':'zeref-promotion-decision-v1','candidate_ref_nll':c,'pin_ref_nll_bar':bar,'tolerance':tol,'rule':'within 0.5% of pin on set A AND fresh held-out set B not worse (training gate)','chat_not_worse_vs_14000':ev['chat_not_worse'],'promote':ok}
-          d.update({'report_only':True,'publication_performed':False,'source':'interrupted-round recovery'})
-          json.dump(d,open('build/zeref-006/recovery-promotion-decision.json','w'),indent=1)
-          print('ZEREF_RECOVERY_PROMOTION_DECISION='+json.dumps(d),flush=True)
-          PY
+          # Same rule module as the training job's promotion step (contract-tested); report-only here.
+          python -u scripts/zeref_promotion_rule.py apps/beastbox-cloud/lib/rawrphos-public-pin.json build/zeref-006/report.json build/zeref-006/recovery-chat-eval.json build/zeref-006/recovery-promotion-decision.json '{"report_only":true,"publication_performed":false,"source":"interrupted-round recovery"}'
       - name: Persist independent interrupted-round scores or honest failure
         if: always()
         uses: actions/upload-artifact@v4

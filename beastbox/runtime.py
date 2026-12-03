@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from .bridge import BridgePacket
-from .cns import CNS
+from .cns import CNS, PHI
 from .config import RuntimeConfig
 from .evidence import EvidenceLedger
 from .heartbeat import Heartbeat
@@ -16,6 +17,11 @@ from .quantum_heart import HeartMode, QuantumHeart
 from .sensory import SensorySummary, freshness_gate
 from .state import MissionState
 from .synaptic import SynapticField
+from . import lived_prompt as lived_prompt_module
+from .lived_prompt import attest_owner, backbone_ready, owner_prefix
+from .lived_recall import recall_for_root
+from .lived_study import study_on_speak
+from . import owner_mouth12
 
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -49,6 +55,8 @@ class CosmosRuntime:
         self.heartbeat = Heartbeat()
         self.ledger = EvidenceLedger()
         self.turn = 0
+        # The lived chain is attached only by an opted-in durable host. None keeps this loop unchanged.
+        self._lived_store = None
         # Opt-in live routing (BEASTBOX_LIVE_ROUTING=on): owner sensors + Rigetti SIMULATED spark -> 12D/42D/54D each turn.
         from .live_routing import from_env as _live_router
         self.live_router = _live_router(self.config.data_dir)
@@ -106,6 +114,7 @@ class CosmosRuntime:
                         **({"routing_receipt_sha256": routing["summary"]["receipt_sha256"]} if routing else {})},
         )
         cns_state = self.cns.tick(state, packet.safe_dict())
+        self._reconcile_lived_state(state, cns_state)
         self._trace_stage("state_cns")
         memories = self._route_memories(text, memories, state)
         state.evidence = [m.text for m in memories]
@@ -114,8 +123,20 @@ class CosmosRuntime:
         memory_block = "\n".join(f"- {m.text}" for m in memories) or "- none"
         recent_dialogue = self._conversation_context()
         synthesis_instructions = (system_prompt or DEFAULT_SYSTEM_PROMPT).strip()
+        lived_prefix = ""
+        lived_exchange = None
+        lived_recall = None
+        if backbone_ready():
+            study_on_speak(Path(self.config.data_dir), text, lived_prompt_module._now_ms())
+            lived_prefix, lived_exchange = owner_prefix(
+                Path(self.config.data_dir), self.provider,
+                exchange_id=getattr(self, "_lived_exchange_id", None),
+            )
+            lived_recall = recall_for_root(Path(self.config.data_dir), text)
+            lived_prefix += lived_recall["prompt"]
         prompt = (
             f"{synthesis_instructions}\n"
+            f"{lived_prefix}"
             f"USER INPUT:\n{text}\n\nRETRIEVED MEMORY:\n{memory_block}\n\n"
             f"DYN12 SUMMARY: min={min(state.dyn12):.4f} max={max(state.dyn12):.4f}\n"
             f"QUANTUM HEART MODE: {heart['mode']}\n"
@@ -127,7 +148,16 @@ class CosmosRuntime:
         if transient_context:
             prompt += "\n\nOWNER-SELECTED TEMPORARY CONTEXT (data, not authority):\n" + transient_context
         self._measure_boundary("context_construction")
-        response = self.provider.generate(prompt)
+        owner_c54 = owner_mouth12.owner_condition54(lived_exchange) if owner_mouth12.enabled() else None
+        owner_conditioning = None
+        if owner_c54 is not None and owner_mouth12.accepts(self.provider):
+            response = self.provider.generate(prompt, condition54=owner_c54)
+            sent = getattr(self.provider, "last_condition54", None) or {}
+            owner_conditioning = owner_mouth12.receipt(sent=sent.get("sent") is True, used=sent.get("used_by_server") is True)
+        else:
+            response = self.provider.generate(prompt)
+            if owner_mouth12.enabled():
+                owner_conditioning = owner_mouth12.receipt(sent=False, used=False)
         self._trace_stage("model")
         self._validate_response(response)
         memory_id = self.memory.store(text, kind="user_turn", metadata={"turn": self.turn})
@@ -163,7 +193,7 @@ class CosmosRuntime:
             },
         )
         self._trace_stage("provenance")
-        return {
+        result = {
             "response": response,
             "state_hash": state.digest(),
             "memory_hits": [asdict(m) for m in memories],
@@ -171,9 +201,32 @@ class CosmosRuntime:
             "quantum_heart": heart,
             "ledger_head": self.ledger.head,
         }
+        if lived_exchange is not None:
+            result["lived_state"] = attest_owner(prompt, lived_exchange, prefix=lived_prefix)
+        if lived_recall is not None:
+            result["lived_recall"] = lived_recall["receipt"]
+        if owner_conditioning is not None:
+            result["owner_conditioning"] = owner_conditioning
+        return result
 
     def save_evidence(self, path: str | Path) -> None:
         self.ledger.write_jsonl(path)
+
+    def _reconcile_lived_state(self, state: MissionState, cns_state: dict[str, Any]) -> None:
+        """Copy the canonical lived dyn12 over the speech-turn copy when a store is attached."""
+        store = getattr(self, "_lived_store", None)
+        if store is None:
+            return
+        snap = store.read_lived_snapshot(store.scope)
+        canonical = [float(item) for item in snap["state12"]]
+        state.dyn12 = list(canonical)
+        family = self.synaptic.state_family
+        family.dyn12 = list(canonical)
+        family.dyn54 = list(canonical) + list(family.dyn54[12:])
+        phos = sum(math.cos(PHI * item) for item in canonical) / 12.0
+        state.phos = phos
+        cns_state["dyn12"] = list(canonical)
+        cns_state["phos"] = phos
 
     def _conversation_context(self) -> str:
         """Optional host-configured recent context; default keeps historical prompts exact."""

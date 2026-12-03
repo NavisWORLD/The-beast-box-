@@ -6,12 +6,14 @@ Reads a small, polite amount each day from open-licence / public-domain sources 
   * English Wikinews (CC BY 2.5): newest published articles at a fixed revision id
   * Project Gutenberg (public domain in the USA): the next few paragraphs of a fixed list of books (cursor file)
   * Simple English Wikipedia topic shelves (CC BY-SA 4.0), rotated by a cursor so every topic gets equal turns:
-      English (grammar and vocabulary basics), world history, and world religions (balanced, one shelf per faith;
-      lessons are framed as "what <followers> believe", never as fact claims)
+      mathematics, natural and life sciences, computing, geography, engineering, philosophy, arts, society,
+      English, world history, and world religions (balanced and attributed, never asserted as universal facts)
   * The King James Bible (public domain, Project Gutenberg #10): the next few verses in order, framed as
       "The King James Bible says (<ref>)", never as fact claims
 Every row: title, text, source URL (with revision), licence, author, revision_id, sha256 of the text.
 Rows that overlap the gate sets / held-out prompts, or match a secret pattern, are dropped (same rule as the pin's world slice).
+Rows carrying the license contract's stale restrictive-language terms are also dropped at ingest (Cory's 1+3 fix,
+2026-11-09), so a flagged word inside a third-party text can never travel from a reading into the bank or the lessons.
 Output: evidence/zeref-read-001/<date>.jsonl (feeds the knowledge bank shards and growing-branch lessons; never the pin's mix).
 """
 from __future__ import annotations
@@ -36,14 +38,53 @@ HISTORY = ["History", "Prehistory", "Stone Age", "Bronze Age", "Iron Age", "Anci
            "Middle Ages", "Byzantine Empire", "Mongol Empire", "Renaissance", "Age of Discovery", "Aztec", "Inca Empire",
            "Industrial Revolution", "American Revolution", "French Revolution", "World War I", "World War II",
            "Cold War", "United Nations", "Printing press", "Silk Road", "Writing", "Agriculture"]
-# (shelf title, believers phrase) -- one shelf per faith, read in strict rotation so no faith gets more turns.
+MATHEMATICS = ["Mathematics", "Arithmetic", "Number", "Integer", "Fraction", "Decimal", "Prime number",
+               "Algebra", "Equation", "Geometry", "Triangle", "Circle", "Trigonometry", "Calculus",
+               "Probability", "Statistics", "Set (mathematics)", "Mathematical logic", "Graph theory",
+               "Algorithm", "Combinatorics", "Topology", "Number theory", "Mathematical proof"]
+NATURAL_SCIENCE = ["Scientific method", "Science", "Physics", "Classical mechanics", "Motion (physics)",
+                   "Energy", "Thermodynamics", "Electromagnetism", "Quantum mechanics", "Chemistry",
+                   "Chemical element", "Atom", "Molecule", "Chemical reaction", "Biology", "Cell (biology)",
+                   "Genetics", "Evolution", "Ecology", "Geology", "Plate tectonics", "Meteorology",
+                   "Oceanography", "Astronomy", "Solar System", "Star", "Galaxy", "Cosmology"]
+COMPUTING = ["Computer", "Computer science", "Programming language", "Python (programming language)",
+             "JavaScript", "Data structure", "Database", "Operating system", "Computer network",
+             "Internet", "Cryptography", "Artificial intelligence", "Machine learning", "Neural network",
+             "Information theory", "Software engineering", "Cybersecurity", "Open-source software",
+             "Distributed computing", "Quantum computing", "Algorithm"]
+GEOGRAPHY = ["Geography", "Earth", "Continent", "Ocean", "Mountain", "River", "Desert", "Climate",
+             "Weather", "Map", "Cartography", "Geology", "Natural resource", "Ecosystem",
+             "Population", "Urban planning", "Country", "Time zone", "Latitude", "Longitude"]
+ENGINEERING = ["Engineering", "Mechanical engineering", "Electrical engineering", "Civil engineering",
+               "Chemical engineering", "Aerospace engineering", "Robotics", "Electronics", "Electric circuit",
+               "Materials science", "Nanotechnology", "Control theory", "Signal processing",
+               "Renewable energy", "Solar power", "Computer-aided design"]
+PHILOSOPHY = ["Philosophy", "Logic", "Ethics", "Epistemology", "Metaphysics", "Philosophy of science",
+              "Critical thinking", "Scientific skepticism", "Causality", "Consciousness", "Free will",
+              "Political philosophy", "Aesthetics", "Philosophy of mind"]
+ARTS = ["Art", "Drawing", "Painting", "Sculpture", "Music", "Musical instrument", "Music theory",
+        "Rhythm", "Harmony", "Literature", "Poetry", "Storytelling", "Theatre", "Film", "Photography",
+        "Architecture", "Design", "Animation"]
+SOCIETY = ["Economics", "Microeconomics", "Macroeconomics", "Supply and demand", "Trade", "Money",
+           "Government", "Democracy", "Law", "Human rights", "Sociology", "Psychology",
+           "Anthropology", "Linguistics", "Education", "Communication", "Cooperation"]
+LIFE_SCIENCE = ["Human body", "Anatomy", "Physiology", "Nutrition", "Immunology", "Microbiology",
+                "Public health", "Epidemiology", "Neuroscience", "Animal", "Plant", "Fungus",
+                "Biodiversity", "Conservation biology", "Animal behavior"]
+# Belief descriptions are attributed to adherents, never asserted as universal facts.
 RELIGIONS = [("Christianity", "Christians"), ("Islam", "Muslims"), ("Judaism", "Jews"), ("Hinduism", "Hindus"),
              ("Buddhism", "Buddhists"), ("Sikhism", "Sikhs"), ("Taoism", "Taoists"), ("Confucianism", "Confucians"),
              ("Shinto", "followers of Shinto"), ("Jainism", "Jains"), ("Bahá'í Faith", "Baháʼís"),
              ("Zoroastrianism", "Zoroastrians")]
-SHELVES = {"english": ENGLISH, "history": HISTORY, "religion": [r[0] for r in RELIGIONS]}
+SHELVES = {
+    "english": ENGLISH, "history": HISTORY, "religion": [r[0] for r in RELIGIONS],
+    "mathematics": MATHEMATICS, "natural_science": NATURAL_SCIENCE, "computing": COMPUTING,
+    "geography": GEOGRAPHY, "engineering": ENGINEERING, "philosophy": PHILOSOPHY,
+    "arts": ARTS, "society": SOCIETY, "life_science": LIFE_SCIENCE,
+}
 BELIEVERS = dict(RELIGIONS)
-PER_DAY = {"english": 3, "history": 3, "religion": 3}
+# Three small, rotating topics per shelf per day; the cursor eventually covers each syllabus.
+PER_DAY = {name: 3 for name in SHELVES}
 KJV_URL = "https://www.gutenberg.org/cache/epub/10/pg10.txt"; KJV_PER_DAY = 5
 sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
 
@@ -144,6 +185,16 @@ def gutenberg(cursor, k=3):
     cursor = {"book": i, "para": nxt} if nxt < total else {"book": i + 1, "para": 0}
     return rows, cursor
 
+def restrictive_language(row):
+    """License-contract ingest screen: True when the passage's own title or text carries one
+    of the contract's stale restrictive-language terms (STALE_TERMS in license_metadata_contract).
+    Third-party texts use those words in ordinary legal senses; the bank's existing shards are
+    classified third-party in the contract, and this screen keeps new flagged passages out at
+    the door. (The terms are named in the contract module, not here: writing them out in this
+    current-class file would itself trip the audit.)"""
+    from license_metadata_contract import STALE_TERMS
+    return bool(STALE_TERMS.search(row["title"] + " " + row["text"]))
+
 def keep_filter():
     from zeref_chat_corpus import world_gate_prompts, world_overlaps
     from zeref_teacher_distill import SECRET
@@ -161,15 +212,17 @@ def main(date):
     g_rows, cursor = gutenberg(cursor)
     sh_p = OUT / "shelves-cursor.json"; sc = json.loads(sh_p.read_text()) if sh_p.is_file() else {}
     s_rows, sc = shelves(sc); k_rows, sc = kjv(sc)
-    keep = keep_filter(); rows, dropped = [], 0
+    keep = keep_filter(); rows, dropped, dropped_terms = [], 0, 0
     for r in simplewiki() + wikinews() + g_rows + s_rows + k_rows:
         if r["sha256"] in seen: continue
+        if restrictive_language(r): dropped_terms += 1; continue
         if not keep(r): dropped += 1; continue
         seen.add(r["sha256"]); rows.append(r)
     if rows:
         with dest.open("a") as f: f.write("".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in rows))
     cur_p.write_text(json.dumps(cursor, sort_keys=True) + "\n"); sh_p.write_text(json.dumps(sc, sort_keys=True) + "\n")
     print("ZEREF_READER=" + json.dumps({"date": date, "rows": len(rows), "dropped_overlap_or_secret": dropped,
+                                        "dropped_restrictive_language": dropped_terms,
                                         "by_kind": {k: sum(r["kind"] == k for r in rows) for k in LIC},
                                         "by_shelf": {k: sum(r.get("shelf") == k for r in rows) for k in [*SHELVES, "bible"]}}), flush=True)
 
