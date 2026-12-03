@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
 from zeref_lessons import lessons
+from zeref_growth_quality import compare_nll
 import zeref_world_rows
 
 ROOT = HERE.parent
@@ -136,11 +137,12 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     saved = save_checkpoint(out / "accepted-checkpoint", model, tok, meta,
                             {"optimizer": opt.state_dict(), "rng": rng_state(), "data_rng": g.get_state()})
     (out / "rows-log.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in log))
+    quality = compare_nll(before, after)
     report = {"schema": "zeref-growing-report-v1", "label": "Growing Zeref · not the pin", "number": number,
               "checkpoint_sha256": saved["checkpoint_sha256"], "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
               "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read), "world_rows": sum(r["kind"] == "world-now" for r in read),
               "loss_first16": sum(losses[:16]) / max(1, len(losses[:16])), "loss_last16": sum(losses[-16:]) / max(1, len(losses[-16:])),
-              "before": before, "after": after, "gate": "NONE: reported only. The pin changes only through the unchanged 006 gate.",
+              "before": before, "after": after, "quality": quality, "gate": "NONE: reported only. The pin changes only through the unchanged 006 gate.",
               "optimizer_resume": resumed, "licenses": sorted({r["license"] for r in log})}
     (out / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     print("ZEREF_GROWING_REPORT=" + json.dumps(report, sort_keys=True), flush=True)
