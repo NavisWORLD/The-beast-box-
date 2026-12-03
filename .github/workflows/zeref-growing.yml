@@ -65,9 +65,9 @@ jobs:
       - name: Train one bounded round (CPU)
         if: github.event_name != 'pull_request'
         run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number "$GROW_N" --parent-tag "$GROW_SRC" --world build/grow/world.json
-      - name: Smoke round on pull requests (8 updates, not published)
+      - name: Full 320-update candidate round on pull requests (not published)
         if: github.event_name == 'pull_request'
-        run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number 0 --parent-tag "$GROW_SRC" --world build/grow/world.json --updates 8
+        run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number 0 --parent-tag "$GROW_SRC" --world build/grow/world.json --updates 320
       - name: Publish zeref-growing-NNN (never deleted, never the pin)
         if: github.event_name != 'pull_request'
         run: |
