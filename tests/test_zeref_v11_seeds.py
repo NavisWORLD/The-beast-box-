@@ -13,7 +13,8 @@ def test_rule_and_evidence_current():
 
 def test_growing_only_and_no_quantum_claim():
     g = (ROOT / "scripts/zeref_growing.py").read_text()
-    assert "round_seed(V11, number, psha)" in g\n    assert "torch.Generator().manual_seed(seed)" in g
+    assert "round_seed(V11, number, psha)" in g
+    assert "torch.Generator().manual_seed(seed)" in g
     assert "does not make Zeref quantum" in (ROOT / "evidence/zeref-growing-v11-seed/derivation.json").read_text()
     for f in ("scripts/zeref_continuation_006.py",):
         p = ROOT / f
