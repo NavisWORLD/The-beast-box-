@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""The Appetite Loop: one unified cycle for Zeref (Cory, 2026-12-03).
+
+The appetite hebbian quantum simulated recomputed method, as one runnable
+loop. One cycle, in order:
+
+    study event -> differential loops (condition54) -> Hebbian plasticity
+    -> SHA-256 chain append -> recorded spark draw -> god-core recompute
+    -> pin check hook
+
+The cycle starts from the god core (genesis bb-deada969, heart seed v15)
+and ends by checking whether the ledger grew enough to unlock a pin
+advance. The advance itself belongs to the existing auto-promote plus
+new-brain-always chain. This loop never writes the pin, never merges,
+never promotes itself. Propose, gate, promote.
+
+Two modes. Study mode: a study event is available (question, narration in
+simple original words, source, license). Heartbeat mode: no study event is
+available, so the cycle runs differentials from the clock, skips the
+Hebbian update, invents no text, and appends a heartbeat entry. Both modes
+are real cycles; the mode is recorded on the receipt.
+
+Fail-closed: any stage that cannot run raises and nothing is written. The
+caller's state is never mutated on failure. No network in this module. No
+timestamps in the cycle record, so identical inputs give identical records.
+
+Bank rules: public-domain, open-license, or original only, source and
+license per entry. Recorded seeds, not live quantum. Zero em dashes.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+# ---------------------------------------------------------------- constants
+
+SCHEMA = "zeref-appetite-loop-cycle/v1"
+GENESIS_ID = "bb-deada969"
+HEART_SEED_LABEL = "zeref-heart-seed-v15"
+HEART_SEED_SHA256 = "0c07bd1dba6754370e47d16b3563de634e9da7ba135ffaa3d41b4827dd994df6"
+
+# Sensorium bridge contract (world/sensorium_bridge.py, PR #1050 branch).
+# KAPPA = 4.0 means a 0.25 field swing already saturates the slot; small
+# ambient waves land around 0.04-0.08, readable but not saturated.
+KAPPA = 4.0
+FIELD_CHANNELS = ("light_flux", "acoustic_energy", "flow_rate",
+                  "thermal_gradient", "magnetic_drift")
+LANDMARKS = ("fort", "river", "island")
+LIGHT_AMPLITUDE = 0.10
+ACOUSTIC_AMPLITUDE = 0.08
+CLOCK_PERIOD = 24
+
+# Bank rules: accepted open licenses, plus original wording labeled original.
+ACCEPTED_LICENSES = frozenset({"CC-BY-SA-4.0", "CC0-1.0", "PUBLIC-DOMAIN",
+                               "original"})
+
+# Recorded quantum dice (PR #1034, open). One parity bit per recorded shot
+# in phera-ra/QC67_cosmo rev b414724c; Rigetti SIMULATOR shots excluded.
+TOTAL_SHOTS = 11354112
+SHUFFLE_MOD = 11354129
+SHUFFLE_MULT = 1000003
+TABLE_SHA256 = "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5"
+
+HEBB_RULE = "lived-hebb-v1"
+HEBB_DT = 0.05
+
+# ---------------------------------------------------------------- hash helpers
+
+try:
+    from beastbox.hashutil import canonical_json as _canonical_json
+    from beastbox.hashutil import sha256_text as _sha256_text
+except Exception:  # pragma: no cover - repo without beastbox; same form
+    def _canonical_json(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=False)
+
+    def _sha256_text(text):
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _sha256_obj(value):
+    return _sha256_text(_canonical_json(value))
+
+
+# ---------------------------------------------------------------- fields
+
+def ambient_fields(tick: int, baseline: dict | None = None) -> dict[str, float]:
+    """Node field baselines modulated by the global clock at tick `tick`.
+
+    Closed-form sinusoids of the clock, period 24 ticks. Light swings
+    plus/minus 0.10, sound plus/minus 0.08 with a quarter-period phase
+    offset, so even standing still produces genuine physical wave
+    differentials. Same construction as world/sensorium_bridge.py.
+    """
+    base = baseline or {}
+    phase = 2.0 * math.pi * int(tick) / CLOCK_PERIOD
+    out = {}
+    for ch in FIELD_CHANNELS:
+        v = float(base.get(ch, 0.0))
+        if ch == "light_flux":
+            v += LIGHT_AMPLITUDE * math.sin(phase)
+        elif ch == "acoustic_energy":
+            v += ACOUSTIC_AMPLITUDE * math.cos(phase)
+        out[ch] = min(1.0, max(0.0, v))
+    return out
+
+
+def _compute_condition54_local(prev_fields, curr_fields, prev_prev_fields,
+                               last_action, memory):
+    """Local copy of the sensorium bridge contract.
+
+    Used only when world/sensorium_bridge.py is not importable (the world
+    stack lands on main with PR #1050). The construction is identical:
+    state12 slots 0..4 field differentials (tanh(KAPPA * delta)), 5..7
+    action feedback, 8..11 homeostatic drives; the 42D complement is 10
+    pairwise products, 5 second-order differentials, 15 action-feedback
+    products, 5 squares, 5 landmark products, 2 exploration products.
+    Returns (condition54, state12, rms_12d, rms_42d, m42).
+    """
+    delta = {ch: curr_fields[ch] - prev_fields[ch] for ch in FIELD_CHANNELS}
+    state12 = [math.tanh(KAPPA * delta[ch]) for ch in FIELD_CHANNELS]
+
+    kind = (last_action or {}).get("kind")
+    state12.append(1.0 if kind == "MOVE" else 0.0)
+    state12.append(1.0 if (last_action or {}).get("mutated") else 0.0)
+    inspected = (last_action or {}).get("inspected_count")
+    state12.append(math.exp(-float(inspected)) if inspected is not None else 0.0)
+
+    recent = memory.get("recent_nodes", [])
+    current = memory.get("current_node", "")
+    window = recent[-4:] if recent else []
+    repetition = (sum(1 for n in window if n == current) / len(window)) if window else 0.0
+    state12.append(min(1.0, max(0.0, repetition)))
+    visited = memory.get("visited_nodes", [])
+    state12.append(min(1.0, max(0.0, 1.0 - len(set(visited)) / 12.0)))
+    if current in LANDMARKS:
+        binding = 1.0
+    else:
+        adjacent = memory.get("adjacent_ids", [])
+        binding = 0.25 if any(a in LANDMARKS for a in adjacent) else 0.0
+    state12.append(binding)
+    state12.append(min(1.0, max(0.0, float(memory.get("confusion_residual", 0.0)))))
+
+    assert len(state12) == 12
+
+    d = [state12[i] for i in range(5)]
+    comp: list[float] = []
+    for i in range(5):
+        for j in range(i + 1, 5):
+            comp.append(d[i] * d[j])
+    for ch in FIELD_CHANNELS:
+        if prev_prev_fields is None:
+            comp.append(0.0)
+        else:
+            prev_delta = prev_fields[ch] - prev_prev_fields[ch]
+            comp.append(math.tanh(KAPPA * (delta[ch] - prev_delta)))
+    for a in state12[5:8]:
+        for k in range(5):
+            comp.append(d[k] * a)
+    for k in range(5):
+        comp.append(d[k] * d[k])
+    for k in range(5):
+        comp.append(d[k] * state12[10])
+    comp.append(d[0] * state12[9])
+    comp.append(d[1] * state12[9])
+
+    assert len(comp) == 42, len(comp)
+    condition54 = [min(1.0, max(-1.0, float(x))) for x in (state12 + comp)]
+    assert len(condition54) == 54
+    assert all(math.isfinite(x) for x in condition54)
+
+    def _rms(xs):
+        return math.sqrt(sum(x * x for x in xs) / len(xs)) if xs else 0.0
+
+    return condition54, state12, _rms(state12), _rms(comp), 1
+
+
+def compute_condition54(prev_fields, curr_fields, prev_prev_fields,
+                        last_action, memory):
+    """Build condition54 from a world transition.
+
+    Imports world/sensorium_bridge.py when it exists (after PR #1050
+    merges) and falls back to the identical local contract until then.
+    """
+    try:
+        from world.sensorium_bridge import compute_condition54 as bridge
+    except Exception:
+        bridge = None
+    if bridge is not None:
+        return bridge(prev_fields, curr_fields, prev_prev_fields,
+                      last_action, memory)
+    return _compute_condition54_local(prev_fields, curr_fields,
+                                      prev_prev_fields, last_action, memory)
+
+
+# ---------------------------------------------------------------- study events
+
+def study_event_from_ledger_entry(entry: dict) -> dict:
+    """Extract a study event from a self-study ledger entry.
+
+    Ledger shape (scripts/zeref_self_study.py build_entry): question,
+    taught_row (the narrated TAUGHT row), source, license, topic,
+    confusion_before. The narration is the taught row's assistant text.
+    """
+    row = entry.get("taught_row") or {}
+    narration = row.get("assistant") or entry.get("narration") or ""
+    return {
+        "question": entry.get("question") or "",
+        "narration": narration,
+        "source": entry.get("source_url") or entry.get("source") or "",
+        "license": entry.get("license") or "",
+        "topic": entry.get("topic") or "",
+        "confusion": entry.get("confusion_before"),
+    }
+
+
+def validate_study_event(event: dict) -> dict:
+    """Validate a study event under the bank rules, or raise.
+
+    Requires a question, a narration in original words, a source, and a
+    license in the accepted set. A flat event and a self-study ledger entry
+    are both accepted.
+    """
+    if not isinstance(event, dict):
+        raise ValueError("study event must be an object")
+    if isinstance(event.get("taught_row"), dict) or "search_query" in event:
+        event = study_event_from_ledger_entry(event)
+    question = str(event.get("question") or "").strip()
+    narration = str(event.get("narration") or "").strip()
+    source = str(event.get("source") or "").strip()
+    license_ = str(event.get("license") or "").strip()
+    if not question:
+        raise ValueError("study event needs a question")
+    if not narration:
+        raise ValueError("study event needs a narration")
+    if not source:
+        raise ValueError("study event needs a source")
+    if license_ not in ACCEPTED_LICENSES:
+        raise ValueError("study event license %r is not accepted" % license_)
+    return {
+        "question": question,
+        "narration": narration,
+        "source": source,
+        "license": license_,
+        "topic": str(event.get("topic") or ""),
+        "confusion": event.get("confusion"),
+    }
+
+
+# ---------------------------------------------------------------- Hebbian
+
+def hebbian_step(state12, weights, text: str, dt: float, step: int) -> dict:
+    """One lived-hebb-v1 plasticity step, from the repo's own module.
+
+    The text becomes a computed drive by a fixed hash of its bytes. That
+    drive is not a sensor measurement. Fails closed if beastbox cannot be
+    imported: the rule must come from the repo, never from a copy here.
+    """
+    from beastbox.lived_hebb import recorded_transition
+    return recorded_transition(state12, weights, text, dt, step,
+                               rule=HEBB_RULE)
+
+
+# ---------------------------------------------------------------- chain
+
+def chain_append(ledger: list, payload: dict) -> dict:
+    """Append one hash-chained entry. Returns the entry (ledger mutated)."""
+    seq = len(ledger)
+    prev = ledger[-1]["hash"] if ledger else "genesis"
+    entry = {"seq": seq, "prev": prev, "payload": payload}
+    entry["hash"] = _sha256_obj({"seq": seq, "prev": prev, "payload": payload})
+    ledger.append(entry)
+    return entry
+
+
+def verify_chain(ledger: list) -> tuple[bool, int | None]:
+    """Recompute every entry hash and prev link. Returns (ok, bad_index)."""
+    prev = "genesis"
+    for i, entry in enumerate(ledger):
+        if entry.get("seq") != i or entry.get("prev") != prev:
+            return False, i
+        want = _sha256_obj({"seq": entry["seq"], "prev": entry["prev"],
+                            "payload": entry["payload"]})
+        if entry.get("hash") != want:
+            return False, i
+        prev = entry["hash"]
+    return True, None
+
+
+# ---------------------------------------------------------------- spark
+
+def shuffled_position(n: int) -> int:
+    """Recorded-dice shuffle position for draw n (PR #1034 construction).
+
+    old = (n * 1,000,003) mod 11,354,129, skipping old >= 11,354,112.
+    gcd(1,000,003, 11,354,129) = 1, so the map is a permutation.
+    """
+    pos = (int(n) * SHUFFLE_MULT) % SHUFFLE_MOD
+    while pos >= TOTAL_SHOTS:
+        pos = (pos + 1) % SHUFFLE_MOD
+    return pos
+
+
+def draw_spark(table_path, position: int) -> dict:
+    """Draw one recorded dice bit, from a verified table only.
+
+    No table: the draw is recorded as missing, never invented. A table
+    whose sha256 does not equal the pinned TABLE_SHA256 raises: an
+    unverified table must never seed a draw.
+    """
+    if table_path is None:
+        return {"drawn": False, "reason": "no verified dice table"}
+    data = Path(table_path).read_bytes()
+    if hashlib.sha256(data).hexdigest() != TABLE_SHA256:
+        raise ValueError("dice table sha256 does not match the pinned table")
+    pos = int(position) % TOTAL_SHOTS
+    bit = (data[pos // 8] >> (pos % 8)) & 1
+    return {"drawn": True, "position": pos, "bit": bit,
+            "table_sha256": TABLE_SHA256}
+
+
+# ---------------------------------------------------------------- pin hook
+
+def pin_check_hook(pin, growth: int) -> dict:
+    """Check whether this cycle's ledger growth unlocks a pin advance.
+
+    Pure function, no writes. The pin advance itself belongs to the
+    existing auto-promote plus new-brain-always chain. This hook only
+    reports the ledger guard's precondition: the ledger grew.
+    """
+    step = (pin or {}).get("training_steps")
+    return {
+        "pin_step": step,
+        "ledger_growth": int(growth),
+        "pin_advance_unlocked": int(growth) > 0,
+        "action": "auto-promote chain owns the pin; this loop never writes it",
+    }
+
+
+# ---------------------------------------------------------------- the cycle
+
+def initial_state() -> dict:
+    """The til at rest: zero state12, zero weights, empty ledger."""
+    from beastbox.lived_hebb import initial_weights
+    return {
+        "tick": 0,
+        "state12": [0.0] * 12,
+        "weights": initial_weights(),
+        "ledger": [],
+        "memory": {
+            "visited_nodes": [],
+            "recent_nodes": [],
+            "current_node": "",
+            "adjacent_ids": [],
+            "confusion_residual": 0.0,
+        },
+    }
+
+
+def run_cycle(state: dict, study_event: dict | None = None,
+              dice_table=None, pin: dict | None = None) -> tuple[dict, dict]:
+    """Run one appetite cycle. Returns (cycle_record, new_state).
+
+    Fail-closed: the input state is copied first, so a raised stage leaves
+    the caller's state untouched and nothing is appended anywhere.
+    """
+    new_state = copy.deepcopy(state)
+    tick = int(new_state.get("tick", 0)) + 1
+    memory = dict(new_state.get("memory") or {})
+
+    # Stage 1-2: appetite and read. A study event is validated under the
+    # bank rules; without one the cycle runs in heartbeat mode.
+    mode = "heartbeat"
+    event = None
+    if study_event is not None:
+        event = validate_study_event(study_event)
+        mode = "study"
+        confusion = event.get("confusion")
+        if isinstance(confusion, (int, float)):
+            memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
+
+    # Stage 3: differential loops. Ambient fields come from the closed-form
+    # clock (period 24 ticks), so the loop runs with no world yet; real node
+    # fields feed in through the same arguments once the world lands.
+    prev_fields = ambient_fields(tick - 1)
+    curr_fields = ambient_fields(tick)
+    prev_prev_fields = ambient_fields(tick - 2) if tick >= 2 else None
+    last_action = None
+    if mode == "study":
+        last_action = {"kind": "STUDY", "mutated": False,
+                       "inspected_count": None}
+    condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
+        prev_fields, curr_fields, prev_prev_fields, last_action, memory)
+
+    # Stage 4: Hebbian plasticity (study mode only; heartbeat invents no text).
+    hebb_rule = None
+    weights = new_state.get("weights")
+    if mode == "study":
+        stepped = hebbian_step(state12, weights, event["narration"],
+                               HEBB_DT, tick)
+        state12 = stepped["state12"]
+        weights = stepped["weights"]
+        hebb_rule = stepped["rule"]
+
+    # Stage 5: chain append. The payload carries the hashes, never the raw
+    # narration: the chain is the receipt, not a copy of the lesson.
+    payload = {
+        "tick": tick,
+        "mode": mode,
+        "genesis": GENESIS_ID,
+        "heart_seed": HEART_SEED_LABEL,
+        "study_hash": _sha256_obj(event) if event is not None else None,
+        "rms_12d": rms_12d,
+        "rms_42d": rms_42d,
+        "m42": m42,
+        "hebb_rule": hebb_rule,
+        "weights_hash": _sha256_obj(weights),
+    }
+    ledger = new_state.get("ledger") or []
+    entry = chain_append(ledger, payload)
+
+    # Stage 6: recorded spark draw (verified table only, else missing).
+    spark = draw_spark(dice_table, shuffled_position(entry["seq"]))
+
+    # Stage 7: god-core recompute. The whole chain must recompute to the
+    # head just appended, or the cycle fails.
+    ok, bad = verify_chain(ledger)
+    if not ok:
+        raise ValueError("chain failed to recompute at entry %s" % (bad,))
+
+    # Stage 8: pin check hook. Reports the ledger guard's precondition.
+    growth = 1
+    pin_hook = pin_check_hook(pin, growth)
+
+    new_state["tick"] = tick
+    new_state["state12"] = state12
+    new_state["weights"] = weights
+    new_state["ledger"] = ledger
+    new_state["memory"] = memory
+
+    record = {
+        "schema": SCHEMA,
+        "tick": tick,
+        "mode": mode,
+        "genesis": GENESIS_ID,
+        "heart_seed": HEART_SEED_LABEL,
+        "heart_seed_sha256": HEART_SEED_SHA256,
+        "study": {
+            "question": event["question"],
+            "topic": event["topic"],
+            "source": event["source"],
+            "license": event["license"],
+        } if event is not None else None,
+        "rms_12d": rms_12d,
+        "rms_42d": rms_42d,
+        "m42": m42,
+        "hebb_rule": hebb_rule,
+        "chain_head": entry["hash"],
+        "chain_seq": entry["seq"],
+        "chain_verified": True,
+        "spark": spark,
+        "pin": pin_hook,
+    }
+    return record, new_state
+
+
+# ---------------------------------------------------------------- CLI
+
+def _load_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run one Appetite Loop cycle (study -> condition54 -> "
+                    "Hebbian -> chain -> spark -> recompute -> pin hook).")
+    parser.add_argument("--state-in", help="til state JSON (default: fresh)")
+    parser.add_argument("--state-out", required=True,
+                        help="til state JSON to write on success")
+    parser.add_argument("--study-event",
+                        help="study event JSON (flat or self-study ledger entry)")
+    parser.add_argument("--dice-table",
+                        help="verified recorded dice table (sha-checked)")
+    parser.add_argument("--pin", help="live pin JSON (for the pin hook)")
+    parser.add_argument("--out", required=True, help="cycle record JSON")
+    args = parser.parse_args(argv)
+
+    try:
+        state = _load_json(args.state_in) if args.state_in else initial_state()
+        event = _load_json(args.study_event) if args.study_event else None
+        pin = _load_json(args.pin) if args.pin else None
+        record, new_state = run_cycle(state, study_event=event,
+                                      dice_table=args.dice_table, pin=pin)
+    except Exception as exc:  # fail-closed: write nothing
+        print("appetite cycle failed: %r" % (exc,), file=sys.stderr)
+        return 2
+    Path(args.state_out).write_text(
+        json.dumps(new_state, indent=1, sort_keys=True), encoding="utf-8")
+    Path(args.out).write_text(
+        json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
+    print("appetite cycle %d (%s): chain head %s" %
+          (record["tick"], record["mode"], record["chain_head"][:16]))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
