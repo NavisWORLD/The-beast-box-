@@ -1,4 +1,5 @@
 'use client';
+import Details from './details-toggle';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,6 +10,14 @@ import { buildGenome } from '../lib/companion/spark/genome.mjs';
 import { canonicalJson } from '../public/spark/genome.mjs';
 import runs from '../lib/companion/spark/runs.json';
 import { useBeastSession } from './beast-session';
+
+// Oct 31: long seeds overflowed phones. Show first 4 … last 4, copy the full value.
+function SeedChip({ seed }: { seed?: string }) {
+  const [copied, setCopied] = useState(false);
+  const full = String(seed ?? '');
+  const short = full.length > 9 ? `${full.slice(0, 4)}…${full.slice(-4)}` : full;
+  return <span data-seed-chip title={full}>Recorded seed {short}{full ? <> <button type="button" aria-label="Copy the full recorded seed" onClick={() => { void navigator.clipboard?.writeText(full).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy'}</button></> : null}</span>;
+}
 import PixelBeast from './pixel-beast';
 import { serializeQbeast } from '../public/spark/qbeast.mjs';
 import { replaySpark, selectSpark, withSparkLock, SESSION_KEY } from '../public/spark/identity.mjs';
@@ -191,7 +200,7 @@ export default function BeastCareDeck({ chat = true, sprite = true }: { chat?: b
     <span className={css.flag}>YOUR LITTLE COMPANION</span>
     <h2>A name. A soft pet. <em>A shared journey.</em></h2>
     <p className={css.lede}>Start with a name, then pet and train together. Your beast keeps its care, memory and small discoveries on this device.</p>
-    {!ready || !session ? <p className={css.note}>{ready ? storageStatus : 'Opening the local save…'}</p> : <div className={`${css.grid} ${!sprite ? css.withoutSprite : ''}`}>
+    {!ready || !session ? <p className={css.note}>{ready ? storageStatus : 'Opening your saved beast…'}</p> : <div className={`${css.grid} ${!sprite ? css.withoutSprite : ''}`}>
       {sprite ? <div className={css.stage}>
         {beast ? <PixelBeast publicSpark={!!beast.qbeast} genome={beast.genome} stage={beast.qbeast ? beast.nativeStage || 1 : beast.stage} pose={pose} emote={emote} reduced={reduced} label={`${shownName(beast)}, stage ${beast.stage}, ${visual}`} /> : <p className={css.note}>Your companion is waiting.</p>}
         <span className={css.caption}>{beast ? shownName(beast) : 'MEET YOUR BEAST'}</span>
@@ -202,22 +211,22 @@ export default function BeastCareDeck({ chat = true, sprite = true }: { chat?: b
         </ol>
         <form onSubmit={event => void rename(event)}>
           <label className={css.nameLabel}>A name for your beast<input aria-label="Beast name" value={name} maxLength={24} onChange={event => setName(event.target.value)} placeholder={beast ? shownName(beast) : 'A little name'} /></label>
-          <button type="submit" disabled={!beast || busy}>Name</button><button type="button" onClick={() => void meet()} disabled={busy}>Meet a spark beast</button>
+          <button type="submit" disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Name</button><button type="button" onClick={() => void meet()} disabled={busy}>Meet a spark beast</button>
         </form>
         <div className={css.row}>
-          <button className={css.primary} type="button" onClick={() => void act('pet')} disabled={!beast || busy}>Pet</button>
-          <button type="button" onClick={() => void spark()} disabled={!beast || busy}>Train · {round}/6</button>
-          <button type="button" onClick={() => void save()} disabled={!beast || busy}>Save on this device</button>
-          <button type="button" onClick={() => void act('feed')} disabled={!beast || busy}>Feed</button><button type="button" onClick={() => void act('rest')} disabled={!beast || busy}>Rest</button>
+          <button className={css.primary} type="button" onClick={() => void act('pet')} disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Pet</button>
+          <button type="button" onClick={() => void spark()} disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Train · {round}/6</button>
+          <button type="button" onClick={() => void save()} disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Save on this device</button>
+          <button type="button" onClick={() => void act('feed')} disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Feed</button><button type="button" onClick={() => void act('rest')} disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Rest</button>
         </div>
         <div className={css.training} hidden={!round}>
           <div className={css.bar} aria-hidden="true"><i /><b ref={marker} data-training-marker /></div>
           <p className={css.note}>Tap Train in the bright window. Six taps, 900 ms per pass. {hits} hits so far.</p>
         </div>
-        <p className={css.saved} data-care-saved={saved ? 'true' : 'false'}>{saved ? '✓ Saved on this device' : 'Local save has not been verified'} <span>· Care XP {beast?.xp || 0} · Bond {beast?.bond || 0} · Energy {Math.round(beast?.energy ?? 0)}</span></p>
+        <p className={css.saved} data-care-saved={saved ? 'true' : 'false'}>{saved ? '✓ Saved on this device' : <Details inline label="Not saved yet">Local save has not been verified</Details>} <span>· Care XP {beast?.xp || 0} · Bond {beast?.bond || 0} · Energy {Math.round(beast?.energy ?? 0)}</span></p>
         {chat ? <form onSubmit={event => void speak(event)}>
           <label htmlFor="care-talk">Tell your companion something</label><textarea id="care-talk" value={line} maxLength={400} onChange={event => setLine(event.target.value)} placeholder="A short phrase to remember…" />
-          <button type="submit" disabled={!beast || busy}>Learn this phrase</button>
+          <button type="submit" disabled={!beast || busy} title={!beast ? 'Meet a spark beast first' : busy ? 'Working…' : undefined}>Learn this phrase</button>
         </form> : null}
         {chat && session.chat.length ? <div className={css.reply} role="status"><strong>Local pattern companion</strong><p>{session.chat[session.chat.length - 1]?.text}</p></div> : null}
         <p className={css.note} role="status" data-care-status>{status}</p>
@@ -226,8 +235,8 @@ export default function BeastCareDeck({ chat = true, sprite = true }: { chat?: b
           <summary>Carry your beast · files and native game</summary>
           <p className={css.note}>A device journey carries unsigned care, chat, pattern memory and behavior with the same verified identity. A .qbeast carries that exact identity. Native evolution is earned through LOST COSMOS.</p>
           <div className={css.row}>
-            <button type="button" onClick={() => void saveJourney()} disabled={!beast?.qbeast}>Download device journey</button><button type="button" onClick={saveQbeast} disabled={!beast}>Download .qbeast</button>
-            <button type="button" onClick={saveLcx1} disabled={!beast}>Download LCX1 save</button><button type="button" onClick={() => file.current?.click()}>Import cage or journey</button>
+            <button type="button" onClick={() => void saveJourney()} disabled={!beast?.qbeast} title={!beast?.qbeast ? 'Needs a saved Quantum Beast first' : undefined}>Download device journey</button><button type="button" onClick={saveQbeast} disabled={!beast} title={!beast ? 'Meet a spark beast first' : undefined}>Download .qbeast</button>
+            <button type="button" onClick={saveLcx1} disabled={!beast} title={!beast ? 'Meet a spark beast first' : undefined}>Download LCX1 save</button><button type="button" onClick={() => file.current?.click()}>Import cage or journey</button>
           </div>
           {beast?.journeyNative ? <p className={css.note}>Retained native data is unsigned and unverified. {(beast.journeyNative.game?.native_save || beast.journeyNative.retained?.some((item: any) => item.game?.native_save)) ? <button type="button" onClick={saveRetainedNative}>Download retained native .sav</button> : null} <Link href="/sol-game">Restore through LOST COSMOS →</Link></p> : null}
         </details>
@@ -235,7 +244,7 @@ export default function BeastCareDeck({ chat = true, sprite = true }: { chat?: b
           <summary>See local memory and the recorded recipe</summary>
           <div className={css.stats}><span>Stage {beast?.stage || 1}</span><span>Mind steps {mind?.steps || 0}</span><span>Behavior ticks {beast?.behavior?.tick || 0}</span></div>
           <div className={css.weights}><WeightGrid weights={mind?.weights} steps={mind?.steps || 0} /><p className={css.note}>Word pairs grow these on-device Hebbian weights. This is pattern memory. The RAWRPHØS guest panel and selected Brain Bay model keep their own weights.</p></div>
-          <p className={css.note}>{beast?.qbeast ? `QBEAST ${id} · Care XP does not grant native evolution.` : 'Legacy local stages arrive at 40 and 120 XP.'} Recorded seed {beast?.seed}. A selected model is not trained by this companion.</p>
+          <p className={css.note}>{beast?.qbeast ? `QBEAST ${id} · Care XP does not grant native evolution.` : 'Legacy local stages arrive at 40 and 120 XP.'} <SeedChip seed={beast?.seed} /><br />A selected model is not trained by this companion.</p>
         </details>
         {petted && trained && saved ? <button type="button" className={css.support} onClick={() => window.dispatchEvent(new Event('beastbox:open-support'))}>Keep this little world growing · optional support</button> : null}
         <input ref={file} type="file" accept=".beastjourney,.qbeast,.json,.sav,.lcx1,application/json" hidden onChange={event => void onImport(event.target.files)} />

@@ -9,15 +9,25 @@
 import { Stream } from "../../public/spark/engine.mjs";
 import { beastIdentity, shownName } from "./session.mjs";
 import { gameObservationLine } from "./native-optics.mjs";
-import { ownerChatBody, interpretModelResult } from "./brain.mjs";
+import { ownerChatBody, interpretModelResult, RAWRPHOS_PUBLIC_PIN } from "./brain.mjs";
+import { mintExchangeId, mouthReceipt, ownerTalkReceipt } from "../zeref/lived-exchange.mjs";
+import { fitMessage } from "../library/text.mjs";
+import { MAX_TYPED_CHARS, BRAIN, readBudgetNote } from "../library/limits.mjs";
 
-export const TALK_ROUTES = Object.freeze(["guest-rawrphos", "local-ollama", "hf-byok", "connected-brain-bay"]);
+export const TALK_ROUTES = Object.freeze(["guest-rawrphos", "shared-ollama", "local-ollama", "hf-byok", "connected-brain-bay"]);
 export const DEFAULT_ROUTE = "guest-rawrphos";
 export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 export const DEFAULT_OLLAMA_MODEL = "companion-glacecoil";
 export const DEFAULT_HF_MODEL = "meta-llama/Llama-3.2-3B-Instruct";
-export const MAX_MESSAGE = 400;
-const GUEST_LIMIT = 700;
+/** What the keeper may TYPE. This is not what the small native brain reads: see BRAIN and readInfo(). */
+export const MAX_MESSAGE = MAX_TYPED_CHARS;
+/** Prompt characters sent to the free guest brain (its context is 2048 tokens; see lib/library/limits.mjs). */
+export const GUEST_LIMIT = BRAIN.promptChars;
+const LEGACY_SAY = 400;
+/** Conversation memory: how many recent lines (3 exchanges) go back to Zeref's own model with each message. */
+export const MEMORY_TURNS = 6;
+/** Space the persona line, labels and memory need around the keeper's words. */
+const FRAME_RESERVE = 330;
 const MODEL_TAG = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,79}$/;
 const HF_MODEL = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/;
 const CATCHPHRASES = ["oh crumbs", "tiny beep", "hehe", "psst", "star crumb", "wiggle"];
@@ -27,8 +37,13 @@ export const ROUTE_INFO = Object.freeze({
   "connected-brain-bay": {label:"Connected Brain Bay",model:"configured owner provider",detail:"Your paired Brain Bay provider. No automatic fallback or weight transfer."},
   "guest-rawrphos": {
     label: "RAWRPHØS guest",
-    model: "rawrphos-native · 14K checkpoint",
-    detail: "Free Beast Box host. Small native model, stateless, daily quota.",
+    model: `rawrphos-native · step ${RAWRPHOS_PUBLIC_PIN.step} checkpoint`,
+    detail: "Free Beast Box host. Small native model, stateless, no daily limit.",
+  },
+  "shared-ollama": {
+    label: "Ollama",
+    model: "Cory's shared Ollama teacher",
+    detail: "Free for everyone, guests too. A teacher hint shown next to Zeref's own RAWRPHØS reply; daily limit.",
   },
   "local-ollama": {
     label: "My local Ollama",
@@ -110,22 +125,45 @@ export function personaFrame(persona) {
   ].join(" ");
 }
 
+/** The retrieved-notes block as it appears in the prompt (capped so the keeper's words keep >= 40% of the room). */
+export function libraryBlock(library, limit = GUEST_LIMIT) {
+  if (!library) return "";
+  const cap = Math.floor(Math.max(0, limit - FRAME_RESERVE) * 0.6);
+  return ("\nNotes copied from the keeper's file: " + clean(library, 4000)).slice(0, cap);
+}
+
+/**
+ * How much of the keeper's message the brain will actually read for a prompt limit.
+ * Deterministic extraction (no model): the closing question is always kept, then the
+ * sentences that share the most keywords with it. Used by framePrompt and by the UI.
+ */
+export function readInfo(text, limit = GUEST_LIMIT, libraryChars = 0) {
+  const said = clean(text, MAX_MESSAGE);
+  if (said.length <= LEGACY_SAY && !libraryChars) return { text: said, readChars: said.length, totalChars: said.length, omittedChars: 0, extracted: false, note: readBudgetNote(said.length, said.length) };
+  const fit = fitMessage(said, Math.max(200, limit - FRAME_RESERVE - libraryChars));
+  return { ...fit, note: readBudgetNote(fit.readChars, fit.totalChars) };
+}
+
 /** Single bounded prompt for text-only routes (guest host, HF). The keeper's words always survive. */
-export function framePrompt(persona, history, text, limit = GUEST_LIMIT, context = "", observation = null) {
+export function framePrompt(persona, history, text, limit = GUEST_LIMIT, context = "", observation = null, library = "") {
   if(context&&typeof context==='object'){observation=context;context='';}
   const p = persona || ZEREF;
-  const said = clean(text, MAX_MESSAGE);
-  const tail = `\nKeeper: ${said}\n${p.name}:`;
   const personaText = personaFrame(p);
+  // Retrieved passages, copied verbatim from the keeper's own uploads. Never more than 60% of the free space.
+  const libText = libraryBlock(library, limit);
+  const said = readInfo(text, limit, libText.length).text;
+  const tail = `\nKeeper: ${said}\n${p.name}:`;
   const opticalText=gameObservationLine(observation);
   const memoryText = context ? "\n" + clean(context, 260) : "";
   let head = personaText + memoryText + (opticalText?'\n'+opticalText:'');
-  const recent = (Array.isArray(history) ? history : []).slice(-2)
+  // 2026-10-31 (Cory): the last few exchanges (up to MEMORY_TURNS lines) ride along so Zeref remembers
+  // the conversation. Oldest lines drop first when the prompt is full; the keeper's words always stay.
+  const recent = (Array.isArray(history) ? history : []).slice(-MEMORY_TURNS)
     .map((turn) => (turn.role === "you" ? "Keeper: " : p.name + ": ") + clean(turn.text, 110));
+  while (recent.length && head.length + libText.length + 1 + recent.join("\n").length + tail.length > limit) recent.shift();
   let body = recent.length ? "\n" + recent.join("\n") : "";
-  if (head.length + body.length + tail.length > limit) body = "";
-  if (head.length + tail.length > limit) {
-    const budget = Math.max(0, limit - tail.length);
+  if (head.length + libText.length + tail.length > limit) {
+    const budget = Math.max(0, limit - tail.length - libText.length);
     // Preserve the complete optical limitation. Cutting its disclaimer would
     // incorrectly turn brightness measurements into claimed game perception.
     const opticalBlock=opticalText?'\n'+opticalText:'';
@@ -134,7 +172,7 @@ export function framePrompt(persona, history, text, limit = GUEST_LIMIT, context
     const memoryBudget=Math.min(memoryText.length,Math.max(0,budget-safeOptics.length-identityBudget));
     head=personaText.slice(0,identityBudget)+memoryText.slice(0,memoryBudget)+safeOptics;
   }
-  return (head + body + tail).slice(0, limit);
+  return (head + libText + body + tail).slice(-limit);
 }
 
 export function validOllamaUrl(value) {
@@ -166,7 +204,7 @@ export function connectHelp(route) {
     ...common,
   ];
   return [
-    "The free RAWRPHØS guest brain has a small daily quota per visitor and may be busy or switched off.",
+    "The free RAWRPHØS guest brain has no daily limit, only a short per-minute flood guard, and may be busy or switched off.",
     "Try again later, or pick My local Ollama or My Hugging Face key above to use your own model.",
     ...common,
   ];
@@ -191,40 +229,68 @@ async function readJson(response, max = 64000) {
  * @param {{route?:string,persona?:any,history?:any[],text:string,fetchImpl?:typeof fetch,signal?:AbortSignal,
  *   ollama?:{url?:string,model?:string},hf?:{key?:string,model?:string,spendConfirmed?:boolean}}} input
  */
+// Two minds, one voice: one Zeref reply, with a quiet note that both minds drafted it.
+export function oneVoiceLabel(payload, step) {
+  const ov = payload?.one_voice, g = ov?.minds?.find?.((m) => m?.role === "growing");
+  if (!ov || !g?.drafted || !/^zeref-growing-\d{3,}$/.test(String(g.tag))) return `rawrphos-native · step ${step}`;
+  return `Zeref · two minds, one voice: pin ${step} GATED + ${g.tag} NOT GATED · spoken by ${ov.spoken_by === "growing" ? "growing" : "gated"} mind`;
+}
 export async function talkToBeast(input) {
   const route = TALK_ROUTES.includes(input?.route) ? input.route : DEFAULT_ROUTE;
   const persona = input?.persona || ZEREF;
   const text = clean(input?.text, MAX_MESSAGE);
   const fetchImpl = input?.fetchImpl || globalThis.fetch;
   const signal = input?.signal;
-  const history = input?.shareHistory === true && Array.isArray(input?.history) ? input.history : [];
+  // Two separate consents: "share" (any provider, off by default) and "remember" (2026-10-31, Cory: on by
+  // default in the page) which sends the recent conversation ONLY to Zeref's own pinned model (guest-rawrphos).
+  const remember = input?.remember === true && route === "guest-rawrphos";
+  const history = (input?.shareHistory === true || remember) && Array.isArray(input?.history) ? input.history : [];
   const observation = input?.observation;
   const context = clean(input?.context,260);
+  // Passages copied verbatim from the owner's uploaded library (RECORDED, never rewritten).
+  const library = clean(input?.library, 4000);
   if (!text) return failure(route, "Type a message first.");
   try {
     if (route === "connected-brain-bay") {
       const statusResponse=await fetchImpl("/api/status",{cache:"no-store",signal});
       const status=await readJson(statusResponse);
       if(!statusResponse.ok||status.owner!==true||status.backendReachable!==true)return failure(route,"Pair your owner session with an available Brain Bay provider first.");
-      const response=await fetchImpl("/api/bridge/chat-start",{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(ownerChatBody(framePrompt(persona,history,text,8192,context,observation),crypto.randomUUID()))});
+      const response=await fetchImpl("/api/bridge/chat-start",{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(ownerChatBody(framePrompt(persona,history,text,8192,context,observation,library),crypto.randomUUID()))});
       let payload=await readJson(response);
       if(!response.ok)return failure(route,payload?.error||"Brain Bay did not accept the request.",response.status);
       const until=Date.now()+55000;
-      while(payload?.state!=="done"&&payload?.state!=="failed"&&payload?.job_id&&Date.now()<until){
+      const TERMINAL=new Set(["done","failed","cancelled","canceled","expired","error"]);
+      const jobId=payload?.job_id;
+      if(payload?.state!=="done"&&(typeof jobId!=="string"||!/^[A-Za-z0-9_-]{32}$/.test(jobId)))return failure(route,"Brain Bay returned no valid chat job. No reply was received.");
+      while(!TERMINAL.has(payload?.state)&&jobId&&Date.now()<until){
         await new Promise((resolve,reject)=>{if(signal?.aborted){reject(new Error("Cancelled"));return;}const abort=()=>{clearTimeout(timer);reject(new Error("Cancelled"));};const timer=setTimeout(()=>{signal?.removeEventListener("abort",abort);resolve();},1000);signal?.addEventListener("abort",abort,{once:true});});
-        const job=await fetchImpl("/api/bridge/chat-job?job_id="+encodeURIComponent(payload.job_id),{cache:"no-store",signal});payload=await readJson(job);if(!job.ok)return failure(route,payload?.error||"Brain Bay job unavailable.",job.status);
+        const job=await fetchImpl("/api/bridge/chat-job?id="+encodeURIComponent(jobId),{cache:"no-store",signal});payload=await readJson(job);if(job.status===404||job.status===403)return failure(route,"This chat job belongs to another session or has expired. Send your message again.",job.status);if(!job.ok)return failure(route,payload?.error||"Brain Bay job unavailable.",job.status);if(payload?.job_id&&payload.job_id!==jobId)return failure(route,"Brain Bay answered for a different chat job. No reply was used.");
       }
-      if(payload?.state!=="done")return failure(route,payload?.error||"Brain Bay did not finish. No reply was received.");
+      if(payload?.state!=="done")return failure(route,payload?.error||(TERMINAL.has(payload?.state)?`Brain Bay chat job ${payload.state}. No reply was received.`:"Brain Bay did not finish within 55 seconds. No reply was received."));
       const read=interpretModelResult("owner-bridge",payload);
       if(!read.ok||!read.reply||read.reply.length>6000)return failure(route,read.reason||"No verified Brain Bay reply.");
-      return {ok:true,route,reply:read.reply,model:clean(status.providerKind||"Brain Bay",80),label:ROUTE_INFO[route].label,at:Date.now()};
+      const lived=ownerTalkReceipt(payload,await mintExchangeId("owner","owner",text));
+      return {ok:true,route,reply:read.reply,model:clean(status.providerKind||"Brain Bay",80),label:ROUTE_INFO[route].label,at:Date.now(),...(lived?{lived_state:lived}:{})};
+    }
+    if (route === "shared-ollama") {
+      const response = await fetchImpl("/api/teacher/ollama", {
+        method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+        headers: { "Content-Type": "application/json" },
+        // The teacher service takes short prompts; long messages are reduced by the same keyword extraction.
+        body: JSON.stringify({ prompt: text.length > 1200 ? fitMessage(text, 1200).text : text }),
+      });
+      const payload = await readJson(response).catch(() => null);
+      if (!response.ok) return failure(route, typeof payload?.error === "string" ? payload.error : `The Ollama teacher did not answer (${response.status}).`, response.status);
+      // Server keeps the lesson; teacher text never comes back to the chat.
+      if (payload?.role !== "TEACHER_NOT_BEAST_VOICE" || payload?.coached !== true) return failure(route, "The Ollama teacher did not coach this time.");
+      return { ok: true, route, reply: "", lesson: payload.distill, model: clean(payload.model || "", 80), label: ROUTE_INFO[route].label, at: Date.now() };
     }
     if (route === "local-ollama") {
       const base = String(input?.ollama?.url || DEFAULT_OLLAMA_URL).replace(/\/+$/, "");
       const model = String(input?.ollama?.model || DEFAULT_OLLAMA_MODEL).trim();
       if (!validOllamaUrl(base)) return failure(route, "Local Ollama must be on this computer (http://127.0.0.1:11434 or http://localhost:11434).");
       if (!MODEL_TAG.test(model) || model.includes("://")) return failure(route, "Enter the tag of a model you installed in Ollama, e.g. qwen2.5:0.5b.");
-      const messages = [{ role: "system", content: (gameObservationLine(observation)?gameObservationLine(observation)+"\n":"")+personaFrame(persona)+(context?"\n"+context:"") }];
+      const messages = [{ role: "system", content: (gameObservationLine(observation)?gameObservationLine(observation)+"\n":"")+personaFrame(persona)+(context?"\n"+context:"")+(library?"\nNotes copied from the keeper's file: "+library:"") }];
       for (const turn of history.slice(-6)) messages.push({ role: turn.role === "you" ? "user" : "assistant", content: clean(turn.text, 400) });
       messages.push({ role: "user", content: text });
       const response = await fetchImpl(base + "/api/chat", {
@@ -252,7 +318,7 @@ export async function talkToBeast(input) {
       const response = await fetchImpl("/api/guest", {
         method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: "huggingface-byok", text: framePrompt(persona, history, text, GUEST_LIMIT, context, observation), hf_key: key, model, spend_confirmed: true }),
+        body: JSON.stringify({ provider: "huggingface-byok", text: framePrompt(persona, history, text, GUEST_LIMIT, context, observation, library), hf_key: key, model, spend_confirmed: true }),
       });
       const payload = await readJson(response).catch(() => null);
       if (!response.ok) return failure(route, typeof payload?.error === "string" ? payload.error : `Hugging Face request failed (${response.status}).`, response.status);
@@ -263,12 +329,21 @@ export async function talkToBeast(input) {
     const response = await fetchImpl("/api/guest", {
       method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: "rawrphos-local", text: framePrompt(persona, history, text, GUEST_LIMIT, context, observation) }),
+      body: JSON.stringify({ provider: "rawrphos-local", text: framePrompt(persona, history, text, GUEST_LIMIT, context, observation, library) }),
     });
     const payload = await readJson(response).catch(() => null);
     if (!response.ok) {
       const reason = typeof payload?.error === "string" ? payload.error : "";
       const status = response.status;
+      // Spark on receipt (Cory, 2026-11-03): a 429 carrying a spark receipt is a
+      // refractory pause, not an outage: the message arrived, its spark fired and
+      // was recorded, and the window opens after retry_after_seconds. Callers hold
+      // the message and deliver it themselves; "offline" is for true failures.
+      const spark = payload?.spark && payload.spark.fired === true && Number.isInteger(payload.spark.tick) && payload.spark.tick >= 1 ? payload.spark : null;
+      if (status === 429 && spark) {
+        const retryAfterMs = Number.isInteger(payload?.retry_after_seconds) ? Math.min(300, Math.max(1, payload.retry_after_seconds)) * 1000 : 30000;
+        return { ok: false, route, status, recharging: true, spark: { tick: spark.tick, at: spark.at }, retryAfterMs, error: "Synapse recharging · your spark landed", help: [] };
+      }
       const message = status === 429 ? `The free guest brain is resting: ${reason || "usage limit reached"}.`
         : status === 403 && /trial/i.test(reason) ? "The free guest brain's trial period has ended."
           : status === 503 ? `The free guest brain is offline right now (${reason || "host unavailable"}).`
@@ -277,7 +352,9 @@ export async function talkToBeast(input) {
     }
     const read = interpretModelResult("guest-rawrphos", payload);
     if (!read.ok || !read.reply || read.reply.length > 6000) return failure(route, read.reason || "The guest brain sent no verified reply.");
-    return { ok: true, route, reply: read.reply, model: "rawrphos-native · 14K", label: ROUTE_INFO[route].label, at: Date.now() };
+    const promptChars = Number.isFinite(payload?.prompt_chars) ? payload.prompt_chars : undefined;
+    const lived = mouthReceipt(payload?.lived_state, {exchangeId: payload?.lived_state?.exchange_id, scope: "guest", spokenBy: payload?.lived_state?.spoken_by});
+    return { ok: true, route, reply: read.reply, model: oneVoiceLabel(payload, read.step ?? RAWRPHOS_PUBLIC_PIN.step), label: ROUTE_INFO[route].label, at: Date.now(), read: readInfo(text, GUEST_LIMIT, libraryBlock(library, GUEST_LIMIT).length), promptChars, ...(lived ? {lived_state: lived} : {}) };
   } catch (error) {
     if (signal?.aborted) return failure(route, "The request was cancelled or timed out. No reply was received.");
     if (fetchFailed(error)) {
@@ -289,19 +366,46 @@ export async function talkToBeast(input) {
   }
 }
 
-/** Bounded per-Beast chat log (verified replies only) so minimizing or navigating never wipes it. */
+/** Per-Beast chat log. The window key stays MAX_LOG for the prompt and the panel.
+ *  The archive key is append-only: a later write never drops a line already stored.
+ *  An empty write clears the window only. It does not delete the archive.
+ */
 export const LOG_PREFIX = "beastbox-talk-log-v1:";
+export const LOG_ARCHIVE_PREFIX = "beastbox-talk-log-archive-v1:";
 export const MAX_LOG = 24;
+function talkRows(raw){
+  return Array.isArray(raw) ? raw.filter((r) => r && (r.role === "you" || r.role === "beast") && typeof r.text === "string") : [];
+}
+function talkKey(row){
+  return row.id || JSON.stringify([row.role, row.text, row.at ?? null]);
+}
+export function readTalkArchive(storage, key) {
+  try { return talkRows(JSON.parse(storage?.getItem(LOG_ARCHIVE_PREFIX + key) || "[]")); }
+  catch { return []; }
+}
 export function readTalkLog(storage, key) {
   try {
-    const rows = JSON.parse(storage?.getItem(LOG_PREFIX + key) || "[]");
-    return Array.isArray(rows) ? rows.filter((r) => r && (r.role === "you" || r.role === "beast") && typeof r.text === "string").slice(-MAX_LOG) : [];
+    const rows = talkRows(JSON.parse(storage?.getItem(LOG_PREFIX + key) || "[]"));
+    return rows.slice(-MAX_LOG);
   } catch {
     return [];
   }
 }
 export function writeTalkLog(storage, key, rows) {
-  try { storage?.setItem(LOG_PREFIX + key, JSON.stringify(rows.slice(-MAX_LOG))); return true; } catch { return false; }
+  const incoming = talkRows(rows);
+  const archive = readTalkArchive(storage, key);
+  const seen = new Set(archive.map(talkKey));
+  for (const row of incoming) {
+    const id = talkKey(row);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    archive.push(row);
+  }
+  let archived = true;
+  try { storage?.setItem(LOG_ARCHIVE_PREFIX + key, JSON.stringify(archive)); }
+  catch { archived = false; }
+  try { storage?.setItem(LOG_PREFIX + key, JSON.stringify(incoming.slice(-MAX_LOG))); return archived; }
+  catch { return false; }
 }
 
 export const TALK_RETENTION_KEY="beastbox-talk-retention-v1";

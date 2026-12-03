@@ -5,12 +5,15 @@ export const POCKET_3D_KEY='beastbox-pocket-3d-settings-v1';
 export const POCKET_3D_EVENT='beastbox:pocket-3d-settings';
 export const POCKET_3D_CAMERA_RESET='beastbox:pocket-3d-reset-camera';
 export const DEFAULT_POCKET_3D=Object.freeze({enabled:true,quality:'auto'});
+/** Neon wireframe overlay: on unless explicitly saved as false (field only stored once the user flips it). */
+export const neonWireOn=v=>v?.neonWire!==false;
 
 export function normalizePocket3D(value){
  const object=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
  return {
   enabled:typeof object.enabled==='boolean'?object.enabled:true,
-  quality:['auto','low','high'].includes(object.quality)?object.quality:'auto'
+  quality:['auto','low','high'].includes(object.quality)?object.quality:'auto',
+  ...(typeof object.neonWire==='boolean'?{neonWire:object.neonWire}:{})
  };
 }
 export function readPocket3D(storage){
@@ -27,3 +30,7 @@ export function savePocket3D(storage,next){
  storage.setItem(POCKET_3D_KEY,JSON.stringify(value));
  return value;
 }
+/** Classic pixel Beast toggle for the 3D pocket (presentation-only, device-local). */
+export const CLASSIC_PIXEL_KEY='beastbox-classic-pixel-v1';
+export function deviceClassicPixel(){try{return globalThis.localStorage?.getItem(CLASSIC_PIXEL_KEY)==='1';}catch{return false;}}
+export function saveClassicPixel(on){try{globalThis.localStorage?.setItem(CLASSIC_PIXEL_KEY,on?'1':'0');}catch{}return !!on;}

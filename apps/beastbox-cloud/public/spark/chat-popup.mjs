@@ -7,6 +7,7 @@ import {
 import {chatViewport} from './shared/chat-viewport.mjs';
 import {getOrCreateVisitorId,readVisitorGrowth,writeVisitorGrowth,advanceVisitorGrowth,growthModelContext,freshGrowth} from './shared/visitor-growth.mjs';
 import {loadPrivateChat,savePrivateExchange,mergePrivateChat} from './shared/private-chat.mjs';
+import {isTeacherRoute,makePair,rememberPair,readContribute,contributionBody} from './shared/teacher-distill.mjs';
 
 const PREFS_KEY='beastbox-talk-prefs-v1',HF_KEY='beastbox-talk-hf-key-v1',GROWTH_CONSENT_KEY='beastbox-growth-context-consent-v1';
 const DEFAULT_PREFS={route:DEFAULT_ROUTE,ollamaUrl:DEFAULT_OLLAMA_URL,ollamaModel:DEFAULT_OLLAMA_MODEL,hfModel:DEFAULT_HF_MODEL};
@@ -21,6 +22,7 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
  const device=optionalStorage('localStorage'),tab=optionalStorage('sessionStorage');
  let prefs=readPrefs(device),retention=readTalkRetention(device),persona=null,log=[],pending=null,offline=null,verified=null,pattern='',open=false,opener=trigger,locked=null,inertNodes=[],visitorId=null,growth=null;
  let shareHistory=false,shareGrowth=false;
+ let outbox=[],draining=false,rechargeTimer=0,rechargeDisplay=false,rechargeTick=0;
  let cloudState=null,cloudEnabled=false,cloudPending=null,cloudMode=null,cloudMessage='Private cloud is optional. Restore this creature’s conversation to check ownership and consent.';
  const cloudQueues=new Map(),historyMarker=crypto.randomUUID();
  let historyOwned=false,historyLeaving=false,reopenAfterHistory=null;
@@ -29,6 +31,7 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
  $('talk-share-growth').checked=shareGrowth;
  input.maxLength=MAX_MESSAGE;
 
+ const TEACHER_LABEL={'guest-rawrphos':'Beast Box free host','connected-brain-bay':'Brain Bay','local-ollama':'My local Ollama','hf-byok':'My Hugging Face key'};
  for(const route of TALK_ROUTES){
   const label=document.createElement('label'),radio=document.createElement('input'),copy=document.createElement('span'),name=document.createElement('strong'),detail=document.createElement('small');
   radio.type='radio';radio.name='talk-route';radio.value=route;radio.id='talk-route-'+route;radio.setAttribute('aria-label',ROUTE_INFO[route].label);
@@ -37,12 +40,12 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
  }
  function status(){
   const route=prefs.route,info=ROUTE_INFO[route],model=route==='local-ollama'?prefs.ollamaModel:route==='hf-byok'?prefs.hfModel:info.model;
-  $('talk-source').textContent=`Selected brain: ${info.label} · ${model}`;
-  $('talk-source').title=$('talk-source').textContent;
-  $('talk-reply').textContent=pending?'Asking the selected model…':offline?'Model offline · no reply received':verified?`Connected · real reply verified ${time(verified.at)}`:'Not connected yet · each model reply is checked';
-  $('talk-brain-bar').dataset.tone=pending?'busy':offline?'offline':verified?'verified':'ready';
-  dialog.dataset.talkState=pending?'thinking':offline?'offline':verified?'replied':'idle';dialog.dataset.talkRoute=route;
-  $('talk-send').disabled=!!pending||cloudMode==='restore'||!input.value.trim();$('talk-cancel').hidden=!pending;input.readOnly=!!pending||cloudMode==='restore';
+  $('talk-source').textContent=`Teacher: ${TEACHER_LABEL[route]||info.label}`;
+  $('talk-source').title=`Advanced · Brain: ${info.label} · ${model}`;
+  $('talk-reply').textContent=pending?'Asking the selected model…':offline?'Model offline · no reply received':rechargeDisplay?`Synapse recharging · your spark landed${rechargeTick?` (spark ${rechargeTick})`:''} · held messages send themselves`:verified?`Reply · came from the real model ${time(verified.at)}`:'Not connected yet · each model reply is checked';
+  $('talk-brain-bar').dataset.tone=pending?'busy':offline?'offline':rechargeDisplay?'recharging':verified?'verified':'ready';
+  dialog.dataset.talkState=pending?'thinking':offline?'offline':rechargeDisplay?'recharging':verified?'replied':'idle';dialog.dataset.talkRoute=route;
+  $('talk-send').disabled=cloudMode==='restore'||!input.value.trim();$('talk-cancel').hidden=!pending&&!outbox.length;input.readOnly=cloudMode==='restore';
   $('talk-pattern').disabled=!!pending||cloudMode==='restore'||!input.value.trim();$('talk-clear').disabled=!!pending||cloudMode==='restore'||!log.length;
   $('talk-count').textContent=`${input.value.length}/${MAX_MESSAGE}`;
   $('talk-resume-label').textContent=pending?`${persona?.name||'Beast'} is thinking…`:`Talk to ${persona?.name||'your Beast'}`;
@@ -116,7 +119,9 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
    speaker.className='talk-speaker';speaker.textContent=turn.role==='you'?'You':persona.name;
    if(turn.cloudImported){const imported=document.createElement('small');imported.className='talk-cloud-import';imported.textContent=' · cloud history, unverified';speaker.append(imported);}
    else if(turn.role==='beast'&&turn.model){const via=document.createElement('small');via.textContent=' · via '+turn.model;speaker.append(via);}
-   text.textContent=turn.text;row.append(speaker,text);return row;
+   text.textContent=turn.text;row.append(speaker,text);
+   if(turn.role==='beast'&&turn.coachedBy){const c=document.createElement('small');c.dataset.coachedBy='';c.textContent=' Coached by: '+String(turn.coachedBy).slice(0,40);row.append(c);}
+   return row;
   }));
   $('talk-empty').hidden=!!log.length;$('talk-empty').textContent=`Say hi to ${persona.name}. A model reply appears here only after the selected brain answers.`;
   status();
@@ -132,8 +137,8 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
   $('talk-growth').textContent=growth?`${growth.exchanges} verified exchanges · curiosity ${growth.curiosity} · resonance ${growth.resonance}`:'Local experience is unavailable in this browser.';
  }
  function editDraft(value){input.value=String(value||'').slice(0,MAX_MESSAGE);writeTalkDraft(storage(),persona.key,input.value);status();}
- function cancel(){pending?.abort();}
- function abandon(){pending?.abort();pending=null;offline=null;verified=null;pattern='';status();renderError();}
+ function cancel(){pending?.abort();clearTimeout(rechargeTimer);rechargeTimer=0;outbox=[];rechargeDisplay=false;renderHeld();}
+ function abandon(){pending?.abort();pending=null;offline=null;verified=null;pattern='';clearTimeout(rechargeTimer);rechargeTimer=0;outbox=[];rechargeDisplay=false;renderHeld();status();renderError();}
  function savePrefs(next){
   abandon();prefs={...prefs,...next};try{device?.setItem(PREFS_KEY,JSON.stringify(prefs));}catch{}
   renderBrain();
@@ -188,25 +193,59 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
   if(!fromHistory&&historyOwned&&history.state?.beastboxChat===historyMarker){historyLeaving=true;try{history.back();}catch{historyLeaving=false;}}
   historyOwned=false;
  }
+ function renderHeld(){
+  const note=$('talk-save-note');if(!note||!outbox.length)return;
+  note.textContent=outbox.length===1?`Held: \u201c${outbox[0].text.slice(0,40)}\u201d · it sends itself when the synapse recharges`:`${outbox.length} messages held · they send themselves in order`;
+ }
+ // Spark on receipt (Cory, 2026-11-03): sends join a held queue and drain in
+ // order. A message that lands inside the refractory window is NOT lost and
+ // NOT an outage: its spark fired, the card says the synapse is recharging,
+ // and the queue delivers it by itself when the window opens. "Offline" is
+ // only for true failures, and a failed message returns to the input.
  async function send(event){
-  event?.preventDefault();syncPersona();const text=input.value.trim();if(pending||cloudMode==='restore'||!text)return;
+  event?.preventDefault();syncPersona();const text=input.value.trim();if(cloudMode==='restore'||!text)return;
+  outbox.push({text});editDraft('');renderHeld();void drain();
+ }
+ async function drain(){
+  if(draining)return;draining=true;
+  while(outbox.length){
+   const outcome=await attempt(outbox[0]);
+   if(outcome!=='done'){draining=false;renderHeld();return;}
+   outbox.shift();renderHeld();
+  }
+  draining=false;renderHeld();
+ }
+ async function attempt(item){
+  const text=item.text;
   const forKey=persona.key,forPersona={...persona,traits:persona.traits.slice()},forRetention=retention,forStorage=storage(),forLog=log.slice(),forBeast=structuredClone(getBeast()),forCloud=cloudEnabled&&cloudState?.consented?{...cloudState}:null,controller=new AbortController();
   pending=controller;offline=null;pattern='';status();renderError();
   const timeout=window.setTimeout(()=>controller.abort(),prefs.route==='local-ollama'?180000:65000);
   try{
-   const result=await talkToBeast({route:prefs.route,persona:forPersona,text,history:forLog,shareHistory,context:shareGrowth?growthModelContext(growth):'',signal:controller.signal,
-    ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:$('talk-hf-key').value.trim(),model:prefs.hfModel,spendConfirmed:$('talk-hf-spend').checked}});
-   if(pending!==controller||persona.key!==forKey)return;
-   if(!result.ok){offline=result;renderError();if(open)scroll.scrollTop=scroll.scrollHeight;return;}
+   const ask={persona:forPersona,text,history:forLog,shareHistory,context:shareGrowth?growthModelContext(growth):'',signal:controller.signal,
+    ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:$('talk-hf-key').value.trim(),model:prefs.hfModel,spendConfirmed:$('talk-hf-spend').checked}};
+   // Non-RAWRPHOS brains are TEACHERS: RAWRPHOS still writes the Beast's own reply.
+   // Cory (2026-10-16): chat is ALWAYS the Beast's own RAWRPHOS voice; teachers only make background lessons.
+   const [teacherResult,result]=await Promise.all([item.teacherResult!==undefined?Promise.resolve(item.teacherResult):isTeacherRoute(prefs.route)?talkToBeast({...ask,route:prefs.route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos'})]);
+   if(pending!==controller||persona.key!==forKey)return 'failed';
+   if(item.teacherResult===undefined)item.teacherResult=teacherResult;
+   const teacher=teacherResult&&teacherResult.ok?{label:ROUTE_INFO[teacherResult.route]?.label||teacherResult.label,route:teacherResult.route}:null;
+   if(teacher&&teacherResult.route!=='shared-ollama'&&!item.teacherHandled){item.teacherHandled=true;const local=optionalStorage('localStorage'),pair=makePair({prompt:text,reply:teacherResult.reply,route:teacher.route,model:teacherResult.model,beast:forPersona.name});rememberPair(local,pair);
+    const body=(readContribute(local)||teacher.route==='connected-brain-bay')?contributionBody(pair):null;
+    if(body)fetch('/api/teacher-pairs',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{});}
+   const teacherDown=teacherResult&&!teacherResult.ok?teacherResult:null;
+   if(!result.ok){
+    if(result.recharging){rechargeDisplay=true;rechargeTick=result.spark?.tick||0;rechargeTimer=window.setTimeout(()=>{rechargeTimer=0;void drain();},result.retryAfterMs||30000);status();if(open)scroll.scrollTop=scroll.scrollHeight;return 'recharging';}
+    offline={...result,error:result.error+` No reply was shown as ${forPersona.name}.`+(teacherDown?' Teacher not connected: '+teacherDown.error:''),help:teacherDown?.help||result.help||[]};renderError();editDraft(text);if(open)scroll.scrollTop=scroll.scrollHeight;return 'failed';}
    let careError='';try{await onVerified?.({persona:forPersona,text,reply:result.reply,retention:forRetention,model:result.model});}catch(error){careError=error.message||'The creature care save was not confirmed.';}
-   if(pending!==controller||persona.key!==forKey)return;
+   if(pending!==controller||persona.key!==forKey)return 'failed';
    const exchangeId=crypto.randomUUID(),at=result.at||Date.now();
-   log=[...forLog,{id:exchangeId+'-you',role:'you',text,at},{id:exchangeId+'-beast',role:'beast',text:result.reply,route:result.route,model:result.model,at}].slice(-MAX_LOG);
+   log=[...forLog,{id:exchangeId+'-you',role:'you',text,at},{id:exchangeId+'-beast',role:'beast',text:result.reply,route:result.route,model:result.model,at,...(teacher?{coachedBy:teacher.label}:{})}].slice(-MAX_LOG);
    const saved=writeTalkLog(forStorage,forKey,log);verified=result;editDraft('');
    if(visitorId){growth=advanceVisitorGrowth(growth||freshGrowth(visitorId,forKey),{text,reply:result.reply,verified:true});writeVisitorGrowth(forStorage,growth);renderGrowth();}
    $('talk-save-note').textContent=careError||(!saved?'The model replied, but this browser could not save the conversation.':'');
-   renderHistory();if(open)scroll.scrollTop=scroll.scrollHeight;
+   renderHistory();if(teacherDown){offline={...teacherDown,error:'Teacher not connected: '+teacherDown.error};renderError();}if(open)scroll.scrollTop=scroll.scrollHeight;
    if(forCloud&&cloudEnabled&&cloudState?.consented&&cloudState.owner===forCloud.owner)queueCloudExchange(forKey,forBeast,{eventId:exchangeId,text,reply:result.reply,provider:result.route,model:result.model,at},forCloud.owner);
+   rechargeDisplay=false;return 'done';
   }finally{window.clearTimeout(timeout);if(pending===controller){pending=null;status();}}
  }
  trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','talk-dialog');trigger.setAttribute('aria-expanded','false');
@@ -226,7 +265,7 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
  input.addEventListener('input',()=>{pattern='';$('talk-pattern-reply').hidden=true;editDraft(input.value);});
  input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}});
  form.addEventListener('submit',send);$('talk-cancel').addEventListener('click',cancel);
- $('talk-change-brain').addEventListener('click',()=>{const show=$('talk-brains').hidden;$('talk-brains').hidden=!show;$('talk-change-brain').textContent=show?'Done':'Change brain';$('talk-change-brain').setAttribute('aria-expanded',String(show));if(show)scroll.scrollTop=0;});
+ $('talk-change-brain').addEventListener('click',()=>{const show=$('talk-brains').hidden;$('talk-brains').hidden=!show;$('talk-change-brain').textContent=show?'Done':'Change teacher';$('talk-change-brain').setAttribute('aria-expanded',String(show));if(show)scroll.scrollTop=0;});
  for(const [id,key]of [['talk-ollama-url','ollamaUrl'],['talk-ollama-model','ollamaModel'],['talk-hf-model','hfModel']])$(id).addEventListener('input',()=>{abandon();prefs={...prefs,[key]:$(id).value.trim()};try{device?.setItem(PREFS_KEY,JSON.stringify(prefs));}catch{}status();});
  $('talk-hf-key').addEventListener('input',()=>{abandon();try{if($('talk-hf-key').value)tab?.setItem(HF_KEY,$('talk-hf-key').value.trim());else tab?.removeItem(HF_KEY);}catch{}});
  $('talk-retention').value=retention;

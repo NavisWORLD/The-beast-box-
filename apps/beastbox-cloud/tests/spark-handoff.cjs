@@ -32,8 +32,14 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/s
   await page.evaluate(()=>{const b=window.__beastBoxFakeGamepad.buttons[0];b.pressed=true;b.value=1;window.__beastBoxFakeGamepad.timestamp=performance.now();});
   for(let i=0;i<30&&await core.evaluate(n=>window.__beastBoyInputs.length<=n,beforeGamepad);i++)await page.waitForTimeout(20);
   await page.evaluate(()=>{const b=window.__beastBoxFakeGamepad.buttons[0];b.pressed=false;b.value=0;window.__beastBoxFakeGamepad.timestamp=performance.now();});
-  for(let i=0;i<30&&await core.evaluate(n=>window.__beastBoyInputs.length<n+2,beforeGamepad);i++)await page.waitForTimeout(20);
-  assert.deepEqual(await core.evaluate(n=>window.__beastBoyInputs.slice(n,n+2),beforeGamepad),[[0,8,1],[0,8,0]],'standard Gamepad API A press/release reaches the same mounted native core');
+  const releaseDeadline=Date.now()+5000;
+  let gamepadPair;
+  do{
+   gamepadPair=await core.evaluate(n=>window.__beastBoyInputs.slice(n,n+2),beforeGamepad);
+   if(gamepadPair.length>=2)break;
+   await page.waitForTimeout(50);
+  }while(Date.now()<releaseDeadline);
+  assert.deepEqual(gamepadPair,[[0,8,1],[0,8,0]],'standard Gamepad API A press/release reaches the same mounted native core');
   const deckInput=async(button,down)=>page.evaluate(({button,down})=>window.dispatchEvent(new CustomEvent('beastbox:gba-input',{detail:{button,down}})),{button,down});
   const beforeBad=await core.evaluate(()=>window.__beastBoyInputs.length);await deckInput('nope',true);await page.waitForTimeout(50);
   assert.equal(await core.evaluate(()=>window.__beastBoyInputs.length),beforeBad,'unknown Beast Boy controls are rejected');
@@ -93,18 +99,12 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/s
   // The homepage must paint the *same* QBEAST's local sprite, not a new preview.
   await page.addInitScript(()=>{Object.defineProperty(window,'WebGLRenderingContext',{configurable:true,value:undefined});});
   await page.goto(root+'/');
-  await page.locator('.cosmos-home-hero [data-graphics="qbeast-sprite"]').waitFor({timeout:20000});
-  await page.waitForFunction(()=>{
-    const canvas=document.querySelector('.cosmos-home-hero [data-fallback="same-qbeast-sprite"] canvas');
-    if(!canvas)return false;
-    try{const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;return Array.from(rgba).some((n,i)=>i%4===3&&n>0);}
-    catch{return false;}
-  },null,{timeout:20000});
-  const visual=await page.locator('.cosmos-home-hero [data-graphics="qbeast-sprite"]').evaluate(node=>({id:node.getAttribute('data-creature-id'),stage:node.querySelector('[data-fallback="same-qbeast-sprite"] canvas')?.getAttribute('aria-label')}));
-  assert.equal(visual.id,snapshot.profile.id,'same QBEAST ID survives missing WebGL');
-  assert.match(visual.stage||'',/recorded-seed sprite/);
+  // Cory (Oct 15): the round active-Beast billboard is removed from the home pocket.
+  // The home must still recognise the same saved QBEAST (My Beast view) without painting a new preview.
+  await page.locator('.cosmos-home-hero[data-home-view="my-beast"] [data-home-active-billboard="removed"]').waitFor({state:'attached',timeout:20000});
+  assert.equal(await page.locator('.cosmos-home-hero [data-graphics="qbeast-sprite"]').count(),0,'no round billboard on the home pocket');
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('beastbox-companion-session-v1')).beast.qbeast),snapshot);
-  await page.goto(root+'/beast-cage');await page.waitForFunction(id=>document.querySelector('[data-spark-beast][data-creature-id="'+id+'"]'),snapshot.profile.id);
+  await page.goto(root+'/beast-cage');await page.waitForFunction(id=>document.querySelector('[data-cage-view][data-creature-id="'+id+'"]'),snapshot.profile.id);
   const afterNavigation=await page.evaluate(()=>JSON.parse(localStorage.getItem('beastbox-companion-session-v1')));
   assert.deepEqual(afterNavigation.beast.qbeast,snapshot);assert.deepEqual(afterNavigation.chat,afterTalk.chat);assert.equal(afterNavigation.beast.xp,afterTalk.beast.xp);
   assert.deepEqual(wrong,[]);assert.deepEqual(errors,[]);await fs.writeFile(out+'/report.json',JSON.stringify({passed:true,qbeast:snapshot.profile.id,seed:snapshot.profile.seed,verified,realNativeCore:true,noSimEarth:true,gameChatContractFixture:true,gameChatKeepsNativeMounted:true,sharedCageCareAndChat:true,beastBoyControlsHitNativeCore:true,realMobileDeckTap:true,standardGamepadApiFixtureHitsNativeCore:true,gameAudioUnlockVisible:true,noAutomaticModelCalls:true,noOwnerModelCalls:true,consoleErrors:errors},null,2));console.log('PASS: same QBEAST → actual current GBA, Beast Boy controls, guest talk contract, same Cage care/chat and no native remount');
