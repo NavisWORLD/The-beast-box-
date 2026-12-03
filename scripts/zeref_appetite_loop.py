@@ -23,6 +23,14 @@ are real cycles; the mode is recorded on the receipt.
 Fail-closed: any stage that cannot run raises and nothing is written. The
 caller's state is never mutated on failure. No network in this module. No
 timestamps in the cycle record, so identical inputs give identical records.
+Stage 3 takes an optional live Spark feed (zeref_spark_live_bridge.py):
+one step from the live forever-runner state adds into condition54. Without
+it the cycle records spark_live null and nothing else changes. Heartbeat
+mode takes an optional brain-injector feed (zeref_spark_injector.py):
+when the newest injection receipt is fresh, its blended condition54 is
+the cycle's stage-3 condition, so the brain's condition is the injected
+condition, live and concurrent with the forever runner. A stale receipt
+means spark_live null, honestly.
 
 Bank rules: public-domain, open-license, or original only, source and
 license per entry. Recorded seeds, not live quantum. Zero em dashes.
@@ -40,6 +48,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
+# forever-runner checkpoint and adds one Spark step into stage 3. The
+# bridge is optional at import time: if it cannot be imported, the loop
+# records spark_live null and proceeds with its own local computation.
+try:
+    import zeref_spark_live_bridge as _spark_bridge
+except Exception:  # pragma: no cover - sibling import by path
+    try:
+        _scripts_dir = Path(__file__).resolve().parent
+        if str(_scripts_dir) not in sys.path:
+            sys.path.insert(0, str(_scripts_dir))
+        import zeref_spark_live_bridge as _spark_bridge
+    except Exception:
+        _spark_bridge = None
+
+# Spark brain injector (scripts/zeref_spark_injector.py). The injector
+# runs concurrently with the forever runner and appends hash-chained
+# receipts of the blended brain condition. Heartbeat mode reads the
+# newest receipt when fresh. Optional at import time, like the bridge.
+try:
+    import zeref_spark_injector as _spark_injector
+except Exception:  # pragma: no cover - sibling import by path
+    try:
+        _scripts_dir = Path(__file__).resolve().parent
+        if str(_scripts_dir) not in sys.path:
+            sys.path.insert(0, str(_scripts_dir))
+        import zeref_spark_injector as _spark_injector
+    except Exception:
+        _spark_injector = None
 
 # ---------------------------------------------------------------- constants
 
@@ -89,6 +127,10 @@ except Exception:  # pragma: no cover - repo without beastbox; same form
 
 def _sha256_obj(value):
     return _sha256_text(_canonical_json(value))
+
+
+def _rms(xs):
+    return math.sqrt(sum(x * x for x in xs) / len(xs)) if xs else 0.0
 
 
 # ---------------------------------------------------------------- fields
@@ -356,6 +398,7 @@ def initial_state() -> dict:
         "state12": [0.0] * 12,
         "weights": initial_weights(),
         "ledger": [],
+        "spark_state": None,
         "memory": {
             "visited_nodes": [],
             "recent_nodes": [],
@@ -367,11 +410,29 @@ def initial_state() -> dict:
 
 
 def run_cycle(state: dict, study_event: dict | None = None,
-              dice_table=None, pin: dict | None = None) -> tuple[dict, dict]:
+              dice_table=None, pin: dict | None = None,
+              spark_live=None, injection_receipts=None) -> tuple[dict, dict]:
     """Run one appetite cycle. Returns (cycle_record, new_state).
 
     Fail-closed: the input state is copied first, so a raised stage leaves
     the caller's state untouched and nothing is appended anywhere.
+
+    spark_live selects the live Spark feed for stage 3: None or False
+    means no live state (the cycle records spark_live null); True reads
+    the default checkpoint path; a path reads that checkpoint file; a
+    dict is validated as a checkpoint. The default is no live state, so
+    a cycle is deterministic unless the caller opts in. A missing or
+    invalid live state is never an error: the cycle records null and
+    proceeds with its own local computation.
+
+    injection_receipts selects the brain-injector feed for stage 3c,
+    heartbeat mode only: None or False means no receipt feed; a path
+    reads the newest receipt from that injections.jsonl file when it is
+    fresh (under 5 minutes old by file mtime); a dict is validated as a
+    receipt and treated as fresh. A fresh receipt carries its blended
+    condition54 as the cycle's stage-3 condition, so the brain's
+    condition is the injected condition. Stale, missing, or invalid
+    means the cycle proceeds exactly as before.
     """
     new_state = copy.deepcopy(state)
     tick = int(new_state.get("tick", 0)) + 1
@@ -400,6 +461,61 @@ def run_cycle(state: dict, study_event: dict | None = None,
                        "inspected_count": None}
     condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
         prev_fields, curr_fields, prev_prev_fields, last_action, memory)
+
+    # Stage 3b: Spark live bridge. When a live Spark state is available,
+    # one Spark step from the live starting state at the live gain seed
+    # adds into condition54. The nudge is exactly as big as the live
+    # Spark is right now, so it boosts the loop's own computation without
+    # replacing it. The boosted state12 feeds the Hebbian step below, and
+    # the live vector is carried in the til state. When no live state is
+    # available, nothing here changes and the receipt records null.
+    spark_live_block = None
+    if (spark_live is not None and spark_live is not False
+            and _spark_bridge is not None):
+        live = _spark_bridge.resolve_live_spark(spark_live)
+        if live is not None:
+            condition54, spark_live_block, n_next = \
+                _spark_bridge.apply_spark_boost(condition54, live)
+            state12 = list(condition54[:12])
+            rms_12d = _rms(condition54[:12])
+            rms_42d = _rms(condition54[12:])
+            new_state["spark_state"] = {"step": live["step"], "N": n_next}
+
+    # Stage 3c: Spark brain injector, heartbeat mode only. When the
+    # newest injection receipt is fresh, its blended condition54 IS the
+    # cycle's stage-3 condition: the brain's condition is the injected
+    # condition, live and concurrent with the forever runner. The
+    # receipt's Spark vector is carried in the til state. A stale,
+    # missing, or invalid receipt changes nothing: the cycle proceeds
+    # exactly as before, with whatever stage 3b recorded (or null).
+    if (mode == "heartbeat" and injection_receipts is not None
+            and injection_receipts is not False
+            and _spark_injector is not None):
+        receipt, fresh = _spark_injector.resolve_injection_receipt(
+            injection_receipts)
+        if receipt is not None and fresh:
+            payload = receipt["payload"]
+            condition54 = [float(x) for x in payload["condition54"]]
+            state12 = list(condition54[:12])
+            rms_12d = _rms(condition54[:12])
+            rms_42d = _rms(condition54[12:])
+            spark_live_block = {
+                "source": "spark-brain-injector",
+                "receipt_seq": int(receipt["seq"]),
+                "live_step": int(payload["live_step"]),
+                "fresh": True,
+                "gain": float(payload["gain"]),
+                "branch_value": float(payload["branch_value"]),
+                "branch_sign": int(payload["branch_sign"]),
+                "norm2": float(payload["norm2"]),
+                "max_abs": float(payload["max_abs"]),
+                "mix": float(payload["mix"]),
+                "applied": True,
+            }
+            new_state["spark_state"] = {
+                "step": int(payload["live_step"]),
+                "N": [float(x) for x in payload["spark_n"]],
+            }
 
     # Stage 4: Hebbian plasticity (study mode only; heartbeat invents no text).
     hebb_rule = None
@@ -468,6 +584,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "chain_seq": entry["seq"],
         "chain_verified": True,
         "spark": spark,
+        "spark_live": spark_live_block,
         "pin": pin_hook,
     }
     return record, new_state
@@ -491,6 +608,19 @@ def main(argv=None) -> int:
     parser.add_argument("--dice-table",
                         help="verified recorded dice table (sha-checked)")
     parser.add_argument("--pin", help="live pin JSON (for the pin hook)")
+    parser.add_argument("--spark-live-state",
+                        help="live Spark checkpoint JSON to read "
+                             "(missing or invalid means the cycle records "
+                             "spark_live null and proceeds)")
+    parser.add_argument("--spark-live", action="store_true",
+                        help="read the live Spark state from "
+                             "ZEREF_SPARK_LIVE_STATE or the default "
+                             "runner path")
+    parser.add_argument("--injection-receipts",
+                        help="brain-injector receipts JSONL to read in "
+                             "heartbeat mode (only a fresh newest receipt "
+                             "is used; stale or missing means spark_live "
+                             "null and the cycle proceeds)")
     parser.add_argument("--out", required=True, help="cycle record JSON")
     args = parser.parse_args(argv)
 
@@ -498,8 +628,16 @@ def main(argv=None) -> int:
         state = _load_json(args.state_in) if args.state_in else initial_state()
         event = _load_json(args.study_event) if args.study_event else None
         pin = _load_json(args.pin) if args.pin else None
+        if args.spark_live_state:
+            spark_arg = args.spark_live_state
+        elif args.spark_live:
+            spark_arg = True
+        else:
+            spark_arg = None
         record, new_state = run_cycle(state, study_event=event,
-                                      dice_table=args.dice_table, pin=pin)
+                                      dice_table=args.dice_table, pin=pin,
+                                      spark_live=spark_arg,
+                                      injection_receipts=args.injection_receipts)
     except Exception as exc:  # fail-closed: write nothing
         print("appetite cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
