@@ -1,6 +1,6 @@
 import pytest
 
-from scripts.zeref_growth_quality import compare_nll
+from scripts.zeref_growth_quality import compare_nll, round_seed
 
 
 def pair(a, b):
@@ -35,3 +35,19 @@ def test_flat_within_tolerance():
 def test_rejects_non_finite_values():
     with pytest.raises(ValueError):
         compare_nll(pair(6.0, 5.8), pair(float("nan"), 5.8))
+
+
+def test_round_seed_is_replayable_for_same_parent_and_round():
+    assert round_seed("seed", 7, "abc") == round_seed("seed", 7, "abc")
+
+
+def test_round_seed_changes_for_new_round_or_parent():
+    assert round_seed("seed", 7, "abc") != round_seed("seed", 8, "abc")
+    assert round_seed("seed", 7, "abc") != round_seed("seed", 7, "def")
+
+
+def test_round_seed_rejects_invalid_inputs():
+    with pytest.raises(ValueError):
+        round_seed("", 1, "abc")
+    with pytest.raises(ValueError):
+        round_seed("seed", -1, "abc")
