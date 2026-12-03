@@ -30,7 +30,9 @@ mode takes an optional brain-injector feed (zeref_spark_injector.py):
 when the newest injection receipt is fresh, its blended condition54 is
 the cycle's stage-3 condition, so the brain's condition is the injected
 condition, live and concurrent with the forever runner. A stale receipt
-means spark_live null, honestly.
+means spark_live null, honestly. Stage 3 also takes optional measured
+field overrides (the Onyxx Layer, from the user's opted-in browser
+senses): the measured now replaces the clock's now for that channel only.
 
 Bank rules: public-domain, open-license, or original only, source and
 license per entry. Recorded seeds, not live quantum. Zero em dashes.
@@ -411,7 +413,8 @@ def initial_state() -> dict:
 
 def run_cycle(state: dict, study_event: dict | None = None,
               dice_table=None, pin: dict | None = None,
-              spark_live=None, injection_receipts=None) -> tuple[dict, dict]:
+              spark_live=None, injection_receipts=None,
+              field_overrides: dict | None = None) -> tuple[dict, dict]:
     """Run one appetite cycle. Returns (cycle_record, new_state).
 
     Fail-closed: the input state is copied first, so a raised stage leaves
@@ -433,6 +436,14 @@ def run_cycle(state: dict, study_event: dict | None = None,
     condition54 as the cycle's stage-3 condition, so the brain's
     condition is the injected condition. Stale, missing, or invalid
     means the cycle proceeds exactly as before.
+
+    field_overrides selects measured field values for stage 3: a dict
+    of channel name to value, applied to the current fields only, so the
+    differential is the measured now against the clock's previous value.
+    Only the five known field channels are accepted, values are clamped
+    to [0, 1], anything else is ignored. The default is no overrides,
+    so a cycle is byte-identical to before unless the caller (the
+    Onyxx Layer, from the user's opted-in browser senses) passes them.
     """
     new_state = copy.deepcopy(state)
     tick = int(new_state.get("tick", 0)) + 1
@@ -459,6 +470,15 @@ def run_cycle(state: dict, study_event: dict | None = None,
     if mode == "study":
         last_action = {"kind": "STUDY", "mutated": False,
                        "inspected_count": None}
+    # Measured field overrides (Onyxx Layer, from the user's opted-in
+    # browser senses): the measured now replaces the clock's now for
+    # that channel only, so the differential is measured against the
+    # clock's previous value. Unknown channels and non-numbers are
+    # ignored; values clamp to [0, 1]. No overrides means no change.
+    if field_overrides:
+        for ch, v in field_overrides.items():
+            if ch in FIELD_CHANNELS and isinstance(v, (int, float)):
+                curr_fields[ch] = min(1.0, max(0.0, float(v)))
     condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
         prev_fields, curr_fields, prev_prev_fields, last_action, memory)
 
