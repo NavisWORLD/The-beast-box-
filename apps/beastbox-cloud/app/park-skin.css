@@ -1,0 +1,7 @@
+/* Park look, site skin. Presentation only, and only while html[data-look=park].
+   Cory, Nov 12 11:08 PM: "you made the whole background the living world. It's supposed to be in its own pocket dimension ... see the original design."
+   So the page itself goes back to the original cosmic background from globals.css (as before #953 / #966): no full-bleed day sky, cloud puffs or
+   meadow hills behind the header, hero, Cage habitat or page bodies. The Park world lives only INSIDE the round pocket window (.beast-landing-art and
+   the Cage pocket), where you view, zoom and explore it. The one rule left is inside that window: the Park sky and meadow show while the world
+   loads, so the pocket never flashes dark. Colours from lib/look/park-palette.ts (#1AA6FF, #3BCBFD, #79D389, #4C9661). Static CSS, no clock, no randomness. */
+html[data-look=park] .beast-landing-art{background:linear-gradient(180deg,#1AA6FF 0,#3BCBFD 55%,#79D389 80%,#4C9661 100%)}

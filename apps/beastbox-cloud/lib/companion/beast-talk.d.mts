@@ -1,0 +1,36 @@
+export type TalkRoute = 'guest-rawrphos' | 'shared-ollama' | 'local-ollama' | 'hf-byok' | 'connected-brain-bay';
+export type TalkPersona = { key: string; name: string; kind: string; traits: string[]; catchphrase: string; habit: string; source: 'spark' | 'cage' | 'zeref' };
+export type TalkTurn = { role: 'you' | 'beast'; text: string; model?: string; route?: string; at?: number };
+export type TalkRead = { text: string; readChars: number; totalChars: number; omittedChars: number; extracted: boolean; note: string };
+export type TalkSuccess = { ok: true; route: TalkRoute; reply: string; model: string; label: string; at: number; read?: TalkRead; promptChars?: number; lived_state?: Record<string, unknown> };
+export type TalkFailure = { ok: false; route: TalkRoute; status: number; error: string; help: string[] };
+export const TALK_ROUTES: readonly TalkRoute[];
+export const DEFAULT_ROUTE: TalkRoute;
+export const DEFAULT_OLLAMA_URL: string;
+export const DEFAULT_OLLAMA_MODEL: string;
+export const DEFAULT_HF_MODEL: string;
+export const MAX_MESSAGE: number;
+export const GUEST_LIMIT: number;
+export const MEMORY_TURNS: number;
+export function readInfo(text: string, limit?: number, libraryChars?: number): TalkRead;
+export function libraryBlock(library: string, limit?: number): string;
+export const ROUTE_INFO: Readonly<Record<TalkRoute, { label: string; model: string; detail: string }>>;
+export function talkPersona(input?: { beast?: any; cage?: any }): TalkPersona;
+export function personaFrame(persona: TalkPersona): string;
+export function framePrompt(persona: TalkPersona, history: TalkTurn[], text: string, limit?: number, contextOrObservation?: string | object, observation?: any, library?: string): string;
+export function validOllamaUrl(value: string): boolean;
+export function connectHelp(route: string): string[];
+export function talkToBeast(input: {
+  route?: string; persona?: TalkPersona; history?: TalkTurn[]; shareHistory?: boolean; remember?: boolean; context?: string; library?: string; observation?: any; text: string; fetchImpl?: typeof fetch; signal?: AbortSignal;
+  ollama?: { url?: string; model?: string }; hf?: { key?: string; model?: string; spendConfirmed?: boolean };
+}): Promise<TalkSuccess | TalkFailure>;
+export const LOG_PREFIX: string;
+export const MAX_LOG: number;
+export function readTalkLog(storage: Pick<Storage, 'getItem'> | null | undefined, key: string): TalkTurn[];
+export function writeTalkLog(storage: Pick<Storage, 'setItem'> | null | undefined, key: string, rows: TalkTurn[]): boolean;
+
+export const DRAFT_PREFIX: string;
+export const TALK_RETENTION_KEY: string;
+export function readTalkRetention(storage: Pick<Storage,'getItem'> | null | undefined): 'device' | 'session';
+export function readTalkDraft(storage: Pick<Storage,'getItem'> | null | undefined,key:string):string;
+export function writeTalkDraft(storage: Pick<Storage,'setItem'> | null | undefined,key:string,text:string):boolean;
