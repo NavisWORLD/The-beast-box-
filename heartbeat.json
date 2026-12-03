@@ -1,28 +1,31 @@
 {
  "disk_free_mb": 81335,
  "last_batch": {
-  "grad_norm": 5.324532508850098,
+  "grad_norm": 7.294156074523926,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 3,
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
+   "zeref-dad-voice-001": 1,
+   "zeref-identity-001": 1,
    "zeref-knowledge-002": 2,
-   "zeref-lessons-003": 1,
-   "zeref-lessons-005": 2,
+   "zeref-lessons-004": 1,
    "zeref-lessons-006": 2,
-   "zeref-world-001": 2
+   "zeref-lyrics-001": 1,
+   "zeref-music-001": 1,
+   "zeref-qa-001": 1
   },
-  "step": 266
+  "step": 273
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 4.821224689483643, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-funny-001\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 2, \"zeref-music-features-002\": 1, \"zeref-world-001\": 2}, \"step\": 264",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.561222553253174, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-006\": 4, \"zeref-lyrics-001\": 1, \"zeref-world-001\": 1}, \"step\": 26",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.324532508850098, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 2, \"zeref-world-001\": 2}, \"step\": 266}"
+  "ZEREF_006_BATCH={\"grad_norm\": 4.7988972663879395, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-identity-001\": 2, \"zeref-knowledge-002\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 4, \"zeref-world-001\": 1}, \"step\": 272}",
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 272, \"train_loss\": 2.357374429702759, \"anchor_drift\": 0.06928598880767822, \"grad_norm\": 4.7988972663879395}",
+  "ZEREF_006_BATCH={\"grad_norm\": 7.294156074523926, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 2, \"zeref-lyrics-001\": 1, \"zeref-music-001\": 1, \"zeref-qa-001\""
  ],
- "log_bytes": 99446,
- "mem_available_mb": 9720,
+ "log_bytes": 101617,
+ "mem_available_mb": 9719,
  "run_id": "47060669252",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5066,
- "ts": 1796286527.4040036
+ "ts": 1796286589.3944197
 }
