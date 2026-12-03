@@ -40,7 +40,7 @@ test('real geometric 3D, GPU bounds and reduced-motion illustration fallback',()
  assert.match(rig,/new THREE.MeshPhysicalMaterial/);
  assert.match(model,/requestAnimationFrame/);
  assert.match(model,/document.hidden/);
- assert.match(model,/prefers-reduced-motion: reduce/);
+ assert.match(model,/useUniverseMotion/);assert.match(read('components/use-universe-motion.ts'),/prefers-reduced-motion: reduce/);
  assert.match(model,/cosmic-creature.svg/);
  assert.doesNotMatch(model,/fetch\(|getUserMedia\(|MediaRecorder|localStorage/);
 });
@@ -79,7 +79,9 @@ test('accessible iPhone and 320px fallback styling exists',()=>{
 test('homepage truly renders the procedural galaxy creature, not merely a static SVG',()=>{
  const home=read('app/page.tsx');
  const hero=read('components/homepage-creature.tsx');
+ // Oct 16: guests get the roaming living-core Zeref; a saved QBEAST still gets HomepageCreature via the slot.
  assert.match(home,/HomepageCreature/);
+ assert.match(read('components/home-pocket.tsx'),/chatLine=\{lastYou\}/);assert.match(read('components/cage-pocket-dimension.tsx'),/getLivingCore\(THREE,'zeref'/);
  assert.match(hero,/CosmicCompanion3D quality="low"/);
  assert.match(hero,/turntable=\{spin\}/);
  assert.match(home,/Enter the Beast Cage/);
@@ -93,9 +95,10 @@ test('the same active Spark Beast reaches customize and the owner dock without m
  assert.doesNotMatch(cage,/\/api\/bridge/);
  assert.doesNotMatch(dock,/localStorage\.setItem|getUserMedia|api\('bridge/);
 });
-test('all world cards use allowlisted owner-only deep links',()=>{
+test('public Brain Bay is separate while advanced world cards retain allowlisted owner-only links',()=>{
  const cage=read('components/beast-cage-portal.tsx'),owner=read('components/studio.tsx');
- for(const path of ['brain-bay','memory-nebula','sensorium','synapse-observatory','connector-dock']){
+ assert.ok(cage.includes("href:'/brain-bay'"));
+ for(const path of ['memory-nebula','sensorium','synapse-observatory','connector-dock']){
   assert.ok(cage.includes('/workspace#'+path));
   assert.ok(owner.includes("'"+path+"'"));
  }
@@ -133,7 +136,7 @@ test('one persistent public companion stores only its validated game profile',()
 test('generated character moves between Cage and guest via client navigation, never full reload',()=>{
  const cage=read('components/beast-cage-portal.tsx');
  const guest=read('components/gba-guest-lab.tsx');
- assert.match(cage,/<Link href="\/beast-cage\/guest">Take this creature/);
+ assert.match(cage,/<Link href="\/beast-cage\/guest">Take \{creatureName\} to the game lab/);
  assert.doesNotMatch(cage,/<a href="\/beast-cage\/guest">Take this creature/);
  assert.match(guest,/profile:sharedProfile/);
  assert.match(guest,/createCreatureGlb\(creature,look\)/);
@@ -181,7 +184,8 @@ test('public Beast generator loads all sanitized seed shards and never ships raw
   assert.doesNotMatch(raw,/QuantumCircuit|user_id|BEGIN PRIVATE|authorization|api[_ -]?key/i);
  }
  assert.equal(total,96);
- assert.match(app,/user-seeds-20261004\.json/);
+ assert.match(app,/loadSparkRuns\(\{includeNewHardware:true\}\)/);
+ assert.match(read('public/spark/runs.mjs'),/MARRAKESH_HARDWARE_PATH/);
  assert.match(app,/num_bits>=2/);
  assert.match(read('public/spark/runs.mjs'),/user-seeds-20261004\.json/);
  assert.match(spark,/sameSpark\?runs\.find/);

@@ -33,11 +33,16 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          python -m pip install --quiet 'cryptography>=44,<47'
-          PYTHONPATH="$GITHUB_WORKSPACE" python -m unittest discover -s bridge/tests -p 'test_*.py' -v
+          # test_health_lived_chain imports tests.test_lived_state, which imports pytest.
+          # Unittest discovery with only cryptography installed reported 51 tests, 50 passes,
+          # and one ModuleNotFoundError. Pytest runs those tests and the unittest.TestCase
+          # modules in this directory. -c /dev/null keeps the repo root testpaths off this step.
+          python -m pip install --quiet 'cryptography>=44,<47' pytest==8.4.2
+          PYTHONPATH="$GITHUB_WORKSPACE" python -m pytest -c /dev/null -p no:cacheprovider -q bridge/tests
       - name: Prepare browser acceptance
         run: |
-          python -m pip install --quiet playwright
+          python -m pip install --quiet playwright==1.55.0
+          python -m playwright install --with-deps chromium
           google-chrome --version
       - name: Desktop + iPhone-size browser verification
         shell: bash
@@ -54,6 +59,8 @@ jobs:
           done
           python tests/browser_check.py
           SUPPORT_EVIDENCE_DIR=browser-evidence/support python tests/support_shrine_browser.py
+          python tests/site_sound_browser.py
+          python tests/qbeast_menagerie_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,6 +77,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Build actual durable Python owner bridge image
-        run: docker build --file apps/beastbox-cloud/bridge/deploy/Dockerfile --tag beastbox-owner-bridge:ci .
+        # Docker Official Images on ECR avoid repeated unauthenticated Hub 429s.
+        # Keep production defaults; verify the same pinned versions in CI.
+        run: >-
+          docker build --file apps/beastbox-cloud/bridge/deploy/Dockerfile
+          --build-arg CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+          --build-arg PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
+          --tag beastbox-owner-bridge:ci .
       - name: Verify mounted-volume fail-close, authenticated ingress and restart persistence
         run: bash apps/beastbox-cloud/bridge/deploy/ci_smoke.sh

@@ -10,6 +10,8 @@ import { shownName } from '../lib/companion/session.mjs';
 import { MuseLink, mockTraits } from '../lib/companion/spark/muse.mjs';
 import BeastCareDeck from './beast-care-deck';
 import { useBeastSession } from './beast-session';
+import { useCompanion } from './companion-provider';
+import { useActiveBeastName } from './use-active-beast-name';
 import PixelBeast from './pixel-beast';
 import css from './beast-adventure.module.css';
 
@@ -28,6 +30,8 @@ const OFF: Sensors = {
 type Job = { state?: string; error?: string; result?: { result?: { response?: string } }; response?: string };
 
 export default function BeastAdventure() {
+  // Play map: dragging pans the trail (Cosmo's audit) instead of selecting text.
+  const [pan, setPan] = useState({ x: 0, y: 0 }); const panDrag = useRef<{ x: number; y: number } | null>(null);
   const { ready, session, trail, sensorLog, change, setTrail, noteSensor } = useBeastSession();
   const [sensors, setSensors] = useState<Sensors>(OFF);
   const [cameraOn, setCameraOn] = useState(false);
@@ -37,6 +41,13 @@ export default function BeastAdventure() {
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState('');
   const [label, setLabel] = useState('No message yet.');
+  // Sensor problems (e.g. no Web Bluetooth on iPhone Safari) get their own line and never replace the chat.
+  const [sensorNote, setSensorNote] = useState('');
+  const { profile: companionRaw } = useCompanion();
+  const activeName = useActiveBeastName();
+  const companion = companionRaw && activeName ? { ...companionRaw, name: activeName } : companionRaw; // the active beast's name, not the seeded starter's
+  const [bluetooth, setBluetooth] = useState<boolean | null>(null);
+  useEffect(() => { setBluetooth(typeof navigator !== 'undefined' && 'bluetooth' in navigator); }, []);
   const [reduced, setReduced] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const cameraStream = useRef<MediaStream | null>(null);
@@ -194,6 +205,8 @@ export default function BeastAdventure() {
       noteSensor('simulated headband on');
       return;
     }
+    if (!('bluetooth' in navigator)) { setSensorNote('Muse needs Web Bluetooth (Chrome or Edge). This browser does not have it; the simulated headband still works.'); return; }
+    setSensorNote('');
     try {
       const link = new MuseLink((traits: { focus: number; calm: number; spark: number }) => {
         setSensors((current) => ({ ...current, signal: readSignal({ museTraits: traits }) }));
@@ -205,7 +218,7 @@ export default function BeastAdventure() {
     } catch (error) {
       setSignalMode('off');
       setSensors((current) => ({ ...current, signal: readSignal({ enabled: false }) }));
-      setLabel(error instanceof Error ? error.message : 'Muse did not connect. The simulated headband stays off until you choose it.');
+      setSensorNote(error instanceof Error ? error.message : 'Muse did not connect. The simulated headband stays off until you choose it.');
     }
   }
 
@@ -273,12 +286,14 @@ export default function BeastAdventure() {
     }
     if (!spoken && !ownerPending) {
       let local = '';
-      change((draft) => { local = talkAndGrow(draft, saying).reply || ''; });
+      const saved=await change((draft) => { local = talkAndGrow(draft, saying).reply || ''; });
+      if(!saved.ok){setLabel(saved.reason||'The exchange could not be saved.');setBusy(false);return;}
       spoken = local;
       spokenLabel = `${spokenLabel} Local pattern reply is separate and is not a model answer.`;
     } else if (spoken) {
       const line = spoken;
-      change((draft) => { rememberExchange(draft, saying, line); });
+      const saved=await change((draft) => { rememberExchange(draft, saying, line); });
+      if(!saved.ok){setLabel(saved.reason||'The exchange could not be saved.');setBusy(false);return;}
     }
     setAnswer(spoken);
     setLabel(spokenLabel);
@@ -288,10 +303,14 @@ export default function BeastAdventure() {
   return <main className={css.page}>
     <header className={css.top}>
       <Link href="/beast-cage">✦ BEAST CAGE</Link>
-      <Link href="/workspace#brain-bay">BRAIN BAY ↗</Link>
+      <Link href="/brain-bay">BRAIN BAY ↗</Link>
     </header>
     <div className={css.layout}>
-      <section className={css.map} aria-label="Adventure trail">
+      <section className={css.map} aria-label="Adventure trail" data-map-pan={`${Math.round(pan.x)},${Math.round(pan.y)}`}
+        onPointerDown={(e) => { if ((e.target as Element).closest('button')) return; panDrag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { const d = panDrag.current; if (!d) return; const nx = Math.max(-160, Math.min(160, pan.x + e.clientX - d.x)), ny = Math.max(-120, Math.min(120, pan.y + e.clientY - d.y)); panDrag.current = { x: e.clientX, y: e.clientY }; setPan({ x: nx, y: ny }); }}
+        onPointerUp={() => { panDrag.current = null; }} onPointerCancel={() => { panDrag.current = null; }}>
+        <div className={css.mapPan} style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
         {['grove', 'shore', 'observatory', 'nest'].map((id) => {
           const spot = placeById(id);
           return <button key={id} type="button" className={css.place} style={{ left: `${spot.x}%`, top: `${spot.y}%` }} aria-pressed={trail.place === id} onClick={() => setTrail(goTo(trail, id))}>{spot.name}</button>;
@@ -299,7 +318,8 @@ export default function BeastAdventure() {
         <div className={css.beast} style={{ left: `${trail.beast.x}%`, top: `${trail.beast.y}%` }}>
           {beast ? <PixelBeast publicSpark={!!beast?.qbeast} genome={{ ...beast.genome, facing: trail.facing }} stage={beast.stage} pose={reaction.pose === 'emote' ? 'emote' : reaction.pose} emote={reaction.emote} facing={trail.facing} reduced={reduced} label={`${shownName(beast)} ${reaction.pose}, ${reaction.reason}`} /> : null}
         </div>
-        <p className={css.emote} style={{ left: `${trail.beast.x}%`, top: `${trail.beast.y}%` }}>{beast ? reaction.reason : 'Meet a spark beast in the care deck.'}</p>
+        <p className={css.emote} style={{ left: `${trail.beast.x}%`, top: `${trail.beast.y}%` }}>{beast ? reaction.reason : companion?.name ? `${companion.name} is your companion. Bring ${companion.name} onto the trail from the care deck below.` : 'Meet a spark beast in the care deck.'}</p>
+        </div>
         <video ref={video} muted playsInline style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} aria-hidden="true" />
       </section>
       <section className={css.side} aria-label="Adventure talk">
@@ -309,16 +329,17 @@ export default function BeastAdventure() {
           <button type="button" className={cameraOn ? css.on : ''} aria-pressed={cameraOn} onClick={() => void toggleCamera()}>Camera {cameraOn ? 'on' : 'off'}</button>
           <button type="button" className={micOn ? css.on : ''} aria-pressed={micOn} onClick={() => void toggleMic()}>Mic {micOn ? 'on' : 'off'}</button>
           <button type="button" className={signalMode === 'simulated' ? css.on : ''} aria-pressed={signalMode === 'simulated'} onClick={() => void toggleSignal('simulated')}>Simulated signal {signalMode === 'simulated' ? 'on' : 'off'}</button>
-          <button type="button" className={signalMode === 'muse' ? css.on : ''} aria-pressed={signalMode === 'muse'} onClick={() => void toggleSignal('muse')}>Muse {signalMode === 'muse' ? 'on' : 'off'}</button>
+          <button type="button" className={signalMode === 'muse' ? css.on : ''} aria-pressed={signalMode === 'muse'} onClick={() => void toggleSignal('muse')} disabled={bluetooth === false} title={bluetooth === false ? 'Web Bluetooth is not available in this browser' : undefined}>Muse {bluetooth === false ? 'unavailable' : signalMode === 'muse' ? 'on' : 'off'}</button>
         </div>
         <p className={css.note}>Each sensor starts off. Seeing is motion and brightness. Hearing is loudness and onset. The simulated headband is labeled and does not replace a Muse.</p>
+        {sensorNote ? <p className={css.note} role="note" data-sensor-note>{sensorNote}</p> : null}
         <div className={css.chat} role="status">
           <strong>{label}</strong>
           <p>{busy ? 'Waiting for a verified reply…' : answer || 'Type to your beast. If Brain Bay or the RAWRPHØS guest host is quiet, the on-device pattern memory answers and says so.'}</p>
         </div>
         <form onSubmit={(event) => void send(event)}>
           <label htmlFor="adventure-talk">Talk on the trail</label>
-          <textarea id="adventure-talk" value={text} maxLength={400} disabled={busy || !beast} onChange={(event) => setText(event.target.value)} placeholder={beast ? 'What do you see here?' : 'Meet a beast first'} />
+          <textarea id="adventure-talk" value={text} maxLength={400} disabled={busy || !beast} onChange={(event) => setText(event.target.value)} placeholder={beast ? 'What do you see here?' : companion?.name ? `Bring ${companion.name} onto the trail first` : 'Meet a beast first'} />
           <button className={css.send} type="submit" disabled={busy || !text.trim() || !beast}>{busy ? 'Waiting…' : 'Send'}</button>
         </form>
         <p className={css.note}>Eyes: {eyesFor(reaction)}. Pose: {reaction.pose}. This movement comes from spark traits, care needs, and the sensors that are actually on.</p>
