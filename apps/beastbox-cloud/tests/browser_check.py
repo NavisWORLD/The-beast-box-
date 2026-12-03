@@ -45,7 +45,7 @@ with sync_playwright() as p:
     unauth.get_by_role("link",name="Enter the Beast Cage").click()
     expect(unauth.get_by_role("heading",name="A small companion. An entire universe.")).to_be_visible()
     assert_no_overflow(unauth,"desktop cage")
-    unauth.get_by_role("link",name="Owner deck").click()
+    unauth.locator("[data-workshop-link]").click()
     unauth.get_by_label("OWNER PASSWORD").fill("public-ci-fixture-not-secret")
     unauth.get_by_role("button",name="Unlock workstation").click()
     unauth.get_by_text("BACKEND OFFLINE").wait_for(timeout=20000)
@@ -64,7 +64,7 @@ with sync_playwright() as p:
     unauth.get_by_role("button",name="SETTINGS").click()
     unauth.get_by_text("Connect your universe").wait_for(timeout=10000)
     assert unauth.get_by_role("button",name="Hugging Face").count()==1
-    assert unauth.get_by_role("button",name="Azure Blob Storage").count()==1
+    assert unauth.get_by_role("button",name="Cloud save").count()==1
     assert unauth.get_by_role("button",name="IBM watsonx.ai").count()==1
     assert unauth.get_by_role("button",name="Ollama Cloud").count()==1
     assert_form_landmarks(unauth,"desktop settings")

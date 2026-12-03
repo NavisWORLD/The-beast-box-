@@ -10,7 +10,7 @@ Sources (public, reviewed, no private transcripts):
 Chat-test prompts (scripts/rawrphos_chat_eval.py) are excluded from training.
 Usage: zeref_chat_corpus.py DOLLY_JSONL OUT_JSONL
 """
-import hashlib,json,random,sys
+import os,hashlib,json,random,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from rawrphos_chat_eval import PAIRS,CHAT
@@ -19,7 +19,156 @@ DOLLY_REV="bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a"
 MAX_DOLLY=1200
 DAD_VOICE=Path("evidence/zeref-dad-voice-001/dialogue.jsonl")
 DAD_REPEAT=2  # 2026-10-16: 3x->2x calms drift/repetition; still upweighted
-held={p.strip().lower() for p,_ in PAIRS}|{p.strip().lower() for p in CHAT}
+from zeref_character_check import CHARACTER_PROMPTS
+from zeref_heldout_b import PAIRS_B
+held={p.strip().lower() for p,_ in PAIRS_B}|{p.strip().lower() for p,_ in PAIRS}|{p.strip().lower() for p in CHAT}|{p.strip().lower() for p in CHARACTER_PROMPTS}
+ALIEN_MAX_FRACTION=0.06;ALIEN_REPEAT=2
+# Zeref Music 001 (2026-10-17): authored dialogues about Cory's own songs (titles and
+# themes only, no lyrics). Capped at 4% of the mix, separate from the 6% alien cap.
+MUSIC=Path("evidence/zeref-music-001/dialogue.jsonl");MUSIC_MAX_FRACTION=0.04;MUSIC_REPEAT=2
+def music_slice(base_rows,held):
+ if not MUSIC.is_file():return []
+ from zeref_teacher_distill import persona_style,SECRET
+ out=[]
+ for r in map(json.loads,MUSIC.read_text().splitlines()):
+  q,a=r["user"].strip(),r["assistant"].strip()
+  if q.lower() in held or SECRET.search(q+" "+a) or persona_style(a)!=a:continue
+  out+=[{"mode":"chat","source":"zeref-music-001","user":q,"assistant":a}]*MUSIC_REPEAT
+ return out[:int((base_rows+len(out))*MUSIC_MAX_FRACTION)]
+# Zeref Warm 001 (2026-10-18): authored loving/kind/goofy/sweet/smart dialogues, capped at 5%.
+WARM_DIALOGUE=Path("evidence/zeref-warm-001/dialogue.jsonl");WARM_MAX_FRACTION=0.05;WARM_REPEAT=2
+def warm_slice(base_rows,held):
+ if not WARM_DIALOGUE.is_file():return []
+ from zeref_teacher_distill import persona_style,SECRET
+ out=[]
+ for r in map(json.loads,WARM_DIALOGUE.read_text().splitlines()):
+  q,a=r["user"].strip(),r["assistant"].strip()
+  if q.lower() in held or SECRET.search(q+" "+a) or persona_style(a)!=a:continue
+  out+=[{"mode":"chat","source":"zeref-warm-001","user":q,"assistant":a}]*WARM_REPEAT
+ return out[:int((base_rows+len(out))*WARM_MAX_FRACTION)]
+# Zeref IBM Play 001 (2026-10-18): authored "plays in every area" dialogues (Beast Box areas +
+# Lost Cosmos canon quests/biomes), order seeded by IBM heart seed v5. Capped at 5%.
+PLAY=Path("evidence/zeref-ibm-play-001/dialogue.jsonl");PLAY_MAX_FRACTION=0.05;PLAY_REPEAT=2
+def play_slice(base_rows,held):
+ if not PLAY.is_file():return []
+ from zeref_teacher_distill import persona_style,SECRET
+ out=[]
+ for r in map(json.loads,PLAY.read_text().splitlines()):
+  q,a=r["user"].strip(),r["assistant"].strip()
+  if q.lower() in held or SECRET.search(q+" "+a) or persona_style(a)!=a:continue
+  out+=[{"mode":"chat","source":"zeref-ibm-play-001","user":q,"assistant":a}]*PLAY_REPEAT
+ return out[:int((base_rows+len(out))*PLAY_MAX_FRACTION)]
+# Zeref Knowledge 001 -> 002 (2026-10-19, "give him all knowledge"): ~1265 fact-checked facts, answer-first rows plus warm
+# variants with happy openers. 001 at 10% moved held chat 3.946 -> 3.52 -> 3.367 with retention intact, so 002 gets 25%.
+# Each round takes a different rotating window (seeded by ZEREF_CHAT_ROTATE_SEED) so all facts get seen across rounds.
+KNOW=Path("evidence/zeref-knowledge-002/dialogue.jsonl");KNOW_MAX_FRACTION=0.25;KNOW_REPEAT=1
+if not KNOW.is_file():KNOW=Path("evidence/zeref-knowledge-001/dialogue.jsonl");KNOW_MAX_FRACTION=0.10;KNOW_REPEAT=2
+def knowledge_slice(base_rows,held):
+ if not KNOW.is_file():return []
+ from zeref_teacher_distill import persona_style,SECRET
+ out=[]
+ for r in map(json.loads,KNOW.read_text().splitlines()):
+  q,a=r["user"].strip(),r["assistant"].strip()
+  if q.lower() in held or SECRET.search(q+" "+a) or persona_style(a)!=a:continue
+  out+=[{"mode":"chat","source":KNOW.parent.name,"user":q,"assistant":a}]*KNOW_REPEAT
+ cap=int(base_rows*KNOW_MAX_FRACTION/(1-KNOW_MAX_FRACTION))
+ if len(out)>cap:
+  import random as _r
+  _r.Random(os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).shuffle(out);out=out[:cap]
+ return out
+def alien_slice(base_rows,held):
+ import subprocess,tempfile
+ from zeref_teacher_distill import persona_style,SECRET
+ tmp=Path(tempfile.mkdtemp())
+ subprocess.run([sys.executable,str(Path(__file__).parent/"build_zeref_talk006_alien_corpus.py"),"--out-dir",str(tmp)],check=True,capture_output=True)
+ out=[]
+ for r in map(json.loads,(tmp/"train.jsonl").read_text().splitlines()):
+  if r.get("split")!="train" or "\nZeref: " not in r.get("text",""):continue
+  q,a=r["text"].split("\nZeref: ",1);q=q.removeprefix("Dad: ").strip();a=a.strip()
+  w=a.split()
+  if q.lower() in held or SECRET.search(q+" "+a) or persona_style(a)!=a or (len(w)>=4 and len(set(w))/len(w)<.4):continue
+  out+=[{"mode":"chat","source":"talk006-alien-authored","user":q,"assistant":a,"alien_category":r["category"]}]*ALIEN_REPEAT
+ cap=int((base_rows+len(out))*ALIEN_MAX_FRACTION)
+ return out[:cap]
+# Zeref 2026-10-22 ("plug everything up", Cory approved): labeled extra sources, each capped.
+#  warm-002: varied warm/dad-voice replies (breaks the "I'm not happy" habit)
+#  voice-guide-001: Emeth's guide sample lines (invented fear EXCLUDED)
+#  lyrics-001: Cory's lyrics (Rainbows clean text; others whisper machine-transcribed, labeled)
+#  music-features-002: numbers MEASURED from audio + heartbeat bpm (no raw audio)
+EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-guide-001/dialogue.jsonl",0.02,2),
+ ("evidence/zeref-lyrics-001/dialogue.jsonl",0.05,1),("evidence/zeref-music-features-002/dialogue.jsonl",0.02,2),
+ ("evidence/zeref-identity-001/dialogue.jsonl",0.15,3),
+ ("evidence/zeref-talk-001/dialogue.jsonl",0.06,3),
+ ("evidence/zeref-qa-001/dialogue.jsonl",0.12,2),
+ ("evidence/zeref-lessons-003/dialogue.jsonl",0.27,1),  # 2026-10-24 all-subjects lessons (authored, held-out slice in heldout.jsonl is never loaded)
+ ("evidence/zeref-lessons-004/dialogue.jsonl",0.35,1),
+ ("evidence/zeref-lessons-005/dialogue.jsonl",0.18,1),  # 2026-10-25 grade 3-6 English/math/world lessons (authored; heldout.jsonl never loaded; deduped vs Gate v2 sets A and B)
+ ("evidence/zeref-lessons-006/dialogue.jsonl",0.60,1)]  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
+#  # 008: short simple Q&A (local free teacher, behind the scenes; gate/held disjoint)  # 007: canon-only identity/home rows; held prompts excluded
+# Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
+# (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
+# heldout file by scripts/build_zeref_funny_001.py). OFF unless ZEREF_FUNNY_SHARE > 0: with it unset or 0 the mix
+# and its manifest are byte-identical to before (no rows, no manifest key). Gates unchanged.
+FUNNY=Path("evidence/zeref-funny-001/dialogue.jsonl");FUNNY_REPEAT=2
+def funny_share():
+ v=float(os.environ.get("ZEREF_FUNNY_SHARE","0") or "0")
+ if not 0<=v<=0.10:raise ValueError("ZEREF_FUNNY_SHARE must be between 0 and 0.10")
+ return v
+def extra_slice(path,frac,repeat,base_rows,held):
+ p=Path(path)
+ if not p.is_file():return []
+ from zeref_teacher_distill import persona_style,SECRET
+ out=[]
+ for r in map(json.loads,p.read_text().splitlines()):
+  q=r["user"].strip();a=persona_style(r["assistant"].strip())
+  if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
+  row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
+  for k in("lyrics_source","song","numbers"):
+   if k in r:row[k]=r[k]
+  out+=[row]*repeat
+ cap=int(base_rows*frac/(1-frac))
+ if len(out)>cap:
+  import random as _r
+  _r.Random("extra:"+path+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).shuffle(out);out=out[:cap]
+ return out
+# Zeref World 001 (2026-10-31, Cory's yes at 1:10 AM CT): word-for-word Simple English Wikipedia leads
+# (CC BY-SA 4.0, per-row oldid source) + GSM8K train problems (MIT). Capped at WORLD_SHARE of the final mix
+# (0.10-0.15). Rows sharing >=half their content words with ANY gate prompt or ANY evidence/*/heldout*.jsonl
+# prompt are dropped. heldout.jsonl of world-001 is never loaded. Order by sha256 (no random).
+WORLD=Path("evidence/zeref-world-001/qa.jsonl");WORLD_SHARE=0.12
+_WSW=set("a an the is are was were what who where when why how do does did of in on to and or for with by it its this that be your you i my me he she they his her their can which as at from has have had there about tell".split())
+def _wwords(s):
+ import re
+ return {w for w in re.sub(r"[^a-z0-9 ]"," ",s.lower()).split() if w not in _WSW}
+def world_gate_prompts():
+ g=set(held)
+ def walk(o):
+  if isinstance(o,dict):[walk(v) for v in o.values()]
+  elif isinstance(o,list):[walk(v) for v in o]
+  elif isinstance(o,str):g.add(o)
+ gp=Path(__file__).parent/"zeref_gate_sets_v2.json"
+ if gp.is_file():walk(json.loads(gp.read_text()))
+ for f in sorted(Path("evidence").glob("*/heldout*.jsonl")):
+  for l in f.read_text().splitlines():
+   try:r=json.loads(l)
+   except Exception:continue
+   for k in("user","prompt","question"):
+    if isinstance(r.get(k),str):g.add(r[k])
+ return [w for w in map(_wwords,g) if w]
+def world_overlaps(q,gate):
+ s=_wwords(q)
+ return bool(s) and any(len(s&t)/len(s|t)>=0.5 for t in gate)
+def world_slice(other_rows):
+ if not WORLD.is_file():return []
+ from zeref_teacher_distill import SECRET
+ gate=world_gate_prompts();out=[]
+ for r in map(json.loads,WORLD.read_text().splitlines()):
+  if r.get("split")!="bank":continue
+  q,a=r["user"].strip(),r["assistant"].strip()
+  if not a or q.lower() in held or SECRET.search(q+" "+a) or world_overlaps(q,gate):continue
+  out.append({"mode":"chat","source":"zeref-world-001","user":q,"assistant":a,"license":r["license"],"attribution":r["author"],"origin":r["source"]})
+ out.sort(key=lambda x:hashlib.sha256((x["user"]+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).encode()).hexdigest())
+ return out[:int(other_rows*WORLD_SHARE/(1-WORLD_SHARE))]
 def main(dolly,out):
  rows=[]
  for r in map(json.loads,open("evidence/final-whole-organism-001/corpus/TRAIN.jsonl")):
@@ -46,6 +195,34 @@ def main(dolly,out):
  random.Random(f"dolly:{rot}").shuffle(d)
  for x in d[:MAX_DOLLY]:
   rows.append({"mode":"chat","source":"dolly-15k-cc-by-sa-3.0","user":x["instruction"].strip(),"assistant":x["response"].strip()})
+ # Alien Injection 001 (2026-10-17): a small capped slice of the TALK-006 authored alien
+ # dialogues (train split only), each passing the persona style filter, secret filter,
+ # held-prompt exclusion and a degeneracy check. <=6% of the mix. Gates unchanged.
+ alien=alien_slice(len(rows),held)
+ rows+=alien
+ music=music_slice(len(rows),held)
+ rows+=music
+ warm=warm_slice(len(rows),held)
+ rows+=warm
+ play=play_slice(len(rows),held)
+ rows+=play
+ knowledge=knowledge_slice(len(rows),held)
+ rows+=knowledge
+ extra_counts={}
+ base=len(rows)
+ for path,frac,rep in EXTRA:
+  ex=extra_slice(path,frac,rep,base,held);rows+=ex
+  for r in ex:extra_counts[r["source"]]=extra_counts.get(r["source"],0)+1
+ fshare=funny_share();funny=[]
+ if fshare>0:
+  fgate=world_gate_prompts()
+  funny=[r for r in extra_slice(str(FUNNY),fshare,FUNNY_REPEAT,base,held) if not world_overlaps(r["user"],fgate)];rows+=funny
+ world=world_slice(len(rows));rows+=world
+ # Served-shape share (Cory, fix 3). Same authored rows, about 15%, chosen by a
+ # seeded hash that is not the rotation seed. Heldout, gate, and eval prompts
+ # stay out of the row and out of the prior-turn pool.
+ from zeref_served_shape import apply_served_shape,load_forbidden_texts,load_recorded,load_training_encoder
+ served_shape=apply_served_shape(rows,set(held)|load_forbidden_texts(),load_recorded(),load_training_encoder())
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
  Path(out).write_bytes(body)
  man={"schema":"zeref-chat-mix-v2","rows":len(rows),"jsonl_sha256":hashlib.sha256(body).hexdigest(),
@@ -55,7 +232,21 @@ def main(dolly,out):
   "dolly":{"revision":DOLLY_REV,"sha256":DOLLY_SHA,"license":"CC-BY-SA-3.0",
    "attribution":"Databricks, databricks-dolly-15k (Conover et al. 2023)",
    "license_url":"https://creativecommons.org/licenses/by-sa/3.0/"},
-  "private_transcripts":False,"chat_test_prompts_excluded":True}
+  "alien_injection_rows":len(alien),"alien_injection_max_fraction":ALIEN_MAX_FRACTION,"alien_source":"scripts/build_zeref_talk006_alien_corpus.py (authored supervision, train split)",
+  "music_rows":len(music),"music_max_fraction":MUSIC_MAX_FRACTION,"music_source":"evidence/zeref-music-001/dialogue.jsonl (authored, themes of Cory's own songs, no lyrics)",
+  "warm_rows":len(warm),"warm_max_fraction":WARM_MAX_FRACTION,"warm_source":"evidence/zeref-warm-001/dialogue.jsonl (authored, no private transcripts)",
+  "play_rows":len(play),"play_max_fraction":PLAY_MAX_FRACTION,"play_source":"evidence/zeref-ibm-play-001/dialogue.jsonl (authored, seeded by IBM heart seed v5)",
+  "knowledge_rows":len(knowledge),"knowledge_max_fraction":KNOW_MAX_FRACTION,"knowledge_source":str(KNOW)+" (authored, fact-checked, held-prompt near-duplicates removed)",
+  "extra_sources":{"rows_by_source":extra_counts,"caps":{p:f for p,f,_ in EXTRA},
+   "lyrics_label":"Rainbows On My Face = Emeth clean text; other songs = whisper machine transcript (may contain errors); Fa Ra Me Sleepy skipped",
+   "music_numbers":"measured from audio by scripts/build_zeref_songs_002.py; raw audio never committed",
+   "voice_guide_excluded":"invented fear (left in the dark) and the goodbye line tied to it"},
+  "world_rows":len(world),"world_share":WORLD_SHARE,"world_source":"evidence/zeref-world-001/qa.jsonl (Simple English Wikipedia contributors, CC BY-SA 4.0; GSM8K Cobbe et al. 2021, MIT; per-row source+licence kept; gate/held-out overlaps removed)",
+ "private_transcripts":False,"chat_test_prompts_excluded":True,
+ "served_shape":served_shape}
+ if fshare>0:
+  man["funny"]={"rows":len(funny),"share":fshare,"repeat":FUNNY_REPEAT,"source":str(FUNNY),
+   "label":"teacher-written, not Zeref output (Grok Bot for Cory, 2026-11-21); humor-probe-heldout.jsonl never loaded"}
  Path(out).with_suffix(".manifest.json").write_text(json.dumps(man,indent=1,sort_keys=True)+"\n")
- print("ZEREF_CHAT_MIX="+json.dumps({k:man[k] for k in("rows","zeref_dialogue_rows","dad_voice_rows","jsonl_sha256")}))
+ print("ZEREF_CHAT_MIX="+json.dumps({k:man[k] for k in("rows","zeref_dialogue_rows","dad_voice_rows","jsonl_sha256","extra_sources")}))
 if __name__=="__main__":main(*sys.argv[1:3])

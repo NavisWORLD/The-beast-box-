@@ -10,6 +10,9 @@ import {useBeastSession} from './beast-session';
 import {useUniverseMotion} from './use-universe-motion';
 import {beastIdentity,shownName} from '../lib/companion/session.mjs';
 import {DEFAULT_POCKET_3D,POCKET_3D_EVENT,POCKET_3D_KEY,readPocket3D,savePocket3D} from '../lib/companion/pocket-3d-settings.mjs';
+import {readLook} from '../lib/look/look-mode';
+import {presentationTier} from '../lib/look/tiers';
+import {qualityLabel,writeTierOverride} from '../lib/universe/post-tiers.mjs';
 import {publicBrainProvider} from '../lib/companion/public-brain-bay.mjs';
 import styles from './universe-settings.module.css';
 
@@ -18,15 +21,23 @@ export default function UniverseSettings(){
  const {session}=useBeastSession();
  const motion=useUniverseMotion(),beast=session?.beast;
  const [notice,setNotice]=useState('');
- const [pocket3d,setPocket3d]=useState({...DEFAULT_POCKET_3D});
+ const [pocket3d,setPocket3d]=useState<{enabled:boolean;quality:string;neonWire?:boolean}>({...DEFAULT_POCKET_3D});
  const [pocketReady,setPocketReady]=useState(false);
+ const [tier,setTier]=useState('MED');
  useEffect(()=>{
   const sync=()=>{try{setPocket3d(readPocket3D(window.localStorage));}catch{setPocket3d({...DEFAULT_POCKET_3D});}};
   const changed=(event:StorageEvent)=>{if(event.key===POCKET_3D_KEY)sync();};
   sync();setPocketReady(true);window.addEventListener('storage',changed);
+  const phone=matchMedia('(max-width: 820px)').matches||/iPhone|iPad|Android/.test(navigator.userAgent);
+  try{readLook(window.localStorage);}catch{} /* Park is the one look; this clears a look saved by the old chooser */
+  try{setTier(presentationTier(window.localStorage,{phone,cores:navigator.hardwareConcurrency,memoryGB:(navigator as {deviceMemory?:number}).deviceMemory,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches}));}catch{setTier(phone?'MED':'HIGH');}
   return()=>window.removeEventListener('storage',changed);
  },[]);
- function changePocket3D(next:{enabled:boolean;quality:string}){
+ function changeTier(next:string){
+  try{writeTierOverride(window.localStorage,next);setTier(next);setNotice('Quality saved on this device. The world itself is unchanged.');}
+  catch{setNotice('Quality could not be saved. Nothing in the world was changed.');}
+ }
+ function changePocket3D(next:{enabled:boolean;quality:string;neonWire?:boolean}){
   try{
    const saved=savePocket3D(window.localStorage,next);
    setPocket3d(saved);window.dispatchEvent(new Event(POCKET_3D_EVENT));
@@ -74,6 +85,11 @@ export default function UniverseSettings(){
       <div><h3 id="pocket-3d-label">Three.js pocket scenery</h3><p>Turn the 3D background on or off. Your original creature sprite, care, audio and native cartridge remain intact.</p></div>
       <button type="button" role="switch" aria-checked={pocket3d.enabled} aria-labelledby="pocket-3d-label" className={styles.toggle} disabled={!pocketReady} onClick={()=>changePocket3D({...pocket3d,enabled:!pocket3d.enabled})}><span/></button>
      </div>
+     <div className={styles.settingRow}>
+      <div className={styles.icon}><Sparkles size={19} aria-hidden="true"/></div>
+      <div><h3 id="pocket-3d-neon-label">Neon wireframe</h3><p>Glowing line overlay on creatures and worlds.</p></div>
+      <button type="button" role="switch" aria-checked={pocket3d.neonWire!==false} aria-labelledby="pocket-3d-neon-label" className={styles.toggle} disabled={!pocketReady||!pocket3d.enabled} onClick={()=>changePocket3D({...pocket3d,neonWire:pocket3d.neonWire===false})}><span/></button>
+     </div>
      <div className={styles.volume}>
       <label htmlFor="pocket-3d-quality">3D rendering quality</label>
       <select id="pocket-3d-quality" className={styles.qualitySelect} value={pocket3d.quality} aria-busy={!pocketReady||undefined} onChange={event=>changePocket3D({...pocket3d,quality:event.target.value})} disabled={!pocketReady||!pocket3d.enabled}>
@@ -82,6 +98,17 @@ export default function UniverseSettings(){
        <option value="high">High · detailed scenery</option>
       </select>
      </div>
+     <div className={styles.volume}>
+      <span id="world-look">Look</span>
+      <p data-look-park>Park: bright sky, meadow, water and haze, on every device. Phones and slower machines get a lighter version.</p>
+     </div>
+     <div className={styles.volume}>
+      <label htmlFor="world-quality">World quality</label>
+      <select id="world-quality" data-quality-choice className={styles.qualitySelect} value={tier} onChange={event=>changeTier(event.target.value)}>
+       {(['LOW','MED','HIGH','GOD'] as const).map(name=><option key={name} value={name}>{qualityLabel(name)}</option>)}
+      </select>
+     </div>
+     <p className={styles.hint} data-phone-quality>Phones open at MED. Classic stays available, and the 2D seeded land stays available when WebGL is unavailable. Reduced motion holds the Genesis waves, haze and sky still.</p>
      <p className={styles.hint}>Your system reduced-motion choice always takes priority. These are local visual settings, not quantum or model settings, and they do not modify the native Game Boy ROM.</p>
      <div className={styles.advancedLinks}><Link prefetch={false} href="/beast-cage#habitat"><Eye size={18} aria-hidden="true"/><span><strong>Open 3D Beast Cage</strong><small>Drag, pinch or use the arrow keys to orbit the existing world.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link><Link prefetch={false} href="/beast-cage/turntable"><Sparkles size={18} aria-hidden="true"/><span><strong>Open original 3D turntable</strong><small>The existing Cursor-era character mesh and camera presets.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link></div>
     </section>
@@ -89,9 +116,9 @@ export default function UniverseSettings(){
      <summary>Advanced rooms <span>OPEN WHEN YOU NEED THEM</span></summary>
      <div className={styles.advancedLinks}>
       <Link prefetch={false} href="/brain-bay"><BrainCircuit size={20} aria-hidden="true"/><span><strong>Brain Bay</strong><small>Choose pattern, guest or explicit local Ollama.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link>
-      <Link prefetch={false} href="/workspace"><BrainCircuit size={20} aria-hidden="true"/><span><strong>Workstation</strong><small>All models and teachers: RAWRPHØS home brain, Ollama, Hugging Face, PHOS/SAMGO, with honesty labels.</small></span></Link>
+      <Link prefetch={false} href="/workspace"><BrainCircuit size={20} aria-hidden="true"/><span><strong>Workshop</strong><small>All models and teachers: RAWRPHØS home brain, Ollama, Hugging Face, PHOS/SAMGO, with honesty labels.</small></span></Link>
       <Link prefetch={false} href="/beast-cage/talk"><Eye size={20} aria-hidden="true"/><span><strong>Sensors &amp; conversation</strong><small>Open the explicit camera and microphone controls.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link>
-      <Link prefetch={false} href="/workspace#settings"><LockKeyhole size={20} aria-hidden="true"/><span><strong>Owner workstation</strong><small>Existing credentials, provider and device controls.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link>
+      <Link prefetch={false} href="/workspace#settings"><LockKeyhole size={20} aria-hidden="true"/><span><strong>Owner Workshop</strong><small>Existing credentials, provider and device controls.</small></span><ArrowUpRight size={16} aria-hidden="true"/></Link>
      </div>
     </details>
    </div>
@@ -105,7 +132,7 @@ export default function UniverseSettings(){
     <section className={styles.notes}>
      <span>YOUR SPACE, YOUR CHOICE</span>
      <p>These controls change sound and motion. Camera, microphone and model connections require their own explicit action.</p>
-     <p>Your local Beast history stays in this browser. Owner credentials stay in the owner workstation.</p>
+     <p>Your local Beast history stays in this browser. Owner credentials stay in the owner Workshop.</p>
      <Link prefetch={false} href="/research">Read the research receipts <ArrowUpRight size={14} aria-hidden="true"/></Link>
     </section>
    </aside>

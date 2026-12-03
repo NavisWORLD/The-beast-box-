@@ -1,3 +1,5 @@
+import {islandSpots} from '../geyser/geyser-math.mjs';
+import {caveSpots} from '../worlds/terrain-math.mjs';
 /**
  * Living-core roam brain (Oct 16). Pure logic, no three.js: where the creature goes next,
  * how chat words / gameplay / its own exploration change its mood and its world, and the
@@ -14,6 +16,15 @@ export const SPOTS=Object.freeze([
  {id:'lib-stars',kind:'library',label:'Star library',topic:'stars',x:-3.4,z:-1.6,color:'#c8a8ff'},
  {id:'lib-quantum',kind:'library',label:'Quantum library',topic:'quantum',x:3.5,z:-1.2,color:'#7af0ff'},
  {id:'lib-creatures',kind:'library',label:'Creature library',topic:'creatures',x:-.6,z:3.4,color:'#ff9ad8'},
+ // Distant points of interest (unit coords ×0.55 in the Cage ≈ 9–26 world units out): reasons to travel the whole universe.
+ {id:'far-crystal-arch',kind:'far',label:'Crystal arch',x:18,z:-24,color:'#c8a8ff'},
+ {id:'far-nebula-well',kind:'far',label:'Nebula well',x:-30,z:-14,color:'#7af0ff'},
+ {id:'far-old-signal',kind:'far',label:'Old signal tower',x:34,z:20,color:'#ffd27a'},
+ {id:'far-dream-reef',kind:'far',label:'Dream reef',x:-16,z:36,color:'#ff9ad8'},
+ {id:'far-edge-lantern',kind:'far',label:'Edge lantern',x:4,z:-46,color:'#9a7cff'},
+ // Caves carved into the home-world hills: creatures roam inside the tunnels.
+ ...islandSpots(),
+ ...caveSpots().map(c=>({id:c.id,kind:'far',label:c.label,x:c.x,z:c.z,color:c.color,cave:true})),
 ]);
 export const SHAPES=Object.freeze(['spiral','ring','star','heart','helix','bloom']);
 const WORDS=[
@@ -39,10 +50,11 @@ export function baseMood(emo,state){
 export function rng(seed){let a=(typeof seed==='number'?seed:[...String(seed||'bb')].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 /** Next goal: sleepy -> nap moss, curious -> a library, else weighted spots / free wander. */
 /** True universe limit (pocket edge is ~4.6): creatures may roam past the pocket, turning back only here. */
-export const UNIVERSE_R=7.5;
+export const UNIVERSE_R=30;
 export function nextGoal(r,mood,visits={}){
  if(mood==='sleepy')return SPOTS.find(s=>s.id==='nap-moss');
  const libs=SPOTS.filter(s=>s.kind==='library');
+ if(r()<.3){const far=SPOTS.filter(s=>s.kind==='far');return far[Math.floor(r()*far.length)];}
  if(mood==='curious'||r()<.35){const least=[...libs].sort((a,b)=>(visits[a.id]||0)-(visits[b.id]||0));return least[r()<.7?0:Math.floor(r()*least.length)];}
  if(r()<.55){const f=SPOTS.filter(s=>s.kind==='favorite');return f[Math.floor(r()*f.length)];}
  const a=r()*Math.PI*2,d=1+r()*(UNIVERSE_R-1.4);return {id:'wander',kind:'wander',x:Math.cos(a)*d,z:Math.sin(a)*d};
@@ -61,11 +73,16 @@ export function constructPoints(shape,seed,n=160){
  return P;
 }
 export const CREATIONS_KEY='beastbox-lc-creations-v1';
+export const CREATIONS_ARCHIVE_KEY='beastbox-lc-creations-archive-v1';
 export const MAX_CREATIONS=12;
-/** Pure add: newest last, capped, positions kept clear of the libraries' pedestals. */
+/** Pure add: newest last. The returned list is the draw window (MAX_CREATIONS). */
 export function addCreation(list,c){const out=[...(Array.isArray(list)?list:[]),{shape:SHAPES.includes(c.shape)?c.shape:'spiral',x:+c.x||0,z:+c.z||0,seed:c.seed>>>0,from:c.from||'explore',at:c.at||new Date().toISOString(),hue:+c.hue||.75}];return out.slice(-MAX_CREATIONS);}
 export function loadCreations(store,id){try{const v=JSON.parse(store.getItem(CREATIONS_KEY)||'{}');return Array.isArray(v[id])?v[id]:[];}catch{return [];}}
-export function saveCreations(store,id,list){try{const v=JSON.parse(store.getItem(CREATIONS_KEY)||'{}');v[id]=list.slice(-MAX_CREATIONS);store.setItem(CREATIONS_KEY,JSON.stringify(v));}catch{/* private mode */}}
+export function readCreationsArchive(store,id){try{const v=JSON.parse(store.getItem(CREATIONS_ARCHIVE_KEY)||'{}');return Array.isArray(v[id])?v[id]:[];}catch{return [];}}
+/** Window key stays MAX_CREATIONS. The archive key appends any creation not already stored and never drops one. */
+export function saveCreations(store,id,list){try{const rows=Array.isArray(list)?list:[];const v=JSON.parse(store.getItem(CREATIONS_KEY)||'{}');v[id]=rows.slice(-MAX_CREATIONS);store.setItem(CREATIONS_KEY,JSON.stringify(v));
+ const a=JSON.parse(store.getItem(CREATIONS_ARCHIVE_KEY)||'{}');const arch=Array.isArray(a[id])?a[id]:[];const seen=new Set(arch.map(c=>`${c.seed}:${c.at}`));
+ for(const c of rows){const k=`${c.seed}:${c.at}`;if(!seen.has(k)){seen.add(k);arch.push(c);}}a[id]=arch;store.setItem(CREATIONS_ARCHIVE_KEY,JSON.stringify(a));}catch{/* private mode */}}
 /** Hop curve for one step: squash at take-off/landing, stretch mid-air (motion bible). */
 export function hopPose(p){const air=Math.sin(Math.PI*Math.min(1,Math.max(0,p)));const land=p<.12?1-p/.12:p>.88?(p-.88)/.12:0;const sy=1+(MOTION.stretch-1)*air-(1-MOTION.squash)*land;return {lift:air*.32,sy,sx:1/Math.sqrt(sy)};}
 /** Wing flap: 35% fast downstroke, 65% recovery, 1.1 Hz. */

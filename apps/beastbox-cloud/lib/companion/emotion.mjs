@@ -56,3 +56,57 @@ export function diaryEntry(before,after,event){
  const changed=EMOTIONS.filter(k=>before&&before[k]!==after[k]).map(k=>`${k} ${before[k]}→${after[k]}`);
  return {event:String(event).slice(0,40),dominant:after.dominant,choice:after.choice.motion,changed,why:after.topWhy.map(w=>w.reason)};
 }
+/* ---------------- opt-in feeling rule: confused (owner-named, 2026-10-29) ----------------
+ * PROVISIONAL until Cory's full_system.py definition arrives (emotional_api/full_system.py is not in
+ * phera-ra/QC67_cosmo yet; no "confused" definition exists there). Replace the trigger with his when it lands.
+ * Cory defined "confused" as one of Zeref's feeling states. Like the other new CST rules it is
+ * OPT-IN: deriveEmotions() and EMOTIONS are unchanged, and confusedState() returns null unless
+ * the caller passes {confused:true}. Deterministic: no clock, no randomness.
+ * Trigger: a drill marked 'miss', OR a target word that does not appear (whole word,
+ * case-insensitive) in his reply. Label DERIVED: computed from his own sensor rules, not measured. */
+export const OPT_IN_FEELINGS=Object.freeze(['confused']);
+const wordIn=(word,text)=>{
+ const w=String(word||'').trim().toLowerCase();if(!w)return null;
+ const esc=w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ return new RegExp(`(^|[^\\p{L}\\p{N}])${esc}($|[^\\p{L}\\p{N}])`,'u').test(String(text||'').toLowerCase());
+};
+/** @param {{reply?:string,target?:string|null,drill?:string|null}} [input] @param {{confused?:boolean}|null} [opts] */
+export function confusedState({reply='',target=null,drill=null}={},opts=null){
+ if(!opts||opts.confused!==true)return null;
+ const why=[];
+ if(drill==='miss')why.push('drill marked a miss');
+ const has=wordIn(target,reply);
+ if(has===false)why.push(`target word "${String(target).trim().toLowerCase()}" not in his reply`);
+ return {feeling:'confused',active:why.length>0,why,label:'DERIVED',
+  source:'Zeref\'s own feeling rules (lib/companion/emotion.mjs confusedState)'};
+}
+/* Face proxies become the same five feelings. No new words.
+ * Null face (camera off) returns null. A record with present false still returns
+ * the five scores, which are zero. confused stays the opt-in reply rule above;
+ * the camera does not turn it on. Pulse sqi only scales these scores. */
+export const FACE_FEELINGS_SCHEMA='beastbox-face-feelings-v1';
+const unit=(x,lo,hi)=>{const n=Number(x);if(!Number.isFinite(n))return null;return Math.min(hi,Math.max(lo,n));};
+export function feelingsFromFace(face,pulse=null){
+ if(face==null)return null;
+ if(typeof face!=='object'||typeof face.present!=='boolean')throw new Error('face feelings need the estimates face block');
+ const present=face.present===true?1:0;
+ const scale=unit(face.scale,0,1),x=unit(face.x,-1,1),y=unit(face.y,-1,1),blink=unit(face.blink,0,1);
+ if(scale==null||x==null||y==null||blink==null)throw new Error('face feelings need finite face channels');
+ const ax=Math.min(1,Math.abs(x)),ay=Math.min(1,Math.abs(y)),centered=1-ax;
+ let sqi=1,fearNudge=0,calmNudge=0;
+ if(pulse!=null){
+  if(typeof pulse!=='object'||!Number.isFinite(pulse.bpm)||!Number.isFinite(pulse.sqi))throw new Error('face pulse estimate needs bpm and sqi');
+  sqi=unit(pulse.sqi,0,1);
+  const leaned=(Number(pulse.bpm)-70)/50;
+  fearNudge=present*Math.max(0,leaned)*blink;
+  calmNudge=present*Math.max(0,-leaned)*(1-blink);
+ }
+ const score=v=>clamp(100*sqi*v);
+ return {schema:FACE_FEELINGS_SCHEMA,label:'DERIVED',words:[...EMOTIONS],opt_in:[...OPT_IN_FEELINGS],confused:null,
+  joy:score(present*scale*(1-blink)*centered),
+  curiosity:score(present*((scale*3)+ay)/4),
+  fear:score(present*blink*(1-scale)+fearNudge),
+  calm:score(present*(1-blink)*centered+calmNudge),
+  mischief:score(present*ax*scale),
+  source:'face-channel'};
+}
