@@ -1,14 +1,14 @@
 name: Growing Zeref - always-learning side branch (never the pin)
 # Cory 2026-10-31: "No one should have to start it by hand, Zeref should be alive."
 # Every 4 hours (UTC :47) one bounded CPU round on free GitHub runners. Resumes from its OWN newest
-# zeref-growing-NNN release (first run: the public pin). No gate on saving; set A/B are reported only.
+# zeref-growing-NNN release (first run: the public pin). Regressing candidates restore parent weights and AdamW state.
 # The pin json, the 006 workflow, its gate and promotion are NOT touched here. Releases are never deleted.
 on:
   schedule:
     - cron: '47 */4 * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/zeref_growing.py', 'scripts/zeref_lessons.py', 'scripts/zeref_world_rows.py', '.github/workflows/zeref-growing.yml', 'tests/test_zeref_lessons.py']
+    paths: ['scripts/zeref_growing.py', 'scripts/zeref_growth_quality.py', 'scripts/zeref_lessons.py', 'scripts/zeref_world_rows.py', '.github/workflows/zeref-growing.yml', 'tests/test_zeref_lessons.py', 'tests/test_zeref_growth_quality.py']
 permissions:
   contents: write   # only to publish zeref-growing-NNN release assets
 concurrency:
@@ -32,7 +32,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install -e . -e ./models/rawrphos pytest
       - name: Lesson builder tests
-        run: python -m pytest -q tests/test_zeref_lessons.py
+        run: python -m pytest -q tests/test_zeref_lessons.py tests/test_zeref_growth_quality.py
       - name: Resume from the newest growing checkpoint (or the pin on the first run)
         run: |
           set -Eeuo pipefail
@@ -65,9 +65,9 @@ jobs:
       - name: Train one bounded round (CPU)
         if: github.event_name != 'pull_request'
         run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number "$GROW_N" --parent-tag "$GROW_SRC" --world build/grow/world.json
-      - name: Smoke round on pull requests (8 updates, not published)
+      - name: Full 320-update candidate round on pull requests (not published)
         if: github.event_name == 'pull_request'
-        run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number 0 --parent-tag "$GROW_SRC" --world build/grow/world.json --updates 8
+        run: python scripts/zeref_growing.py --parent "$GROW_PARENT" --out build/grow/out --number 0 --parent-tag "$GROW_SRC" --world build/grow/world.json --updates 320
       - name: Publish zeref-growing-NNN (never deleted, never the pin)
         if: github.event_name != 'pull_request'
         run: |
