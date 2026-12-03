@@ -29,7 +29,7 @@ test("the field route is full screen and every other page keeps the cartridge pa
   assert.match(dock, /data-cosmos-mode=\{mode\}/);
   assert.match(dock, /EJS_gameUrl = '\/api\/gba-rom'/);
   assert.match(dock, /data-rom-source="\/api\/gba-rom"/);
-  assert.match(dock, /V11\.2 Spark/);
+  assert.match(dock, /V12\.2/);
   assert.doesNotMatch(dock, /1\.11|11\.1/);
   assert.match(dock, /id="lost-cosmos-screen"/);
   assert.match(read("components/lost-cosmos-dock.module.css"), /left:-240vw/);
@@ -63,7 +63,7 @@ test("Brain Bay, Model Bay, cosmos world, and owner settings are not edited for 
 
 test("cage keeps game discovery paths and main deployment remains intentionally enabled", () => {
   const portal = read("components/beast-cage-portal.tsx");
-  assert.match(portal, /href="\/beast-cage\/play">Adventure<\/Link>/);
+  assert.match(portal, /href="\/beast-cage\/play">Adventure walk<\/Link>/);
   assert.match(portal, /href="\/sol-game"/);
   assert.match(read("components/beast-care-deck.tsx"), /href="\/beast-cage\/go"/);
   assert.match(read("app/beast-cage/go/page.tsx"), /BeastGo/);
@@ -111,6 +111,9 @@ test("touch controls press the GBA keys the cartridge already listens for", () =
   assert.equal(pressCartridge("a", true, host), true);
   assert.equal(pressCartridge("a", false, host), true);
   assert.deepEqual(presses, [[0, 8, 1], [0, 8, 0]]);
+  assert.equal(events.length,0,'the direct API must not also emit a second key transport');
+  const fallback={dispatchEvent:event=>events.push(event)};
+  pressCartridge('a',true,fallback);pressCartridge('a',false,fallback);
   assert.equal(events[0].type, "keydown");
   assert.equal(events[0].key, "z");
   assert.equal(events[1].type, "keyup");
@@ -150,7 +153,7 @@ function jsonResponse(body, ok = true) {
   return { ok, json: async () => body };
 }
 
-test("field talk uses Brain Bay, then the guest host, and leaves an empty reply when neither answers", async () => {
+test("field talk uses the owner mouth and does not fall through to the guest door", async () => {
   const calls = [];
   const owner = await askBeast({
     context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
@@ -186,17 +189,44 @@ test("field talk uses Brain Bay, then the guest host, and leaves an empty reply 
   assert.match(pending.label, /No substitute reply was invented/);
   assert.equal(pendingCalls.includes("/api/guest"), false);
 
+  const quietCalls = [];
   const quiet = await askBeast({
     context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
     saying: "anyone?",
     fetchImpl: async (url) => {
+      quietCalls.push(String(url));
       if (url === "/api/status") return jsonResponse({ owner: false, backendReachable: false, providerKind: "" });
-      return jsonResponse({ error: "Guest model host is not configured" });
+      throw new Error("the field must not open a second mouth");
     },
   });
   assert.equal(quiet.reply, "");
   assert.equal(quiet.pending, false);
-  assert.match(quiet.label, /not configured/);
+  assert.match(quiet.label, /No language model is connected/);
+  assert.deepEqual(quietCalls, ["/api/status"]);
+
+  const lived = {
+    schema: "lived-state-receipt-v1", status: "delivered", sequence: 2,
+    state_sha256: "ab".repeat(32), descriptor_sha256: "cd".repeat(32),
+    conditioned: true, changes_model_tensors: false, counts_as_memory_used: false,
+    omitted_current_text_bytes: 0, scope: "owner",
+  };
+  const carried = await askBeast({
+    context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
+    saying: "hello",
+    fetchImpl: async (url) => {
+      if (url === "/api/status") return jsonResponse({ owner: true, backendReachable: true, providerKind: "ollama_cloud" });
+      if (url === "/api/bridge/chat-start") return jsonResponse({
+        job_id: "job-3", state: "done", result: { result: { response: "From Brain Bay.", lived_state: lived } },
+      });
+      throw new Error("guest door");
+    },
+    uuid: () => "11111111-1111-4111-8111-111111111111",
+  });
+  assert.equal(carried.reply, "From Brain Bay.");
+  assert.equal(carried.lived_state.status, "delivered");
+  assert.equal(carried.lived_state.state_sha256, lived.state_sha256);
+  assert.equal(carried.lived_state.scope, "owner");
+  assert.match(carried.lived_state.exchange_id, /^[0-9a-f]{32}$/);
 });
 
 test("guests on the field use the guest-safe brain and a local beast, with no owner route", async () => {
@@ -251,7 +281,8 @@ test("guests on the field use the guest-safe brain and a local beast, with no ow
   const talk = read("components/beast-cage-talk.tsx");
   assert.match(talk, /CosmicCompanion3D/);
   assert.match(talk, /SparkWanderer/);
-  assert.match(talk, /fetch\('\/api\/guest'/);
+  assert.match(talk, /<BeastTalkPanel/);
+  assert.match(read("lib/companion/beast-talk.mjs"), /fetchImpl\("\/api\/guest"/);
   assert.doesNotMatch(talk, /\/api\/bridge|localStorage|ownerToken|mockReply|fakeAnswer|Math\.random/);
   assert.match(read("components/gba-guest-lab.tsx"), /No camera, microphone or memory access/);
   assert.doesNotMatch(read("components/gba-guest-lab.tsx"), /\/api\/bridge|ownerToken|navigator\.mediaDevices/);
