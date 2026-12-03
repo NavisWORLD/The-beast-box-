@@ -11,4 +11,4 @@ export function pixelFlagForView(v:ViewId):boolean;
 export function viewForPixelFlag(on:boolean,current:ViewId):ViewId;
 export function overlayFor(view:ViewId,o:{rigAvailable:boolean}):'sprite'|'rig'|'none';
 export const MENU_SECTIONS:readonly string[];
-export function menuModel(ctx:string,o:{hasBeast:boolean;beastName?:string|null}):{ctx:{key:string;menuLabel:string;title:string;frame:string;diaryHref:string;reset:string};views:{id:ViewId;icon:string;label:string;hint:string}[];reset:{label:string;aria:string};diary:{label:string;href:string};senses:{label:string;note:string;href:string};look:{label:string;href:string};sections:readonly string[]};
+export function menuModel(ctx:string,o:{hasBeast:boolean;beastName?:string|null}):{ctx:{key:string;menuLabel:string;title:string;frame:string;diaryHref:string;reset:string};views:{id:ViewId;icon:string;label:string;hint:string}[];reset:{label:string;aria:string};diary:{label:string;href:string};senses:{label:string;note:string;href:string};look:{label:string;href:string};gba:{id:'gba';icon:string;label:string;hint:string;href:string};sections:readonly string[]};
