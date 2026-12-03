@@ -40,6 +40,15 @@ def copy_pin_tree(tmp_path: Path) -> Path:
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((ROOT / rel).read_bytes())
+    # The live pin now carries promotion.ledger_accounting (written by the
+    # auto-promote ledger guard, R_pin 48304). These tests exercise the
+    # promote mechanics against a legacy pin with no ledger, so strip it
+    # from the fixture copy; the live ledger stays the module's input in
+    # production, not the fixture's.
+    pin_path = tmp_path / PIN_REL
+    pin = json.loads(pin_path.read_text(encoding="utf-8"))
+    pin.get("promotion", {}).pop("ledger_accounting", None)
+    pin_path.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
     return tmp_path
 
 
