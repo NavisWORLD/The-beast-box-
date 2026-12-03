@@ -52,7 +52,10 @@ export function normalizeInputs(inp={}){
  return {
   pulse:ok?{bpm:r9(Number(p.bpm)),hrv_rmssd_ms:Number.isFinite(Number(p.hrv_rmssd_ms))?r9(Number(p.hrv_rmssd_ms)):null,sqi:p.sqi==null?null:r9(Number(p.sqi))}:null,
   audio:aok?{rms_mean:r9(Number(a.rms_mean))}:null,
-  rigetti_ticks:t
+  rigetti_ticks:t,
+  // Recorded origin-heart-derived 12D features are replayed as a real computational input.
+  // The replay is SIMULATED; its source provenance remains RECORDED.
+  origin_vector:Array.isArray(inp?.origin_vector)&&inp.origin_vector.length===12&&inp.origin_vector.every(v=>Number.isFinite(Number(v)))?inp.origin_vector.map(v=>r9(clamp(Number(v),0,1))):null
  };
 }
 
@@ -70,18 +73,20 @@ const normWells=w=>{const s=w.reduce((a,b)=>a+b,0);return w.map(x=>r9(4*x/s));};
 export function stepLoop(state,inputs={}){
  const inp=normalizeInputs(inputs),tick=state.tick+1;
  const mix=sha256Hex(canonicalJson({prev:state.head,tick,inp,brains:state.creatures.map(c=>[c.id,c.brain]),wells:state.wells,last:state.last_moment_hash}));
- const eps=clamp((inp.pulse?clamp((inp.pulse.bpm-60)/80,0,1)*.2:0)+Math.min(.1,inp.rigetti_ticks*.01)+(inp.audio?clamp(inp.audio.rms_mean*20,0,.05):0),0,.3);
+ const originDrive=inp.origin_vector?inp.origin_vector.reduce((a,v,i)=>a+v*((i%3)+1),0)/(inp.origin_vector.length*3):0;
+ const eps=clamp((inp.pulse?clamp((inp.pulse.bpm-60)/80,0,1)*.2:0)+Math.min(.1,inp.rigetti_ticks*.01)+(inp.audio?clamp(inp.audio.rms_mean*20,0,.05):0)+originDrive*.08,0,.3);
  const creatures=state.creatures.map((c,ci)=>{
   const r=3.7+.29*unit(mix,ci),cpl=.15+eps;
   const brain=c.brain.map((x,j)=>{
    const xn=c.brain[(j+1)%4],f=v=>r*v*(1-v);
    const kick=(unit(mix,ci+j+2)-.5)*2e-3; // tiny hash kick keeps the map off fixed points; still pure
-   return r9(clamp((1-cpl)*f(x)+cpl*f(xn)+kick,.001,.999));
+   const originKick=inp.origin_vector?((inp.origin_vector[(ci*4+j)%12]-.5)*.004):0;
+   return r9(clamp((1-cpl)*f(x)+cpl*f(xn)+kick+originKick,.001,.999));
   });
   return {...c,brain};
  });
  const arousal=creatures.reduce((a,c)=>a+c.brain.reduce((s,x)=>s+x,0)/4,0)/Math.max(1,creatures.length);
- const p=clamp(.02+.12*arousal+(inp.pulse?.02*(inp.pulse.sqi??1):0),0,.3);
+ const p=clamp(.02+.12*arousal+(inp.pulse?.02*(inp.pulse.sqi??1):0)+(inp.origin_vector?originDrive*.015:0),0,.3);
  // the world follows the first creature's brain, nudged each tick
  const lead=creatures[0]?.brain||[.5,.5,.5,.5];
  let wells=state.wells.map((w,i)=>.9*w+.1*(1+(lead[i]-.5)));
@@ -91,8 +96,8 @@ export function stepLoop(state,inputs={}){
   const c=creatures[ci];
   c.brain=c.brain.map((x,j)=>r9(clamp(x+(j===well?.08:-.02),.001,.999)));
   wells[well]+=.5;
-  const label=inp.rigetti_ticks>0?'SIMULATED':'SEEDED';
-  const prov=[`tick ${tick}`,inp.pulse?`pulse MEASURED ${inp.pulse.bpm} bpm`:'pulse none',`Rigetti ticks SIMULATED ${inp.rigetti_ticks}`,`${state.seed_label} RECORDED ${short(state.seed)}`,`chain ${short(mix)}`,`prev moment ${short(state.last_moment_hash)}`].join(' · ');
+  const label=inp.rigetti_ticks>0||inp.origin_vector?'SIMULATED':'SEEDED';
+  const prov=[`tick ${tick}`,inp.pulse?`pulse MEASURED ${inp.pulse.bpm} bpm`:'pulse none',inp.origin_vector?'origin-heart 12D vector REPLAYED from RECORDED bio spark':'origin-heart vector none',`Rigetti ticks SIMULATED ${inp.rigetti_ticks}`,`${state.seed_label} RECORDED ${short(state.seed)}`,`chain ${short(mix)}`,`prev moment ${short(state.last_moment_hash)}`].join(' · ');
   const body={schema:'zeref-loop-moment/v1',tick,sim_seconds:tick*TICK_SECONDS,kind:kind.kind,creature:c.id,text:kind.text(c.name),effect:{well,weight_delta:.5},
    label,measured_input:Boolean(inp.pulse),provenance:prov,prev_hash:state.last_moment_hash};
   moment={...body,hash:sha256Hex(canonicalJson(body))};
