@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sqlite3
 from pathlib import Path
 
 from .audio import extract_wav_features
@@ -17,13 +18,27 @@ from .memory import ReconciliationMemory
 from .providers import LocalOllamaProvider, ReferenceTextProvider
 from .quantum import majority_decode, retrieve_counts, submit_real
 from .runtime import CosmosRuntime
+from .runtime_cli import add_runtime_subparser, handle_runtime
 from .shard_transport import prepare_required_shard, recover_required_shard
 from .spark_ablation import run_spark_ablation
 from .web import serve as serve_web
 
+SCIENTIFIC_ANCHOR = "c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f"
+SCIENTIFIC_CLASSIFICATION = "ENGINEERING_ISOLATION_VERIFIED_CAUSAL_RESOURCE_SOURCE_NOT_ESTABLISHED"
+
 
 def _print(value) -> None:
     print(json.dumps(value, indent=2, sort_keys=True, default=str))
+
+
+def _add_muse_parser(sub) -> None:
+    try:
+        from beastbox_muse.cli import add_parser
+    except ImportError:
+        missing = sub.add_parser("muse", help="Muse headband kit (package not importable)")
+        missing.set_defaults(muse_missing=True)
+        return
+    add_parser(sub)
 
 
 def main() -> int:
@@ -35,6 +50,11 @@ def main() -> int:
 
     doctor = sub.add_parser("doctor", help="check local runtime and optional libraries")
     doctor.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    doctor.add_argument("--data-dir", type=Path, default=Path.home() / ".beastbox/data")
+    doctor.add_argument("--provider", choices=["reference", "ollama"], default="reference")
+    doctor.add_argument("--model")
+
+    sub.add_parser("starter", help="show the shortest safe path to a first local Beast conversation")
 
     run = sub.add_parser("run", help="run the contained E1-E20 reference gauntlet")
     run.add_argument("--condition", default="all", help="E1..E20 or all")
@@ -101,21 +121,82 @@ def main() -> int:
     qr.add_argument("--out", type=Path, default=Path("recovered_state.json"))
 
     add_ecosystem_subparsers(sub)
+    add_runtime_subparser(sub)
+    _add_muse_parser(sub)
+
+    profiles = sub.add_parser(
+        "profiles",
+        help="isolated local profiles; not a public multi-tenant internet service",
+    )
+    profiles.add_argument("action", choices=["create", "list"])
+    profiles.add_argument("name", nargs="?")
+    profiles.add_argument("--home", type=Path, help="profile home; default ~/.beastbox")
+
     args = p.parse_args()
+
+    if args.cmd == "muse":
+        if getattr(args, "muse_missing", False):
+            p.exit(2, "Muse kit is not importable. From this repository: pip install -e '.[muse]'.\n")
+        from beastbox_muse.cli import handle_args
+        from beastbox_muse.privacy import MuseKitError
+
+        try:
+            _print(handle_args(args))
+            return 0
+        except MuseKitError as exc:
+            p.exit(2, f"{exc}\n")
+
+    if args.cmd == "runtime":
+        try:
+            _print(handle_runtime(args))
+            return 0
+        except (OSError, ValueError, RuntimeError, LookupError, sqlite3.Error) as exc:
+            p.exit(2, f"runtime error: {exc}\n")
+
+    if args.cmd == "profiles":
+        from .profiles import ProfileRegistry
+
+        try:
+            registry = ProfileRegistry(args.home)
+            if args.action == "list":
+                _print({"profiles": [profile.to_public() for profile in registry.list()]})
+                return 0
+            if not args.name:
+                p.exit(2, "profiles create requires a name\n")
+            profile = registry.create(args.name)
+            _print({"created": True, "profile": profile.to_public(), "authority": "SESSION_LOCAL"})
+            return 0
+        except (OSError, ValueError) as exc:
+            p.exit(2, f"profiles error: {exc}\n")
 
     ecosystem_result = handle_ecosystem(args, p)
     if ecosystem_result is not None:
         return ecosystem_result
 
     if args.cmd == "init":
-        cfg = RuntimeConfig()
-        cfg.save(args.config)
+        cfg = RuntimeConfig.load(args.config)
         for path in (Path(cfg.data_dir), Path(cfg.evidence_dir), Path(cfg.proposals_dir)):
             path.mkdir(parents=True, exist_ok=True)
         _print({"config": str(args.config), "created": True, "python": shutil.which("python")})
         return 0
     if args.cmd == "doctor":
-        _print(run_doctor(args.ollama_url)); return 0
+        result = run_doctor(args.ollama_url, data_dir=args.data_dir, provider=args.provider, model=args.model)
+        _print(result); return 0 if result["ok"] else 1
+    if args.cmd == "starter":
+        _print({
+            "steps": [
+                "python -m venv .venv",
+                "pip install -e .",
+                "beastbox init",
+                "beastbox doctor",
+                "cosmic.cypher-cli models scan-ollama",
+                "cosmic.cypher-cli beast <alias>",
+            ],
+            "ibm_required": False,
+            "scientific_anchor": SCIENTIFIC_ANCHOR,
+            "classification": SCIENTIFIC_CLASSIFICATION,
+        })
+        return 0
     if args.cmd == "serve":
         serve_web(args.host, args.port); return 0
     if args.cmd == "run":
@@ -150,7 +231,7 @@ def main() -> int:
         finally: memory.close()
         return 0
     if args.cmd == "chat":
-        cfg = RuntimeConfig.load(args.config)
+        cfg = RuntimeConfig.load(args.config).with_env()
         provider = LocalOllamaProvider(model=cfg.local_model_name, base_url=cfg.local_model_url) if args.ollama else ReferenceTextProvider()
         runtime = CosmosRuntime(cfg, provider=provider)
         try:
