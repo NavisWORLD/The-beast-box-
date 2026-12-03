@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import {createZerefDriver,ZEREF_GLB_URL} from '@/lib/creatures3d/zeref-glb-driver.mjs';
 import {seededRng} from '@/lib/physics/cst-integrator.mjs';
 import {guardCanvasTouch} from '@/lib/three/touch-guard';
+import {browserLightOn,paintKeyAndSky} from '@/public/universe/one-universe-light.mjs';
 
 export type ZerefMood='calm'|'happy'|'curious'|'scared'|'sleepy'|'angry'|'walk';
 type Tier='high'|'med'|'low';
@@ -65,7 +66,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
   scene.background=gradientTex([[0,'#3a2370'],[.55,'#1a1546'],[1,'#07061a']],4,256,true);
   scene.environment=cosmicEnvironment(renderer);scene.environmentIntensity=.5;
   // cinematic light rig: key + strong cyan/violet rims + soft blue fill
-  scene.add(new THREE.HemisphereLight(0xa996ff,0x0a0618,.2));
+  const hemi=new THREE.HemisphereLight(0xa996ff,0x0a0618,.2);scene.add(hemi);const zerefLight=browserLightOn();
   const key=new THREE.DirectionalLight(0xfff1ff,2.6);key.position.set(-2.2,3.2,3);scene.add(key);
   const fill=new THREE.DirectionalLight(0x6f8cff,.7);fill.position.set(2.6,1,2.4);scene.add(fill);
   const rim=new THREE.DirectionalLight(0x8fe8ff,4.2);rim.position.set(1.8,2.3,-3);scene.add(rim);
@@ -202,7 +203,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
        vec3 p=vec3(0.,.62,0.)+d*vec3(.40,.52,.34)+(d*.3+vec3(0.,.55,0.))*life*(.45+.6*uChaos);
        float a=uSwirl*.5*life+aSeed.x*6.2831*.05;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
        vA=uStir*smoothstep(0.,.12,life)*(1.-life)*(.5+.5*aSeed.y);vC=mix(vec3(.65,.4,1.),vec3(.45,.9,1.),aSeed.x);
-       vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(.012+.02*aSeed.y)*uScale*(1.-.4*life)/-mv.z;gl_Position=projectionMatrix*mv;}`,
+       vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=min((.012+.02*aSeed.y)*uScale*(1.-.4*life)/-mv.z,40.)*smoothstep(.35,1.1,-mv.z);gl_Position=projectionMatrix*mv;}`,
      fragmentShader:`varying float vA;varying vec3 vC;void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float k=smoothstep(.5,0.,d);gl_FragColor=vec4(vC*k*k*vA*1.6,1.);}`});
     motes=new THREE.Points(g,m);motes.frustumCulled=false;motes.renderOrder=30;pivot.add(motes);}
    gltf0=gltf;pivot.add(gltf.scene);driver=createZerefDriver(THREE,gltf.scene,{seed,mood:live.current.mood});
@@ -245,6 +246,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
     for(const p of pulseMats)p.mat.emissiveIntensity=p.base*(1+.7*uBeat.value*(.5+.5*cz.stir));
     const mp:any=driver.params;uWind.value.set(mp.wind.x*.25,0,mp.wind.z*.25);}
    tv.copy(rim.position).normalize().transformDirection(camera.matrixWorldInverse);uRimView.value.copy(tv);
+   if(zerefLight)paintKeyAndSky({on:true,sec:Date.now()/1000,up:[camera.up.x,camera.up.y,camera.up.z],key,hemi});
    if(composer&&TIERS[tier].bloom)composer.render(dt);else renderer.render(scene,camera);
    if(!(qManual&&now===0))raf=requestAnimationFrame(tick);
   }

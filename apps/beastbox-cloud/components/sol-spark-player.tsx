@@ -1,5 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import Link from 'next/link';
 import {useBeastSession} from './beast-session';
 import {useCompanion} from './companion-provider';
@@ -13,6 +14,7 @@ import GbaControls,{controllerInput} from './gba-controls';
 import SolGameTalk from './sol-game-talk';
 import {gameBeastKey} from '../lib/companion/sol-game-talk.mjs';
 import css from './sol-spark-player.module.css';
+export const MINI_HIDDEN_KEY='beastbox-mini-player-hidden';
 
 const ROOT='https://navisworld.github.io';
 const GAME=ROOT+'/Cosmic-synapse-the-living-universe-sim-engine-/arcade/sol-spark-gate/?mode=handheld&controller=previeworigin41&player=shell45&bridge=return44&audiofix=42&optical=01';
@@ -25,16 +27,22 @@ export default function SolSparkPlayer({active=true,stage=true}:{active?:boolean
  const display=useRef<ReturnType<typeof createPlayerDisplay>|null>(null);
  // Bind once on SEND BEAST. Care, navigation and layout never resend a starter save.
  const [visiting,setVisiting]=useState<any>(null);
+ // Floating mini-player card can be closed (per session) and reopened from a small tab; the cartridge stays mounted.
+ const [cardHidden,setCardHidden]=useState(false);
+ useEffect(()=>{try{setCardHidden(sessionStorage.getItem(MINI_HIDDEN_KEY)==='1');}catch{}},[]);
+ const hideCard=(v:boolean)=>{setCardHidden(v);try{v?sessionStorage.setItem(MINI_HIDDEN_KEY,'1'):sessionStorage.removeItem(MINI_HIDDEN_KEY);}catch{}};
  const [bound,setBound]=useState<any>(null),[admitted,setAdmitted]=useState(false),[running,setRunning]=useState(false);
  const [menuOpen,setMenuOpen]=useState(false);
  const [mode,setMode]=useState<Mode>('normal'),[note,setNote]=useState('Your Beast has a cartridge to explore.');
  const [paused,setPaused]=useState(false),[pausePending,setPausePending]=useState(false),[reloading,setReloading]=useState(false),[bridgeStatus,setBridgeStatus]=useState('No saved companion has been sent.');
- const [starting,setStarting]=useState(false),[returning,setReturning]=useState(false),[audio,setAudio]=useState({wanted:false,running:false});
+ const [stalled,setStalled]=useState(false),[frameKey,setFrameKey]=useState(0),[starting,setStarting]=useState(false),[returning,setReturning]=useState(false),[audio,setAudio]=useState({wanted:false,running:false});
  const sources=useRef(new Map<string,Set<string>>()),pressed=useRef(new Set<string>()),keyboardHeld=useRef(new Set<string>()),returnTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const pendingReturn=useRef<{id:string;event:string}|null>(null),sent=useRef(false);
  const modelHeld=useRef<string|null>(null);
  const observationWait=useRef<{requestId:string;beastId:string;timer:ReturnType<typeof setTimeout>;resolve:(value:any)=>void}|null>(null);
  const minimized=mode==='minimized'||(!stage&&!bound&&mode==='normal');
+ // The minimized pill steps aside while the page scrolls, so it never sits on a row you are reading or tapping mid-scroll.
+ useEffect(()=>{if(!minimized)return;let timer=0;const el=shell.current;const on=()=>{if(!el)return;el.dataset.scrolling='true';window.clearTimeout(timer);timer=window.setTimeout(()=>{el.dataset.scrolling='false';},650);};window.addEventListener('scroll',on,{passive:true});return()=>{window.removeEventListener('scroll',on);window.clearTimeout(timer);if(el)el.dataset.scrolling='false';};},[minimized]);
  const expanded=mode==='fullscreen'||mode==='immersive';
  const inputEnabled=running&&!paused&&!pausePending&&!reloading&&!minimized&&active;
  const inputLive=useRef(inputEnabled);inputLive.current=inputEnabled;
@@ -211,6 +219,10 @@ export default function SolSparkPlayer({active=true,stage=true}:{active?:boolean
  useEffect(()=>{
   if(!starting)return;const timer=setTimeout(()=>{setStarting(false);setNote('Lost COSMOS is taking longer to load. Keep the game open, or try START LOST COSMOS again.');},90000);return()=>clearTimeout(timer);
  },[starting]);
+ // If the cartridge page never answers (no 'admitted' message), say so after 20 s and offer a real retry instead of 'Loading the cartridge…' forever.
+ useEffect(()=>{if(!bound||admitted||running){setStalled(false);return;}const t=setTimeout(()=>setStalled(true),20000);return()=>clearTimeout(t);},[bound,admitted,running,frameKey]);
+ function startGame(){if(starting||!admitted||running)return;setStarting(true);setNote('Starting Lost COSMOS…');post({type:'sol-spark-start'});}
+ function retryLoad(){sent.current=false;setStalled(false);setAdmitted(false);setNote('Loading the cartridge again…');setFrameKey(k=>k+1);}
  useEffect(()=>{const id=importIdFromSearch(window.location.search);if(!id||id===session?.beast?.qbeast?.profile?.id)return;
   try{const beast=readImportedBeast(window.localStorage,id);setVisiting(beast);setNote(shownName(beast)+' is visiting from the bridge. Tap SEND BEAST to play. Journeys save only to your active Beast.');}
   catch(error){setNote(error instanceof Error?error.message:'That Beast could not be imported.');}
@@ -240,19 +252,21 @@ export default function SolSparkPlayer({active=true,stage=true}:{active?:boolean
  function pause(){release();setPausePending(true);post({type:'sol-spark-player-state',active:active&&!minimized,paused:!paused});}
  function reload(){release();setReloading(true);post({type:'sol-spark-reload-request'});}
  function saveJourney(){setReturning(true);setNote('Saving your native journey…');post({type:'sol-spark-return-request'});}
- return <section ref={shell} tabIndex={0} className={css.shell} data-lost-cosmos-player-shell data-spark-player data-creature-id={id} data-running={running} data-player-mode={minimized?'minimized':mode} data-player-stage={stage} aria-label={`Lost COSMOS player · ${name}`}>
+ const dismissed=minimized&&cardHidden;
+ return <><section ref={shell} tabIndex={0} className={css.shell} data-dismissed={dismissed} aria-hidden={dismissed||undefined} data-lost-cosmos-player-shell data-spark-player data-creature-id={id} data-running={running} data-player-mode={minimized?'minimized':mode} data-player-stage={stage} aria-label={`Lost COSMOS player · ${name}`}>
   <header className={css.header}><div className={css.identity}><span className={css.light} data-lit={running} aria-hidden="true"/><div><strong>{name}</strong><small>LOST COSMOS · {running?'RUNNING':admitted?'BEAST VERIFIED':'YOUR BEAST / YOUR GAME'}</small></div></div>
    {minimized?(bound?<button type="button" onClick={()=>void display.current?.restore()}>RESTORE GAME</button>:<Link className={css.open} href="/sol-game" prefetch={false} onClick={()=>void display.current?.restore()}>OPEN GAME</Link>):null}
+   {minimized?<button type="button" className={css.closeCard} aria-label="Close game card" onClick={()=>hideCard(true)}>×</button>:null}
    {minimized?<span className={css.sound}>{audio.wanted?(audio.running?'SOUND ON':'SOUND ARMED'):'SOUND OFF'}</span>:null}
    {!minimized?<div className={css.talk}><SolGameTalk active={active} observeGame={observeGame} applyGameAction={applyGameAction} canGuide={inputEnabled} gameKey={bound?.qbeast?.profile.id&&bound.seed?bound.qbeast.profile.id+':'+bound.seed:''}/></div>:null}
   </header>
-  <div className={css.status}><p role="status">{ready?note:'Finding your saved Beast…'}</p><details><summary>Companion connection</summary><p>{bridgeStatus}</p><code>{id||'No canonical saved identity selected'}</code><p>Saved identities, display personas and local snapshots remain separate. Native palette/body representations use the recorded seed; web sprite accents may differ.</p>{!bound||bridgeStatus.startsWith('No matching')?<a href="/spark/index.html">Choose or recover a compatible Spark Beast</a>:null}</details></div>
+  <div className={css.status}><p role="status">{ready?note:'Finding your saved Beast…'}</p><details><summary>Companion connection</summary><p>{bridgeStatus}</p><code>{id||'No canonical saved identity selected'}</code><p>Saved identities, display personas and local snapshots remain separate. Native palette/body representations use the recorded seed; web sprite accents may differ.</p>{!bound||bridgeStatus.startsWith('No matching')?<a href="/spark/index.html">Choose or recover a compatible Beast</a>:null}</details></div>
   <div className={css.screen} data-has-frame={!!bound}>
-   {bound&&!running&&!starting?<div className={css.preboot} data-preboot-poster aria-hidden={false} role="note"><span aria-hidden="true">🎮</span><strong>{admitted?'Tap START LOST COSMOS':'Loading the cartridge…'}</strong><small>{admitted?'The screen stays dark until the original cartridge boots.':'Same ROM, same save. This is the page, not the game.'}</small></div>:null}
-   {bound?<iframe ref={frame} title="Native LOST COSMOS cartridge" src={GAME} onLoad={send} allow="autoplay; fullscreen; gamepad; screen-wake-lock" allowFullScreen/>:<div className={css.poster}><span aria-hidden="true">🐉 🎮</span><p>Same Beast. New adventure.</p><button type="button" disabled={!ready||!(visiting||session?.beast)?.qbeast} onClick={bind} data-visiting={visiting?visiting.qbeast.profile.id:undefined}>SEND BEAST</button>{!session?.beast?.qbeast?<a href="/spark/index.html">Choose your Spark Beast</a>:null}</div>}
+   {bound&&!running&&!starting?<div className={css.preboot} data-preboot-poster aria-hidden={false} role={admitted?'button':'note'} tabIndex={admitted?0:undefined} aria-label={admitted?'Start Lost COSMOS':undefined} data-preboot-start={admitted?'':undefined} onClick={admitted?startGame:undefined} onKeyDown={admitted?(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startGame();}}:undefined} style={admitted?{cursor:'pointer',pointerEvents:'auto'}:stalled?{pointerEvents:'auto'}:undefined}><span aria-hidden="true">🎮</span><strong>{admitted?'Tap START LOST COSMOS':stalled?'The cartridge did not answer':'Loading the cartridge…'}</strong><small>{admitted?'The screen stays dark until the original cartridge boots.':stalled?'Nothing is lost. Try loading it again.':'Same ROM, same save. This is the page, not the game.'}</small>{!admitted&&stalled?<button type="button" data-rom-retry onClick={retryLoad} style={{minHeight:48,minWidth:120,marginTop:8}}>TRY AGAIN</button>:null}</div>:null}
+   {bound?<iframe key={frameKey} ref={frame} title="Native LOST COSMOS cartridge" src={GAME} onLoad={send} allow="autoplay; fullscreen; gamepad; screen-wake-lock" allowFullScreen/>:<div className={css.poster}><span aria-hidden="true">🐉 🎮</span><p>Same Beast. New adventure.</p><button type="button" disabled={!ready||!(visiting||session?.beast)?.qbeast} onClick={bind} data-visiting={visiting?visiting.qbeast.profile.id:undefined}>SEND BEAST</button>{!session?.beast?.qbeast?<a href="/spark/index.html">Choose your Beast</a>:null}</div>}
   </div>
   {running&&!minimized&&!audio.running?<p className={css.gameAudioHint} role="status">🔊 If the game screen says TAP TO PLAY, tap it once: that tap wakes Safari sound inside the cartridge. Mute or unmute any time in ☰ MENU.</p>:null}
-  <div className={css.playAction}>{admitted&&!running?<button type="button" disabled={starting} onClick={()=>{setStarting(true);setNote('Starting Lost COSMOS…');post({type:'sol-spark-start'});}}>{starting?'STARTING…':'START LOST COSMOS'}</button>:null}</div>
+  <div className={css.playAction}>{admitted&&!running?<button type="button" disabled={starting} onClick={startGame}>{starting?'STARTING…':'START LOST COSMOS'}</button>:null}</div>
   <div className={css.controls}><GbaControls shoulders enabled={inputEnabled} onMenu={()=>setMenuOpen(v=>!v)}/></div>
   <nav className={css.toolbar} aria-label="Game actions">
    <button type="button" onClick={()=>expanded?void display.current?.normal():void display.current?.expand()}>{expanded?'RETURN':'FULL SCREEN'}</button>
@@ -273,9 +287,9 @@ export default function SolSparkPlayer({active=true,stage=true}:{active?:boolean
     <button type="button" onClick={()=>{setMenuOpen(false);expanded?void display.current?.normal():void display.current?.expand();}}>{expanded?'RETURN TO PAGE':'FULL SCREEN'}</button>
     <button type="button" onClick={()=>{setMenuOpen(false);void display.current?.minimize();}}>MINIMIZE (keeps playing)</button>
    </section>
-   <section aria-label="Cartridge"><span>CARTRIDGE</span><p>Lost COSMOS V11.9 · original ROM, unchanged · {name}{id?' · '+id:''}</p></section>
+   <section aria-label="Cartridge"><span>CARTRIDGE</span><p>Lost COSMOS V12.2 · original ROM, unchanged · {name}{id?' · '+id:''}</p></section>
    <section aria-label="Input help"><span>INPUT</span><p>D-pad moves · A confirms/acts · B cancels · START opens the game menu · SELECT / L / R where the cartridge maps them. Keyboard: arrows, Z = A, X = B, Enter = START, V = SELECT, Q / E = L / R.</p></section>
    <Link href="/beast-cage" onClick={()=>{setMenuOpen(false);void display.current?.minimize();}}>BEAST BOX ↗</Link>
   </div>:null}
- </section>;
+ </section>{dismissed&&typeof document!=='undefined'?createPortal(<button type="button" className={css.reopenTab} aria-label="Show game card" onClick={()=>hideCard(false)}>🎮</button>,document.body):null}</>;
 }

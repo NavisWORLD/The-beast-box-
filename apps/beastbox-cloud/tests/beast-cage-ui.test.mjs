@@ -79,7 +79,9 @@ test('accessible iPhone and 320px fallback styling exists',()=>{
 test('homepage truly renders the procedural galaxy creature, not merely a static SVG',()=>{
  const home=read('app/page.tsx');
  const hero=read('components/homepage-creature.tsx');
+ // Oct 16: guests get the roaming living-core Zeref; a saved QBEAST still gets HomepageCreature via the slot.
  assert.match(home,/HomepageCreature/);
+ assert.match(read('components/home-pocket.tsx'),/chatLine=\{lastYou\}/);assert.match(read('components/cage-pocket-dimension.tsx'),/getLivingCore\(THREE,'zeref'/);
  assert.match(hero,/CosmicCompanion3D quality="low"/);
  assert.match(hero,/turntable=\{spin\}/);
  assert.match(home,/Enter the Beast Cage/);
@@ -134,7 +136,7 @@ test('one persistent public companion stores only its validated game profile',()
 test('generated character moves between Cage and guest via client navigation, never full reload',()=>{
  const cage=read('components/beast-cage-portal.tsx');
  const guest=read('components/gba-guest-lab.tsx');
- assert.match(cage,/<Link href="\/beast-cage\/guest">Take this creature/);
+ assert.match(cage,/<Link href="\/beast-cage\/guest">Take \{creatureName\} to the game lab/);
  assert.doesNotMatch(cage,/<a href="\/beast-cage\/guest">Take this creature/);
  assert.match(guest,/profile:sharedProfile/);
  assert.match(guest,/createCreatureGlb\(creature,look\)/);
