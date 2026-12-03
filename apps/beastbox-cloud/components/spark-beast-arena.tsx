@@ -1,4 +1,5 @@
 'use client';
+import {useActiveBeastName} from '@/components/use-active-beast-name';
 import {useUniverseMotion} from './use-universe-motion';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Hand,Music,Volume2,VolumeX,Zap} from 'lucide-react';
@@ -13,6 +14,7 @@ import {useBeastAudio} from './use-beast-audio';
 import type {RigDriver} from './spark-rig';
 import {attachLearner,callBeast,createPocket,setSenses} from '../lib/zeref/zeref-pocket.mjs';
 import {learningSummary,restoreLearner} from '../lib/zeref/pocket-learner.mjs';
+import {appendLivePocketEvents,loadLivePocketStore} from '../lib/zeref/live-pocket-experience-store.mjs';
 import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 import {recordArrival,recordCare,recordCombo} from '../lib/zeref/pocket-journal';
 
@@ -41,6 +43,8 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
  const {session,change}=useBeastSession();
  const root=useRef<HTMLDivElement>(null),fxCanvas=useRef<HTMLCanvasElement>(null),flash=useRef<HTMLDivElement>(null);
  const [genome,setGenome]=useState<Genome|null>(null);
+ const [toolsOpen,setToolsOpen]=useState(true);
+ useEffect(()=>{if(window.matchMedia('(max-width:560px)').matches)setToolsOpen(false);},[]);
  const [sound,setSound]=useState(false),soundRef=useRef(false),userMuted=useRef(false);
  const {reduced}=useUniverseMotion();
  const [visible,setVisible]=useState(true);
@@ -53,10 +57,16 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
  const core=genome&&session?.beast&&genome.seed===session.beast.seed?session.beast.behavior:null;
  const canonicalSaved=preferSavedBeast&&!!session?.beast?.qbeast;
  const guide=rig&&!profile&&!canonicalSaved;
- const name=core?shownName(session.beast):guide?'Zeref':genome?.names?.[2]||genome?.names?.[1]||profile?.name||'Spark Beast';
+ const activeName=useActiveBeastName();
+ const name=core?shownName(session.beast):guide?'Zeref':activeName||genome?.names?.[2]||genome?.names?.[1]||profile?.name||'Spark Beast';
  // DIMENSIONAL POCKET: seeded places (moon pools, crystals, portals) the rig explores on its own.
  // A saved Beast with a live behavior core keeps that core's authoritative position instead.
  const journalId=canonicalSaved?session.beast.qbeast.profile.id:guide?ZEREF_PROFILE.id:(profile?.id||'preview');
+ // Only the canonical saved Zeref identity enters this action/outcome stream. The separate bb-7f9c2a03 Moonwraith profile stays isolated.
+ const experienceId=canonicalSaved&&session?.beast?.qbeast?.profile?.id==='bb-deada969'?'bb-deada969':null;
+ const experienceKey=experienceId?`beastbox-live-pocket-experiences-v1:${experienceId}`:null;
+ const experienceChain=useRef<any>(null);
+ if(experienceChain.current?.identity!==experienceId)experienceChain.current=null;
  const [diaryStage,setDiaryStage]=useState(1);
  const [pocketPlace,setPocketPlace]=useState<{name:string;kind:string}|null>(null);
  // No leash: the rig pocket now runs for saved beasts too. The beast picks its own goals (explore,
@@ -100,7 +110,33 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
    node.style.setProperty('--roam-y',(p.y*rect.height*.16).toFixed(1)+'px');
    node.style.setProperty('--roam-face','1');
   },
-  onEvent:(ev:any)=>{
+  onEvent:(ev:any,m:any)=>{
+   // Record only real pocket outcomes for canonical bb-deada969. The helper
+   // rejects malformed chains and never sends records to a server or trainer.
+   if(experienceId&&experienceKey){
+    try{
+     if(!experienceChain.current)experienceChain.current={...loadLivePocketStore(localStorage,experienceKey,experienceId),identity:experienceId};
+     const result=appendLivePocketEvents(localStorage,experienceKey,experienceChain.current,{
+      identity:experienceId,events:[ev],pocket,learner:pocket?.learner,energy:m?.energy
+     });
+     if(result.ok){
+      experienceChain.current={...result.chain,identity:experienceId};
+      if(result.added){
+       const node=root.current;
+       if(node)node.dataset.experienceRecords=String(result.chain.records.length);
+       window.dispatchEvent(new CustomEvent('beastbox:zeref-experience-updated',{detail:{
+        identity:experienceId,origin:'live_browser',records:result.chain.records.length,head:result.chain.head
+       }}));
+      }
+     }else{
+      experienceChain.current={ok:false,reason:result.reason,identity:experienceId};
+      const node=root.current;if(node)node.dataset.experienceStore=result.reason;
+     }
+    }catch{
+     experienceChain.current={ok:false,reason:'storage_error',identity:experienceId};
+     const node=root.current;if(node)node.dataset.experienceStore='storage_error';
+    }
+   }
    if(ev.type==='arrive'){setPocketPlace({name:String(ev.name),kind:String(ev.kind)});recordArrival(journalId,String(ev.name));}
    else if(ev.type==='decide'||ev.type==='blocked'||ev.type==='came'){const node=root.current;if(node){node.dataset.pocketGoal=String(ev.goal||(ev.type==='came'?'come':node.dataset.pocketGoal||''));if(ev.type==='blocked')node.dataset.lastBlocked=String(ev.cell);}}
    else if(ev.type==='combo')recordCombo(journalId,{key:String(ev.key),name:String(ev.name)});
@@ -109,7 +145,12 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
  useEffect(()=>{
   const onDiary=(e:Event)=>{const st=Number((e as CustomEvent).detail?.stage);if(st>=1&&st<=5)setDiaryStage(st);};
   window.addEventListener('beastbox:zeref-diary',onDiary);
-  return()=>window.removeEventListener('beastbox:zeref-diary',onDiary);
+  // World links: the fresh Rigetti SIMULATED spark numbers (0..1) are exposed on the habitat node for styles/rigs; absent when the spark is stale.
+  const onLive=(e:Event)=>{const node=root.current;const d=(e as CustomEvent).detail?.drive;if(!node)return;
+   if(d&&typeof d.tick==='number'){node.dataset.sparkTick=String(d.tick);node.dataset.sparkLabel='SIMULATED';for(const k of ['p0','p1','p2','odd','entropy'])node.style.setProperty('--spark-'+k,String(d[k]));}
+   else{delete node.dataset.sparkTick;delete node.dataset.sparkLabel;for(const k of ['p0','p1','p2','odd','entropy'])node.style.removeProperty('--spark-'+k);}};
+  window.addEventListener('beastbox:world-live',onLive);
+  return()=>{window.removeEventListener('beastbox:zeref-diary',onDiary);window.removeEventListener('beastbox:world-live',onLive);};
  },[]);
  useEffect(()=>{if(rig)recordCare(journalId,'visits');},[rig,journalId]);
  const cue=useCallback((c:string)=>{if(rig)window.dispatchEvent(new CustomEvent('beastbox:rig-cue',{detail:{channel:'habitat',cue:c}}));},[rig]);
@@ -412,7 +453,7 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
   attack('tap');
  }
 
- return <div ref={root} className={styles.arena} data-beast-arena="true" data-phase={phase}
+  return <div ref={root} className={styles.arena} data-beast-arena="true" data-phase={phase}
    data-rig={rig?'true':'false'} data-pocket-place={pocketPlace?.name||''} data-pocket-poi-kind={pocketPlace?.kind||''}
    data-behavior-action={core?.lastAction||'visual-preview'} data-attack-style={fx.current?.move.style||'none'} data-reduced-motion={reduced} data-sound={sound?'on':'off'}>
   {pocket?<div className={styles.pois} aria-hidden="true">{pocket.pois.map((poi:any)=><span key={poi.id} className={styles.poi} data-poi-kind={poi.kind}
@@ -424,8 +465,9 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
   <div ref={flash} className={styles.flash} aria-hidden="true"/>
   <button type="button" className={styles.hit} onClick={onTap} disabled={!moveset}
    aria-label={`Tap ${name} to attack`}/>
-  <div className={styles.tools}>
-   <button type="button" className={styles.tool} aria-pressed={sound}
+  <div className={styles.tools} data-tools-open={toolsOpen?'true':'false'}>
+   <button type="button" className={styles.tool+' '+styles.toolsToggle} aria-expanded={toolsOpen} aria-label={toolsOpen?'Hide controls':'Show controls'} onClick={()=>setToolsOpen(v=>!v)}>{toolsOpen?'–':'⋯'}</button>
+   <button type="button" className={styles.tool+' '+styles.soundTool} aria-pressed={sound}
     aria-label={sound?'Mute the habitat beast':'Turn on the habitat beast sound'}
     onClick={()=>{const next=!sound;userMuted.current=!next;setSoundOn(next);}}>
     {sound?<Volume2 size={14}/>:<VolumeX size={14}/>}<span>{sound?'Sound on':'Sound off'}</span>
@@ -436,12 +478,12 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
    {pocket?<button type="button" className={styles.tool} aria-label={`Call ${name} over`} onClick={()=>{callBeast(pocket);recordCare(journalId,'taps');}}>
     <Hand size={14}/><span>Call</span>
    </button>:null}
-   <button type="button" className={styles.tool} aria-pressed={musicState.musicOn}
+   <button type="button" className={styles.tool+' '+styles.soundTool} aria-pressed={musicState.musicOn}
     aria-label={musicState.musicOn?'Turn the beast music off':'Turn the beast music on'}
     onClick={()=>{music.unlock();music.setMusic(!musicState.musicOn);}}>
     <Music size={14}/><span>{musicState.musicOn?'Music on':'Music off'}</span>
    </button>
-   <label className={styles.volume}>
+   <label className={styles.volume+' '+styles.soundTool}>
     <span className={styles.sr}>Beast music volume</span>
     <input type="range" min={0} max={100} step={5} value={Math.round(musicState.volume*100)}
      aria-label="Beast music volume" onChange={e=>music.setVolume(Number(e.target.value)/100)}/>

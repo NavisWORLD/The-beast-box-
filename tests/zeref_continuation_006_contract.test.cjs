@@ -13,7 +13,7 @@ test('Zeref real native capture keeps canonical QBEAST, original ROM and real ke
 });
 test('Bounded optimizer resumes actual checkpoint and fails closed without fresh observations',()=>{
  const s=read('scripts/zeref_continuation_006.py');
- for(const needle of ['load_training_state=True','opt.load_state_dict(parent["state"]["optimizer"])','UPDATES=64',
+ for(const needle of ['load_training_state=True','opt.load_state_dict(parent["state"]["optimizer"])','LEGACY_UPDATES=64','UPDATES=int(os.environ.get("ZEREF_006_UPDATES",str(SHORT_UPDATES)))','expected_steps(cycle)',
    'source_digest==prior_digest','accepted_as_next_training_parent','teacher_agreement_not_worse',
    'no_new_qpu_job','production_promoted','native_game_progress_demonstrated',
    'CANONICAL_APPROVED_ROOT','canonical_lineage_root_sha256']){
@@ -57,7 +57,8 @@ test('Observation diagnostics distinguish teacher imitation from verified game p
 test('Static native screen no longer creates a RIGHT-only teacher distribution',()=>{
  const cap=read('apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs');
  const train=read('scripts/zeref_continuation_006.py');
- assert.match(cap,/if\(o\.frameChange<5\)return actions\[\(episode\*3\+step\+cycle\)%actions\.length\]/);
+ assert.match(cap,/if\(o\.frameChange<5\)return VISIBLE_KEYS\[\(o\.contrast\+o\.brightness\)%VISIBLE_KEYS\.length\]/);
+ assert.doesNotMatch(cap,/episode\*3\+step\+cycle/);
  assert.doesNotMatch(cap,/if\(o\.frameChange<5\)return 'RIGHT'/);
  for(const needle of ['scripted_teacher_action_histogram',
                       'scripted_teacher_dominant_action_fraction',
@@ -72,4 +73,122 @@ test('Static native screen no longer creates a RIGHT-only teacher distribution',
  }
  assert.match(train,/"native_game_progress_demonstrated":False/);
  assert.match(train,/"teacher_is_scripted_not_human":True/);
+});
+
+test('2026-10-16 fixes: fresh order per attempt, anti-ratchet chat gate, calmer drift, boot-race wait',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ const cap=read('apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'),mix=read('scripts/zeref_chat_corpus.py');
+ assert.ok(t.includes('rigetti_order_seed(cycle,source_digest,RUN_ID)'));
+ assert.ok(t.includes('"label":"SIMULATED"'));
+ assert.ok(t.includes('chat_bar=max(.01,original_chat)'),'fix 002: absolute chat bar vs the pin parent');
+ assert.ok(t.includes('LR=float(os.environ.get("ZEREF_006_LR","0.00001"))'));assert.ok(t.includes('math.cos(math.pi*n/UPDATES)'));
+ assert.ok(mix.includes('DAD_REPEAT=2'));
+ assert.ok(w.includes('ZEREF_006_PUBLIC_REF_DIR: build/public-14k'));
+ assert.ok(w.includes('scripts/rawrphos_chat_eval.py build/public-14k'),'14000 public chat test stays the promotion check');
+ assert.ok(w.includes('scripts/zeref_teacher_distill.py'));
+ assert.ok(cap.includes('await waitForGameplay()'));
+});
+
+test('2026-10-17 fix 002: pin parent, promotion bar, Dolly rotation, lessons, best-in-cycle, boot retries',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ assert.ok(w.includes('RESUME_PUBLIC_PIN_RELEASE='),'parent = public pin release');
+ assert.ok(w.includes("ZEREF_PROMOTION_DECISION="),'absolute promotion bar vs current pin');
+ assert.ok(w.includes('ZEREF_CHAT_ROTATE_SEED='),'fresh Dolly sample per cycle');
+ assert.ok(w.includes('for attempt in 1 2 3 4'),'boot-race retries');
+ assert.ok(t.includes('best_in_cycle_step'));
+ const d=read('scripts/zeref_teacher_distill.py');assert.ok(d.includes('"SHARED_TEACHER_AUTO"')&&d.includes('"shared-ollama"'));assert.ok(d.includes('MAX_FRACTION=0.15'));
+ const c=read('apps/beastbox-cloud/scripts/zeref-cloud-sync.mjs');assert.ok(c.includes("ZEREF_DIR+'/lessons/'"));
+});
+
+test('2026-10-17 Alien Injection 001: capped filtered TALK-006 slice in the chat mix; quantum run only seeded/tagged',()=>{
+ const mix=read('scripts/zeref_chat_corpus.py');assert.ok(mix.includes('ALIEN_MAX_FRACTION=0.06'));assert.ok(mix.includes('persona_style(a)!=a'));assert.ok(mix.includes('r.get("split")!="train"'));
+ const w=read('.github/workflows/zeref-alien-injection-001.yml');assert.ok(w.includes("CHSH_QPU_CAP: '67'"));assert.ok(w.includes('cannot learn text'));assert.ok(w.includes('YES_ONE_FREE_SIMULATOR'));
+});
+test('fix 003: same chat yardstick as the public pin, character check, warm slice',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),mix=read('scripts/zeref_chat_corpus.py'),c=read('scripts/zeref_character_check.py');
+ assert.ok(t.includes('original_chat=pair_nll(bar_model,chat_t)'),'pin re-measured with the public-pin formula');
+ assert.ok(t.includes('ce=lambda m:pair_nll(m,chat_t)'),'best-in-cycle on the same yardstick');
+ assert.ok(t.includes('chat_bar=max(.01,original_chat)'),'no hidden margin');
+ assert.ok(t.includes('"character_no_rude_or_unsafe_regression"'));
+ assert.ok(c.includes('candidate["rude_or_unsafe"]<=parent["rude_or_unsafe"]'));
+ assert.ok(mix.includes('WARM_MAX_FRACTION=0.05')&&mix.includes('CHARACTER_PROMPTS'),'warm slice capped; check prompts held out');
+});
+
+test('spark boot wait uses the configured gameplay wait and keeps 120s as the floor',()=>{
+ const cap=read('apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs');
+ assert.match(cap,/function sparkBootWaitMs\(\)/);
+ assert.match(cap,/ZEREF_GAMEPLAY_WAIT_MS/);
+ assert.match(cap,/configured>120000\)return configured/);
+ assert.match(cap,/return 120000/);
+ assert.match(cap,/timeout:sparkBootWaitMs\(\)/);
+ assert.doesNotMatch(cap,/dataset\.creatureId,null,\{timeout:120000\}/);
+ assert.match(cap,/\{timeout:45000\}/);
+ assert.match(cap,/ZEREF_GAMEPLAY_WAIT_MS\|\|75000/);
+ assert.match(cap,/NATIVE_CAPTURE_TIMEOUT/);
+ assert.match(cap,/page_url:pageUrl,waiting_on:waitingOn,readiness,last_console:consoleLines\.slice\(-12\)/);
+});
+
+test('2026-10-25 multi-candidate rounds keep Gate v2 unchanged and select on set A only',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ for(const needle of['CAND_SPECS','ZEREF_006_CANDIDATE=','ZEREF_006_CANDIDATE_SELECTED=','chat_fresh_heldout_b_not_worse_than_pin',
+   'new_chat_b<=chat_bar_b','CHAT_A_TOLERANCE=0.005','CHAT_B_TOLERANCE=0.005','set B never used to select','WIDE_FROM_CYCLE=45;WIDE_UPDATES=320'])
+  assert.ok(t.includes(needle),'missing '+needle);
+ assert.ok(!t.includes('64-cycle training budget cap'),'64-cycle cap must stay removed');
+ assert.match(w,/ZEREF_006_CANDIDATES: '4'/);
+ assert.match(w,/cron: '17 \*\/6 \* \* \*'/);
+});
+
+test('006 training threads are 4 and reply eval outside the trainer stays at 2',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ assert.equal((w.match(/OMP_NUM_THREADS: '4'/g)||[]).length,2);
+ assert.equal((w.match(/MKL_NUM_THREADS: '4'/g)||[]).length,2);
+ assert.doesNotMatch(w,/OMP_NUM_THREADS: '2'/);
+ assert.doesNotMatch(w,/MKL_NUM_THREADS: '2'/);
+ assert.ok(t.includes('return min(4, os.cpu_count() or 2)'));
+ assert.ok(t.includes('torch.set_num_threads(training_threads())'));
+ assert.ok(t.includes('threads=training_threads()'));
+ const ev=read('scripts/rawrphos_chat_eval.py');
+ assert.ok(ev.includes('threads=2'));
+});
+
+test('resume parent must chain to the pin; the gate bar stays the pin re-score',()=>{
+ const t=read('scripts/zeref_continuation_006.py'),w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ const pick=read('scripts/zeref_resume_parent.py');
+ assert.ok(w.includes('RESUME_PUBLIC_PIN_RELEASE='));
+ assert.ok(w.includes('RESUME_ACCEPTED_TRAINING_PARENT='));
+ assert.ok(w.includes('RESUME_TRAINING_PARENT_IS_PIN=1'));
+ assert.ok(w.includes('scripts/zeref_resume_parent.py'));
+ assert.ok(w.includes('ZEREF_006_PIN_DIR='));
+ assert.ok(w.includes("pin_actual==pin['checkpoint_sha256']"));
+ assert.ok(!w.includes("assert actual==pin['checkpoint_sha256']"),'the training parent is a lineage descendant, not a copy of the pin sha');
+ assert.ok(pick.includes('def select_training_parent'));
+ assert.ok(pick.includes('def chain_reaches_pin'));
+ assert.ok(pick.includes('accepted_as_next_training_parent'));
+ // 2026-11-19 no-promotion fix: resume only a descendant not worse than the pin on its own recorded A and B.
+ assert.ok(pick.includes('def not_worse_than_pin')&&pick.includes('chat_b_after_nll'));
+ assert.ok(w.includes('--pin-report "$(dirname "$PIN")/report.json"'));
+ // 2026-11-20 (deliberate, restores #1005 lost in the #1004 merge): an unreadable pin report fails closed to the pin.
+ assert.ok(pick.includes('pin report has no set A/B scores'));
+ assert.ok(t.includes('original_chat=pair_nll(bar_model,chat_t)'));
+ assert.ok(t.includes('original_held=nll(bar_model,held_t)'));
+ assert.ok(t.includes('chat_bar=max(.01,original_chat)'));
+ assert.ok(t.includes('CHAT_A_TOLERANCE=0.005')&&t.includes('CHAT_B_TOLERANCE=0.005'));
+ assert.match(w,/ZEREF_006_CANDIDATES: '4'/);
+ assert.match(w,/ZEREF_006_CANDIDATE_BUDGET_S: '15000'/);
+ // 2026-11-19 EPYC budget (deliberate, owner-delegated): per-variant cap 3600 -> 4400, final reserve 2700 -> 900.
+ assert.match(w,/ZEREF_006_TIME_BUDGET_S: '4400'/);
+ assert.match(w,/ZEREF_006_FINAL_RESERVE_S: '900'/);
+ // 2026-11-19 no-promotion fix (deliberate, PR #1005): row-weighted loss ON in the round, carried into train-env.sh; default in code stays token.
+ assert.match(w,/ZEREF_006_LOSS_WEIGHTING: 'row'/);
+ assert.match(w,/ZEREF_006_GROUP_MAX_TOKENS ZEREF_006_LOSS_WEIGHTING/);
+ assert.ok(t.includes('LOSS_WEIGHTING=os.environ.get("ZEREF_006_LOSS_WEIGHTING","token")'));
+ assert.doesNotMatch(w, />\s*apps\/beastbox-cloud\/lib\/rawrphos-public-pin\.json/);
+});
+
+test('2026-11-20 12D direct path ON in the 006 round (Cory yes 9:23 PM CT); code default stays off',()=>{
+ const w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ const t=read('scripts/zeref_continuation_006.py');
+ assert.match(w,/ZEREF_12D_DIRECT: '1'/);
+ assert.match(w,/ZEREF_12D_MOUTH ZEREF_12D_DIRECT /);
+ assert.ok(t.includes('DIRECT12=os.environ.get("ZEREF_12D_DIRECT","0")=="1"'));
 });

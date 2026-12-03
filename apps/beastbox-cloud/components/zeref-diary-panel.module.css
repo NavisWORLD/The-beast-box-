@@ -8,7 +8,9 @@
 .stage{margin:0 0 8px;color:#fff}
 .card meter{width:100%;height:12px}
 .small{margin:8px 0 0;font-size:12px;line-height:1.55;color:#a9b5d3;overflow-wrap:anywhere}
-.signals{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+/* Two chip rows. Digit width flips one row versus two, and that shove moves every
+   control under the diary — including the forge save — between press and release. */
+.signals{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;min-height:50px}
 .signals span{font-size:11px;padding:4px 8px;border-radius:999px;background:#1a2446;color:#cfd7f2;text-transform:capitalize}
 .thought{margin:0;font:600 15px/1.55 'Space Grotesk',sans-serif;color:#f1ebff;overflow-wrap:anywhere}
 .combos{margin:8px 0 0;padding-left:18px;font-size:12px;line-height:1.5;color:#d7ccff}
@@ -29,3 +31,9 @@
 .hear{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid #8fe8ff55;background:#0f2f3a;color:#dff8ff;font:600 13px 'Space Grotesk',sans-serif;cursor:pointer}
 .hear[aria-pressed='true']{background:#2a1f4d;border-color:#b57bff88}
 .hear:disabled{opacity:.55;cursor:default}
+
+.live{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#0a2230cc;border:1px solid #8fe8ff44;min-width:0}
+.liveHead{margin:0 0 4px;font:700 10px 'Space Grotesk',sans-serif;letter-spacing:.14em;color:#a7f0ff;overflow-wrap:anywhere}
+.liveDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7dffb0;margin-right:6px;box-shadow:0 0 8px #7dffb0}
+.liveNum{margin:0;font:700 22px 'Space Grotesk',sans-serif;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.liveNum b{font-size:15px;color:#7dffb0;margin-left:4px}

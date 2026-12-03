@@ -25,15 +25,16 @@ with sync_playwright() as p:
   page.on("pageerror",lambda error:errors.append(str(error)))
   page.on("request",lambda req:private_requests.append(req.url) if "/api/bridge" in req.url else None)
   load(page,"/")
-  # ZEREF is the default live guide; the real procedural 3D guide is under "3D model".
-  expect(page.locator(".zeref-stage").first).to_be_visible()
-  page.get_by_role("button",name="3D model",exact=True).click()
+  # Home shows the sprite-built 3D Zeref (Cory, Oct 14); the procedural guide lives on /beast-cage/turntable.
+  page.wait_for_function("""() => ['ready','fallback'].includes(document.querySelector('[data-zeref-sprite3d]')?.dataset.zerefSprite3d)""",timeout=30000,polling=500)
+  page.locator("[data-world-menu-button]").first.click()  # Oct 25: the guide's View controls live in the one pocket menu (About section)
+  page.wait_for_selector("[data-home-view-controls]",timeout=15000)
   expect(page.get_by_role("button",name="Rotate 360°")).to_be_visible()
-  hero=page.get_by_label("Interactive cosmic companion observatory")
-  expect(hero.locator('[data-graphics="procedural-3d"]')).to_be_visible(timeout=23000)
   page.get_by_role("button",name="Rotate 360°").click()
   expect(page.get_by_role("button",name="Rotate 360°")).to_have_attribute("aria-pressed","true")
   page.get_by_role("button",name="Side").click()
+  page.keyboard.press("Escape")  # close the pocket menu before measuring the page and moving on
+  expect(page.locator("[data-world-menu-sheet]")).to_be_hidden()
   fits(page,str(width)+" homepage")
   if width in [1440,390,320]:page.screenshot(path=str(OUT/f"home-{width}.png"),full_page=True,animations="disabled")
   page.get_by_role("link",name=re.compile("Enter the Beast Cage")).click()
@@ -58,6 +59,9 @@ with sync_playwright() as p:
     document.querySelector('[data-pocket-dimension]')?.dataset.pocketState)""",timeout=30000)
   pocket_state=pocket.get_attribute("data-pocket-state")
   expect(page.locator('.cage-habitat-visual [data-spark-beast="true"]')).to_be_visible()
+  # Phones: the habitat controls are tucked behind the quiet "⋯" pill (declutter, Oct 15); open it, then the attack control must show.
+  more=page.get_by_role("button",name="Show controls")
+  if more.count() and more.first.is_visible():more.first.click()
   expect(page.get_by_role("button",name=re.compile("Make the beast attack"))).to_be_visible()
   assert page.locator('[data-pocket-settings]').count()==0
   if pocket_state=="ready":
@@ -87,7 +91,7 @@ with sync_playwright() as p:
   assert json.loads(page.evaluate("localStorage.getItem('beastbox-genesis-v1-saved-game-characters')"))[0]["id"]==creature_id
   page.evaluate("window.dispatchEvent(new Event('beastbox:master-privacy-stop'))")
   expect(page.locator("aside[data-companion-overlay]")).to_have_attribute("data-companion-state","halted")
-  page.get_by_role("link",name=re.compile("Take this creature to the GBA Game Lab")).click()
+  page.get_by_role("link",name=re.compile("Take .* to the game lab")).click()
   page.wait_for_url("**/beast-cage/guest",timeout=15000)
   expect(page.get_by_role("heading",name=re.compile("Catch a star"))).to_be_visible()
   guest=page.get_by_role("region",name="Animated companion test environment").locator('[data-spark-beast="true"][data-creature-id="'+creature_id+'"]')
@@ -165,7 +169,11 @@ with sync_playwright() as p:
  load(settings_page,"/beast-cage")
  expect(settings_page.locator('[data-pocket-dimension="true"]')).to_have_attribute("data-pocket-state","disabled")
  expect(settings_page.locator('.cage-habitat-visual [data-spark-beast="true"]')).to_be_visible()
+ settings_page.locator("[data-world-menu-button]").first.click()  # Oct 25: Reset 3D camera lives in the one habitat menu
+ expect(settings_page.locator("[data-world-menu-sheet]")).to_be_visible()
  settings_page.get_by_role("button",name="Reset 3D pocket camera").click()
+ settings_page.keyboard.press("Escape")
+ expect(settings_page.locator("[data-world-menu-sheet]")).to_be_hidden()
  fits(settings_page,"3D off still preserves original creature")
  load(settings_page,"/settings")
  settings_page.get_by_role("switch",name="Three.js pocket scenery").click()

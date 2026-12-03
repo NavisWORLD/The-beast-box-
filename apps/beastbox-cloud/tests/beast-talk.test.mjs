@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {birth} from '../lib/companion-local.mjs';
 import {adoptBeast,createSession} from '../lib/companion/session.mjs';
-import {framePrompt,personaFrame,readTalkLog,talkPersona,talkToBeast,validOllamaUrl,writeTalkLog,MAX_LOG} from '../lib/companion/beast-talk.mjs';
+import {framePrompt,personaFrame,readTalkArchive,readTalkLog,talkPersona,talkToBeast,validOllamaUrl,writeTalkLog,MAX_LOG} from '../lib/companion/beast-talk.mjs';
 
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 const verified={provider:'rawrphos-local',model:'rawrphos-native',step:14000,guest_stateless:true,reply:' Hello keeper!'};
@@ -22,14 +22,20 @@ test('persona comes from the visitor\'s own Beast, then the Cage creature, then 
  assert.match(personaFrame(a),/not a person/);
 });
 
-test('framed prompt always keeps the keeper\'s words and fits the 700-character guest limit',()=>{
+test('framed prompt always keeps the keeper\'s words and fits a 700-character prompt limit',()=>{
  const p=talkPersona({});
  const history=Array.from({length:10},(_,i)=>({role:i%2?'beast':'you',text:'line '+i+' '+'x'.repeat(200)}));
  const said='y'.repeat(400);
- const prompt=framePrompt(p,history,said);
+ const prompt=framePrompt(p,history,said,700);
  assert.ok(prompt.length<=700);
  assert.ok(prompt.endsWith('Keeper: '+said+'\nZeref:'));
  assert.match(framePrompt(p,[{role:'you',text:'hi'},{role:'beast',text:'purr'}],'how are you?'),/Keeper: hi\nZeref: purr\nKeeper: how are you\?/);
+});
+
+test('long messages keep verified optical limits even when personal context competes for prompt space',()=>{
+ const observation={status:'observed',source:'native-emulator-display',brightness:48,contrast:85,dominant:'blue',frameChange:15};
+ const prompt=framePrompt(talkPersona(),[],"x".repeat(400),700,'OWN CONSENTED CONTEXT '.repeat(20),observation);
+ assert.ok(prompt.length<=700);assert.match(prompt,/does NOT identify objects/);assert.match(prompt,/brightness 48\/100/);assert.match(prompt,/Keeper: x{400}/);
 });
 
 test('guest route sends one framed message and returns only a verified reply',async()=>{
@@ -95,6 +101,11 @@ test('chat log is per Beast, bounded, and survives a reload of storage',()=>{
  const rows=Array.from({length:40},(_,i)=>({role:i%2?'beast':'you',text:'t'+i}));
  assert.equal(writeTalkLog(storage,'spark:a',rows),true);
  assert.equal(readTalkLog(storage,'spark:a').length,MAX_LOG);
+ assert.equal(readTalkArchive(storage,'spark:a').length,40);
+ assert.equal(readTalkArchive(storage,'spark:a')[0].text,'t0');
+ assert.equal(writeTalkLog(storage,'spark:a',[]),true);
+ assert.equal(readTalkLog(storage,'spark:a').length,0);
+ assert.equal(readTalkArchive(storage,'spark:a').length,40);
  assert.deepEqual(readTalkLog(storage,'spark:b'),[]);
  storage.setItem('beastbox-talk-log-v1:bad','{not json');
  assert.deepEqual(readTalkLog(storage,'bad'),[]);
@@ -108,5 +119,7 @@ test('talk is reachable from Home, My Beast, Cage and Brain Bay; status route ex
  assert.match(read('components/brain-bay-workshop.tsx'),/<BeastTalkPanel/);
  const status=read('app/api/talk/route.ts');
  assert.doesNotMatch(status,/BRIDGE_URL|BRIDGE_TOKEN|fetch\(/);
- assert.match(read('public/spark/app.mjs'),/guestModelTalk/);
+ assert.match(read('public/spark/app.mjs'),/createSparkChatPopup/);
+ assert.match(read('public/spark/chat-popup.mjs'),/talkToBeast/);
+ assert.match(read('public/spark/chat-popup.mjs'),/shared\/beast-talk\.mjs/);
 });
