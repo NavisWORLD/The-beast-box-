@@ -1,4 +1,5 @@
 'use client';
+import Details from './details-toggle';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,ArrowRight,Download,ShieldCheck,Gamepad2,Sparkles} from 'lucide-react';
@@ -74,22 +75,22 @@ export default function GuestGbaLab(){
  return <main className={styles.page}>
   <header className={styles.header}>
    <Link href="/beast-cage"><ArrowLeft size={16}/> Beast Cage</Link>
-   <span>THE LITTLE BEAST // GAME LAB</span>
+   <span>THE LITTLE BEAST · CATCH A STAR</span>
    <Link href="/beast-cage/talk">Real guest chat <ArrowRight size={16}/></Link>
    <Link href="/beast-cage/play">Adventure <ArrowRight size={16}/></Link>
-   <Link href="/beast-cage/go">Lost Cosmos field <ArrowRight size={16}/></Link>
+   <Link href="/beast-cage/go">Lost COSMOS Field <ArrowRight size={16}/></Link>
   </header>
   <section className={styles.intro}>
    <span><Sparkles size={16}/> FREE PUBLIC PLAYGROUND • ZERO OWNER PERMISSIONS</span>
    <h1>Catch a star.<br/><em>Take it into your game.</em></h1>
-   <p>Meet the same Spark Beast used by Customize, care and the owner dock. Preview its recorded-seed sprite, movement, eyes, stages and local generated voice, then carry that portable identity into Lost COSMOS or export a GBA-ready module. This playground is game software, not a consciousness or sensor claim.</p>
+   <p>Meet the same beast used by Customize, care and the owner dock. Preview its recorded-seed sprite, movement, eyes, stages and local generated voice, then carry that portable identity into Lost COSMOS or export a GBA-ready module. This playground is game software, not a consciousness or sensor claim.</p>
   </section>
   <GenesisForge value={creature} onChange={next=>{setCreature(next);selectProfile(next);setLook(next.baseLook);setDone(false);}} onAmbient={setAmbient}/>
   <div className={styles.grid}>
    <section className={styles.orbit} aria-label="Animated companion test environment">
     <span className={styles.constellation} aria-hidden="true">✧ ✦ ･｡ ☆ ﾟ</span>
     <div className={styles.model} data-ambient-behavior={ambient}><SparkBeastCompanion profile={creature} fallbackLook={look}
-      state={mood} controls label={'Spark Beast game companion: '+mood}/></div>
+      state={mood} controls label={'Game companion: '+mood}/></div>
     <div className={styles.status}><span aria-hidden="true">✧</span> {label.description}</div>
     <div className={styles.actions} role="group" aria-label="Explore illustrative companion animation states">
      {STATES.map(item=><button type="button" key={item.value} className={mood===item.value?styles.active:''}
@@ -105,7 +106,8 @@ export default function GuestGbaLab(){
       aria-pressed={look===item.value} className={look===item.value?styles.chosen:''}
       onClick={()=>chooseLook(item.value)}>{item.name} <span>{look===item.value?'✦':'◇'}</span></button>)}</div>
     <div className={styles.export}>
-     <span className={styles.eyebrow}>02 / RETRO GAME PORTAL</span>\n     <p><strong>The playable target keeps the current Lost COSMOS PR #31 / V11.2 bridge.</strong> The same Beast identity flows into its single cage and persistent player. Beast Box keeps the adventure/care experience and routes gameplay into the native Lost COSMOS field and cartridge.</p>
+     <span className={styles.eyebrow}>02 / RETRO GAME PORTAL</span>
+     <p><strong>The playable target keeps the current Lost COSMOS PR #31 / V11.2 bridge.</strong> The same Beast identity flows into its single cage and persistent player. Beast Box keeps the adventure/care experience and routes gameplay into the native Lost COSMOS field and cartridge.</p>
      <div className={styles.pixelArt}>
       <canvas ref={preview} role="img" aria-label={'Actual 64 by 64 pixel-art '+look+' sprite preview in '+mood+' state'}/>
       <div><Gamepad2 size={23}/><strong>GBA importable module</strong>
@@ -124,7 +126,7 @@ export default function GuestGbaLab(){
      {error?<p role="alert" className={styles.error}>{error}</p>:null}
      {done?<p role="status" className={styles.success}>Your portable game pack was generated in this browser.</p>:null}
      <p className={styles.disclaimer}><ShieldCheck size={16}/> To include actual COSMOS numeric
-      synaptic signals instead, authenticate in the owner workstation and explicitly export
+      synaptic signals instead, authenticate in the owner Workshop and explicitly export
       a validated checkpoint from Synapse Trace. Guests never receive that data.</p>
     </div>
    </section>
@@ -137,6 +139,6 @@ export default function GuestGbaLab(){
    <Link href="/beast-cage/talk">Try real RAWRPHØS guest chat <ArrowRight size={16}/></Link>
    <Link href="/beast-cage/turntable">Spin the actual 360° 3D model ↻</Link>
   </section>
-  <footer className={styles.footer}>CORY DAVIS // NAVISWORLD • MODEL ≠ MEMORY ≠ AUTHORITY • GBA ART ≠ LLM</footer>
+  <footer className={styles.footer}>CORY DAVIS // NAVISWORLD <Details inline>MODEL ≠ MEMORY ≠ AUTHORITY • GBA ART ≠ LLM</Details></footer>
  </main>;
 }
