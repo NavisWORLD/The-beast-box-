@@ -5,10 +5,20 @@ growing branch to the public pin.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 
 
 METRICS = ("set_a_nll", "set_b_nll")
+
+
+def round_seed(base_seed: str, round_number: int, parent_sha256: str) -> int:
+    if not base_seed or not parent_sha256:
+        raise ValueError("base seed and parent checkpoint hash are required")
+    if type(round_number) is not int or round_number < 0:
+        raise ValueError("round number must be a non-negative integer")
+    digest = hashlib.sha256(f"{base_seed}|round={round_number}|parent={parent_sha256}".encode()).hexdigest()
+    return int(digest[:12], 16)
 
 
 def compare_nll(before: dict, after: dict, tolerance: float = 1e-9) -> dict:
