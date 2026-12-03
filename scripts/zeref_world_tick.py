@@ -59,6 +59,7 @@ from world.recorded_dice import (  # noqa: E402
     turn_seed,
 )
 from world.sensorium_bridge import ambient_fields, compute_condition54  # noqa: E402
+from world.spark_sensor import fields_with_live_sense, spark_tick  # noqa: E402
 
 PIN_PATH = REPO / "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
 DEFAULT_WORLD_DIR = REPO / "evidence" / "zeref-world-sandbox"
@@ -228,8 +229,17 @@ def load_dice_table(args) -> tuple[bytes | None, str, bool]:
 def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
              mouth, dice_table, dice_is_real: bool, pin_step: int,
              pending_study_path: Path | None = None,
-             diary_path: Path | None = None) -> list[dict]:
-    """Execute N autonomous ticks, appending hash-chained receipts. Returns them."""
+             diary_path: Path | None = None,
+             sense_payload: dict | None = None) -> list[dict]:
+    """Execute N autonomous ticks, appending hash-chained receipts. Returns them.
+
+    sense_payload is an optional live sense feed (build_active_sense_payload
+    dict, DERIVED or MEASURED). When present it folds into the ambient fields
+    before the bridge computes condition54; when absent the tick runs on the
+    engine sky state alone. Either way the Spark map runs every tick: the
+    bridge differentials drive its gain/operator/bias and its output blends
+    into the state12/condition54 the mouth and the chain consume.
+    """
     world_dir = Path(world_dir)
     world_dir.mkdir(parents=True, exist_ok=True)
     state_path = world_dir / "world_state.json"
@@ -254,12 +264,18 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
         node_before = state["node"]
         curr_fields = ambient_fields(
             next(x for x in state["nodes"] if x["node_id"] == node_before), tick)
+        curr_fields = fields_with_live_sense(curr_fields, sense_payload)
         if prev_fields is None:
             prev_fields = ambient_fields(
                 next(x for x in state["nodes"] if x["node_id"] == node_before), tick - 1)
         last_action = state.get("last_action")
         condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
             prev_fields, curr_fields, prev_prev_fields, last_action, state["memory"])
+        # Deployed Spark map: bridge differentials drive gain/operator/bias,
+        # output blends back into the state the mouth and chain consume.
+        state12, condition54, spark_info, spark_snapshot = spark_tick(
+            state12, condition54, state.get("spark"))
+        state["spark"] = spark_snapshot
         state["last_state12"] = state12
         raw_prompt, effective_prompt = build_world_prompt(state, tick)
         if getattr(mouth, "is_live", False) or getattr(mouth, "is_probe", False):
@@ -321,6 +337,13 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
             "rms_12d": round(float(rms_12d), 6),
             "rms_42d": round(float(rms_42d), 6),
             "m42": m42,
+            "spark": {
+                "p": round(float(spark_info["p"]), 6),
+                "activity": round(float(spark_info["activity"]), 6),
+                "max_abs": round(float(spark_info["spark_max_abs"]), 6),
+                "scalar": round(float(spark_info["spark_scalar"]), 6),
+                "steps": int(spark_info["steps"]),
+            },
             "dice_offset": dice_offset,
             "dice_label": dice_label,
             "raw_prompt_sha256": sha256_hex(raw_prompt),
