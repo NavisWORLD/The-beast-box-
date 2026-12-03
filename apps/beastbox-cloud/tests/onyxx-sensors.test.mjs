@@ -9,9 +9,13 @@ import {
   summarizeSight, summarizeSound, labelDerivedWorldLight,
   summarizePerception, buildOnyxxSummary, isNumericOnyxxSummary,
 } from '../lib/companion/onyxx-sensors.mjs';
+import {
+  loadOnyxxToggles, tapSightToggle, tapSoundToggle, onyxxNote, announceOnyxxOptIn,
+} from '../lib/companion/onyxx-toggles.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, '../lib/companion/onyxx-sensors.mjs'), 'utf8');
+const togglesSource = readFileSync(join(here, '../lib/companion/onyxx-toggles.mjs'), 'utf8');
 
 /** Minimal localStorage stand-in for node tests. */
 function fakeStore() {
@@ -134,4 +138,93 @@ test('summarizePerception splits one experience record', () => {
 test('no Math.random anywhere in sense code', () => {
   assert.equal(source.includes('Math.random'), false);
   assert.equal(source.includes('getUserMedia'), false);
+});
+
+test('tap on sight calls the setter with true and stores it', () => {
+  const store = fakeStore();
+  let state = loadOnyxxToggles(store);
+  assert.deepEqual(state, {sight: false, sound: false});
+  const receipt = tapSightToggle(state, store);
+  assert.equal(receipt.sight, true);
+  assert.equal(receipt.sound, false);
+  assert.equal(receipt.seq, 1);
+  state = {sight: receipt.sight, sound: receipt.sound};
+  assert.deepEqual(getOptIn(store), state);
+});
+
+test('tap off calls the setter with false and stops the feed', () => {
+  const store = fakeStore();
+  let state = loadOnyxxToggles(store);
+  state = tapSightToggle(state, store);
+  assert.equal(state.sight, true);
+  state = tapSightToggle(state, store);
+  assert.equal(state.sight, false);
+  assert.deepEqual(getOptIn(store), {sight: false, sound: false});
+  const s = buildOnyxxSummary({sightAnalysis: FRAME, optIn: getOptIn(store)});
+  assert.equal(s.sight, null);
+});
+
+test('tap sound on keeps sight off and stores it', () => {
+  const store = fakeStore();
+  let state = loadOnyxxToggles(store);
+  state = tapSoundToggle(state, store);
+  assert.deepEqual({sight: state.sight, sound: state.sound}, {sight: false, sound: true});
+  assert.deepEqual(getOptIn(store), {sight: false, sound: true});
+  const s = buildOnyxxSummary({sightAnalysis: FRAME, soundAnalysis: AUDIO, optIn: getOptIn(store)});
+  assert.equal(s.sight, null);
+  assert.equal(s.sound.label, 'MEASURED');
+});
+
+test('load restores the stored state, like a reload', () => {
+  const store = fakeStore();
+  setSightOptIn(true, store);
+  setSoundOptIn(true, store);
+  const loaded = loadOnyxxToggles(store);
+  assert.deepEqual(loaded, {sight: true, sound: true});
+  const s = buildOnyxxSummary({sightAnalysis: FRAME, soundAnalysis: AUDIO, optIn: loaded});
+  assert.equal(s.sight.label, 'MEASURED');
+  assert.equal(s.sound.label, 'MEASURED');
+});
+
+test('off after a reload still sends nothing', () => {
+  const store = fakeStore();
+  const loaded = loadOnyxxToggles(store);
+  assert.deepEqual(loaded, {sight: false, sound: false});
+  const s = buildOnyxxSummary({sightAnalysis: FRAME, soundAnalysis: AUDIO, optIn: loaded});
+  assert.equal(s.sight, null);
+  assert.equal(s.sound, null);
+});
+
+test('plain-words note shows only while a channel is on', () => {
+  const sight = onyxxNote('sight', true);
+  assert.ok(sight.includes('numbers only'));
+  assert.ok(sight.includes('No image'));
+  assert.ok(sight.includes('Turn it off any time'));
+  assert.equal(onyxxNote('sight', false), '');
+  const sound = onyxxNote('sound', true);
+  assert.ok(sound.includes('numbers only'));
+  assert.ok(sound.includes('No audio'));
+  assert.ok(sound.includes('Turn it off any time'));
+  assert.equal(onyxxNote('sound', false), '');
+});
+
+test('announce dispatches the opt-in event, and no-ops with no window', () => {
+  assert.equal(announceOnyxxOptIn({sight: true, sound: false, seq: 1}), false);
+  const seen = [];
+  const prev = globalThis.window;
+  globalThis.window = {dispatchEvent: (event) => { seen.push(event); return true; }};
+  try {
+    assert.equal(announceOnyxxOptIn({sight: true, sound: false, seq: 1}), true);
+  } finally {
+    if (prev === undefined) delete globalThis.window;
+    else globalThis.window = prev;
+  }
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].type, 'beastbox:onyxx-optin');
+  assert.deepEqual(seen[0].detail, {sight: true, sound: false, seq: 1});
+});
+
+test('no Math.random or getUserMedia in the toggles module', () => {
+  assert.equal(togglesSource.includes('Math.random'), false);
+  assert.equal(togglesSource.includes('getUserMedia'), false);
 });
