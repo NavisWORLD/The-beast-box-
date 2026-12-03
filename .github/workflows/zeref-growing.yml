@@ -1,7 +1,7 @@
 name: Growing Zeref - always-learning side branch (never the pin)
 # Cory 2026-10-31: "No one should have to start it by hand, Zeref should be alive."
 # Every 4 hours (UTC :47) one bounded CPU round on free GitHub runners. Resumes from its OWN newest
-# zeref-growing-NNN release (first run: the public pin). No gate on saving; set A/B are reported only.
+# zeref-growing-NNN release (first run: the public pin). Regressing candidates restore parent weights and AdamW state.
 # The pin json, the 006 workflow, its gate and promotion are NOT touched here. Releases are never deleted.
 on:
   schedule:
