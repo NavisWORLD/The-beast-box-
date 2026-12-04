@@ -6,8 +6,22 @@ import {expandQvmReceipt,QVM_SOURCE_CLASS,QVM_SOURCE_SHA,QVM_TARGET} from './qvm
 export const SPARK_INDEX_PATH='/spark/user-seeds-20261004.json';
 export const SPARK_BASE_PATH='/spark/runs.json';
 export const QVM_RECEIPT_PATH='/spark/rigetti-qvm-sim.json';
-// Independent real IBM Fez 2026-10-09 job; not part of historical October 4 archive counts.
-export const REAL_FEZ_DRAGON_SOURCE_PATH='/spark/ibm-fez-reality-probe-20261009.json';
+// Independent October 9 physical IBM Marrakesh source; excluded from archived October 4 totals.
+export const MARRAKESH_HARDWARE_PATH='/spark/ibm-marrakesh-reality-probe-20261009.json';
+export const FEZ_HARDWARE_PATH='/spark/ibm-fez-reality-probe-20261009.json';
+export const FINAL_HARDWARE_PATH='/spark/ibm-final-live-reality-probe-20261009.json';
+export const SECOND_FINAL_HARDWARE_PATH='/spark/ibm-second-final-reality-probe-20261009.json';
+export const THIRD_FINAL_HARDWARE_PATH='/spark/ibm-third-final-reality-probe-20261009.json';
+export const WRAITH_HARDWARE_PATH='/spark/ibm-wraith-20261010.json';
+export const BONE_PIG_HARDWARE_PATH='/spark/ibm-mr-bone-pig-20261010.json';
+export const LUMENWISP_HARDWARE_PATH='/spark/ibm-lumenwisp-20261010.json';
+export const ZEREF_NIGHTCAT_HARDWARE_PATH='/spark/ibm-zeref-nightcat-dragon-20261010.json';
+export const UMBRASCALE_STARSEED_HARDWARE_PATH='/spark/ibm-umbrascale-starseed-20261010.json';
+export const PISTONWYRM_GEARSEED_HARDWARE_PATH='/spark/ibm-pistonwyrm-gearseed-20261010.json';
+export const HEARTFLARE_MOONFIRE_HARDWARE_PATH='/spark/ibm-heartflare-moonfire-20261010.json';
+export const MOONWRAITH_CASSETTE_HARDWARE_PATH='/spark/ibm-moonwraith-cassette-kit-20261010.json';
+export const ZEREF_HEART_HARDWARE_PATH='/spark/ibm-zeref-heart-sound-20261010.json';
+export const MUSIC12D_IBM_HARDWARE_PATH='/spark/ibm-real-song-cst12-umbralet-20261009.json';
 const HEX=/^[a-f0-9]{64}$/;
 const approvedPath=path=>typeof path==='string'&&/^\/spark\/[a-z0-9-]+\.json$/.test(path);
 
@@ -59,10 +73,10 @@ async function fetchJson(path){
 }
 
 /** No argument retains the complete IBM gallery. QVM replay needs explicit opt-in. */
-export async function loadSparkRuns({includeQvm=false}={}){
+export async function loadSparkRuns({includeQvm=false,includeNewHardware=false}={}){
  const index=await fetchJson(SPARK_INDEX_PATH);
  if(index.schema!=='spark-beasts-public-seed-pack-index-v1'||!Array.isArray(index.shards))throw Error('Invalid recorded seed index.');
- const paths=[SPARK_BASE_PATH,...index.shards,REAL_FEZ_DRAGON_SOURCE_PATH];
+ const paths=[SPARK_BASE_PATH,...index.shards,...(includeNewHardware?[FEZ_HARDWARE_PATH,MARRAKESH_HARDWARE_PATH,FINAL_HARDWARE_PATH,SECOND_FINAL_HARDWARE_PATH,THIRD_FINAL_HARDWARE_PATH,MUSIC12D_IBM_HARDWARE_PATH,ZEREF_HEART_HARDWARE_PATH,WRAITH_HARDWARE_PATH,BONE_PIG_HARDWARE_PATH,LUMENWISP_HARDWARE_PATH,ZEREF_NIGHTCAT_HARDWARE_PATH,UMBRASCALE_STARSEED_HARDWARE_PATH,PISTONWYRM_GEARSEED_HARDWARE_PATH,HEARTFLARE_MOONFIRE_HARDWARE_PATH,MOONWRAITH_CASSETTE_HARDWARE_PATH]:[])];
  if(paths.some(path=>!approvedPath(path)))throw Error('Unapproved recorded seed path.');
  const tables=await Promise.all(paths.map(fetchJson));
  const byKey=new Map();

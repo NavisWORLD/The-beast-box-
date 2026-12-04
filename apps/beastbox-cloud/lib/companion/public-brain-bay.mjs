@@ -19,7 +19,8 @@ export function setPublicBrain(session,provider){
 }
 function pattern(session,text,failure=''){
  return {ok:true,reply:replyFromMind(session.mind,text,shownName(session.beast)),source:'local-mind',
-  label:failure?'On-device pattern fallback · not a model answer.':'On-device pattern memory · no language model connected.',
+  speaker:'on-device-pattern-memory',notZerefVoice:true,
+  label:failure?"Zeref's model is offline · on-device pattern-memory fallback, not Zeref's voice and not a model answer.":"On-device pattern memory · not Zeref's voice · no language model connected.",
   moduleReady:!failure,fallback:Boolean(failure),failure};
 }
 async function boundedJson(response){
@@ -67,7 +68,7 @@ export async function runPublicBrain(session,text,{fetcher=globalThis.fetch,olla
   }
   const result=interpretModelResult('guest-rawrphos',payload);
   if(!result.ok||!result.reply||result.reply.length>6000)throw Error('Unverified guest response');
-  return {...result,label:'RAWRPHØS guest · verified stateless native 14K response',moduleReady:true,fallback:false,failure:''};
+  return {...result,label:`RAWRPHØS guest · verified stateless native step ${result.step} response`,moduleReady:true,fallback:false,failure:''};
  }catch{
   return pattern(session,saying,local?'Local Ollama is unavailable, or the browser blocked its loopback connection.':'RAWRPHØS guest is unavailable or returned unverified text.');
  }

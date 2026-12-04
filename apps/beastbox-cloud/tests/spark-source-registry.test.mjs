@@ -71,3 +71,56 @@ test('conflicting rows sharing a run key are rejected instead of silently replac
  });
  await assert.rejects(registry.loadSparkRuns(),/conflict/i);
 });
+
+test('new Marrakesh hardware source is separate, opt-in, checked and replayable without modifying October 4 totals',async t=>{
+ localFetch(t);
+ const archived=await registry.loadSparkRuns();
+ assert.equal(archived.length,5676);
+ assert.ok(!archived.some(row=>row.job_id==='db4l2uclf4us73c2td10'));
+ const newRuns=await registry.loadSparkRuns({includeNewHardware:true});
+ assert.equal(newRuns.length,5706);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4pa784qg6s73c2g5vg').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4rg5klf4us73c34tqg').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4sba4lf4us73c36910').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4tc8kvf2bc73cv3np0').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4tdtkvf2bc73cv3qng').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4te084qg6s73c2m3lg').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4te4g4qg6s73c2m470').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4te7slf4us73c3888g').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4og3slf4us73c319h0').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4nlt2mb58s7389er6g').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4n37g4qg6s73c2de00').length,2);
+ assert.ok(!archived.some(row=>row.job_id==='db4n37g4qg6s73c2de00'),'Original October 4 totals cannot silently acquire the new hardware job');
+ assert.equal(newRuns.filter(row=>row.job_id==='db4kcfklf4us73c2sjb0').length,2);
+ assert.equal(newRuns.filter(row=>row.job_id==='db4l2uclf4us73c2td10').length,2);
+ const target=newRuns.find(row=>row.job_id==='db4l2uclf4us73c2td10');
+ assert.ok(target);
+ assert.equal(target.key,'db4l2uclf4us73c2td10:bell-xx');
+ assert.equal(target.backend,'ibm_marrakesh');
+ assert.equal(target.shots,4096);
+ assert.equal(target.counts['00'],1994);
+ const genome=buildGenome({focus:75,calm:20,spark:95},target,'Marrakesh-dragon-6',10);
+ assert.equal(genome.body,'dragonling');
+ const qbeast=buildQbeast(genome);
+ assert.equal(qbeast.profile.id,'bb-82fbc8ff');
+ assert.equal(replaySpark(serializeQbeast(qbeast),new Map(newRuns.map(row=>[row.key,row]))).gen.seed,genome.seed);
+ const all=await registry.loadSparkRuns({includeQvm:true,includeNewHardware:true});
+ assert.equal(all.length,5730);
+ assert.equal(all.filter(row=>row.backend==='rigetti.sim.qvm').length,24);
+});
+
+test('the fresh final IBM source restores Umbrascale in the shared device registry',async t=>{
+ localFetch(t);
+ const runs=await registry.loadSparkRuns({includeNewHardware:true});
+ const source=runs.find(row=>row.key==='db4m3bslf4us73c2ui9g:bell-xx');
+ assert.ok(source,'Fresh completed IBM source must be available');
+ assert.equal(source.backend,'ibm_fez');
+ assert.equal(source.shots,4096);
+ assert.deepEqual(source.counts,{'00':2054,'01':133,'10':74,'11':1835});
+ const genome=buildGenome({focus:75,calm:20,spark:95},source,'Ethereal-live-19',10);
+ assert.equal(genome.body,'dragonling');
+ const beast=buildQbeast(genome);
+ assert.equal(beast.profile.id,'bb-8546076e');
+ assert.equal(genome.names[1],'Umbrascale');
+ assert.equal(replaySpark(serializeQbeast(beast),new Map(runs.map(row=>[row.key,row]))).gen.seed,genome.seed);
+});

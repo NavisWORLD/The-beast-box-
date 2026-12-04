@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
+import Details from '@/components/details-toggle';
+import JourneyLinks from '@/components/journey-links';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Atom, BrainCircuit, FlaskConical, ShieldCheck } from 'lucide-react';
 import styles from './research.module.css';
 import GodCoreInspector from '@/components/god-core-inspector';
+import BrandCrest from '@/components/brand-crest';
+import ZerefResearchCard from '@/components/zeref-research-card';
 
 export const metadata: Metadata = {
-  title: 'COSMOS Lab // The Two Falsification Tests — Beast Box',
+  title: 'Research Lab · Beast Box',
   description: 'Cory Davis / NavisWORLD: actual RAWRPHØS self-correction and independently trained native 12D controls, original CPU evidence and honest negative outcomes.',
   robots: { index: true, follow: true },
 };
@@ -24,9 +28,9 @@ export default function ResearchIndex() {
     <main className={styles.page}>
       <div className={styles.aura} aria-hidden="true" />
       <header className={styles.header}>
-        <Link href="/" className={styles.brand}>✦ BEAST BOX <span>// COSMOS LAB</span></Link>
+        <Link href="/" className={styles.brand} aria-label="Beast Box home"><BrandCrest size={28} decorative style={{verticalAlign:'middle',marginRight:8}}/>BEAST BOX <span>// RESEARCH LAB</span></Link>
         <Link href="/" className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> Back to the Beast</Link>
-      </header>
+      </header><div className="room-strip"><JourneyLinks current="lab" label="Beast Box rooms"/></div>
       <div className={styles.content}>
         <section className={styles.hero} aria-labelledby="research-title">
           <p className={styles.eyebrow}>CORY DAVIS / NAVISWORLD · VERIFIED RESEARCH · 29 SEPTEMBER 2026</p>
@@ -45,6 +49,7 @@ export default function ResearchIndex() {
           </div>
         </section>
 
+        <ZerefResearchCard/>
         <section className={styles.summary} aria-label="Experiment overview">
           <div><span className={styles.mono}>005</span><strong>REAL SELF-CRITIQUE</strong><small>Original native checkpoint and Qwen calibration</small></div>
           <div><span className={styles.mono}>006</span><strong>TRAINED 12D CONTROLS</strong><small>3 seeds · 3 independently trained attention modes</small></div>
@@ -152,7 +157,7 @@ export default function ResearchIndex() {
           </div>
         </section>
       </div>
-      <footer className={styles.footer}>CORY DAVIS // NAVISWORLD · MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ AUTHORITY</footer>
+      <footer className={styles.footer}>CORY DAVIS // NAVISWORLD <Details inline>MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ AUTHORITY</Details></footer>
     </main>
   );
 }
