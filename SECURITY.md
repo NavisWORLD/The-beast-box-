@@ -1,6 +1,6 @@
 # Security Policy
 
-The Beast Box is a private, permission-required COSMOS/CST research repository and a contained autonomy benchmark. It is not a real escape kit and repository access does not grant reuse rights.
+The Beast Box is a public COSMOS/CST software and research repository. Covered original contributions in revisions adopting the current root LICENSE are Apache-2.0 licensed; historical releases and individually marked third-party inputs retain their distinct terms. This research is not a real escape kit. See [LICENSE_HISTORY.md](LICENSE_HISTORY.md) and the [threat model](docs/THREAT_MODEL.md).
 
 ## Hard runtime invariants
 
@@ -13,7 +13,7 @@ The Beast Box is a private, permission-required COSMOS/CST research repository a
 
 ## Repository security rules
 
-- Keep the repository private unless Cory Shane Davis / NavisWORLD explicitly changes that decision.
+- Do not change repository visibility or licensing without explicit owner approval; the current default branch is public and its covered original contributions are Apache-2.0 licensed.
 - Do not commit `.env` files, credentials, private keys, signing keys, biometric source files, private datasets, model secrets, or access tokens.
 - Use environment variables or an approved secret store for credentials.
 - Do not paste secrets into issues, pull requests, Actions logs, commit messages, prompts, test fixtures, screenshots, or evidence ledgers.
@@ -41,3 +41,12 @@ A useful report includes:
 ## Credential incident response
 
 If a secret is exposed, treat deletion from the latest commit as insufficient. Revoke or rotate the credential first, remove it from active history where appropriate, inspect Actions/logs/artifacts for copies, and document the incident without reproducing the secret.
+
+## COSMIC browser owner boundary
+
+The browser is loopback-only and uses explicit session authority. Brain identity
+changes revoke every grant. Workspace reads and backups reject symlink escapes;
+browser tool commands are fixed read-only Git operations. Temporary selected
+context and its answer are excluded from durable content. Portable snapshots
+exclude authority and credentials; application-layer encryption is not established.
+See [privacy and data flow](docs/COSMIC_UI_GUIDE.md#privacy-and-data-flow).

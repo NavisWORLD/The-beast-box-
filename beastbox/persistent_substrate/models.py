@@ -1,296 +1,426 @@
-"""Inference-only conditional-NLL adapters for the real-model swap experiment."""
+"""Frozen, inference-only model adapters for persistent-substrate experiment 001.
+
+The adapters expose provider-neutral conditional-NLL scoring plus deterministic
+raw greedy generation for evidentiary receipts. They never alter model weights,
+run gradient updates, or inject hidden substrate state into provider inputs.
+"""
 
 from __future__ import annotations
 
 import hashlib
-import importlib.util
-import json
-import math
 from pathlib import Path
-from typing import Any, Mapping
+from types import MappingProxyType
+from typing import Any, Mapping, Sequence
 
 import torch
 import torch.nn.functional as F
 
-from .protocol import CandidateScore, canonical_json_bytes, sha256_file
+from beastbox.persistent_substrate.protocol import (
+    MODEL_A_CHECKPOINT_SHA256,
+    MODEL_B_REVISION,
+    CandidateScore,
+    sha256_file,
+    sha256_json,
+)
+
+DEFAULT_ZEREF_MODEL_ID = "zeref-pinned-active-checkpoint"
+DEFAULT_REFERENCE_MODEL_ID = "HuggingFaceTB/SmolLM2-135M"
+
+
+def _hash_text(digest: Any, value: str) -> None:
+    payload = value.encode("utf-8")
+    digest.update(len(payload).to_bytes(8, "big"))
+    digest.update(payload)
 
 
 def parameter_sha256(model: torch.nn.Module) -> str:
-    """Hash model parameters canonically without mutating or serializing the model."""
+    """Hash the complete tensor state of a model without mutating it."""
+
     digest = hashlib.sha256()
-    for name, parameter in sorted(model.named_parameters(), key=lambda item: item[0]):
-        value = parameter.detach().cpu().contiguous()
-        digest.update(name.encode("utf-8") + b"\0")
-        digest.update(str(value.dtype).encode("ascii") + b"\0")
-        digest.update(json.dumps(list(value.shape), separators=(",", ":")).encode("ascii") + b"\0")
-        digest.update(value.view(torch.uint8).numpy().tobytes(order="C"))
+    state = model.state_dict()
+    for name in sorted(state):
+        tensor = state[name]
+        if not torch.is_tensor(tensor):
+            raise TypeError(f"non-tensor model state entry: {name}")
+        detached = tensor.detach().cpu().contiguous()
+        _hash_text(digest, str(name))
+        _hash_text(digest, str(detached.dtype))
+        _hash_text(digest, sha256_json([int(value) for value in detached.shape]))
+        if detached.is_quantized:
+            _hash_text(digest, str(detached.qscheme()))
+            raw = detached.int_repr().contiguous().reshape(-1).view(torch.uint8)
+        else:
+            raw = detached.reshape(-1).view(torch.uint8)
+        digest.update(raw.numpy().tobytes(order="C"))
     return digest.hexdigest()
 
 
-def assert_frozen_model(model: torch.nn.Module) -> None:
-    if model.training:
-        raise RuntimeError("model must be in eval mode")
-    if any(parameter.requires_grad for parameter in model.parameters()):
-        raise RuntimeError("model parameters must have requires_grad=False")
+def _device_for(model: torch.nn.Module) -> torch.device:
+    for tensor in model.parameters():
+        return tensor.device
+    for tensor in model.buffers():
+        return tensor.device
+    return torch.device("cpu")
 
 
-def _freeze(model: torch.nn.Module) -> torch.nn.Module:
-    model.eval()
-    model.requires_grad_(False)
-    assert_frozen_model(model)
-    return model
+def _validate_text(prompt: str, continuation: str) -> tuple[str, str]:
+    prompt_text = str(prompt)
+    continuation_text = str(continuation)
+    if not prompt_text:
+        raise ValueError("prompt must be non-empty for causal continuation scoring")
+    if not continuation_text:
+        raise ValueError("continuation must be non-empty")
+    return prompt_text, continuation_text
 
 
-def _logits(output: Any) -> torch.Tensor:
-    if isinstance(output, torch.Tensor):
-        return output
-    if hasattr(output, "logits"):
-        return output.logits
-    if isinstance(output, (tuple, list)) and output and isinstance(output[0], torch.Tensor):
-        return output[0]
-    raise RuntimeError("causal model output does not expose logits")
+def _validate_generation(prompt: str, max_new_tokens: int) -> tuple[str, int]:
+    prompt_text = str(prompt)
+    budget = int(max_new_tokens)
+    if not prompt_text:
+        raise ValueError("prompt must be non-empty for causal generation")
+    if budget <= 0:
+        raise ValueError("max_new_tokens must be positive")
+    return prompt_text, budget
 
 
-def _score_receipt(
+def _conditional_score(
     *,
-    model_id: str,
+    model: torch.nn.Module,
+    input_ids: list[int],
+    prompt_units: int,
     candidate: str,
     unit_kind: str,
-    prompt_bytes: bytes,
-    input_ids: list[int],
-    total_nll: float,
-    predicted_units: int,
-    checkpoint_identity: Mapping[str, Any],
+    transformers_style: bool,
 ) -> CandidateScore:
-    if predicted_units <= 0 or not math.isfinite(total_nll):
-        raise RuntimeError("conditional NLL must contain finite continuation targets")
-    normalized = total_nll / predicted_units
-    ids_sha = hashlib.sha256(canonical_json_bytes(input_ids)).hexdigest()
-    output_sha = hashlib.sha256(
-        canonical_json_bytes(
-            {
-                "candidate": candidate,
-                "nll_nats": total_nll,
-                "normalized_nll": normalized,
-                "predicted_units": predicted_units,
-                "unit_kind": unit_kind,
-            }
+    if prompt_units <= 0:
+        raise ValueError("prompt must contain at least one model unit")
+    predicted_units = len(input_ids) - int(prompt_units)
+    if predicted_units <= 0:
+        raise ValueError("continuation must contain at least one model unit")
+
+    device = _device_for(model)
+    tensor = torch.tensor([input_ids], dtype=torch.long, device=device)
+    with torch.inference_mode():
+        if transformers_style:
+            output = model(input_ids=tensor)
+            logits = output.logits
+        else:
+            output = model(tensor)
+            logits = output[0] if isinstance(output, (tuple, list)) else output
+        if logits.ndim != 3 or logits.shape[0] != 1 or logits.shape[1] != tensor.shape[1]:
+            raise RuntimeError("model returned incompatible causal logits")
+        start = int(prompt_units) - 1
+        stop = len(input_ids) - 1
+        suffix_logits = logits[:, start:stop, :]
+        suffix_targets = tensor[:, int(prompt_units) :]
+        if suffix_logits.shape[1] != suffix_targets.shape[1] or suffix_targets.shape[1] != predicted_units:
+            raise RuntimeError("continuation scoring window is misaligned")
+        loss = F.cross_entropy(
+            suffix_logits.reshape(-1, suffix_logits.shape[-1]),
+            suffix_targets.reshape(-1),
+            reduction="sum",
         )
-    ).hexdigest()
+
+    nll_nats = float(loss.item())
     return CandidateScore(
-        model_id=model_id,
         candidate=candidate,
-        nll_nats=float(total_nll),
-        normalized_nll=float(normalized),
-        predicted_units=int(predicted_units),
+        nll_nats=nll_nats,
+        predicted_units=predicted_units,
+        normalized_nll=nll_nats / predicted_units,
         unit_kind=unit_kind,
-        input_sha256=hashlib.sha256(prompt_bytes).hexdigest(),
-        input_ids_sha256=ids_sha,
-        output_sha256=output_sha,
-        checkpoint_identity=dict(checkpoint_identity),
+        input_ids_sha256=sha256_json([int(value) for value in input_ids]),
     )
 
 
-class ZerefNLLAdapter:
-    """Conditional character-NLL scorer for the frozen Cosmos-Spark-CST checkpoint."""
+class _FrozenAdapterLifecycle:
+    model: torch.nn.Module
+    model_id: str
+    checkpoint_identity: Mapping[str, Any]
+    _initial_parameter_sha256: str
+    _identity: Mapping[str, Any]
+
+    def _freeze_identity(self) -> None:
+        self._initial_parameter_sha256 = parameter_sha256(self.model)
+        identity = dict(self.checkpoint_identity)
+        identity["model_id"] = self.model_id
+        frozen_parameter_sha = str(identity.get("parameter_sha256") or self._initial_parameter_sha256)
+        if frozen_parameter_sha != self._initial_parameter_sha256:
+            raise RuntimeError(
+                "model parameter SHA does not match checkpoint identity: "
+                f"{self._initial_parameter_sha256} != {frozen_parameter_sha}"
+            )
+        identity["parameter_sha256"] = self._initial_parameter_sha256
+        self._identity = MappingProxyType(identity)
+
+    @property
+    def identity(self) -> Mapping[str, Any]:
+        return self._identity
+
+    def score_candidates(self, wire: str, candidates: Sequence[str]) -> tuple[CandidateScore, ...]:
+        candidate_list = tuple(str(value) for value in candidates)
+        if not candidate_list:
+            raise ValueError("candidates must be non-empty")
+        if len(set(candidate_list)) != len(candidate_list):
+            raise ValueError("candidates must be unique")
+        return tuple(self.score(prompt=str(wire), continuation=candidate) for candidate in candidate_list)
+
+    def close(self) -> dict[str, Any]:
+        after = parameter_sha256(self.model)
+        drift = after != self._initial_parameter_sha256
+        if drift:
+            raise RuntimeError(
+                "model parameter drift detected: "
+                f"{after} != {self._initial_parameter_sha256}"
+            )
+        return {
+            "model_id": self.model_id,
+            "parameter_sha256_before": self._initial_parameter_sha256,
+            "parameter_sha256_after": after,
+            "parameter_drift": False,
+        }
+
+
+class ZerefNLLAdapter(_FrozenAdapterLifecycle):
+    """Conditional-NLL adapter for the frozen character-level Zeref checkpoint."""
 
     def __init__(
         self,
         *,
         model: torch.nn.Module,
         stoi: Mapping[str, int],
-        model_id: str,
         checkpoint_identity: Mapping[str, Any],
-        block_size: int,
+        model_id: str = DEFAULT_ZEREF_MODEL_ID,
+        block_size: int | None = None,
     ) -> None:
-        self.model = _freeze(model)
-        self.stoi = {str(key): int(value) for key, value in stoi.items()}
+        self.model = model.eval()
+        self.stoi = MappingProxyType({str(key): int(value) for key, value in stoi.items()})
+        self.checkpoint_identity = MappingProxyType(dict(checkpoint_identity))
         self.model_id = str(model_id)
-        self.checkpoint_identity = dict(checkpoint_identity)
-        self.block_size = int(block_size)
-        if self.block_size < 2:
-            raise ValueError("block_size must be at least 2")
-        self._parameter_sha256 = parameter_sha256(self.model)
+        self.block_size = None if block_size is None else int(block_size)
+        if not self.stoi:
+            raise ValueError("frozen tokenizer cannot be empty")
+        if self.block_size is not None and self.block_size <= 0:
+            raise ValueError("block_size must be positive")
+        self.itos = MappingProxyType({value: key for key, value in self.stoi.items()})
+        if len(self.itos) != len(self.stoi):
+            raise ValueError("frozen tokenizer ids must be unique")
+        self._freeze_identity()
 
     @classmethod
     def from_checkpoint(
         cls,
-        *,
         checkpoint_path: str | Path,
         architecture_path: str | Path,
-        expected_checkpoint_sha256: str,
-        expected_architecture_sha256: str,
-        model_id: str,
-        checkpoint_identity: Mapping[str, Any],
+        *,
+        expected_checkpoint_sha256: str = MODEL_A_CHECKPOINT_SHA256,
+        expected_architecture_sha256: str | None = None,
+        model_id: str = DEFAULT_ZEREF_MODEL_ID,
     ) -> "ZerefNLLAdapter":
-        checkpoint_path = Path(checkpoint_path)
-        architecture_path = Path(architecture_path)
-        if sha256_file(checkpoint_path) != expected_checkpoint_sha256.lower():
-            raise RuntimeError("Zeref checkpoint SHA-256 mismatch")
-        if sha256_file(architecture_path) != expected_architecture_sha256.lower():
-            raise RuntimeError("Zeref architecture SHA-256 mismatch")
-        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-        if not isinstance(checkpoint, dict) or checkpoint.get("arch") != "Cosmos-Spark-CST-D001":
-            raise RuntimeError("Zeref checkpoint architecture identity mismatch")
-        spec = importlib.util.spec_from_file_location("zeref_real_swap_arch", architecture_path)
-        if spec is None or spec.loader is None:
-            raise RuntimeError("cannot load frozen Zeref architecture")
-        architecture = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(architecture)
-        config = dict(checkpoint.get("config") or {})
-        expected_config = {
-            "block": architecture.BLOCK,
-            "n_layer": architecture.N_LAYER,
-            "n_head": architecture.N_HEAD,
-            "n_embd": architecture.N_EMBD,
-            "d54": architecture.D54,
+        checkpoint_file = Path(checkpoint_path)
+        architecture_file = Path(architecture_path)
+        checkpoint_sha = sha256_file(checkpoint_file)
+        if checkpoint_sha != str(expected_checkpoint_sha256):
+            raise RuntimeError(
+                f"Zeref checkpoint SHA mismatch: {checkpoint_sha} != {expected_checkpoint_sha256}"
+            )
+        architecture_sha = sha256_file(architecture_file)
+        if expected_architecture_sha256 is not None and architecture_sha != str(expected_architecture_sha256):
+            raise RuntimeError(
+                f"Zeref architecture SHA mismatch: {architecture_sha} != {expected_architecture_sha256}"
+            )
+
+        from scripts.run_zeref_dad_son_chat import _load_model
+
+        checkpoint, model = _load_model(checkpoint_file, architecture_file)
+        stoi = {str(key): int(value) for key, value in dict(checkpoint["stoi"]).items()}
+        block_size = int(checkpoint["config"]["block"])
+        identity = {
+            "model_id": str(model_id),
+            "checkpoint_sha256": checkpoint_sha,
+            "architecture_sha256": architecture_sha,
+            "parameter_sha256": parameter_sha256(model),
+            "checkpoint_schema": str(checkpoint.get("schema") or ""),
+            "checkpoint_stage": str(checkpoint.get("stage") or ""),
+            "block_size": block_size,
+            "vocab_size": len(stoi),
         }
-        for key, value in expected_config.items():
-            if int(config.get(key, -1)) != int(value):
-                raise RuntimeError(f"Zeref architecture mismatch for {key}")
-        model = architecture.SparkCST(int(config["vocab"]), True)
-        state = dict(checkpoint.get("model") or {})
-        head_bias = state.pop("head.bias", None)
-        if head_bias is not None and int(torch.count_nonzero(head_bias).item()) != 0:
-            raise RuntimeError("nonzero Zeref head.bias is not represented by frozen architecture")
-        missing, unexpected = model.load_state_dict(state, strict=False)
-        if set(missing) != {"mask"} or unexpected:
-            raise RuntimeError(f"undocumented Zeref state mismatch: missing={missing} unexpected={unexpected}")
-        identity = dict(checkpoint_identity)
-        identity.update(
-            {
-                "checkpoint_sha256": expected_checkpoint_sha256.lower(),
-                "architecture_sha256": expected_architecture_sha256.lower(),
-                "parameter_sha256": parameter_sha256(model),
-            }
-        )
         return cls(
             model=model,
-            stoi=checkpoint["stoi"],
-            model_id=model_id,
+            stoi=stoi,
             checkpoint_identity=identity,
-            block_size=int(config["block"]),
+            model_id=model_id,
+            block_size=block_size,
         )
 
-    def _encode(self, text: str, *, label: str) -> list[int]:
+    def _encode(self, text: str) -> list[int]:
         missing = sorted({character for character in text if character not in self.stoi})
         if missing:
-            preview = "".join(missing[:8])
-            raise ValueError(f"unsupported {label} character(s): {preview!r}")
-        return [self.stoi[character] for character in text]
+            raise ValueError(f"text contains characters absent from frozen tokenizer: {missing!r}")
+        return [int(self.stoi[character]) for character in text]
 
-    def score(self, prompt: str, continuation: str) -> CandidateScore:
-        assert_frozen_model(self.model)
-        before = parameter_sha256(self.model)
-        if before != self._parameter_sha256:
-            raise RuntimeError("Zeref parameters changed before scoring")
-        prompt_ids = self._encode(str(prompt), label="prompt")
-        candidate_ids = self._encode(str(continuation), label="candidate")
-        if not candidate_ids:
-            raise ValueError("candidate continuation must be non-empty")
-        if len(candidate_ids) >= self.block_size:
-            raise ValueError("candidate continuation exceeds Zeref block size")
-        # Preserve the entire continuation and as much of the prompt suffix as fits.
-        max_prompt = self.block_size + 1 - len(candidate_ids)
-        if max_prompt < 1:
-            raise ValueError("Zeref scoring requires at least one prompt character")
-        kept_prompt = prompt_ids[-max_prompt:]
-        if not kept_prompt:
-            raise ValueError("Zeref scoring prompt must be non-empty")
-        combined = kept_prompt + candidate_ids
-        x_ids = combined[:-1]
-        target_ids = combined[1:]
-        continuation_start = len(kept_prompt) - 1
-        device = next(self.model.parameters()).device
-        x = torch.tensor([x_ids], dtype=torch.long, device=device)
-        y = torch.tensor(target_ids[continuation_start:], dtype=torch.long, device=device)
-        with torch.inference_mode():
-            logits = _logits(self.model(x))[0, continuation_start:, :]
-            total_nll = float(F.cross_entropy(logits, y, reduction="sum").detach().cpu())
-        after = parameter_sha256(self.model)
-        if after != before:
-            raise RuntimeError("Zeref parameters changed during scoring")
-        return _score_receipt(
-            model_id=self.model_id,
-            candidate=str(continuation),
+    def score(self, *, prompt: str, continuation: str) -> CandidateScore:
+        prompt_text, continuation_text = _validate_text(prompt, continuation)
+        prompt_ids = self._encode(prompt_text)
+        continuation_ids = self._encode(continuation_text)
+        input_ids = prompt_ids + continuation_ids
+        if self.block_size is not None and len(input_ids) > self.block_size:
+            raise ValueError(
+                f"prompt plus continuation uses {len(input_ids)} characters; frozen block is {self.block_size}"
+            )
+        return _conditional_score(
+            model=self.model,
+            input_ids=input_ids,
+            prompt_units=len(prompt_ids),
+            candidate=continuation_text,
             unit_kind="character",
-            prompt_bytes=str(prompt).encode("utf-8"),
-            input_ids=x_ids,
-            total_nll=total_nll,
-            predicted_units=len(candidate_ids),
-            checkpoint_identity=self.checkpoint_identity,
+            transformers_style=False,
         )
 
+    def generate(self, wire: str, *, max_new_tokens: int) -> dict[str, Any]:
+        prompt_text, budget = _validate_generation(wire, max_new_tokens)
+        input_ids = self._encode(prompt_text)
+        if self.block_size is not None and len(input_ids) + budget > self.block_size:
+            raise ValueError(
+                f"prompt plus generation budget uses {len(input_ids) + budget} characters; "
+                f"frozen block is {self.block_size}"
+            )
+        generated: list[int] = []
+        device = _device_for(self.model)
+        with torch.inference_mode():
+            for _ in range(budget):
+                tensor = torch.tensor([input_ids + generated], dtype=torch.long, device=device)
+                output = self.model(tensor)
+                logits = output[0] if isinstance(output, (tuple, list)) else output
+                if logits.ndim != 3 or logits.shape[0] != 1:
+                    raise RuntimeError("model returned incompatible causal logits")
+                generated.append(int(torch.argmax(logits[0, -1, :]).item()))
+        try:
+            text = "".join(self.itos[value] for value in generated)
+        except KeyError as exc:
+            raise RuntimeError(f"generated tokenizer id is absent from frozen tokenizer: {exc.args[0]}") from exc
+        return {
+            "schema": "persistent-substrate-generation-v1",
+            "model_id": self.model_id,
+            "max_new_tokens": budget,
+            "generated_units": len(generated),
+            "unit_kind": "character",
+            "text": text,
+            "generated_ids": generated,
+            "generated_ids_sha256": sha256_json(generated),
+            "prompt_ids_sha256": sha256_json(input_ids),
+            "parameter_sha256": self._initial_parameter_sha256,
+        }
 
-class TransformersNLLAdapter:
-    """Conditional token-NLL scorer for a frozen local Transformers causal LM."""
+
+class TransformersNLLAdapter(_FrozenAdapterLifecycle):
+    """Conditional-NLL adapter for the pinned external causal language model."""
 
     def __init__(
         self,
         *,
         model: torch.nn.Module,
         tokenizer: Any,
-        model_id: str,
         checkpoint_identity: Mapping[str, Any],
+        model_id: str = DEFAULT_REFERENCE_MODEL_ID,
     ) -> None:
-        self.model = _freeze(model)
+        self.model = model.eval()
         self.tokenizer = tokenizer
+        self.checkpoint_identity = MappingProxyType(dict(checkpoint_identity))
         self.model_id = str(model_id)
-        self.checkpoint_identity = dict(checkpoint_identity)
-        self._parameter_sha256 = parameter_sha256(self.model)
+        self._freeze_identity()
 
     @classmethod
-    def from_local_snapshot(
+    def from_pretrained(
         cls,
         *,
-        snapshot_path: str | Path,
-        model_id: str,
-        checkpoint_identity: Mapping[str, Any],
+        model_id: str = DEFAULT_REFERENCE_MODEL_ID,
+        revision: str = MODEL_B_REVISION,
+        local_files_only: bool = False,
     ) -> "TransformersNLLAdapter":
+        if str(revision) != MODEL_B_REVISION:
+            raise ValueError(f"reference revision must remain frozen at {MODEL_B_REVISION}")
         try:
             from transformers import AutoModelForCausalLM, AutoTokenizer
         except ImportError as exc:
-            raise RuntimeError("transformers is required for the real Model B adapter") from exc
-        snapshot = str(Path(snapshot_path).resolve())
-        tokenizer = AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
-        model = AutoModelForCausalLM.from_pretrained(snapshot, local_files_only=True)
+            raise RuntimeError("Transformers adapter requires the ml provider dependencies") from exc
+
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_id,
+            revision=revision,
+            local_files_only=bool(local_files_only),
+            trust_remote_code=False,
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            revision=revision,
+            local_files_only=bool(local_files_only),
+            trust_remote_code=False,
+        )
+        identity = {
+            "model_id": str(model_id),
+            "revision": str(revision),
+            "parameter_sha256": parameter_sha256(model),
+            "tokenizer_id": str(getattr(tokenizer, "name_or_path", model_id)),
+            "trust_remote_code": False,
+        }
         return cls(
             model=model,
             tokenizer=tokenizer,
+            checkpoint_identity=identity,
             model_id=model_id,
-            checkpoint_identity=checkpoint_identity,
         )
 
-    def score(self, prompt: str, continuation: str) -> CandidateScore:
-        assert_frozen_model(self.model)
-        before = parameter_sha256(self.model)
-        if before != self._parameter_sha256:
-            raise RuntimeError("Transformers parameters changed before scoring")
-        prompt_ids = list(self.tokenizer.encode(str(prompt), add_special_tokens=True))
-        candidate_ids = list(self.tokenizer.encode(str(continuation), add_special_tokens=False))
+    def _encode(self, text: str) -> list[int]:
+        encoded = self.tokenizer.encode(text, add_special_tokens=False)
+        return [int(value) for value in encoded]
+
+    def score(self, *, prompt: str, continuation: str) -> CandidateScore:
+        prompt_text, continuation_text = _validate_text(prompt, continuation)
+        prompt_ids = self._encode(prompt_text)
+        full_ids = self._encode(prompt_text + continuation_text)
         if not prompt_ids:
-            raise ValueError("tokenizer produced an empty prompt")
-        if not candidate_ids:
-            raise ValueError("tokenizer produced an empty continuation")
-        combined = prompt_ids + candidate_ids
-        x_ids = combined[:-1]
-        continuation_start = len(prompt_ids) - 1
-        device = next(self.model.parameters()).device
-        x = torch.tensor([x_ids], dtype=torch.long, device=device)
-        y = torch.tensor(candidate_ids, dtype=torch.long, device=device)
-        with torch.inference_mode():
-            logits = _logits(self.model(x))[0, continuation_start:, :]
-            total_nll = float(F.cross_entropy(logits, y, reduction="sum").detach().cpu())
-        after = parameter_sha256(self.model)
-        if after != before:
-            raise RuntimeError("Transformers parameters changed during scoring")
-        return _score_receipt(
-            model_id=self.model_id,
-            candidate=str(continuation),
+            raise ValueError("prompt produced no tokenizer units")
+        if full_ids[: len(prompt_ids)] != prompt_ids:
+            raise ValueError("tokenizer changed the frozen suffix boundary between prompt and continuation")
+        if len(full_ids) <= len(prompt_ids):
+            raise ValueError("continuation produced no tokenizer units")
+        return _conditional_score(
+            model=self.model,
+            input_ids=full_ids,
+            prompt_units=len(prompt_ids),
+            candidate=continuation_text,
             unit_kind="token",
-            prompt_bytes=str(prompt).encode("utf-8"),
-            input_ids=x_ids,
-            total_nll=total_nll,
-            predicted_units=len(candidate_ids),
-            checkpoint_identity=self.checkpoint_identity,
+            transformers_style=True,
         )
+
+    def generate(self, wire: str, *, max_new_tokens: int) -> dict[str, Any]:
+        prompt_text, budget = _validate_generation(wire, max_new_tokens)
+        input_ids = self._encode(prompt_text)
+        if not input_ids:
+            raise ValueError("prompt produced no tokenizer units")
+        generated: list[int] = []
+        device = _device_for(self.model)
+        with torch.inference_mode():
+            for _ in range(budget):
+                tensor = torch.tensor([input_ids + generated], dtype=torch.long, device=device)
+                output = self.model(input_ids=tensor)
+                logits = output.logits
+                if logits.ndim != 3 or logits.shape[0] != 1:
+                    raise RuntimeError("model returned incompatible causal logits")
+                generated.append(int(torch.argmax(logits[0, -1, :]).item()))
+        try:
+            text = self.tokenizer.decode(generated, skip_special_tokens=False)
+        except TypeError:
+            text = self.tokenizer.decode(generated)
+        return {
+            "schema": "persistent-substrate-generation-v1",
+            "model_id": self.model_id,
+            "max_new_tokens": budget,
+            "generated_units": len(generated),
+            "unit_kind": "token",
+            "text": str(text),
+            "generated_ids": generated,
+            "generated_ids_sha256": sha256_json(generated),
+            "prompt_ids_sha256": sha256_json(input_ids),
+            "parameter_sha256": self._initial_parameter_sha256,
+        }

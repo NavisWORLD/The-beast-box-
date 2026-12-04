@@ -1,0 +1,88 @@
+name: Cosmic Chaos Preview Checks
+on:
+  push:
+    branches: [feature/cosmic-chaos-vercel-app-001]
+    paths: ['apps/beastbox-cloud/**', '.github/workflows/cosmic-chaos-preview.yml']
+  pull_request:
+    paths: ['apps/beastbox-cloud/**', '.github/workflows/cosmic-chaos-preview.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/beastbox-cloud
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Tests
+        run: npm run test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Owner bridge security and durable-restart smoke
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # test_health_lived_chain imports tests.test_lived_state, which imports pytest.
+          # Unittest discovery with only cryptography installed reported 51 tests, 50 passes,
+          # and one ModuleNotFoundError. Pytest runs those tests and the unittest.TestCase
+          # modules in this directory. -c /dev/null keeps the repo root testpaths off this step.
+          python -m pip install --quiet 'cryptography>=44,<47' pytest==8.4.2
+          PYTHONPATH="$GITHUB_WORKSPACE" python -m pytest -c /dev/null -p no:cacheprovider -q bridge/tests
+      - name: Prepare browser acceptance
+        run: |
+          python -m pip install --quiet playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          google-chrome --version
+      - name: Desktop + iPhone-size browser verification
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export BEASTBOX_OWNER_PASSWORD='public-ci-fixture-not-secret'
+          export BEASTBOX_CLOUD_AUTH_SECRET='PUBLIC_CI_FIXTURE_NOT_FOR_ANY_REAL_DEPLOYMENT_ONLY'
+          npm run start -- --port 3100 > /tmp/cosmic-chaos-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3100/ > /dev/null; then break; fi
+            sleep 1
+          done
+          python tests/browser_check.py
+          SUPPORT_EVIDENCE_DIR=browser-evidence/support python tests/support_shrine_browser.py
+          python tests/site_sound_browser.py
+          python tests/qbeast_menagerie_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cosmic-chaos-browser-evidence-${{ github.run_id }}
+          path: apps/beastbox-cloud/browser-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+  durable-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build actual durable Python owner bridge image
+        # Docker Official Images on ECR avoid repeated unauthenticated Hub 429s.
+        # Keep production defaults; verify the same pinned versions in CI.
+        run: >-
+          docker build --file apps/beastbox-cloud/bridge/deploy/Dockerfile
+          --build-arg CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+          --build-arg PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
+          --tag beastbox-owner-bridge:ci .
+      - name: Verify mounted-volume fail-close, authenticated ingress and restart persistence
+        run: bash apps/beastbox-cloud/bridge/deploy/ci_smoke.sh

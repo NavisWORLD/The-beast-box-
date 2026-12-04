@@ -1,4 +1,43 @@
+# 0.7.0 — sealed storage, local profiles, signing-ready mobile (candidate)
+
+In-tree candidate. Does not replace published GitHub Release v0.6.0.
+
+- Optional AES-256-GCM idle-store and v2 portable snapshots via `cosmos-beast-box[secure]` and `BEASTBOX_SEAL_PASSPHRASE`.
+- Isolated local profiles with fail-closed cross-profile path denial. Still loopback-only.
+- COSMIC and desktop restore durable conversation after restart. First-run guidance is explicit.
+- Android 0.7.0 identity, env-supplied release signing, backup still disabled.
+- iOS 0.7.0 marketing version, entitlements, local-network usage string, and unsigned export-options template.
+- Authority, credentials and consciousness/quantum-advantage claims stay unchanged: authority does not travel; those physics/mind claims remain NOT_ESTABLISHED.
+
+# 0.6.0 — portable continuity and launch polish
+
+
+Adds manifest-verified portable state, non-transferable restore authority, installed
+package diagnostics and explicit compatible endpoints. Improves the quickstart,
+provider guide and launch materials. Real story measurement and Linux→Windows
+handoff are separate required release receipts. Historical evidence is unchanged.
+
+# 0.5.0 — 2026-09-06 (portable prerelease)
+
+Adds checked EnD installers, desktop and native mobile runtime adapters, bounded
+WAV/light events, explicit IBM/Azure input and JSON process clients. Preserves
+current main real-checkpoint v2 and frozen experiment evidence. Platform outputs
+passed release gates in run 34035894541; no general production claim.
+The released EnD heading retains an old 0.4.0 label; its wheel, provenance and
+checksums correctly identify 0.5.0. The source heading now delegates to provenance.
+
 # Changelog
+
+## 0.4.0 — 2026-09-05 (durable runtime integration)
+
+- Added atomic COSMOS memory/state/provenance checkpoints and restart recovery.
+- Connected the existing R12 router through an adapter; no frozen experiment rewrite.
+- Added bounded structured events, explicit simulated-tool authority, and provider swaps.
+- Added hash-verified backup/restore, sealed historical receipt verification, and EnD kit.
+- Hardened local provider URLs, response limits, redirect and environment-proxy handling.
+- Added end-to-end subprocess, corruption, rollback, authority and packaging gates.
+- Product reference tests remain distinct from the preserved real-model 002 measurement.
+- Release-hardened experimental software; no consciousness/physics or universal production claim.
 
 ## 0.3.2 — 2026-08-29 (public-surface hardening)
 
@@ -66,7 +105,7 @@ What it does not say: that a universal negative causal effect was proved; that c
 
 ### Remaining debt
 
-- OWNER LEGAL DECISION REQUIRED on historical MIT vs current proprietary terms.
+- Historical note from this release period: an owner legal decision was still pending on earlier MIT and intervening licensing. The current root LICENSE subsequently adopted Apache-2.0; see LICENSE_HISTORY.md.
 - FUTURE OPTIONAL REPOSITORY TOPOLOGY for a physical product/lab split.
 - Optional hygiene: rewrite historical workflow YAML (not required; observed auto-trigger set on a normal main product push is five workflows).
 - OWNER-GATED: push git tag `v0.3.2` to fire `.github/workflows/release.yml`.

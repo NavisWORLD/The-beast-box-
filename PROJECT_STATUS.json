@@ -1,73 +1,75 @@
 {
   "project": "cosmos-beast-box",
-  "release_version": "0.3.2",
-  "public_release_classification": "PUBLIC_RELEASE_VERIFIED_WITH_DOCUMENTED_OWNER_DECISIONS",
-  "supported_python": ["3.10", "3.11", "3.12"],
-  "surfaces": {
-    "stable": ["README.md", "QUANTUM_BEAST_STARTER/", "beastbox/", "beastbox init|doctor|starter|chat"],
-    "supported": ["loopback Ollama", "loopback llama.cpp-server", "loopback LM Studio / OpenAI-compatible", "optional GGUF via llama-cpp-python", "reference synthesizer"],
-    "experimental": ["beastbox/soul/", "beastbox/descendant/", "beastbox/arms/", "beastbox/autonomy/", "R12 internals", "IBM/QBT helpers", "experimental/pre-releases/", "experimental/logs/"],
-    "historical": [".github/workflows/zeref-*", ".github/workflows/d001-*", ".github/workflows/autonomous-hands-*", ".github/workflows/networked-cage*", ".github/workflows/cns7-*"],
-    "sealed": ["evidence/final-whole-organism-001/", "c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f"],
-    "optional": ["qiskit / IBM Quantum extras", "torch", "huggingface-hub", "llama-cpp-python"],
-    "known_debt": ["optional future product/lab repository topology split", "deeper tests for R12 internals and IBM helpers", "optional historical-workflow YAML rewrite", "owner-gated git tag v0.3.2 to fire release.yml"],
-    "legal_owner_decision_required": ["historical MIT vs current proprietary-source-available scope"]
-  },
-  "canonical_runtime_entrypoint": "beastbox.cli:main",
-  "public_aliases": {
-    "Runtime": "beastbox.runtime.CosmosRuntime",
-    "MemoryStore": "beastbox.memory.ReconciliationMemory",
-    "StateController": "beastbox.cns.CNS",
-    "ProvenanceLedger": "beastbox.evidence.EvidenceLedger",
-    "EntropyCoupler": "beastbox.quantum_heart.QuantumHeart"
-  },
-  "supported_model_backends": ["reference-synthesizer", "ollama", "gguf", "llama.cpp-server", "lm-studio", "openai-compatible-loopback"],
-  "ibm_required_for_normal_operation": false,
-  "causal_quantum_result_established": false,
-  "fresh_ibm_jobs_in_productization": false,
+  "supported_python": [
+    "3.10",
+    "3.11",
+    "3.12"
+  ],
+  "scientific_anchor": "c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f",
   "scientific_classification": "ENGINEERING_ISOLATION_VERIFIED_CAUSAL_RESOURCE_SOURCE_NOT_ESTABLISHED",
   "soul_qbt_classification": "ENGINEERING_CONTROL_INCONCLUSIVE",
   "scientific_interpretation": "A causal resource/source to downstream consumer effect has not been established. This is not a proof of a universal negative causal effect.",
-  "scientific_anchor": "c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f",
-  "sealed_evidence_location": "canonical-repo:evidence/final-whole-organism-001/",
+  "license": "Apache-2.0",
+  "open_source": true,
   "canonical_repository": "https://github.com/NavisWORLD/The-beast-box-",
-  "hardening_branch": "hardening/v0.3.2-public-surface",
-  "closure_branch": "hardening/v0.3.2-ci-closure",
-  "seal_branch": "hardening/v0.3.2-closure-seal",
-  "starting_commit_observed": "4b594ce4d52e41a14ddaef5832afa68928d6d0fb",
-  "candidate_commit": "ed950572772591a6aa53a336252d5daea65e2217",
-  "pr43": 43,
-  "pr43_merge_commit": "f9babdacbf7a1d3d722b2b10f31c8aee79b9e8eb",
-  "pr44": 44,
-  "pr44_merge_commit": "65a5b4f436d0d2b3f7be740c09c942bdb8e8f810",
-  "product_surface_main_sha": "65a5b4f436d0d2b3f7be740c09c942bdb8e8f810",
-  "main_ci_green_sha": "65a5b4f436d0d2b3f7be740c09c942bdb8e8f810",
-  "product_ci_main_run_id": "33270149263",
-  "canonical_ci_main_run_id": "33270149284",
-  "security_audit_main_run_id": "33270149277",
-  "cypher_smoke_main_run_id": "33270149244",
-  "quantum_smoke_main_run_id": "33270149330",
-  "wheel_artifact": "cosmos_beast_box-0.3.2-py3-none-any.whl",
-  "wheel_isolated_install": "PASS",
-  "source_isolated_install": "PASS",
-  "github_release_tag": null,
-  "github_release_status": "OWNER_GATED_TAG_v0.3.2_TO_FIRE_release.yml",
-  "license": "THE BEAST BOX PROPRIETARY SOURCE-AVAILABLE LICENSE v1.0",
-  "open_source": false,
-  "owner_decisions_required": ["historical MIT vs current proprietary-source-available scope"],
-  "known_debt": ["optional future product/lab repository topology split", "deeper tests for R12 internals and IBM helpers", "optional historical-workflow YAML rewrite", "owner-gated git tag v0.3.2 to fire release.yml"],
-  "future_optional_repository_topology": true,
-  "package_includes": ["beastbox*"],
-  "package_excludes": ["tests*", "scripts*", "docs*", "experiments*", "evidence*", "QUANTUM_BEAST_STARTER*", "experimental*"],
-  "coverage_floor": 20,
-  "measured_product_spine_coverage_percent": 32,
-  "test_suite": "tests/ product surface + experimental-boundary suite",
-  "notes": [
-    "Product-surface hardening closed on main SHA 65a5b4f436d0d2b3f7be740c09c942bdb8e8f810 via PR #43 then CI-restoring PR #44.",
-    "Sealed evidence remains in the canonical tree. Scientific anchor untouched.",
-    "Causal resource/source to consumer effect is not established.",
-    "Do not describe the result as a verified universal negative.",
-    "Physical product/lab split is FUTURE OPTIONAL REPOSITORY TOPOLOGY, not a current release blocker.",
-    "A GitHub Release asset bundle is owner-gated: push tag v0.3.2 to trigger .github/workflows/release.yml. No create_release API is available to this operator."
-  ]
+  "release_version": "0.6.0",
+  "classification": "release-hardened experimental software (v0.6.0 prerelease published)",
+  "production_ready": false,
+  "canonical_runtime_entrypoint": "beastbox runtime",
+  "public_api": [
+    "beastbox.DurableRuntime",
+    "beastbox.providers.TextProvider"
+  ],
+  "ibm_required_for_normal_operation": false,
+  "supported_durable_providers": [
+    "deterministic reference",
+    "loopback Ollama",
+    "compatible Chat Completions (remote HTTPS requires explicit opt-in)"
+  ],
+  "legacy_optional_providers": [
+    "GGUF",
+    "LM Studio",
+    "llama.cpp",
+    "OpenAI-compatible loopback"
+  ],
+  "architecture_manifest": "docs/ECOSYSTEM_MANIFEST.json",
+  "readiness": "docs/closure/READINESS.json",
+  "combined_kit": "kits/BEAST_BOX_COMBINED/EnD",
+  "historical_swap_report": "docs/PERSISTENT_SUBSTRATE_MODEL_SWAP_002_FINAL_REPORT.md",
+  "historical_swap_classification": "COMPLETED_DESCRIPTIVE_MEASUREMENT",
+  "historical_public_release": {
+    "tag": "v0.3.2",
+    "unchanged": true
+  },
+  "release_tag": "v0.6.0",
+  "publication_status": "PUBLISHED_PRERELEASE",
+  "release": {
+    "release_id": 384424330,
+    "source_commit": "331f03c5d6a4aab0b2e32314293e36c7a94be393",
+    "run_id": 34182709266,
+    "published_at": "2026-09-08T03:17:25Z",
+    "public_url": "https://github.com/NavisWORLD/The-beast-box-/releases/tag/v0.6.0",
+    "checksums": "SHA256SUMS.txt",
+    "verification": "RELEASE_VERIFICATION.json",
+    "story_receipt": "STORY_RECEIPT.json",
+    "portable_handoff": "PORTABLE_HANDOFF.json"
+  },
+  "real_model_demo_classification": {
+    "substrate_memory_delivery": "PASS",
+    "model_interpretation_quality": "MIXED",
+    "final_exact_dual_fact_emission": "PASS",
+    "claim_boundary": "Memory/context delivery is not perfect recall, personality preservation or human-like remembering."
+  },
+  "external_release_limits": [
+    "Apple signing, provisioning, physical-device acceptance, TestFlight and App Store distribution",
+    "Android production-store signing and physical-device real-model acceptance",
+    "Physical USB/filesystem handoff certification",
+    "Live IBM/Azure account execution"
+  ],
+  "publication_receipt": "GitHub release v0.6.0 plus attached RELEASE_VERIFICATION.json and SHA256SUMS.txt",
+  "previous_release": {
+    "tag": "v0.5.0",
+    "receipt": "docs/closure/PORTABLE_RELEASE_RECEIPT.json",
+    "unchanged": true
+  }
 }
