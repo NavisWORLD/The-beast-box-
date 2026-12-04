@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import Link from 'next/link';
 import BrandCrest from '@/components/brand-crest';
 
-export const metadata:Metadata={title:'LOST COSMOS · Your Spark Beast',description:'Send your same QBEAST into the current native LOST COSMOS cartridge.'};
+export const metadata:Metadata={title:'LOST COSMOS · Your Beast',description:'Send your same QBEAST into the current native LOST COSMOS cartridge.'};
 
 export default function SolGame(){return <main style={{minHeight:'100vh',background:'#0b1122',color:'#eef5ff',padding:'18px min(5vw,30px)'}}>
  {/* data-page-nav: the full-screen Lost COSMOS player starts below this bar, so the nav is never covered.
@@ -13,9 +13,10 @@ export default function SolGame(){return <main style={{minHeight:'100vh',backgro
   <a href="/spark/index.html" style={{padding:'8px 10px'}}>My Beast</a>
   <Link href="/beast-cage" style={{padding:'8px 10px'}}>Beast Cage</Link>
   <span aria-current="page" style={{padding:'8px 10px',borderRadius:9,background:'#17314c',color:'#7ee7ff'}}>Lost COSMOS</span>
+  <Link href="/beast-cage/field" style={{padding:'8px 10px'}}>Lost COSMOS Field</Link>
   <Link href="/brain-bay" style={{padding:'8px 10px'}}>Brain Bay</Link>
-  <Link href="/research" style={{padding:'8px 10px'}}>Lab</Link>
-  <Link href="/workspace" style={{padding:'8px 10px'}}>Workstation</Link>
+  <Link href="/research" style={{padding:'8px 10px'}}>Research Lab</Link>
+  <Link href="/workspace" style={{padding:'8px 10px'}}>Workshop</Link>
   <Link href="/settings" style={{padding:'8px 10px'}}>Settings</Link>
  </nav>
  <p style={{fontSize:11,letterSpacing:'.14em',color:'#7ee7ff',fontWeight:800}}>YOUR BEAST · YOUR CARTRIDGE · SAME IDENTITY</p>
@@ -23,5 +24,5 @@ export default function SolGame(){return <main style={{minHeight:'100vh',backgro
  <p>Your exact recorded-seed companion. Native art, movement, chirps and battery saves. Open TALK to chat with your Beast through the available guest-safe brain and care for it while the cartridge stays open.</p>
  <p style={{fontSize:12,color:'#9aadd4'}}><Link href="/beast-cage/go">Explore the web field first →</Link></p>
  <p>The Game Boy player stays with you. Minimize it to explore Beast Box, then restore your current adventure.</p>
- <p style={{fontSize:15,color:'#dbe4ff',margin:'4px 0'}}>Tap <b>SEND BEAST</b>, then use the arrows and <b>A</b> to play with your Beast. 🐉</p><details style={{fontSize:12,color:'#9aadd4'}}><summary style={{cursor:'pointer',minHeight:36}}>About this cartridge</summary><p style={{fontSize:12,color:'#9aadd4'}}>Cartridge V11.9 · Act II. Tide Memory, the Forgotten City, the Sentinel trials and Chronoheart continue your earned Act I save. Your beast remains off the leash. In the field it explores on its own, sniffs out doors and signs, greets people, and runs back to you when enemies show up. To call it back, open START, SYSTEM, CALL BEAST. LEASH in the same menu switches back to the old follower. PARTY, then your beast, then DETAILS shows its field record: the places it walked and its favorite spots. Act I, The First Heart, the 3D VIEW and the Beast Home are all still there. The verified 2 MB file hash begins 425e2ace and the ROM header says COSMOS V11.9. Older saves still load.</p></details>
+ <p style={{fontSize:15,color:'#dbe4ff',margin:'4px 0'}}>Tap <b>SEND BEAST</b>, then use the arrows and <b>A</b> to play with your Beast. 🐉</p><details style={{fontSize:12,color:'#9aadd4'}}><summary style={{cursor:'pointer',minHeight:36}}>About this cartridge</summary><p style={{fontSize:12,color:'#9aadd4'}}>Cartridge V12.2 · CST-12 EMERGENT. Every creature trait now grows from its own quantum seed and what it lives through. Open START, SYSTEM, LIVING WORLD to watch six creatures live on their own in a forest and a cave, with items, stats and a quest journal. Their life is a classical simulation seeded by recorded IBM quantum data. Act II is still here: Tide Memory, the Forgotten City, the Sentinel trials and Chronoheart continue your earned Act I save. Your beast remains off the leash. In the field it explores on its own, sniffs out doors and signs, greets people, and runs back to you when enemies show up. To call it back, open START, SYSTEM, CALL BEAST. LEASH in the same menu switches back to the old follower. PARTY, then your beast, then DETAILS shows its field record: the places it walked and its favorite spots. Act I, The First Heart, the 3D VIEW and the Beast Home are all still there. The verified 16 MB file hash begins 0f5c9155 and the ROM header says COSMOS V12.2. Older saves still load.</p></details>
  </main>}

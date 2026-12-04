@@ -50,7 +50,7 @@
   <section class="stage-wrap" id="habitat" data-section="habitat" aria-label="Active creature habitat">
    <div class="habitat-head">
     <div>
-     <p class="eyebrow">ACTIVE QBEAST · LOCAL COMPANION</p>
+     <p class="eyebrow">YOUR BEAST · LIVES ON THIS DEVICE</p>
      <div class="plate"><div><strong id="nameplate">Opening your habitat…</strong><span id="form">STAGE I</span></div></div>
      <p id="meta" class="hint"></p>
     </div>
@@ -73,6 +73,15 @@
     <span id="mood">Waking up</span>
     <p id="line" role="status">A little companion, ready to explore.</p>
    </div>
+
+   <section class="emotion-card" id="emotion-card" aria-label="Feelings">
+    <h3 class="emotion-title">Feelings · <b id="emotion-dominant">—</b></h3>
+    <ul id="emotion-bars" class="emotion-bars" aria-label="Emotion levels"></ul>
+    <p id="emotion-choice" class="hint"></p>
+    <p class="hint"><b>Why:</b> <span id="emotion-why"></span></p>
+    <p class="hint">Deterministic: from the recorded historical IBM seed counts, this Beast's own recorded care, training and chat, and archived Rigetti QVM runs (SIMULATED). Feelings never change while the page is closed.</p>
+    <details><summary>Emotion diary (real events only)</summary><ol id="emotion-diary" class="emotion-diary"></ol></details>
+   </section>
 
    <div class="interactions" role="group" aria-label="Care for your Beast">
     <button type="button" id="pet"><span>♡</span>PET</button>
@@ -106,6 +115,11 @@
    </div>
 
    <button type="button" id="generate" class="primary generate">GENERATE NEW BEAST ⚛</button>
+   <section id="surprise-draft" class="talk-card" aria-label="Surprise Me draft">
+    <div class="talk-head"><label>🎲 SURPRISE ME</label><span>DRAFT · NOTHING SAVED UNTIL YOU CONFIRM</span></div>
+    <div class="row"><canvas id="draft-art" width="96" height="96" aria-label="Draft creature preview" hidden></canvas><p id="draft-text" role="status">Roll a random creature from the RECORDED IBM and SIMULATED Rigetti seeds. Rerolling uses no camera, mic or paid service.</p></div>
+    <div class="row"><input id="draft-nick" maxlength="24" autocomplete="off" placeholder="Nickname (optional)" aria-label="Nickname for the draft creature"><button type="button" id="draft-roll">🎲 Surprise me</button><button type="button" id="draft-keep" disabled>✓ Create this Beast</button></div>
+   </section>
 
    <div class="identity-card">
     <div class="provenance"><p id="quantum">RECORDED QUANTUM SEED</p><code id="identity"></code></div>
@@ -144,6 +158,12 @@
     <p class="hint">The companion works without sensors. Tune drives, pick an approved recorded seed, or leave everything alone and just play.</p>
    </div>
 
+   <details class="recipe catalog" id="catalog" open>
+    <summary>Quantum catalogue · pick a Beast</summary>
+    <p class="hint">Every Beast sparked from the recorded historical IBM hardware counts with the default SIMULATED signal (balanced). Filter, search, sort by rarity, or let Random / Unique choose.</p>
+    <div id="catalog-picker"><p class="hint">Loading the catalogue…</p></div>
+   </details>
+
    <details class="recipe" open>
     <summary>Signal drives</summary>
     <label>Simulated headband<select id="profile"></select></label>
@@ -160,7 +180,7 @@
    </details>
 
    <details class="recipe" open>
-    <summary>Recorded quantum / simulator seed</summary>
+    <summary>RECORDED IBM seed / SIMULATED Rigetti seed</summary>
     <p id="totals" class="hint"></p>
     <label>Find a recorded job<input id="q" placeholder="ibm_fez, rigetti-qvm, or job ID"></label>
     <label>Run<select id="run"></select></label>
@@ -187,7 +207,7 @@
 
    <div class="qvm-lab">
     <div class="lab-title"><span>SIM FX</span><h2>Rigetti QVM growth</h2></div>
-    <p class="hint">Replay one archived Azure-hosted Rigetti QVM scenario: 3 simulator jobs, 256 recorded shots total. This is simulator data, not a QPU run. It changes browser-local size, glow and reaction FX — never native evolution.</p>
+    <p class="hint">Replay one archived Azure-hosted Rigetti QVM scenario: 3 simulator jobs, 256 SIMULATED shots total. This is simulator data, not a QPU run. It changes browser-local size, glow and reaction FX — never native evolution.</p>
     <button type="button" id="qvm-replay">PROCESS 3 QVM SIM BATCHES ⚛</button>
     <div class="growth-meter" role="progressbar" aria-label="Rigetti simulator visual growth" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="qvm-growth-bar"></i></div>
     <p id="qvm-growth" class="qvm-growth">SIM GROWTH 0% · browser-local · native stage unchanged</p>
@@ -215,7 +235,7 @@
 
    <details class="honest" id="honest">
     <summary>What is real here?</summary>
-    <p>A beast is game software created locally from derived traits plus a recorded count distribution. IBM entries are fixed past hardware-job seeds: this is not live quantum computation, entanglement or quantum advantage. Rigetti entries are archived Azure-hosted QVM simulator outputs and are not QPU measurements. Beasts are not conscious, and this is not a medical device. <a href="/privacy">Privacy</a> · <a href="/next">Gadget and watch are not shipped</a>.</p>
+    <p>A beast is game software created locally from derived traits plus a recorded count distribution. IBM entries are fixed past hardware-job seeds: this is not live quantum computation, entanglement or quantum advantage. Rigetti entries are archived Azure-hosted QVM simulator outputs and are not QPU measurements. Beasts are not conscious, and this is not a medical device. <a href="/settings#private-memory">Save across devices</a><a href="/privacy">Privacy</a> · <a href="/next">Gadget and watch are not shipped</a>.</p>
     <p>Creature sound, procedural music and reaction FX are synthesized on this device after a user gesture. Microphone reaction is optional and permission-gated: while enabled, only local amplitude is analyzed for visual/behavioral reaction; raw audio is never saved or uploaded. Browser habitat awareness is limited to this page's visibility, connectivity state and viewport size; it does not crawl arbitrary sites or gain host authority.</p>
    </details>
   </aside>
@@ -240,7 +260,7 @@
 
  <footer>
   <p>MY BEAST → BEAST CAGE → LOST COSMOS</p>
-  <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/spark/index.html">My Beast</a><a href="/beast-cage">Cage</a><a href="/beast-cage/go">Field</a><a href="/sol-game">Lost COSMOS</a><a href="/brain-bay">Brain Bay</a><a href="/research">Lab</a><a href="/privacy">Privacy</a><a href="/next">Coming soon</a><a href="#top">Top ↑</a></nav>
+  <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/spark/index.html">My Beast</a><a href="/beast-cage">Cage</a><a href="/beast-cage/go">Field</a><a href="/beast-cage/field">Open Field</a><a href="/sol-game">Lost COSMOS</a><a href="/brain-bay">Brain Bay</a><a href="/research">Lab</a><a href="/settings#private-memory">Save across devices</a><a href="/privacy">Privacy</a><a href="/next">Coming soon</a><a href="#top">Top ↑</a></nav>
   <small>Game identity stays separate from COSMOS memory and authority.</small>
  </footer>
 

@@ -27,12 +27,8 @@ with sync_playwright() as p:
         assert home and home.status==200
         expect(page.get_by_role("heading",level=1)).to_contain_text("A place for every person.")
         no_overflow(page,str(width)+" homepage")
-        # ZEREF the Moonwraith is the default live guide; the procedural 3D guide stays one tap away.
-        page.locator(".beast-landing-creature .zeref-stage").wait_for(timeout=16000)
-        if page.evaluate("!!document.createElement('canvas').getContext('webgl')"):
-            page.locator(".beast-landing-creature .cosmos-home-viewmenu > summary").click()  # 3D toggles live in the View menu
-            page.locator(".beast-landing-creature").get_by_role("button",name="Classic 3D guide",exact=True).click()
-            page.locator(".beast-landing-creature [data-graphics='procedural-3d']").wait_for(timeout=16000)
+        # Home shows the sprite-built 3D Zeref (Cory, Oct 14).
+        page.wait_for_function("""() => ['ready','fallback'].includes(document.querySelector('.beast-landing-creature [data-zeref-sprite3d]')?.dataset.zerefSprite3d)""",timeout=30000,polling=500)
         if width in (1440,390,320):
             page.screenshot(path=str(OUT/f"homepage-{width}.png"),full_page=True,animations="disabled")
         response=page.goto(ROOT+"/beast-cage",wait_until="domcontentloaded",timeout=30000)
@@ -42,7 +38,7 @@ with sync_playwright() as p:
         dock=page.locator('[data-lost-cosmos-dock="true"]')
         expect(dock).to_have_attribute("data-dock-state","mini")
         box=dock.bounding_box()
-        assert box and box["width"]<=300,(width,box)
+        assert box and box["width"]<=420 and box["height"]<=64,(width,box)  # mini dock is a compact pill (fd90af8e), never the 284px+ player
         if width in (390,320):
             page.get_by_role("button",name="Close Lost Cosmos player").click()
             expect(dock).to_have_attribute("data-dock-state","closed")
@@ -56,9 +52,10 @@ with sync_playwright() as p:
         page.keyboard.press("Enter")
         expect(page.get_by_role("button",name="Mute creature sounds")).to_have_attribute("aria-pressed","true")
         lumen=page.get_by_role("button",name=re.compile("Lumen"))
-        lumen.click()
+        lumen.evaluate("e=>e.click()")  # the card animates; activate the real button without racing its position
         expect(lumen).to_have_attribute("aria-pressed","true")
-        page.get_by_role("button",name="Save visual family").click()
+        save_visual=page.get_by_role("button",name="Save visual family")
+        save_visual.evaluate("e=>e.click()")  # animated habitat can place the visible control outside the viewport during Playwright scrolling
         expect(page.locator(".cage-save-status")).to_contain_text("Visual family saved locally")
         # Verify local storage write BEFORE navigation. Wait for hydration
         # after reload; WebGL shader setup on slow CI can outlive DOMContentLoaded.

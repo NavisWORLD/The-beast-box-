@@ -1,5 +1,6 @@
 import {personalRecipeLabel} from './personal-genesis.mjs';
 import {blit,renderBeast,SPRITE} from './draw.mjs';
+import {resolveConceptSprite,paintConceptThumb,drawConceptFrame,conceptEyeFrame} from './concept-sprites.mjs';
 import {BODIES,buildGenome,bucketTraits} from './genome.mjs';
 import {expandQvmReceipt,growthFromQvmBatch,scenarioRuns} from './qvm-growth.mjs';
 import {bluetoothNote,connectMuse} from './muse.mjs';
@@ -16,6 +17,9 @@ import {loadSparkRuns,validateQvmReceipt} from './runs.mjs';
 import {readDeviceJourney,restoreDeviceJourney,serializeDeviceJourney} from './device-journey.mjs';
 import {applyRecordedQvmStimulus,validateRecordedQvmStimulus,recordedQvmStimulusPath} from './shared/recorded-qvm-stimulus.mjs';
 import {createSparkChatPopup} from './chat-popup.mjs';
+import {CATALOG_PATH,mountPicker} from './catalog-picker.mjs';
+import {deriveEmotions,diaryEntry,EMOTIONS} from './shared/emotion.mjs';
+import {pageStateOn,armStandalonePage,pageTickOn} from '../universe/one-universe-gate.mjs';
 const STORE='spark-beasts-bestiary-v1',QVM_STORE='spark-qvm-growth-v1',SOUND_KEY='spark-beast-sound-v2',SCALE=4,$=id=>document.getElementById(id);
 const media=matchMedia('(prefers-reduced-motion: reduce)');
 const beastAudio=getBeastAudio();
@@ -33,8 +37,20 @@ function fillRunSelect(list){const sel=$('run');sel.replaceChildren(...list.map(
 function selectedRun(){return byKey.get($('run').value)||runs[0];}
 function searchRuns(){const q=$('q').value.trim().toLowerCase(),list=runs.filter(r=>r.key.toLowerCase().includes(q)).slice(0,40);fillRunSelect(list.length?list:runs.slice(0,12));}
 function surpriseRun(){const a=new Uint32Array(1);crypto.getRandomValues(a);const run=runs[a[0]%runs.length];fillRunSelect([run,...runs.slice(0,8).filter(r=>r.key!==run.key)]);$('run').value=run.key;}
-function paintStage(canvas,gen,which,eye='open'){canvas.width=SPRITE*2;canvas.height=SPRITE*2;blit(canvas.getContext('2d'),renderBeast(gen,which,eye),0,0,2);}
+function paintStage(canvas,gen,which,eye='open'){canvas.width=SPRITE*2;canvas.height=SPRITE*2;blit(canvas.getContext('2d'),renderBeast(gen,which,eye),0,0,2);
+ // Approved concept art (exact id/seed only); the original stays on a miss or load failure.
+ const ctx=canvas.getContext('2d');paintConceptThumb(ctx,gen,SPRITE*2,{onReady:()=>paintConceptThumb(ctx,gen,SPRITE*2)});
+}
+
+function conceptEyes(gen){
+ const entry=resolveConceptSprite({genome:gen});if(!entry)return false;
+ const built={};
+ for(const which of [1,2,3]){built[which]={};for(const eye of ['open','sleepy','closed','sparkle']){const c=document.createElement('canvas');c.width=c.height=256;
+  if(!drawConceptFrame(c.getContext('2d'),entry,conceptEyeFrame(eye,reduceMotion),15,15,226,{hd:true,flip:gen.facing!=='left',onReady:()=>{if(current?.gen?.seed===gen.seed)conceptEyes(gen);}}))return false;built[which][eye]=c;}}
+ cache=built;return true;
+}
 function cacheEyes(gen){
+ if(conceptEyes(gen))return;
  cache={};
  for(const which of [1,2,3]){
   cache[which]={};const open=renderBeast(gen,which,'open');
@@ -79,18 +95,49 @@ function saveQvmGrowth(){if(!current)return;try{localStorage.setItem(QVM_STORE,J
 function updateQvmGrowth(){const label=$('qvm-growth'),bar=$('qvm-growth-bar');if(!label||!bar)return;const pct=Math.round(qvmGrowth*100);bar.style.width=`${pct}%`;label.textContent=`SIM GROWTH ${pct}% · browser-local · native stage unchanged`;label.parentElement?.setAttribute('aria-valuenow',String(pct));}
 function updatePlate(){if(!current)return;const beast=session.beast;$('nameplate').textContent=shownName(beast);$('form').textContent=`${current.gen.names[stage]} · ${preview?'PREVIEW ':''}STAGE ${'I'.repeat(stage)}`;$('care-stats').textContent=`Care XP ${beast.xp} · Bond ${beast.bond} · Energy ${beast.energy}`;$('identity').textContent=`QBEAST ${beast.qbeast.profile.id}`;$('view').dataset.creatureId=beast.qbeast.profile.id;$('view').dataset.stage=String(stage);$(
 'view').dataset.simGrowth=qvmGrowth.toFixed(3);for(const which of [1,2,3])$(`pick${which}`).setAttribute('aria-pressed',String(stage===which));updateQvmGrowth();chatPopup?.syncPersona();}
+
+// ---- Emotions (deterministic; only real events and archived SIMULATED Rigetti runs change them) ----
+const DIARY_KEY=seed=>`beastbox-emotion-diary-v1:${seed}`;
+const DIARY_ARCHIVE_KEY=seed=>`beastbox-emotion-diary-archive-v1:${seed}`;
+const EMO_VOICE={joy:'spark',mischief:'spark',curiosity:'focus',calm:'calm',fear:'calm'};
+function currentEmotions(){if(!session?.beast)return null;return deriveEmotions(session.beast,{simGrowth:qvmGrowth,chatTurns:(session.chat||[]).filter(m=>m.role==='you').length});}
+function readDiaryArchive(seed){try{const d=JSON.parse(localStorage.getItem(DIARY_ARCHIVE_KEY(seed))||'[]');return Array.isArray(d)?d:[];}catch{return [];}}
+function readDiary(seed){try{const d=JSON.parse(localStorage.getItem(DIARY_KEY(seed))||'[]');return Array.isArray(d)?d.slice(-30):[];}catch{return [];}}
+function drawEmotions(){
+ const em=currentEmotions();if(!em||!$('emotion-bars'))return em;
+ $('emotion-dominant').textContent=em.dominant;
+ $('emotion-bars').replaceChildren(...EMOTIONS.map(k=>{const li=document.createElement('li');li.dataset.emotion=k;const b=document.createElement('b');b.textContent=k;const bar=document.createElement('i');bar.style.width=`${em[k]}%`;const v=document.createElement('span');v.textContent=String(em[k]);li.append(b,bar,v);return li;}));
+ $('emotion-choice').textContent=`Choice: ${em.choice.motion} · chat tone ${em.choice.tone}`;
+ $('emotion-why').textContent=em.topWhy.map(w=>`${w.reason} (${w.delta>0?'+':''}${w.delta})`).join(' · ');
+ $('emotion-diary').replaceChildren(...readDiary(session.beast.seed).slice().reverse().map(d=>{const li=document.createElement('li');li.textContent=`${d.event}: feels ${d.dominant}, chose ${d.choice}${d.changed?.length?' ('+d.changed.join(', ')+')':''} — because ${d.why.join('; ')}`;return li;}));
+ $('view').dataset.emotion=em.dominant;return em;
+}
+function emotionEvent(event,before){
+ const after=drawEmotions();if(!after)return;const entry=diaryEntry(before,after,event);
+ if(entry){try{const seed=session.beast.seed;const arch=readDiaryArchive(seed);arch.push(entry);try{localStorage.setItem(DIARY_ARCHIVE_KEY(seed),JSON.stringify(arch));}catch{/* quota: keep the archive already stored */}localStorage.setItem(DIARY_KEY(seed),JSON.stringify(arch.slice(-30)));}catch{}drawEmotions();}
+ if(runtime)runtime.emotionNext={state:after.choice.state,from:runtime.until};
+ $('line').textContent=`${$('line').textContent} ${shownName(session.beast)} ${after.choice.line}`;
+}
+// ---- Quantum catalogue picker ----
+async function mountCatalog(){
+ const root=$('catalog-picker');if(!root)return;
+ try{const res=await fetch(CATALOG_PATH,{cache:'force-cache'});if(!res.ok)throw Error();const cat=await res.json();
+  mountPicker(root,cat,{owned:()=>bestiary.map(e=>{const r=byKey.get(e.run);try{return r?buildGenome(e.traits,r,e.user||null,10):null;}catch{return null;}}).filter(Boolean).concat(session?.beast?.genome?[session.beast.genome]:[]),
+   onPick:(row,how)=>void run(async()=>{if(!byKey.has(row.key))throw Error('That recorded seed is unavailable here.');const traits=simulateStable('balanced');await adopt({traits:{focus:traits.focus,calm:traits.calm,spark:traits.spark},run:row.key,user:null});$('status').textContent=`${how==='random'?'Random':how==='unique'?'Unique':'Picked'}: ${row.name} · recorded IBM seed ${row.key} · SIMULATED balanced signal · ${row.bits} rarity bits.`;drawEmotions();document.getElementById('habitat')?.scrollIntoView({behavior:reduceMotion?'auto':'smooth'});})});
+ }catch{root.textContent='Catalogue unavailable right now. Existing creation still works below.';}
+}
 function showCreature(entry,nextSession,spawn=true){
  const run=byKey.get(entry.run);if(!run)throw Error('Recorded seed is unavailable.');
  const gen=buildGenome(entry.traits,run,entry.user||null,10);current={entry,gen,run};session=nextSession;stage=session.beast.nativeStage||1;preview=false;
  cacheEyes(gen);showTraits(entry.traits);$('keeper').value=session.beast.creatorLabel||entry.user||'';
  $('meta').textContent=`${gen.temperament} · ${gen.element} · ${gen.body} · ${gen.island}`;
  $('quantum').textContent=`${run.qvm?'SIMULATOR SEED':'RECORDED QUANTUM SEED'} · ${run.backend} · ${run.counts_sha256.slice(0,12)}…`;
- $('provenance').textContent=`Job ${run.job_id} · pub ${run.pub_index} · ${run.num_bits}-bit · ${run.shots} recorded shots · counts SHA-256 ${run.counts_sha256}`;
+ $('provenance').textContent=`Job ${run.job_id} · pub ${run.pub_index} · ${run.num_bits}-bit · ${run.shots} ${run.qvm?'SIMULATED':'RECORDED'} shots · counts SHA-256 ${run.counts_sha256}`;
  $('seed').textContent=gen.seed;for(const which of [1,2,3]){paintStage($(`st${which}`),gen,which);$(`nm${which}`).textContent=gen.names[which];}
  qvmGrowth=readQvmGrowth(gen.seed);
  const scene=audioSceneFor(gen);if(scene)beastAudio.setScene(scene);syncAudioUi();
  runtime={rnd:mulberry32(gen.behavior.prng_seed),T:0,nextBlink:2,blinkUntil:-1,utt:0,lastSay:-20,nextVoice:12,state:spawn?'spawn':'idle',until:spawn?1.2:0,spawn:spawn?0:1,qvmPulseUntil:-1,qvmStep:0};
- Object.assign(felt,target);updatePlate();drawBestiary();notifyNativeBridge();void renderCosmos(session.beast,shownName(session.beast)).catch(()=>{});say('neutral',spawn?`${shownName(session.beast)} just sparked in. Let's explore!`:`${shownName(session.beast)} is back. Same paws, same seed.`);
+ Object.assign(felt,target);updatePlate();drawBestiary();notifyNativeBridge();void renderCosmos(session.beast,shownName(session.beast)).catch(()=>{});say('neutral',spawn?`${shownName(session.beast)} just sparked in. Let's explore!`:`${shownName(session.beast)} is back. Same paws, same seed.`);drawEmotions();
 }
 async function adopt(entry,spawn=true){const gen=buildGenome(entry.traits,byKey.get(entry.run),entry.user||null,10);const next=await withSparkLock(()=>selectSpark(localStorage,gen));showCreature(entry,next,spawn);}
 function drive(){
@@ -121,9 +168,11 @@ function tick(dt){
  const kf=1-Math.exp(-dt/be.latency_s);for(const k of ['focus','calm','spark'])felt[k]+=(target[k]-felt[k])*kf;
  const drv=drive();let mood='neutral',best=.25;for(const k of ['focus','calm','spark'])if(drv[k]>best){best=drv[k];mood=k;}
  if(runtime.state!=='idle'&&runtime.T>runtime.until)runtime.state='idle';
+ if(runtime.state==='idle'&&runtime.emotionNext){const n=runtime.emotionNext;runtime.emotionNext=null;if(n.state!=='idle'){runtime.state=n.state;runtime.until=runtime.T+(n.state==='rest'?2.5:1.8);}}
  if(runtime.state==='idle'&&session.beast.energy<30){runtime.state='rest';runtime.until=runtime.T+8;}
  const core=session.beast.behavior;
  if(runtime.state==='idle'&&core){if(core.lastAction==='rest')mood='calm';else if(core.lastAction==='play')mood='spark';else if(['listen','inspect','explore'].includes(core.lastAction))mood='focus';}
+ if(runtime.state==='idle'&&!core&&mood==='neutral'&&$('view').dataset.emotion)mood=EMO_VOICE[$('view').dataset.emotion]||mood;
  if(runtime.state==='rest')mood='calm';else if(runtime.state==='celebrate'||runtime.state==='spawn')mood='spark';else if(runtime.state==='train'||runtime.state==='listen')mood='focus';
  if(runtime.T>=runtime.nextVoice){runtime.nextVoice=runtime.T+12+runtime.rnd()*16;if(voiceOn&&runtime.T-runtime.lastSay>6)say(mood);}
  let eye='open';if(runtime.T>runtime.nextBlink){runtime.blinkUntil=runtime.T+.14;runtime.nextBlink=runtime.T+be.blink_mean_s*(.7+runtime.rnd());}
@@ -464,6 +513,7 @@ async function toggleMicReaction(){
 }
 let training=null;
 async function interaction(kind){
+ const emoBefore=currentEmotions();
  let completedTraining=false;
  await withSparkLock(()=>{const latest=readSparkSession(localStorage);if(latest.beast?.seed!==current.gen.seed)throw Error('Another page selected a different Beast. Reload to continue.');session=latest;
   if(kind==='train'){
@@ -476,22 +526,23 @@ async function interaction(kind){
  });
  const cue={pet:'blip',play:'burst',train:completedTraining?'levelup':'charge',rest:'faint',care:'confirm'}[kind]||'blip';audioSfx(cue);
  if(kind==='play'||kind==='train')beastAudio.battle(kind==='play'?1.8:1.2);
- runtime.state=kind==='rest'?'rest':kind==='train'?'train':'celebrate';runtime.until=runtime.T+(kind==='rest'?12:2.6);updatePlate();say(kind==='rest'?'calm':kind==='train'?'focus':'spark',kind==='rest'?'Curling up for a little rest.':kind==='pet'?'A soft pat. We are getting closer.':kind==='care'?'A snack and a little care.':kind==='train'?'Tap in the bright window. Six tries!':'Catch the spark!');
+ runtime.state=kind==='rest'?'rest':kind==='train'?'train':'celebrate';runtime.until=runtime.T+(kind==='rest'?12:2.6);updatePlate();say(kind==='rest'?'calm':kind==='train'?'focus':'spark',kind==='rest'?'Curling up for a little rest.':kind==='pet'?'A soft pat. We are getting closer.':kind==='care'?'A snack and a little care.':kind==='train'?'Tap in the bright window. Six tries!':'Catch the spark!');if(kind!=='train'||completedTraining)emotionEvent(kind==='train'?'training':kind,emoBefore);
 }
 // Only the shared chat client verifies providers. These hooks apply that
 // exchange to this selected creature and its existing habitat/audio runtime.
 async function recordModelReply({persona,text,reply,retention,model}){
  if(!current||!runtime)return;
+ const emoBefore=currentEmotions();
  if(retention==='device')await withSparkLock(()=>{
   const next=readSparkSession(localStorage);
   if(next.beast?.seed!==current.gen.seed||`spark:${next.beast?.qbeast?.profile?.id}`!==persona.key)throw Error('The selected Beast changed. This reply did not update its saved care or memories.');
   rememberExchange(next,text,reply);saveSparkSession(localStorage,next);session=next;notifyNativeBridge();
  });
- runtime.state='listen';runtime.until=runtime.T+3;updatePlate();say('focus',reply.slice(0,900));audioSfx('confirm');
+ runtime.state='listen';runtime.until=runtime.T+3;updatePlate();say('focus',reply.slice(0,900));audioSfx('confirm');emotionEvent('chat',emoBefore);
  $('status').textContent=`Verified reply via ${model}. ${retention==='device'?'The exchange stays with this Beast on this device.':'This conversation stays in this tab.'}`;
 }
 async function localPatternReply({persona,text,retention}){
- let reply='';
+ let reply='';const emoBefore=currentEmotions();
  await withSparkLock(()=>{
   const next=readSparkSession(localStorage);
   if(next.beast?.seed!==current?.gen?.seed||`spark:${next.beast?.qbeast?.profile?.id}`!==persona.key)throw Error('The selected Beast changed. Open its conversation again.');
@@ -499,15 +550,16 @@ async function localPatternReply({persona,text,retention}){
   if(retention==='device'){saveSparkSession(localStorage,next);session=next;notifyNativeBridge();}
  });
  runtime.state='listen';runtime.until=runtime.T+3;updatePlate();say('focus',reply.slice(0,900));
- $('status').textContent='On-device pattern replied by your choice. This is scripted companion behavior; no model answered.';
+ $('status').textContent='On-device pattern replied by your choice. This is scripted companion behavior; no model answered.';emotionEvent('chat',emoBefore);
  return reply;
 }
 async function museClick(){if(!$('consent').checked){$('status').textContent='Check consent before connecting your headband.';return}try{muse?.stop();muse=await connectMuse(traits=>{showTraits(traits);$('status').textContent='Derived traits updated locally. Raw samples discarded.'});$('status').textContent=`Connected to ${muse.name}. Derived AF7 traits stay here.`;}catch(e){$('status').textContent=e.message||'Muse connection cancelled.'}}
 function qvmScenarioForCurrent(){if(!current||!qvmRuns.length)return 1;return 1+(parseInt(current.gen.seed.slice(0,8),16)%8);}
 async function processQvmBatch(row){
  if(!current||!runtime)throw Error('Spark a Beast before replaying the simulator.');
+ const emoBefore=currentEmotions();
  const metrics=growthFromQvmBatch(row);qvmGrowth=Math.min(1,qvmGrowth+metrics.delta);saveQvmGrowth();runtime.qvmPulseUntil=runtime.T+1.35;runtime.state='celebrate';runtime.until=runtime.T+1.6;runtime.qvmStep++;audioSfx(runtime.qvmStep%3===0?'confirm':'beam');
- updatePlate();say('spark',`Rigetti QVM simulator · scenario ${row.qvm.scenario} · ${row.qvm.phase} processed. Visual growth is now ${Math.round(qvmGrowth*100)}%.`);
+ updatePlate();say('spark',`Rigetti QVM simulator · scenario ${row.qvm.scenario} · ${row.qvm.phase} processed. Visual growth is now ${Math.round(qvmGrowth*100)}%.`);emotionEvent('SIMULATED Rigetti QVM batch',emoBefore);
  $('status').textContent=`Processed archived Azure-hosted Rigetti QVM simulator job ${row.job_id}. No QPU and no new cloud job was used.`;
  await new Promise(resolve=>setTimeout(resolve,620));
 }
@@ -574,6 +626,39 @@ function installNativeBridge(){
 }
 function notifyNativeBridge(){window.dispatchEvent(new Event('beastbox:session-changed'));}
 function loop(prev){const now=performance.now();tick(Math.min(.05,(now-prev)/1000)||.016);requestAnimationFrame(()=>loop(now));}
+const RECOVERY_KEY='beastbox-quantum-beast-recovery-v1';
+// A saved record that no longer validates must never brick the habitat. Keep the
+// original bytes untouched under a recovery key, clear only the active pointer, and
+// let the page open a valid starter so Talk and care remain usable.
+function quarantineSaved(raw,err){
+ const reason=String(err?.message||err||'unreadable').slice(0,160);
+ try{const list=JSON.parse(localStorage.getItem(RECOVERY_KEY)||'[]');const keep=Array.isArray(list)?list:[];keep.push({at:new Date().toISOString(),reason,raw});localStorage.setItem(RECOVERY_KEY,JSON.stringify(keep.slice(-5)));localStorage.removeItem(QBEAST_KEY);}catch{}
+ return `Your saved Beast could not be opened (${reason}). The original was kept in recovery on this device, and a starter habitat opened instead. Import your Beast file to bring it back.`;
+}
+// Surprise Me: a pure draft (no storage, permissions or spending). Only "Create" adopts it, once.
+let draft=null;
+function rollDraft(){
+ const pick=new Uint32Array(4);crypto.getRandomValues(pick);
+ const pool=runs.filter(r=>r.num_bits>=2);const run=(pool.length?pool:runs)[pick[0]%(pool.length||runs.length)];
+ const traits={focus:pick[1]%101,calm:pick[2]%101,spark:pick[3]%101};
+ const b=bucketTraits(traits,10),user=personalRecipeLabel(),gen=buildGenome(b,run,user,10);
+ draft={traits:{focus:b.focus,calm:b.calm,spark:b.spark},run:run.key,user,gen};
+ const art=$('draft-art');paintStage(art,gen,1);art.hidden=false;
+ $('draft-text').textContent=`${gen.names[1]} · ${[gen.element,gen.body].filter(Boolean).join(' ')} · seed run ${run.key}${/qvm|simulat/i.test(run.backend||run.key)?' (simulated)':''}. Reroll as often as you like.`;
+ $('draft-keep').disabled=false;
+}
+async function keepDraft(){
+ if(!draft)throw Error('Roll a draft first.');
+ const nick=$('draft-nick').value.trim(),chosen=draft;draft=null;$('draft-keep').disabled=true;
+ showTraits(chosen.traits);
+ // Adopt exactly the previewed recipe (same seed run, traits and recipe nonce), once.
+ const entry={traits:chosen.traits,run:chosen.run,user:chosen.user};
+ await adopt(entry);
+ if(current.gen.seed!==chosen.gen.seed)throw Error('The created Beast does not match the draft.');
+ bestiary=[entry,...bestiary.filter(item=>JSON.stringify(item)!==JSON.stringify(entry))].slice(0,24);localStorage.setItem(STORE,JSON.stringify(bestiary));drawBestiary();
+ if(nick){await withSparkLock(()=>{const next=readSparkSession(localStorage);if(next.beast?.seed!==current.gen.seed)throw Error('The selected Beast changed.');const named=nameBeast(next,nick);if(!named.ok)throw Error('Choose a nickname of up to 24 characters.');saveSparkSession(localStorage,next);session=next;});updatePlate();}
+ $('draft-text').textContent=`${shownName(session.beast)} is yours, saved on this device. Rename any time under "Give your Beast a name".`;
+}
 async function main(){
  soundWanted=readSoundWanted();if(soundWanted)beastAudio.sparkUnmute();else beastAudio.sparkMute();updateVoiceButton();syncAudioUi();wirePageNavigation();installNativeBridge();
  $('btnote').textContent=bluetoothNote()||'';for(const key of Object.keys(PROFILES)){const opt=document.createElement('option');opt.value=opt.textContent=key;$('profile').append(opt)}$('profile').value='balanced';
@@ -587,10 +672,13 @@ async function main(){
  try{bestiary=JSON.parse(localStorage.getItem(STORE)||'[]')}catch{bestiary=[]}if(!Array.isArray(bestiary))bestiary=[];
  fillRunSelect(runs.filter(r=>r.num_bits>=2).slice(0,12));showTraits(simulateStable('balanced'));
  const raw=localStorage.getItem(QBEAST_KEY);
- if(raw){const active=replaySpark(JSON.parse(raw).text,byKey);const saved=await withSparkLock(()=>selectSpark(localStorage,active.gen));showCreature(active.entry,saved,false);}
- else await adopt(bestiary[0]&&byKey.has(bestiary[0].run)?bestiary[0]:starterEntries()[0]);
+ let recovered='';
+ if(raw){try{const active=replaySpark(JSON.parse(raw).text,byKey);const saved=await withSparkLock(()=>selectSpark(localStorage,active.gen));showCreature(active.entry,saved,false);}catch(err){recovered=quarantineSaved(raw,err);}}
+ if(!raw||recovered){try{await adopt(bestiary[0]&&byKey.has(bestiary[0].run)?bestiary[0]:starterEntries()[0]);}catch(err){$('nameplate').textContent='Habitat needs recovery';$('status').textContent=`Your saved Beast could not be opened (${err.message||err}). Nothing was deleted; import a Beast file or pick a creature below.`;}}
+ if(recovered)$('status').textContent=recovered;
+ void mountCatalog();
  window.addEventListener('pointerdown',unlockPreferredSound,{capture:true});window.addEventListener('touchstart',unlockPreferredSound,{capture:true,passive:true});window.addEventListener('click',unlockPreferredSound,{capture:true});window.addEventListener('keydown',unlockPreferredSound,{capture:true});
- $('generate').addEventListener('click',()=>void run(async()=>{surpriseRun();audioSfx('charge');await spark()}));$('regenerate').addEventListener('click',()=>void run(()=>spark('sliders',{replayCurrent:true})));$('use-profile').addEventListener('click',()=>void run(async()=>{showTraits(simulateStable($('profile').value));await spark('profile')}));$('surprise').addEventListener('click',()=>{surpriseRun();audioSfx('blip')});$('roster-search').addEventListener('input',drawBestiary);$('q').addEventListener('input',searchRuns);$('download').addEventListener('click',download);$('voice').addEventListener('click',()=>void enableVoice());$('music').addEventListener('click',toggleMusic);$('mic-react').addEventListener('click',()=>void toggleMicReaction());$('music-volume').addEventListener('input',setMusicVolume);$('drift').addEventListener('click',()=>{drift=!drift;$('drift').classList.toggle('on',drift);audioSfx('blip')});$('muse').addEventListener('click',()=>void museClick());$('stop-muse').addEventListener('click',()=>{muse?.stop();muse=null;$('status').textContent='Muse disconnected. Samples cleared.'});$('qvm-replay').addEventListener('click',()=>void run(()=>replayQvmScenario()));
+ $('generate').addEventListener('click',()=>void run(async()=>{surpriseRun();audioSfx('charge');await spark()}));$('regenerate').addEventListener('click',()=>void run(()=>spark('sliders',{replayCurrent:true})));$('use-profile').addEventListener('click',()=>void run(async()=>{showTraits(simulateStable($('profile').value));await spark('profile')}));$('surprise').addEventListener('click',()=>{surpriseRun();audioSfx('blip')});$('draft-roll').addEventListener('click',()=>{rollDraft();audioSfx('blip');});$('draft-keep').addEventListener('click',()=>void run(()=>keepDraft()));$('roster-search').addEventListener('input',drawBestiary);$('q').addEventListener('input',searchRuns);$('download').addEventListener('click',download);$('voice').addEventListener('click',()=>void enableVoice());$('music').addEventListener('click',toggleMusic);$('mic-react').addEventListener('click',()=>void toggleMicReaction());$('music-volume').addEventListener('input',setMusicVolume);$('drift').addEventListener('click',()=>{drift=!drift;$('drift').classList.toggle('on',drift);audioSfx('blip')});$('muse').addEventListener('click',()=>void museClick());$('stop-muse').addEventListener('click',()=>{muse?.stop();muse=null;$('status').textContent='Muse disconnected. Samples cleared.'});$('qvm-replay').addEventListener('click',()=>void run(()=>replayQvmScenario()));
  for(const k of ['focus','calm','spark'])$(k).addEventListener('input',()=>showTraits(readTraits()));for(const kind of ['pet','play','train','rest','care'])$(kind).addEventListener('click',()=>void run(()=>interaction(kind)));$('view').addEventListener('click',()=>void run(()=>interaction('pet')));chatPopup=createSparkChatPopup({getBeast:()=>session?.beast,getAvatar:()=>cache[stage]?.open,onVerified:recordModelReply,onPattern:localPatternReply});
  $('name-form').addEventListener('submit',event=>{event.preventDefault();void run(async()=>{await withSparkLock(()=>{const next=readSparkSession(localStorage);if(next.beast?.seed!==current.gen.seed)throw Error('The selected Beast changed.');const named=nameBeast(next,$('beast-name').value);if(!named.ok)throw Error('Choose a name of up to 24 characters.');saveSparkSession(localStorage,next);session=next;});updatePlate();$('status').textContent=`Named ${shownName(session.beast)}. Same QBEAST, saved on this device.`;runtime.state='celebrate';runtime.until=runtime.T+1.5;});});
  $('save-here').addEventListener('click',()=>void run(async()=>{await withSparkLock(()=>{const next=readSparkSession(localStorage);if(next.beast?.seed!==current.gen.seed)throw Error('The selected Beast changed.');saveSparkSession(localStorage,next);session=next;});$('save-state').textContent='SAVED ON THIS DEVICE';audioSfx('confirm');}));
@@ -606,3 +694,27 @@ async function main(){
  requestAnimationFrame(now=>loop(now));
 }
 main().then(()=>{if(new URL(location.href).searchParams.get('beast')==='zeref')void run(()=>sparkZeref());}).catch(err=>{$('status').textContent=err.message||'Spark Beasts could not start.'});
+armStandalonePage({
+ on:pageStateOn({search:location.search,storage:localStorage}),
+ surface:'spark',
+ load:()=>import('../universe/one-universe-state.mjs'),
+ win:window,
+ storage:localStorage,
+ node:document.documentElement,
+ fetchGenesis:()=>fetch('/universe/tiny-universe-genesis.json').then(r=>r.ok?r.json():null).catch(()=>null),
+ subscribe:(fn)=>{try{const clock=window.__bbOneWorld;if(clock&&clock.subscribe)return clock.subscribe(fn);}catch{}const id=setInterval(fn,2000);return()=>clearInterval(id);},
+});
+void (async()=>{
+ try{
+  const sources={search:location.search,storage:localStorage};
+  if(!pageTickOn(sources))return;
+  const mod=await import('../universe/one-universe-tick.mjs');
+  if(!pageTickOn(sources))return;
+  mod.followUniverseTick({
+   on:true,
+   node:document.documentElement,
+   readClock:()=>{try{const clock=window.__bbOneWorld;if(clock&&typeof clock.get==='function')return clock;}catch{}return mod.storedUniverseClock(localStorage);},
+   listen:(bind)=>{const onReady=()=>bind();window.addEventListener('beastbox:one-world',onReady);return()=>window.removeEventListener('beastbox:one-world',onReady);},
+  });
+ }catch{}
+})();

@@ -10,6 +10,6 @@ export const SCENE_CAPTION:Record<TalkState,string>={
  thinking:'Asking your Beast’s teacher…',
  listening:'Listening…',
  speaking:'Reading the reply aloud',
- replied:'Reply received ✓',
+ replied:'Reply from the model · not checked',
  offline:'Teacher offline · no made-up reply',
 };
