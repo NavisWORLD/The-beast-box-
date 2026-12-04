@@ -255,7 +255,7 @@ em{font-style:normal;background:linear-gradient(115deg,#67d9fa 0%,#b598ff 49%,#f
 .beast-landing-art:after{content:'';position:absolute;inset:0;background:linear-gradient(150deg,#ffffff1c,transparent 35%,#070c1840 80%);pointer-events:none}
 .beast-landing-creature{position:absolute;left:7%;top:22%;width:48%;height:55%;transform-origin:50% 70%;animation:beast-hero-bob 7s ease-in-out infinite;filter:drop-shadow(0 14px 40px #b282ff70)}
 .beast-landing-creature img{display:block;width:100%;height:100%;object-fit:contain}
-.beast-landing-caption{position:absolute;right:5%;bottom:6%;z-index:2;font:700 9px 'Space Grotesk',sans-serif;color:#f2e4ff;letter-spacing:.16em;text-shadow:0 2px 8px #141528}
+.beast-landing-caption{position:absolute;left:18%;right:18%;bottom:3.5%;text-align:center;white-space:normal;line-height:1.45;z-index:2;font:700 9px 'Space Grotesk',sans-serif;color:#f2e4ff;letter-spacing:.16em;text-shadow:0 2px 8px #141528}
 @keyframes beast-hero-bob{50%{transform:translate3d(0,-12px,0) rotate(3deg)}}
 .cage-universe{min-height:100vh;background:radial-gradient(ellipse 80% 40% at 69% 11%,#28275c52,transparent 70%),radial-gradient(ellipse at 7% 72%,#17335e55,transparent 54%),#090e1b;color:#eff1ff;position:relative;isolation:isolate;overflow:hidden}
 .cage-sky{position:absolute;inset:0;z-index:-1;opacity:.54;pointer-events:none;background-image:radial-gradient(1px 1px at 10% 13%,#cfefff 98%,transparent),radial-gradient(1px 1px at 70% 38%,#d3b9ff 98%,transparent),radial-gradient(1px 1px at 90% 75%,#fff9db 98%,transparent);background-size:237px 281px,409px 313px,501px 443px}
@@ -459,7 +459,7 @@ em{font-style:normal;background:linear-gradient(115deg,#67d9fa 0%,#b598ff 49%,#f
 .support-shrine-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;min-height:60px;padding:7px 10px 7px 20px;border-bottom:1px solid #d9b07838;background:linear-gradient(100deg,#35283b,#29283d);z-index:2}
 .support-room-plaque{font:700 10px 'Space Grotesk',sans-serif;letter-spacing:.1em;color:#efcea3}
 .support-panel-tools{display:flex;gap:5px}
-.support-close,.support-sound{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border:1px solid #bfb6d342;border-radius:12px;background:#1b1e32;color:#eee8ff;cursor:pointer}
+.support-close,.support-sound{display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;border:1px solid #bfb6d342;border-radius:12px;background:#1b1e32;color:#eee8ff;cursor:pointer}
 .support-sound[aria-pressed=true]{color:#95ebff;border-color:#84d5ed88}
 .support-shrine-scroll{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:13px 20px 20px;scroll-padding-block:66px 12px;-webkit-overflow-scrolling:touch}
 .support-shrine-header{display:flex;align-items:center;gap:12px}
@@ -757,3 +757,313 @@ html[data-beast-3d] .cage-habitat-visual [data-spark-beast] [data-beast-sprite],
  .cosmic-support:not(.is-open) .support-launcher-copy{display:none}
  [aria-label="Cosmic sound controls"]:not([data-sound-room="game"]){top:auto!important;left:max(12px,env(safe-area-inset-left,0px))!important;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px)!important;max-width:calc(100vw - 84px)!important}
 }
+/* 2026-10-16 guest test: the open greeting card must not be covered by the View button. */
+*:has(>.cosmos-home-card[open])>.cosmos-home-viewmenu:not([open]){top:auto;bottom:8px}
+.cosmos-home-card[open]{z-index:6}
+.cosmos-home-viewmenu[open]{z-index:7}
+/* Oct 16 living-core rollout: bigger pocket universe with the roaming 3D creature as the focus. */
+.home-pocket-layer.is-roamer .lc-roamer-tools{pointer-events:auto}
+.home-pocket-layer>.lc-living-world-open{pointer-events:auto!important;cursor:pointer;z-index:4}
+/* Home taps (Cosmo's explore3 walk): the layer is `pointer-events:none!important` for every child, so the creature could not be tapped (no Look Closer) and the ⋯ tools / Look Closer pill could not be pressed. Give the pocket itself, the ⋯ button and the Look Closer pill back their pointer events; page scroll still works (touch-action:pan-y). */
+.home-pocket-layer.is-roamer>:first-child{pointer-events:auto!important;touch-action:pan-y}
+.home-pocket-layer.is-roamer>.lc-roamer-tools,.home-pocket-layer.is-roamer>.cage-look-pill{pointer-events:auto!important}
+.home-pocket-layer.is-roamer>.cage-look-pill{z-index:6}
+.home-pocket-layer.is-roamer>.cage-look-pill[data-home-look-closer]{left:18%}
+@media(max-width:560px){.home-pocket-layer.is-roamer>.cage-look-pill[data-home-look-closer]{left:12px}}
+.beast-landing-art:has(.is-roamer){height:clamp(420px,46vw,680px)}
+@media(max-width:560px){.beast-landing-art:has(.is-roamer){height:clamp(380px,112vw,540px);border-radius:30%}}
+/* The roaming living-core creature IS the companion on Home: the separate floating pet + its eye/pause/mute toolbar step aside. */
+@media(max-width:560px){body:has(.is-roamer) [data-pet-dragon="true"]{display:none!important}}
+/* Oct 16 declutter pass 2: on phones the Home pocket keeps the creature as the only focus. Sound, the support Beast and the
+   LOST COSMOS card tuck behind one ⋯ button in the pocket (tap again to hide). Desktop is unchanged. */
+.lc-roamer-tools{display:none}
+@media(max-width:560px){
+ .lc-roamer-tools{display:block;position:absolute;right:20%;bottom:6%;width:34px;height:34px;border-radius:17px;border:1px solid #8f6bff77;background:#0c0820cc;color:#e6dcff;font:700 16px system-ui;line-height:1;cursor:pointer;z-index:3}
+ body:has(.is-roamer):not(.lc-tools-open) aside[data-lost-cosmos],
+ body:has(.is-roamer):not(.lc-tools-open) aside[data-dock-pill]{display:none!important}
+}
+/* Guests: the Zeref embed still mounts (the pocket claims its root and the living-core body replaces it), but its
+   Hi! card and View menu stay out of the way so the roaming creature is the focus. Saved Beasts keep theirs. */
+@media(max-width:560px){.beast-landing-art:has(.is-roamer) .cosmos-home-hero[data-home-view="zeref-3d"] .cosmos-home-card{display:none!important}}
+
+/* Oct 19 (Cory): creatures live in the universe, not on a screen: no card backdrop behind the companion inside the cage pocket. */
+.cage-pocket-active [data-spark-beast="true"]{background:none!important;border-color:transparent!important;box-shadow:none!important}
+.cage-pocket-active [data-spark-beast="true"] [class*="aura"]{display:none}
+
+/* Cosmo's visual audit: the world view is a rounded rectangle so Spawn in and the chips are never clipped by the pocket circle */
+.cage-habitat-visual[data-cage-view=world]{border-radius:28px}
+.cage-habitat-visual[data-cage-view=world] .cage-orbit{display:none}
+.cage-look-pill{position:absolute;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:#1a1240e6;border:1px solid #b48cff;color:#f1e8ff;font-weight:800;font-size:13px;text-decoration:none;box-shadow:0 0 18px #8a5cff66}
+/* Beast Cage pocket: the Look Closer pill sits above the bottom-right action row (Spawn in / Orbit view / Full screen), never on top of it */
+.cage-habitat-visual>.cage-look-pill{left:14px;transform:none;bottom:58px;max-width:calc(100% - 28px);white-space:nowrap}
+@media(max-width:560px){.cage-habitat-visual>.cage-look-pill{bottom:112px;font-size:12px;padding:8px 12px}}
+
+/* One floating dock (Cosmo's audit): extra floaters tucked away until "More"; the page keeps room so the dock never covers text */
+body[data-dock=closed] :is([data-zeref-voice-dock],aside[data-sound-room],[data-companion-overlay],[data-lost-cosmos-player-shell][data-running=false],[data-beast-chat-launcher]){display:none!important}
+@media (max-width:700px){body[data-dock=closed] .companion-dock{display:none!important}}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.site-dock{position:fixed;z-index:60;right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:4px;border-radius:999px;background:#120c2ee8;border:1px solid #8a6cff88;box-shadow:0 8px 24px #0008;backdrop-filter:blur(6px)}
+.site-dock>*{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:#efe6ff;font:700 12px system-ui;text-decoration:none;cursor:pointer}
+.site-dock>*:hover,.site-dock>*:focus-visible{background:#2a1d5c}
+@media (max-width:560px){.site-dock span{display:none}.site-dock>*{padding:0 10px;min-height:42px}.site-dock{transition:transform .22s ease,opacity .22s ease}.site-dock[data-away]{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom,0px)));opacity:0;pointer-events:none}}
+/* Safari's bottom bar: the dock rides above the safe area, and the page keeps room beneath its last row (dvh, not vh) */
+@media (max-width:560px){body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));min-height:100dvh}}
+body:has([data-beach-two-page]) .site-dock{display:none}
+body:has([data-beach-two-page]){padding-bottom:0;overflow:hidden}
+/* One dock (Cosmo): the mini Lost COSMOS bar and the support launcher also wait behind More; a full-screen player stays. */
+body[data-dock=closed] :is([data-lost-cosmos-dock][data-dock-state=mini],[data-lost-cosmos-dock][data-dock-state=expanded],aside.cosmic-support:not(.is-open)){display:none!important}
+
+/* 3D universe on phones: zoom stack and One Mind label fit between the seed chips and the HUD plate (Oct 23 2026) */
+@media (max-width:600px){
+ [data-u3d-zoom]{top:134px!important;right:12px!important;gap:4px!important;flex-direction:row!important;align-items:center}
+ [data-u3d-zoom] button{width:34px!important;height:34px!important;min-height:0!important}
+ [data-threads-label]{top:178px!important;left:12px!important;transform:none!important;max-width:calc(100% - 24px)!important;text-align:left!important}
+}
+/* PR E2 (Cosmo): the beast's name card docks under the creature instead of over it; the box behind it is see-through. */
+.cage-habitat-visual [data-spark-beast="true"] figcaption{position:absolute!important;top:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(320px,86vw);padding:5px 10px!important;border-radius:12px;background:#0b0820d9;border:1px solid #b48cff44}
+.cage-habitat-visual [data-spark-beast="true"] figcaption small:not([class*="seedLine"]){display:none}
+.cage-habitat-visual [data-spark-beast="true"]{background:none!important;border-color:transparent!important;box-shadow:none!important}
+.cage-habitat-visual [data-spark-beast="true"] [class*="aura"]{display:none}
+
+/* PR E3 (Cosmo) narrow widths: room navs wrap (Workstation stays visible), chips wrap instead of clipping, the world beast card shrinks. */
+@media(max-width:700px){
+ .cage-topbar nav,.public-journey-links{flex-wrap:wrap!important;overflow-x:visible!important;justify-content:flex-start}
+ .cage-topbar nav>a{min-height:36px!important;padding:6px 9px!important}
+ .public-journey-links a{flex:0 1 auto!important;min-height:36px!important}
+ .hero-foot{gap:8px 14px;padding-right:0}
+ [data-lw-chips]>span{font-size:10px!important;padding:2px 7px!important;max-width:100%;white-space:normal}
+ [data-lw-card]{max-width:48%!important;font-size:11px;padding:6px 8px!important}
+}
+/* PR E1 (Cosmo): one floating control. With the dock drawn, its Menu button replaces the desktop edge tab and the phone ☰ pill. */
+body[data-one-dock] [data-site-nav-float]{display:none!important}
+@media(min-width:760px){body[data-one-dock] [data-site-nav-bar]{display:none!important}}
+/* Field game: its own ☰ Field menu is the one floating control there (it now also opens the site menu and Talk), so the dock never covers the pad, the Lv card or the sheets. */
+body:has([data-go-screen]) .site-dock{display:none}
+
+/* PR dock/overlap (Cory's iPhone shot): in the Living world habitat the beast's name card no longer sits over the world's buttons or globe;
+   the pixel sprite is grounded with a shadow so it does not read as a pasted sticker; the pocket 'LIVE' badge steps aside on phones. */
+@media (max-width:560px){
+ .cage-habitat-visual[data-cage-view=world] [data-spark-beast="true"] figcaption{top:auto;bottom:calc(100% + 2px);font-size:11px;max-width:60%;padding:3px 8px!important}
+ .cage-habitat-visual[data-cage-view=world] [data-spark-beast="true"] figcaption small,.cage-habitat-visual[data-cage-view=world] [data-spark-beast="true"] figcaption [class*="seedLine"]{display:none}
+ .cage-habitat-visual[data-cage-view=world] [class*="_live_"]{display:none}
+ .cage-habitat-visual[data-cage-view=world] .cage-habitat-caption{display:none}
+}
+.cage-habitat-visual[data-cage-view=world] [data-spark-beast="true"] [data-beast-sprite]{filter:drop-shadow(0 5px 3px #000a)}
+.cage-habitat-visual[data-cage-view=world] [data-spark-beast="true"]::after{content:'';position:absolute;left:50%;bottom:-3%;width:64%;height:12%;transform:translateX(-50%);background:radial-gradient(ellipse at center,#000b 0%,#0006 45%,transparent 72%);pointer-events:none;z-index:-1}
+[data-lw-embedded] [data-lw-actions] button{padding:6px 9px!important;font-size:12px!important;min-height:34px;border-radius:9px!important}
+[data-lw-embedded] [data-lw-info] summary::-webkit-details-marker{display:none}
+/* Home on phones (Cosmo/Cory): View chip, Look Closer, the ⋯ tools and the caption each get their own row, so nothing overlaps or clips. */
+@media (max-width:560px){
+ .beast-landing-caption{left:6%;right:6%;bottom:2.5%;text-align:center;white-space:normal;line-height:1.5;letter-spacing:.1em}
+ .beast-landing-creature:has(.zeref-sprite3d) .cosmos-home-viewmenu,.cosmos-home-viewmenu{top:auto;left:10px;transform:none;bottom:34px}
+ .home-pocket-layer.is-roamer>.cage-look-pill[data-home-look-closer],.home-pocket-layer.is-roamer>.cage-look-pill{bottom:calc(34px + 44px)!important;top:auto!important}
+ .lc-roamer-tools{right:12px!important;bottom:34px!important}
+}
+
+/* 404: no quick dock / Talk launcher on a page that does not exist */
+body:has([data-not-found]) :is(.site-dock,[data-beast-chat-launcher],[data-zeref-voice-dock],aside[data-sound-room],[data-companion-overlay],aside[data-dock-pill],[class*=beast-chat-overlay][class*=launcher],.companion-dock){display:none!important}
+
+/* iPhone pass 1 (Cory's real iPhone 16 Safari shots, Oct 24 2026): layout only, nothing removed.
+   Control rows wrap or scroll with a visible edge fade, Safari's bottom bar gets room, the dock steps aside when idle. */
+@media (max-width:700px){
+ .cosmos-world-nav,.public-journey-links,.cage-topbar nav{padding-inline:14px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 22px),transparent 100%)}
+}
+@media (max-width:560px){
+ /* Home pocket: the pocket is a rounded shape, so its button row sits inset, centred and wrapped (never cut at the right edge). */
+ [data-lw-embedded] [data-lw-actions]{margin:0 auto 7%!important;justify-content:center!important;max-width:88%!important}
+ [data-lw-embedded] [data-lw-actions] button{padding:6px 8px!important;font-size:12px!important}
+ /* The pocket's own caption sits under the shape on phones instead of over its buttons. */
+ .beast-landing-art:has(.is-roamer){margin-bottom:34px}
+ .beast-landing-art:has(.is-roamer) .beast-landing-caption{bottom:-30px!important;left:4%!important;right:4%!important}
+ /* Full-screen world: the buttons form a compact wrapped row instead of a tall stack over the globe. */
+ [data-living-world]:not([data-lw-embedded]) [data-lw-actions]{flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-end;gap:5px!important;max-width:min(72%,260px)}
+ /* 390px camera switch: left column, chips stay on the right, labels wrap, 44px targets. */
+ .lw-root{container-type:inline-size}
+ [data-lw-cam-switch] summary::-webkit-details-marker{display:none}
+ [data-lw-cam-switch] summary{list-style:none}
+ @container (max-width:420px){
+  [data-lw-view-chips]{max-width:min(168px,46cqw)!important}
+  [data-lw-view-chips] :is(button,span){white-space:normal!important;max-width:100%}
+  [data-lw-cam-switch]{width:min(210px,calc(50cqw - 12px))!important;left:8px!important;top:calc(env(safe-area-inset-top) + 44px)!important}
+  [data-lw-line]{--lw-line-top:calc(env(safe-area-inset-top) + 230px)}
+  [data-lw-cam-switch][open] ~ [data-lw-line]{--lw-line-top:calc(env(safe-area-inset-top) + 340px)!important}
+ }
+ [data-living-world]:not([data-lw-embedded]) [data-lw-actions] button{padding:8px 10px!important;font-size:12px!important;min-height:36px}
+ /* /universe 3D: Storms and the black-hole note share one stack; phones put it under the zoom row at the left edge. */
+ [data-u3d-stack]{left:12px!important;top:244px!important;max-width:calc(100% - 24px)!important}
+ [data-u3d-stack] [data-bh-label]{font-size:10px!important}
+ [data-u3d-stack] [data-storm-list]{font-size:11px!important}
+ /* Safari's bottom bar: pages keep extra room beneath their last row. */
+ body{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ /* The dock shrinks to a small round handle after a few idle seconds so it never sits over content; any tap brings it back. */
+ .site-dock[data-compact]{padding:2px;gap:0;opacity:.78}
+ .site-dock[data-compact]>*:not(:last-child){display:none}
+ .site-dock[data-compact]>*:last-child{min-height:34px;min-width:34px;padding:0}
+}
+/* Oct 25 2026: one menu for the pocket world; this quiet line replaces the row of view buttons that sat under the scene. */
+.cage-view-status{grid-column:2;justify-self:center;margin:-8px 0 0;max-width:min(560px,92%);text-align:center;font:600 12.5px/1.45 system-ui,sans-serif;color:#cfd8ff}
+.cage-view-status span{color:#fff}
+@media(max-width:1100px){.cage-view-status{grid-column:1;margin-top:6px}}
+/* Senses panel (Oct 25): short lead, four clear sections, long text folded into "About" details. */
+.senses-lead{margin:4px 0 8px;font-size:13px;color:#cfd2ee}
+.senses-status{display:flex;gap:8px;margin:0 0 8px}
+.senses-status span{padding:4px 10px;border-radius:999px;border:1px solid #53516b;font:700 12px system-ui,sans-serif;color:#cfd2ee}
+.senses-status span[data-on]{background:#1f5f44;border-color:#5bd69a;color:#eafff3}
+.senses-body{display:grid;gap:10px}
+.senses-card{padding:10px 12px;border-radius:14px;border:1px solid #3c3a55;background:#1d2036}
+.senses-card h3{margin:0 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#b9b6ff}
+.senses-card .cloud-spend{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13px;line-height:1.4}
+.senses-card .cloud-spend input{margin-top:3px;min-width:20px;min-height:20px}
+.senses-card button,.senses-stop button{min-height:44px}
+.senses-more{margin:6px 0 0;font-size:12px;color:#aab0d4}
+.senses-more summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.senses-more p{margin:4px 0;line-height:1.45}
+.senses-stop button{width:100%}
+/* Pocket menu hosts the guide's View controls (Oct 25) */
+.cosmos-menu-controls{margin:6px 0}.cosmos-menu-controls h4{margin:0 0 6px;font-size:12px;font-weight:600;color:#cfd2ee}
+.cosmos-menu-controls .cosmos-home-controls{position:static!important;display:flex!important;flex-wrap:wrap;gap:8px;width:auto!important;max-width:none!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+.cosmos-menu-controls .cosmos-home-controls button{min-height:44px;flex:1 1 40%}
+
+/* Oct 25: the home Menu button lives in its own layer ABOVE the 3D Zeref sprite (z2), so the sprite's box can never swallow the tap. */
+.home-menu-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
+
+/* Oct 25: in the round pocket the creature's own controls (sound, attack, ...) sit low and centered, inside the circle and clear of the Menu button; the corner spot was clipped by the circle on phones. */
+.cage-habitat-visual[data-cage-view=pocket] [data-tools-open]{top:auto!important;bottom:24%!important;left:0!important;right:0!important;margin-inline:auto!important;width:min(86%,300px)!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important}
+
+/* Phone, dock open: the minimized Lost COSMOS 'OPEN GAME' pill rides one row above the dock instead of on top of it and the sound dock. */
+@media(max-width:480px){body[data-dock=open]:has(.site-dock) [data-spark-player][data-player-mode=minimized]{left:max(8px,env(safe-area-inset-left))!important;right:auto!important;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)!important;max-width:calc(100vw - 96px)!important}}
+
+/* ===== Oct 26 2026 (polish 2): ONE quick-buttons dock on phones (Cory's screenshots: heart, talk, game, sound, music, two close buttons and the
+   OPEN GAME card were stacked on each other). Phones only (<=560 px), real visitors only (body[data-one-dock] is never set under automation, so the
+   original controls stay as the test suites expect). Closed = one rounded pill with a chevron, bottom-right, safe-area aware. Open = one column
+   (View, Talk, Care, Play, Sound, Go) with ONE chevron that closes it all. The loose floaters keep running; the column drives the same controls. */
+.quick-dock{display:none}
+.site-dock~[data-dock-game],[data-dock-game]{display:none}
+@media (min-width:561px){.quick-dock{display:none!important}}
+@media (max-width:560px){
+ body[data-one-dock]{--dk-r:max(10px,env(safe-area-inset-right,0px));--dk-b:calc(12px + env(safe-area-inset-bottom,0px))}
+ body[data-one-dock] .site-dock{display:none!important}
+ body[data-one-dock] :is([data-zeref-voice-dock],aside[data-sound-room],aside.cosmic-support:not(.is-open),[data-beast-chat-launcher],[data-dock-game],[data-spark-player][data-player-mode=minimized],[data-lost-cosmos-dock][data-dock-state=mini],[data-lost-cosmos-dock][data-dock-state=expanded]){display:none!important}
+ .quick-dock{display:block;position:fixed;z-index:62;right:var(--dk-r,10px);bottom:var(--dk-b,12px);left:auto;max-width:calc(100vw - 20px);pointer-events:none;font:600 14px/1.25 system-ui,sans-serif;color:#efe6ff}
+ .quick-dock>*{pointer-events:auto}
+ .qd-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;float:right;clear:both;min-width:48px;min-height:48px!important;padding:0 16px;border-radius:999px;border:1px solid #8a6cffaa;background:#120c2eee;color:#efe6ff;font:700 13px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;box-shadow:0 8px 24px #000a;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+ .qd-chev{display:inline-block;font-size:17px;line-height:1;transition:transform .18s ease}
+ .qd-chev[data-open=true]{transform:rotate(180deg)}
+ .qd-panel{clear:both;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 48px - 12px - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 56px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin-bottom:8px;padding:6px 10px 10px;border-radius:20px;border:1px solid #8a6cff88;background:#100a28;box-shadow:0 14px 40px #000c;display:flex;flex-direction:column;gap:6px}
+ .qd-h{margin:8px 2px 0;font:700 10.5px system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b9a6ff}
+ .qd-h:first-child{margin-top:4px}
+ .qd-row{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:48px;padding:6px 12px;border-radius:14px;border:1px solid #ffffff22;background:#ffffff0d;color:#f1ecff;font:600 14px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+ .qd-row:focus-visible,.qd-toggle:focus-visible,.qd-vol input:focus-visible{outline:2px solid #b9a6ff;outline-offset:2px}
+ .qd-ico{width:24px;text-align:center;font-size:18px;flex:0 0 24px}
+ .qd-label{flex:1 1 auto;min-width:0}
+ .qd-label small{display:block;font-weight:400;font-size:11.5px;color:#cfc6ee}
+ .qd-switch{justify-content:space-between}
+ .qd-state{flex:0 0 auto;max-width:48%;font-size:12px;font-weight:700;text-align:right;color:#cfc6ee}
+ .qd-state[data-on=true]{color:#8ff0cf}
+ .qd-switch[aria-checked=true]{background:#7c5cff33;border-color:#b9a6ff}
+ .qd-switch[aria-disabled=true]{opacity:.55}
+ .qd-sub{display:flex;flex-direction:column;gap:6px}
+ .qd-cap{font-size:12px;font-weight:600;color:#d7cffa;padding:0 4px}
+ .qd-note{margin:0;padding:8px 10px;border-radius:12px;background:#ffffff10;font-size:12.5px;font-weight:400;color:#efe6ff}
+ .qd-note small{display:block;opacity:.75}
+ .qd-note button{display:block;margin-top:4px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #ffffff33;background:none;color:inherit;font:600 12px system-ui,sans-serif;cursor:pointer}
+ .qd-here{opacity:.8;cursor:default}
+ .qd-quiet{justify-content:center;min-height:44px;font-size:13px}
+ .qd-vol{display:flex;flex-direction:column;gap:2px;padding:4px 4px 0;font-size:12px;font-weight:600;color:#d7cffa}
+ .qd-vol input{width:100%;min-height:44px;accent-color:#9dd9ff}
+}
+@media(prefers-reduced-motion:reduce){.qd-chev{transition:none}}
+
+/* Oct 26 2026: desktop (>=561px) — the TALK TO bubble no longer sits on the top edge of the minimized OPEN GAME card.
+   When that card is on screen the bubble steps left of it, bottoms aligned; otherwise nothing changes. Phones use the one-dock layout above. */
+@media(min-width:561px){
+ html body:has([data-spark-player][data-player-mode=minimized]:not([data-dismissed=true])) button[data-beast-chat-launcher][data-critical-control]{
+  right:calc(max(8px,env(safe-area-inset-right,0px)) + 220px + 12px)!important;
+  bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 86px)!important}
+}
+
+/* Oct 26 2026 (Cory): the "Creature" switch, and a fuller cage. One saved choice (beastbox.cage.creature.v1) shared with the dock row.
+   OFF = the universe alone (planet, sky, trees, small life). ON (default) = the creature stands to one side in the open scene. */
+.cage-details-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;margin:10px auto;padding:0 12px}
+.cage-creature-switch{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px}
+.cage-creature-switch button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 16px 0 10px;border-radius:999px;border:1px solid #b9a6ff88;background:#0c0820d9;color:#f1ecff;font:700 13px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+.cage-creature-switch button:focus-visible{outline:2px solid #b9a6ff;outline-offset:2px}
+.ccs-track{position:relative;flex:none;width:38px;height:22px;border-radius:999px;background:#ffffff2e;transition:background .18s}
+.ccs-track i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s}
+.cage-creature-switch button[aria-checked=true] .ccs-track{background:#7c5cff}
+.cage-creature-switch button[aria-checked=true] .ccs-track i{transform:translateX(16px)}
+.ccs-state,.ccs-cap{font:600 12px system-ui,sans-serif;color:#cfc6ee}
+.ccs-cap{opacity:.8}
+@media(prefers-reduced-motion:reduce){.ccs-track,.ccs-track i{transition:none}}
+html[data-cage-creature=off] :is(.beast-landing-creature,.beast-landing-art [data-spark-beast],.cage-habitat-visual [data-beast-arena],.cage-habitat-visual [data-spark-beast]){display:none!important}
+/* ON: the creature stands at one side, smaller, so the world gets the rest of the frame. */
+.beast-landing-art .beast-landing-creature{left:1%!important;right:auto!important;top:30%!important;width:46%!important;height:50%!important}
+@media(max-width:560px){body[data-one-dock] [data-site-nav-float]{display:none!important}}
+/* Home bubble: keep '≡ Universe' inside the round window so it is never clipped by the curve (additive). */
+.home-menu-layer [data-world-menu=home]{top:16%;right:20%}
+@media(max-width:600px){.home-menu-layer [data-world-menu=home]{top:14%;right:18%}}
+/* Oct 30 home cleanup (additive): Quick buttons + 'How this look is made' disclosures; the home bubble's LIVE · CST chip folds into the panel. */
+.home-quick{margin:14px 0 4px;font:600 13px/1.4 'Space Grotesk',sans-serif;color:#cfd6ff}
+.home-quick>summary,.home-look-made>summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border:1px solid #ffffff2e;border-radius:22px;background:#ffffff0d;list-style:none}
+.home-quick>summary::-webkit-details-marker,.home-look-made>summary::-webkit-details-marker{display:none}
+.home-quick-groups{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px}
+.home-quick-groups>div{display:flex;flex-direction:column;gap:4px}
+.home-quick-group{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9aa3d6}
+.home-look-made{font:500 12px/1.5 'Space Grotesk',sans-serif;color:#cfd6ff;text-align:left}
+.home-look-made[open]{max-width:340px}
+.home-look-made p{margin:8px 0 4px}.home-look-made ul{margin:0;padding-left:18px}
+.home-pocket-layer [class*=cage-pocket-dimension][class*=__live]{display:none!important}
+/* Home bubble at phone width: the RECORDED/SIMULATED label stops before '≡ Universe' so the button never covers it (additive). */
+@media(max-width:600px){.home-pocket-layer [data-sand-source]{max-width:33%!important;font-size:6.5px!important}}
+/* Home bubble with the embedded living world: its View/Quality chips sit top right, so '≡ Universe' moves to the top left (additive). */
+.beast-landing-art:has([data-lw-view]) .home-menu-layer [data-world-menu=home]{right:auto!important;left:16%!important}
+@media(min-width:601px){.beast-landing-art [data-lw-view-chips]{right:17%!important;top:13%!important}}
+
+/* Oct 30 home cleanup (additive): ONE sound control + ONE talk control on home. Real visitors only (body[data-one-dock]); automation is unchanged.
+   Folded, never deleted: the heart / voice / reach-out switches, the sound dock's music + volume, the chat launcher and the TALK TO bubble all
+   stay reachable in Quick buttons (phones: the pill; desktop: More). */
+.dock-home-sound,.dock-home-talk{display:none}
+body[data-one-dock][data-dock-home] :is(.dock-home-sound,.dock-home-talk){display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+@media(min-width:561px){body[data-one-dock][data-dock-home] .qd-panel :is([data-quick-talk],[data-quick-sound],[data-quick-talk-h]){display:none!important}}
+body[data-one-dock][data-dock-home] .qd-home-row{display:none}
+/* Phones keep the ONE 48 px Quick buttons pill (home_dock_browser.py): its Talk row and Sound rows are the one talk and one sound control there,
+   and nothing floats over the hero CTAs. The chips above stay desktop-only (in the pill nav). */
+@media(min-width:561px){
+ body[data-one-dock][data-dock-home] :is([data-zeref-voice-dock],aside[data-sound-room],[data-beast-chat-launcher],aside.cosmic-support:not(.is-open),[data-spark-player][data-player-mode=minimized]){display:none!important}
+ body[data-one-dock][data-dock-home] .quick-dock{display:block!important;position:fixed;z-index:62;right:12px;bottom:72px;pointer-events:none;font:600 14px/1.25 system-ui,sans-serif;color:#efe6ff}
+ body[data-one-dock][data-dock-home] .quick-dock>*{pointer-events:auto}
+ body[data-one-dock][data-dock-home] .quick-dock .qd-toggle{display:none}
+ body[data-one-dock][data-dock-home] .qd-panel{max-height:calc(100dvh - 160px)!important}
+ body[data-one-dock][data-dock-home] .qd-chev{display:inline-block;font-size:17px;line-height:1;transition:transform .18s ease}
+ body[data-one-dock][data-dock-home] .qd-chev[data-open=true]{transform:rotate(180deg)}
+ body[data-one-dock][data-dock-home] .qd-panel{clear:both;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 48px - 12px - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 56px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin-bottom:8px;padding:6px 10px 10px;border-radius:20px;border:1px solid #8a6cff88;background:#100a28;box-shadow:0 14px 40px #000c;display:flex;flex-direction:column;gap:6px}
+ body[data-one-dock][data-dock-home] .qd-h{margin:8px 2px 0;font:700 10.5px system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b9a6ff}
+ body[data-one-dock][data-dock-home] .qd-h:first-child{margin-top:4px}
+ body[data-one-dock][data-dock-home] .qd-row{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:48px;padding:6px 12px;border-radius:14px;border:1px solid #ffffff22;background:#ffffff0d;color:#f1ecff;font:600 14px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+ body[data-one-dock][data-dock-home] .qd-row:focus-visible,body[data-one-dock][data-dock-home] .qd-toggle:focus-visible,body[data-one-dock][data-dock-home] .qd-vol input:focus-visible{outline:2px solid #b9a6ff;outline-offset:2px}
+ body[data-one-dock][data-dock-home] .qd-ico{width:24px;text-align:center;font-size:18px;flex:0 0 24px}
+ body[data-one-dock][data-dock-home] .qd-label{flex:1 1 auto;min-width:0}
+ body[data-one-dock][data-dock-home] .qd-label small{display:block;font-weight:400;font-size:11.5px;color:#cfc6ee}
+ body[data-one-dock][data-dock-home] .qd-switch{justify-content:space-between}
+ body[data-one-dock][data-dock-home] .qd-state{flex:0 0 auto;max-width:48%;font-size:12px;font-weight:700;text-align:right;color:#cfc6ee}
+ body[data-one-dock][data-dock-home] .qd-state[data-on=true]{color:#8ff0cf}
+ body[data-one-dock][data-dock-home] .qd-switch[aria-checked=true]{background:#7c5cff33;border-color:#b9a6ff}
+ body[data-one-dock][data-dock-home] .qd-switch[aria-disabled=true]{opacity:.55}
+ body[data-one-dock][data-dock-home] .qd-sub{display:flex;flex-direction:column;gap:6px}
+ body[data-one-dock][data-dock-home] .qd-cap{font-size:12px;font-weight:600;color:#d7cffa;padding:0 4px}
+ body[data-one-dock][data-dock-home] .qd-note{margin:0;padding:8px 10px;border-radius:12px;background:#ffffff10;font-size:12.5px;font-weight:400;color:#efe6ff}
+ body[data-one-dock][data-dock-home] .qd-note small{display:block;opacity:.75}
+ body[data-one-dock][data-dock-home] .qd-note button{display:block;margin-top:4px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #ffffff33;background:none;color:inherit;font:600 12px system-ui,sans-serif;cursor:pointer}
+ body[data-one-dock][data-dock-home] .qd-here{opacity:.8;cursor:default}
+ body[data-one-dock][data-dock-home] .qd-quiet{justify-content:center;min-height:44px;font-size:13px}
+ body[data-one-dock][data-dock-home] .qd-vol{display:flex;flex-direction:column;gap:2px;padding:4px 4px 0;font-size:12px;font-weight:600;color:#d7cffa}
+ body[data-one-dock][data-dock-home] .qd-vol input{width:100%;min-height:44px;accent-color:#9dd9ff}
+}
+/* Home bubble: the 'Hello from the pocket' card sits at the bottom of the window, not over its middle (desktop; phones unchanged). */
+@media(min-width:601px){
+ .beast-landing-art .cosmos-home-card[open]{top:auto!important;bottom:2%!important;left:0!important;right:auto!important;transform:none!important;width:240px!important;max-width:none!important;max-height:190px;overflow:auto}
+ /* RECORDED label: a wider gap before '≡ Universe' at desktop widths. */
+ .home-pocket-layer [data-sand-source]{max-width:30%!important}
+}
+/* #754 (Cosmo): the Habitat chip sat at top:5%/right:11% of the round cage scene, outside its 50% radius mask, so most of it was clipped and clicks on the clipped part fell through to the scene. Keep it inside the circle. */
+.cage-habitat-visual [data-world-menu=cage]{top:15%;right:17%}

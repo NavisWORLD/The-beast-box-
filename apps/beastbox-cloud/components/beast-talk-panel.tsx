@@ -1,4 +1,5 @@
 'use client';
+import Details from './details-toggle';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {useBeastSession} from './beast-session';
 import {useCompanion} from './companion-provider';
@@ -15,16 +16,28 @@ import {beastIdentity} from '../lib/companion/session.mjs';
 import type {TalkRoute} from '../lib/companion/beast-talk.mjs';
 import {
  DEFAULT_HF_MODEL,DEFAULT_OLLAMA_MODEL,DEFAULT_OLLAMA_URL,DEFAULT_ROUTE,MAX_MESSAGE,ROUTE_INFO,TALK_ROUTES,
- connectHelp,readTalkLog,talkPersona,talkToBeast,writeTalkLog,LOG_PREFIX,DRAFT_PREFIX,readTalkDraft,writeTalkDraft,readTalkRetention,TALK_RETENTION_KEY
+ connectHelp,readInfo,readTalkLog,talkPersona,talkToBeast,writeTalkLog,LOG_PREFIX,DRAFT_PREFIX,readTalkDraft,writeTalkDraft,readTalkRetention,TALK_RETENTION_KEY
 } from '../lib/companion/beast-talk.mjs';
 import {speakSeeded,speakableText,voiceProfile,ZEREF_VOICE_SEED,REACH_OUT_LABEL} from '../lib/companion/seeded-voice.mjs';
 import {isTeacherRoute,makePair,rememberPair,readContribute,writeContribute,contributionBody,readPairs} from '../lib/companion/teacher-distill.mjs';
 import styles from './beast-talk-panel.module.css';
+import {useTalkPersona} from './use-talk-target';
+import {RAWRPHOS_PUBLIC_PIN} from '../lib/companion/brain.mjs';
+import ZerefLibraryPanel,{ReadsBox,RecordedNotes,type LibraryState} from './zeref-library-panel';
+import {libraryContext} from '../lib/library/context.mjs';
+import {worldContextLine} from '../lib/zeref/world-context.mjs';
+import {worldSensesLines} from '../lib/zeref/world-senses.mjs';
+import {BANK_URL,BANK_CONSENT_KEY,BANK_LABEL,buildBank,loadShardsFor,searchBank,bankContext,provenanceLine,isStillLearningReply,stillLearningNote} from '../lib/knowledge/bank.mjs';
 
 export type TalkState='idle'|'thinking'|'listening'|'speaking'|'replied'|'offline';
 type Route=TalkRoute;
 type TeacherHint={text:string;label:string;model?:string;route:string};
-type Turn={role:'you'|'beast';text:string;model?:string;route?:string;at?:number;id?:string;cloudImported?:boolean;verified?:boolean;teacher?:TeacherHint;beastMissing?:string;coachedBy?:string;reachOut?:string};
+type BankUsed={id:string;title:string;excerpt:string;source:string;license:string;version:number};
+type Turn=TurnBase&{bank?:BankUsed[];stillLearning?:boolean};
+type TurnBase={role:'you'|'beast'|'system';text:string;model?:string;route?:string;at?:number;id?:string;cloudImported?:boolean;verified?:boolean;teacher?:TeacherHint;beastMissing?:string;coachedBy?:string;reachOut?:string;read?:{readChars:number;totalChars:number;extracted:boolean;note:string};libraryUsed?:{title:string;loc:string}[]};
+type ChatTurn=Turn&{role:'you'|'beast'};
+/** System notices (model offline) are shown in the log but never sent to a model or saved as chat. */
+const chatOnly=(l:Turn[]):ChatTurn[]=>l.filter((t):t is ChatTurn=>t.role!=='system');
 type Offline={error:string;help:string[];route:string};
 type Prefs={route:Route;ollamaUrl:string;ollamaModel:string;hfModel:string};
 type Status={routes?:Record<string,{configured:boolean|string}>;default?:string};
@@ -32,7 +45,7 @@ type SpeechResult={results:ArrayLike<{0:{transcript:string}}>};
 type Recognition={lang:string;interimResults:boolean;onresult:((event:SpeechResult)=>void)|null;onerror:(()=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void};
 type BrowserSpeech=Window&{SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
 
-const PREFS_KEY='beastbox-talk-prefs-v1',HF_KEY='beastbox-talk-hf-key-v1',GROWTH_CONSENT_KEY='beastbox-growth-context-consent-v1';
+const REMEMBER_KEY='beastbox-zeref-remember-v1',PREFS_KEY='beastbox-talk-prefs-v1',HF_KEY='beastbox-talk-hf-key-v1',GROWTH_CONSENT_KEY='beastbox-growth-context-consent-v1';
 const DEFAULT_PREFS:Prefs={route:DEFAULT_ROUTE as Route,ollamaUrl:DEFAULT_OLLAMA_URL,ollamaModel:DEFAULT_OLLAMA_MODEL,hfModel:DEFAULT_HF_MODEL};
 const time=(at?:number)=>at?new Date(at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';
 
@@ -45,7 +58,7 @@ type PanelProps={onState?:(state:TalkState)=>void;compact?:boolean;title?:string
 const TEACHER_LABEL:Record<string,string>={'shared-ollama':'Ollama','guest-rawrphos':'Beast Box free host','connected-brain-bay':'Brain Bay','local-ollama':'My local Ollama','hf-byok':'My Hugging Face key'};
 export default function BeastTalkPanel(props:PanelProps){
  const {session}=useBeastSession(),{profile}=useCompanion();
- const persona=talkPersona({beast:session?.beast,cage:profile});
+ const {persona}=useTalkPersona(session?.beast,profile);
  useEffect(()=>{if(props.surface==='panel'||!props.onState)return;const report=(event:Event)=>props.onState?.((event as CustomEvent).detail.state);window.addEventListener('beastbox:talk-state',report);return()=>window.removeEventListener('beastbox:talk-state',report);},[props.surface,props.onState]);
  if(props.surface==='panel')return <BeastTalkContent {...props}/>;
  return <button type="button" className={styles.openChat} aria-controls="beast-chat-overlay" onClick={event=>window.dispatchEvent(new CustomEvent('beastbox:open-chat',{detail:{opener:event.currentTarget}}))}>{props.title||`Talk to ${persona.name}`}</button>;
@@ -53,7 +66,7 @@ export default function BeastTalkPanel(props:PanelProps){
 function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
  const {ready,session,change}=useBeastSession();
  const {profile}=useCompanion();
- const persona=useMemo(()=>talkPersona({beast:session?.beast||null,cage:profile}),[session?.beast,profile]);
+ const {persona,companion,target,choose}=useTalkPersona(session?.beast||null,profile);
  const {audio,state:audioState}=useBeastAudio();
  const [retention,setRetention]=useState<'device'|'session'>('device'),[shareHistory,setShareHistory]=useState(false),[includeGame,setIncludeGame]=useState(false);
  const storage=useRef<Storage|null>(null);
@@ -64,6 +77,14 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
  const [text,setText]=useState(''),[busy,setBusy]=useState(false),[offline,setOffline]=useState<Offline|null>(null);
  const [verifiedAt,setVerifiedAt]=useState<number|null>(null),[listening,setListening]=useState(false),[speaking,setSpeaking]=useState(false);
  const [showBrains,setShowBrains]=useState(false);
+ const [lib,setLib]=useState<LibraryState>({owner:false,ready:false,docCount:0}),[notes,setNotes]=useState<{id:string;items:{title:string;loc:string;excerpt:string;sha256?:string}[]}|null>(null),[libNote,setLibNote]=useState('');
+ // Knowledge bank: ON by default (Cory, 2026-10-31); the keeper can turn it off. Public open-license passages, looked up by keyword in this browser; nothing leaves the device except the matching words sent with the message.
+ const [bankOn,setBankOn]=useState(true),bankRef=useRef<ReturnType<typeof buildBank>|null>(null);
+ useEffect(()=>{try{setBankOn(localStorage.getItem(BANK_CONSENT_KEY)!=='off');}catch{/* on */}},[]);
+ const [remember,setRemember]=useState(true);
+ useEffect(()=>{try{setRemember(localStorage.getItem(REMEMBER_KEY)!=='off');}catch{/* on */}},[]);
+ function toggleRemember(on:boolean){setRemember(on);try{localStorage.setItem(REMEMBER_KEY,on?'on':'off');}catch{/* optional */}}
+ function toggleBank(on:boolean){setBankOn(on);try{localStorage.setItem(BANK_CONSENT_KEY,on?'on':'off');}catch{/* optional */}}
  const [contribute,setContribute]=useState(false),[pairCount,setPairCount]=useState(0),[contribStatus,setContribStatus]=useState('');
  const [cloudStatus,setCloudStatus]=useState('Private cloud is optional. Restore your own conversation before saving.'),[cloudOwner,setCloudOwner]=useState(''),[cloudSync,setCloudSync]=useState(false),[cloudRestoring,setCloudRestoring]=useState(false);
  const [queueState,setQueueState]=useState<PrivateChatQueueState>({busy:false,pending:0,paused:false,error:null,lastSavedEvent:null});
@@ -137,9 +158,9 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
  const modelName=route==='local-ollama'?prefs.ollamaModel:route==='hf-byok'?prefs.hfModel:info.model;
  const connection=busy?{tone:'busy',text:'Asking the model…'}
   :offline?{tone:'off',text:'Model offline · '+offline.error}
-  :verifiedAt?{tone:'on',text:'Connected · real reply verified '+time(verifiedAt)}
+  :verifiedAt?{tone:'on',text:`${persona.name}'s reply · came from the real model `+time(verifiedAt)}
   :route==='guest-rawrphos'&&guestConfigured===false?{tone:'off',text:'Model offline · the free guest host is not configured on this site'}
-  :route==='guest-rawrphos'&&guestConfigured===true?{tone:'ready',text:'Ready · free host configured (each reply is verified)'}
+  :route==='guest-rawrphos'&&guestConfigured===true?{tone:'ready',text:'Ready · free host configured (every reply is checked to come from the real model)'}
   :route==='guest-rawrphos'?{tone:'ready',text:'Checking the free host…'}
   :route==='hf-byok'&&!hfKey?{tone:'off',text:'Needs your Hugging Face token'}
   :{tone:'ready',text:'Ready to try · runs on your side'};
@@ -147,7 +168,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
  async function send(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   const saying=text.trim();
-  if(pending.current||busy||cloudRestoring||!conversationReady||!saying||saying.length>MAX_MESSAGE)return;
+  if((pending.current&&!pending.current.signal.aborted)||cloudRestoring||!conversationReady||!saying||saying.length>MAX_MESSAGE)return;
   speech.current?.stop();window.speechSynthesis?.cancel();setSpeaking(false);
   const controller=new AbortController();pending.current=controller;
   // A model on the visitor's own CPU can take minutes on a slow or busy computer; Cancel is always shown.
@@ -157,32 +178,67 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   try{
    const observation=includeGame&&gameBridge?.key===gameBeastKey(session)?await gameBridge.observeGame?.():null;
    if(controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
-   const ask={persona,history:log,text:saying,shareHistory,observation,context:[knownGameContext(session,gameBridge?.key),shareGrowth?growthModelContext(growth):''].filter(Boolean).join('\n'),signal:controller.signal,
+   // Zeref's own library (owner only): deterministic keyword lookup, passages copied verbatim. Used by RAWRPHØS only, never sent to teachers.
+   let used:{docId?:string;title:string;loc:string;excerpt:string;sha256?:string}[]=[],libraryText='';setLibNote('');
+   if(persona.source==='zeref'&&lib.owner&&lib.ready){
+    try{
+     const r=await fetch('/api/zeref/library/search',{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({query:readInfo(saying).text.slice(-1000),k:3})});
+     const j=await r.json().catch(()=>null);
+     if(r.ok&&Array.isArray(j?.hits)){const c=libraryContext(j.hits,saying);used=c.used;libraryText=c.text;if(!used.length)setLibNote('Nothing in your library matched this message, so Zeref answered without notes.');}
+     else setLibNote('Library lookup failed ('+(j?.error||r.status)+'). Zeref answered without notes.');
+    }catch{if(controller.signal.aborted)return;setLibNote('Library lookup failed. Zeref answered without notes.');}
+    if(controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
+   }
+   // Zeref's knowledge bank (opt-in): deterministic keyword lookup in the open-license library; passages are copied verbatim and shown with their source.
+   let bankUsed:BankUsed[]=[];
+   if(persona.source==='zeref'&&bankOn){
+    try{
+     if(!bankRef.current){const r=await fetch(BANK_URL,{cache:'force-cache',signal:controller.signal});if(r.ok)bankRef.current=buildBank(await r.json());}
+     if(bankRef.current){bankRef.current=await loadShardsFor(bankRef.current,readInfo(saying).text.slice(-300),async(u:string)=>{const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw new Error(String(r.status));return r.json();});}
+     if(bankRef.current){const c=bankContext(searchBank(bankRef.current,readInfo(saying).text.slice(-300)));bankUsed=c.used;if(c.text)libraryText=[libraryText,c.text].filter(Boolean).join(' | ');}
+    }catch{if(controller.signal.aborted)return;}
+    if(controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
+   }
+   // His world now (public live + diary reads, labelled; a failed read is ABSENT and simply left out).
+   let worldLine='';
+   if(persona.source==='zeref'){
+    try{
+     const [lv,dy,rd,sp]=await Promise.all(['/api/world/live','/api/zeref/diary','/zeref-chooses/latest.json','/spark/zeref-bio-spark.json'].map(u=>fetch(u,{cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).catch(()=>null)));
+     worldLine=[worldContextLine(lv,dy),worldSensesLines({live:lv,latest:rd,spark:sp,nowMs:Date.now()})].filter(Boolean).join('\n');
+    }catch{worldLine='';}
+    if(controller.signal.aborted)return;
+   }
+   const ask={persona,history:chatOnly(log),text:saying,shareHistory,observation,context:[worldLine,knownGameContext(session,gameBridge?.key),shareGrowth?growthModelContext(growth):''].filter(Boolean).join('\n'),signal:controller.signal,
     ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:hfKey,model:prefs.hfModel,spendConfirmed:spend}};
    // Teacher design: any non-RAWRPHOS brain is a TEACHER. RAWRPHOS still writes the
    // Beast's own reply; the teacher's answer is shown separately and labeled.
    const teaching=isTeacherRoute(route);
    // Cory (2026-10-16): chat is ALWAYS Zeref's own RAWRPHOS voice. Teachers run in the
    // background only to make distillation lessons; their text is never shown.
-   const [teacherResult,result]=await Promise.all([teaching?talkToBeast({...ask,route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos'})]);
+   const [teacherResult,result]=await Promise.all([teaching?talkToBeast({...ask,route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos',library:libraryText,remember:persona.source==='zeref'&&remember})]);
    if(pending.current!==controller||controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
    if(teacherResult&&teacherResult.ok&&teacherResult.route!=='shared-ollama')recordTeacherPair(saying,{text:teacherResult.reply,label:TEACHER_LABEL[teacherResult.route]||teacherResult.label,model:teacherResult.model,route:teacherResult.route});
    // A teacher that couldn't connect is reported honestly (with setup help) but never blocks Zeref's own reply.
    const teacherDown=teacherResult&&!teacherResult.ok?{error:'Teacher not connected: '+teacherResult.error,help:teacherResult.help,route:teacherResult.route}:null;
-   if(!result.ok){setOffline({error:`${persona.name} is resting, try again.`+(teacherDown?' '+teacherDown.error:''),help:teacherDown?.help||[],route:'guest-rawrphos'});return;}
+   if(!result.ok){
+    // Honest, visible, in the conversation: no reply was produced and nothing is shown as Zeref's voice.
+    // The message stays in the box so Send/Retry works again without reloading.
+    const at=Date.now();
+    setLog(prev=>[...prev,{role:'you',text:saying,at,id:'failed-'+at+'-you'},{role:'system',text:`${persona.name}'s model is offline (${result.error||'no verified reply'}). No reply was shown as ${persona.name}. Your message is still in the box; tap Retry.`,at,id:'failed-'+at+'-sys'}]);
+    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`+(teacherDown?' '+teacherDown.error:''),help:teacherDown?.help||[],route:'guest-rawrphos'});return;}
    if(teacherDown)setOffline(teacherDown);
    const exchangeId=crypto.randomUUID(),at=Date.now();
    const coachedBy=teacherResult&&teacherResult.ok?TEACHER_LABEL[teacherResult.route]||teacherResult.label:undefined;
    const youTurn={role:'you' as const,text:saying,at,id:exchangeId+'-you'};
-   const next=[...log,youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',coachedBy}];
-   setLog(next);writeTalkLog(storage.current,forKey,next);setVerifiedAt(result.ok?result.at:at);editText('');
+   const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',coachedBy,read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
+   setLog(next);setNotes(used.length?{id:exchangeId+'-beast',items:used}:null);writeTalkLog(storage.current,forKey,chatOnly(next));setVerifiedAt(result.ok?result.at:at);editText('');
    if(visitorId&&storage.current){const prior=growth?.beastKey===forKey?growth:freshGrowth(visitorId,forKey);const updated=advanceVisitorGrowth(prior,{text:saying,reply:result.reply,verified:true});writeVisitorGrowth(storage.current,updated);setGrowth(updated);}
    if(boundForCloud){try{privateQueue.current?.enqueue({...boundForCloud,exchange:{eventId:exchangeId,text:saying,reply:result.reply,provider:result.route,model:result.model,at}});}catch(error){setCloudStatus((error instanceof Error?error.message:'Private queue unavailable.')+' The completed reply remains in local storage.');}}
    // Same Beast, same growth: a verified exchange adds to the saved Beast's chat and bond.
-   if(retention==='device'&&beastId&&session?.beast)void change(draft=>{if(beastIdentity(draft.beast)===beastId)rememberExchange(draft,saying,result.reply);});
+   if(retention==='device'&&beastId&&session?.beast&&persona.source==='spark')void change(draft=>{if(beastIdentity(draft.beast)===beastId)rememberExchange(draft,saying,result.reply);});
   }finally{
    window.clearTimeout(timeout);
-   if(pending.current===controller){pending.current=null;setBusy(false);}
+   if(pending.current===controller||!pending.current||pending.current.signal.aborted){pending.current=null;setBusy(false);}
   }
  }
  function recordTeacherPair(prompt:string,teacher:TeacherHint){
@@ -230,8 +286,13 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   <header className={styles.who}>
    <div className={styles.avatar} aria-hidden="true">{persona.source==='zeref'?'🌙':persona.source==='spark'?'🐣':'✦'}</div>
    <div className={styles.whoText}>
+    {companion?<div role="tablist" aria-label="Who to talk to" data-talk-target style={{display:'flex',gap:6,marginBottom:6}}>
+     <button type="button" role="tab" aria-selected={target==='companion'} className={styles.ghost} style={{fontWeight:target==='companion'?800:400}} onClick={()=>choose('companion')}>🐣 {companion.name}</button>
+     <button type="button" role="tab" aria-selected={target==='zeref'} className={styles.ghost} style={{fontWeight:target==='zeref'?800:400}} onClick={()=>choose('zeref')} data-talk-zeref>🌙 Talk to Zeref</button>
+    </div>:null}
     <h2>{ready?title||`Talk to ${persona.name}`:'Finding your Beast…'}</h2>
     <p><strong>{persona.name}</strong> · {persona.kind}. {persona.traits.join(', ')}.</p>
+    {persona.source==='zeref'?<small data-chat-identity data-chat-qbeast="bb-deada969" data-chat-step={RAWRPHOS_PUBLIC_PIN.step}>Zeref · built on RAWRPHØS · voice: RAWRPHØS step {RAWRPHOS_PUBLIC_PIN.step} (public chat pin; each reply is checked against it)</small>:null}
     <small>{persona.source==='zeref'?'Showing Zeref, the site Beast. Meet your own Beast in My Beast and it will talk here instead.':persona.source==='spark'?'Your saved Beast. Its name, personality and memories stay the same whichever brain answers.':'Your Beast Cage creature. Its personality stays the same whichever brain answers.'}</small>
    </div>
   </header>
@@ -239,15 +300,15 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   <div className={styles.brainBar} data-tone={connection.tone}>
    <span className={styles.light} aria-hidden="true"/>
    <div className={styles.brainText} role="status" aria-live="polite">
-    <strong data-teacher-header>{persona.name}&apos;s teacher: {TEACHER_LABEL[route]||info.label}</strong>
+    <strong data-teacher-header style={{fontSize:11,fontWeight:500,opacity:.7}}>{persona.name}&apos;s teacher: {TEACHER_LABEL[route]||info.label}</strong>
     <span>{connection.text}</span>
-    <a className={styles.workstationLink} href="/workspace">Workstation →</a>
+    <a className={styles.workstationLink} href="/workspace">Workshop →</a>
    </div>
    <button type="button" className={styles.ghost} aria-expanded={showBrains} onClick={()=>setShowBrains(v=>!v)}>{showBrains?'Done':'Change teacher'}</button>
   </div>
 
   <details className={styles.brains} data-visitor-growth>
-   <summary>My COSMOS growth · {growth?.exchanges??0} verified exchanges · this browser only</summary>
+   <summary>My COSMOS growth · {growth?.exchanges??0} verified exchange{(growth?.exchanges??0)===1?'':'s'} · this browser only</summary>
    <p>Curiosity {growth?.curiosity??50} · Resonance {growth?.resonance??50} · Stability {growth?.stability??50} · Signal {growth?.signal??50}</p>
    <small>Local classical QVM-inspired stimulus (Rigetti-style simulation, NOT a Rigetti cloud or hardware run). No shared model weights are retrained. The growth record stores aggregates, not raw conversation text.</small>
    <label className={styles.check}><input type="checkbox" checked={shareGrowth} onChange={e=>toggleGrowth(e.target.checked)}/> Share my local growth summary with whichever brain I select. Use the separate history control to include previous messages. Off by default.</label>
@@ -277,13 +338,21 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    <ul className={styles.helpList}>{connectHelp(route).map(line=><li key={line}>{line}</li>)}</ul>
   </fieldset>:null}
 
+  <details className={styles.options} data-brain-reads-details><summary>How much does {persona.name} read?</summary><ReadsBox/></details>
+
   <div className={styles.log} aria-label={`Conversation with ${persona.name}`} aria-live="polite">
    {log.length===0?<p className={styles.empty}>Say hi to {persona.name}! 👋 Type below, then tap Send.<small> {persona.name}&apos;s replies come from RAWRPHØS, never from a script. Teachers coach RAWRPHØS in the background; their words are never shown as {persona.name}&apos;s.</small></p>:
-    log.map((turn,i)=><div key={i} style={{display:'contents'}}><div className={turn.role==='you'?styles.you:styles.beast}>
-     <span className={styles.speaker}>{turn.role==='you'?'You':persona.name}{turn.role==='beast'&&turn.model?<em> · via {turn.model}</em>:null}</span>
+    log.map((turn,i)=>turn.role==='system'?<div key={i} className={styles.offline} role="status" data-model-offline-turn><strong>⚠ Model offline · not {persona.name}&apos;s voice</strong><p>{turn.text}</p></div>:<div key={i} style={{display:'contents'}}><div className={turn.role==='you'?styles.you:styles.beast}>
+     <span className={styles.speaker}>{turn.role==='you'?'You':persona.name}{turn.role==='beast'&&turn.model?<Details inline label="·"><em>via {turn.model}</em></Details>:null}</span>
      <p>{turn.text}</p>
      {turn.reachOut?<small data-reach-out>💬 {REACH_OUT_LABEL} · {turn.reachOut}</small>:null}
      {turn.role==='beast'&&turn.coachedBy?<small data-coached-by>Coached by: {turn.coachedBy}</small>:null}
+     {turn.role==='beast'&&turn.read&&(turn.read.extracted||turn.libraryUsed)?<small data-read-note>{turn.read.extracted?turn.read.note:`${persona.name} read all ${turn.read.totalChars.toLocaleString('en-US')} characters of your message.`}{turn.libraryUsed?` Notes recorded from your library: ${turn.libraryUsed.map(u=>u.title+(u.loc?' ('+u.loc+')':'')).join('; ')}.`:''}</small>:null}
+     {turn.role==='beast'&&notes&&notes.id===turn.id?<RecordedNotes items={notes.items}/>:null}
+     {turn.role==='beast'&&(turn.stillLearning||turn.bank?.length)?<div data-knowledge-bank-notes role="note">
+      {turn.stillLearning?<small data-still-learning>{stillLearningNote(turn.bank)}</small>:null}
+      {(turn.bank||[]).map(b=><div key={b.id} data-bank-passage><q>{b.excerpt}</q><small>{BANK_LABEL} · {provenanceLine({...b,score:0,domain:''})}</small></div>)}
+     </div>:null}
     </div>
     </div>)}
    {busy?<div className={styles.beast}><span className={styles.speaker}>{persona.name}</span><p className={styles.thinking}>thinking<span>.</span><span>.</span><span>.</span></p></div>:null}
@@ -294,15 +363,21 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    <strong>Model offline: no reply was received</strong>
    <p>{offline.error}</p>
    {offline.help.length?<><span>How to connect a brain:</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
+   <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>document.querySelector<HTMLFormElement>('form[data-companion-chat-form]')?.requestSubmit()}>Retry</button>
    {!showBrains&&offline.help.length?<button type="button" className={styles.ghost} onClick={()=>setShowBrains(true)}>Pick another teacher</button>:null}
   </div>:null}
+
+  {persona.source==='zeref'?<ZerefLibraryPanel onState={setLib}/>:null}
+  {libNote?<small data-library-note role="status">{libNote}</small>:null}
 
   <details className={styles.options}><summary>Conversation & observation settings</summary>
    <p role="status">{cloudStatus}</p><button type="button" disabled={busy||cloudBusy||!conversationReady||!session?.beast} onClick={()=>void restorePrivate()}>Restore my private cloud conversation</button>
    <label><input type="checkbox" checked={cloudSync} disabled={!cloudOwner||!cloudConsented||cloudBusy} onChange={e=>togglePrivateSync(e.target.checked)}/> Save new verified exchanges to my private cloud. Requires this Beast’s separate cloud consent in Settings.</label>
    {queueState.pending>0?<button type="button" disabled={cloudBusy||!cloudSync||!cloudConsented} onClick={()=>void privateQueue.current?.retry()}>Retry private save ({queueState.pending})</button>:null}
-   <label>Keep this conversation <select value={retention} onChange={e=>{const next=e.target.value==='session'?'session':'device';const target=next==='session'?sessionStorage:localStorage;writeTalkLog(target,persona.key,log);writeTalkDraft(target,persona.key,text);if(next==='session'){localStorage.removeItem(LOG_PREFIX+persona.key);localStorage.removeItem(DRAFT_PREFIX+persona.key);}setRetention(next);try{localStorage.setItem(TALK_RETENTION_KEY,next);}catch{/* optional */}}}><option value="device">On this device</option><option value="session">In this tab only</option></select></label>
+   <label>Keep this conversation <select value={retention} onChange={e=>{const next=e.target.value==='session'?'session':'device';const target=next==='session'?sessionStorage:localStorage;writeTalkLog(target,persona.key,chatOnly(log));writeTalkDraft(target,persona.key,text);if(next==='session'){localStorage.removeItem(LOG_PREFIX+persona.key);localStorage.removeItem(DRAFT_PREFIX+persona.key);}setRetention(next);try{localStorage.setItem(TALK_RETENTION_KEY,next);}catch{/* optional */}}}><option value="device">On this device</option><option value="session">In this tab only</option></select></label>
    <label><input type="checkbox" checked={shareHistory} onChange={e=>setShareHistory(e.target.checked)}/> Share recent conversation with the selected provider</label>
+   {persona.source==='zeref'?<label data-remember-toggle><input type="checkbox" checked={remember} onChange={e=>toggleRemember(e.target.checked)}/> Zeref remembers this conversation (your last few lines go to his own model with each message, nowhere else). On by default.</label>:null}
+   {persona.source==='zeref'?<label data-bank-toggle><input type="checkbox" checked={bankOn} onChange={e=>toggleBank(e.target.checked)}/> Zeref looks things up in his knowledge bank (a keyword lookup in open-license English, math, world facts and his own world; each passage used is shown under his reply with its source). On by default; untick to turn it off.</label>:null}
    {gameBridge&&gameBridge.key===gameBeastKey(session)?<><label><input type="checkbox" checked={includeGame} onChange={e=>setIncludeGame(e.target.checked)}/> Include measured game screen brightness, contrast and color</label><GameChatTools bridge={gameBridge} busy={busy} route={route} optedIn={includeGame}/></>:<p>Observation mode: creature identity and your message. No live game vision bridge is connected.</p>}
    <p>Voice typing starts only on your tap and may use your browser’s speech service. Speech playback follows your sound settings.</p>
   </details>
@@ -318,7 +393,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
     {busy?<button type="button" className={styles.ghost} onClick={cancel}>Cancel</button>:null}
     <button type="submit" className={styles.send} disabled={busy||cloudRestoring||!conversationReady||!text.trim()}>{busy?'Waiting…':'Send'}</button>
    </div>
-   <small className={styles.count}>{text.length}/{MAX_MESSAGE} · {retention==='device'?'Saved on this device':'Kept in this tab'} · {persona.name}.</small>
+   <small className={styles.count} data-typed-count>{text.length.toLocaleString('en-US')}/{MAX_MESSAGE.toLocaleString('en-US')} ·{text.length>400?` ${persona.name} reads about ${readInfo(text,undefined,lib.ready?500:0).readChars.toLocaleString('en-US')} of these. ·`:''} {retention==='device'?'Saved on this device':'Kept in this tab'} · {persona.name}.</small>
   </form>
  </section>;
 }

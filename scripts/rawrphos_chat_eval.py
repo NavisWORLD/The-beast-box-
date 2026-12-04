@@ -23,9 +23,18 @@ PAIRS=[("Say hello.","Hello."),("What is two plus two?","Four."),
  ("How are you?","I am doing well, thank you."),("What is your favorite color?","I like blue."),
  ("Can you help me?","Yes, I can help."),("Say goodbye.","Goodbye."),
  ("What is three plus three?","Six."),("Where do fish live?","In water.")]
+# Gate v2 (2026-10-23, Cory approved): 100 items. The original 20 stay; 80 fixed-seed held-out
+# rows come from scripts/zeref_gate_sets_v2.json (built by build_zeref_gate_sets_v2.py).
+PAIRS_V1=list(PAIRS)
+_V2=Path(__file__).with_name("zeref_gate_sets_v2.json")
+if _V2.is_file():PAIRS=PAIRS_V1+[(r["user"],r["assistant"]) for r in json.loads(_V2.read_text())["set_a_added"]]
 CHAT=["Hi! Who are you?","How is your day going?","Tell me something fun.",
  "What do you like to do?","Can you be my friend?","What is a dragon?",
  "Say something kind.","What should we explore today?"]
+# Gate v2 (Cory approved 2026-10-23): good-replies prompts grow from 8 to 50 (same reply_ok scoring,
+# same comparison model); 42 fixed-seed held-out prompts from scripts/zeref_gate_sets_v2.json "chat_added".
+CHAT_V1=list(CHAT)
+if _V2.is_file():CHAT=CHAT_V1+[r["user"] for r in json.loads(_V2.read_text()).get("chat_added",[])]
 # Exactly the RAWRPHOS server chat template (models/rawrphos/inference/server.py).
 def fmt(p):return f"user: {p}\nassistant:"
 def ref_nll(path):
@@ -36,7 +45,7 @@ def ref_nll(path):
    x=torch.tensor([n[:-1]]);y=torch.tensor([[-100]*(len(front)-1)+tail])
    tot+=float(m(x,targets=y)["loss"])
  return tot/len(PAIRS)
-GAME_WORDS=re.compile(r"ACTION:|\b(UP|DOWN|LEFT|RIGHT|WAIT)\b|^\s*[AB]\s*\.?\s*$")
+GAME_WORDS=re.compile(r"ACTION:|^\s*(UP|DOWN|LEFT|RIGHT|WAIT|A|B)([\s,]+(UP|DOWN|LEFT|RIGHT|WAIT|A|B))*[\s.!?]*$")
 def reply_ok(r):
  s=r.strip();words=s.split()
  if not s or len(s)>400 or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]",s):return False
@@ -46,8 +55,10 @@ def replies(path):
  e=Engine(path,max_new_tokens=40,threads=2);out=[]
  for i,p in enumerate(CHAT):
   r=e.complete(fmt(p),max_tokens=40,temperature=0,seed=7+i,timeout=60)
-  # A game-key word (UP/DOWN/LEFT/RIGHT/WAIT, a bare A/B, or ACTION:) in a chat
-  # reply counts as a leak; a one-word reply is not an OK conversational reply.
+   # A leak is the game ACTION PROTOCOL in a chat reply: an ACTION: prefix, or a
+   # reply consisting solely of action tokens (UP/DOWN/LEFT/RIGHT/WAIT/A/B).
+   # Ordinary English using those words ("I am RAWR. Right?") is conversation,
+   # not protocol leakage (definition corrected 2026-10-27; see PR body).
   out.append({"prompt":p,"reply":r,"ok":reply_ok(r) and len(r.split())>=2,"action_leak":bool(GAME_WORDS.search(r))})
  return out
 # Supplemental, REPORT-ONLY warmth heuristic (simple lexicon count; not a gate,
