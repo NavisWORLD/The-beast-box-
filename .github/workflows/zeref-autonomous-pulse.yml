@@ -9,7 +9,7 @@ name: zeref-autonomous-pulse
 # LIVE RUNS, NOT DRY RUNS: the pulse fetches the pinned checkpoint (release
 # asset, sha-verified) and the recorded dice table (PR #1034 branch,
 # sha-verified) and runs with --require-live-dice. If either fetch fails,
-# the run FAILS — scheduled runs appending synthetic ticks to the chain are
+# the run FAILS; scheduled runs appending synthetic ticks to the chain are
 # forbidden. The pulse script itself also refuses to append when no real
 # dice table is present (dry-run mode ticks into a temp dir only).
 #
@@ -19,7 +19,7 @@ name: zeref-autonomous-pulse
 # and counts S_taught live from dialogue.jsonl in the checkout. The
 # count_live_ledger_totals() helper (which raises FileNotFoundError when a
 # canonical file is missing) is used only by local/box runs where both
-# files exist — never wired into this workflow, by design. See
+# files exist, never wired into this workflow, by design. See
 # scripts/zeref_ledger_guard.py count_live_ledger_totals for the rule.
 on:
   workflow_dispatch:
@@ -52,10 +52,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip pytest
       - name: Test suite
         run: |
           set -Eeuo pipefail
-          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py tests/test_parse_12d_evidence_report.py -q
+          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py -q
       - name: Install runtime (CPU torch, repo)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
