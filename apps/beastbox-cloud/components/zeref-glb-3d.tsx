@@ -9,11 +9,13 @@
  * wing backlight, glossy refracting cornea, shader-drawn ^^ happy eyes, contact shadows that follow the paws.
  * Adaptive quality tier: high / med / low (?tier= to force), downgraded live if frames are slow.
  */
+import {createCSTTurntable} from '@/lib/physics/cst-turntable.mjs';
 import {useEffect,useRef} from 'react';
 import * as THREE from 'three';
 import {createZerefDriver,ZEREF_GLB_URL} from '@/lib/creatures3d/zeref-glb-driver.mjs';
 import {seededRng} from '@/lib/physics/cst-integrator.mjs';
 import {guardCanvasTouch} from '@/lib/three/touch-guard';
+import {browserLightOn,paintKeyAndSky} from '@/public/universe/one-universe-light.mjs';
 
 export type ZerefMood='calm'|'happy'|'curious'|'scared'|'sleepy'|'angry'|'walk';
 type Tier='high'|'med'|'low';
@@ -64,7 +66,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
   scene.background=gradientTex([[0,'#3a2370'],[.55,'#1a1546'],[1,'#07061a']],4,256,true);
   scene.environment=cosmicEnvironment(renderer);scene.environmentIntensity=.5;
   // cinematic light rig: key + strong cyan/violet rims + soft blue fill
-  scene.add(new THREE.HemisphereLight(0xa996ff,0x0a0618,.2));
+  const hemi=new THREE.HemisphereLight(0xa996ff,0x0a0618,.2);scene.add(hemi);const zerefLight=browserLightOn();
   const key=new THREE.DirectionalLight(0xfff1ff,2.6);key.position.set(-2.2,3.2,3);scene.add(key);
   const fill=new THREE.DirectionalLight(0x6f8cff,.7);fill.position.set(2.6,1,2.4);scene.add(fill);
   const rim=new THREE.DirectionalLight(0x8fe8ff,4.2);rim.position.set(1.8,2.3,-3);scene.add(rim);
@@ -101,7 +103,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
    const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
    const gltf=await loader.loadAsync(ZEREF_GLB_URL);if(disposed)return;
    composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-   bloomPass=new UnrealBloomPass(new THREE.Vector2(256,256),.24,.4,.95);composer.addPass(bloomPass);composer.addPass(new OutputPass());
+   bloomPass=new UnrealBloomPass(new THREE.Vector2(256,256),.3,.35,1.0);composer.addPass(bloomPass);composer.addPass(new OutputPass());
    gltf.scene.traverse((o:any)=>{if(o.isMesh){o.frustumCulled=false;}});
    const strands=await new THREE.TextureLoader().loadAsync('/creatures3d/zeref-fur-strands.png');strands.wrapS=strands.wrapT=THREE.RepeatWrapping;
    // shared fur shading: starlight twinkle (the ONE impossible detail), root AO + tip sheen for shells, ear/paw warmth, rim sheen
@@ -140,7 +142,10 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
     mat.customProgramCacheKey=()=>'zeref-fur-'+(shell?shell.t.toFixed(3):'base');mat.needsUpdate=true;};
    const furMeshes:any[]=[];
    gltf.scene.traverse((o:any)=>{if(!(o.isMesh&&o.material))return;const mat=o.material,n=mat.name;
-    if(n==='zeref_fur'){mat.color.setRGB(.85,.8,1.0);if('sheen' in mat){mat.sheen=.55;mat.sheenColor=new THREE.Color(0xc7a4ff);mat.sheenRoughness=.45;}mat.envMapIntensity=.6;furPatch(mat,null,.004);furMeshes.push(o);}
+    if(n==='zeref_fur'){mat.color.setRGB(.85,.8,1.0);if('sheen' in mat){mat.sheen=.55;mat.sheenColor=new THREE.Color(0xc7a4ff);mat.sheenRoughness=.45;}mat.envMapIntensity=.6;
+     if(o.geometry.attributes.uv1){/* realism v5: sculpt->bake normal + AO on the dedicated bake UV (TEXCOORD_1) */const TL=new THREE.TextureLoader(),bt=(k:string)=>{const t=TL.load(`/creatures3d/bake/zeref_body_${k}.png`);t.flipY=false;t.channel=1;return t;};
+      mat.normalMap=bt('normal');mat.normalScale=new THREE.Vector2(.6,.6);mat.aoMap=bt('ao');mat.aoMapIntensity=.5;}
+     furPatch(mat,null,.004);furMeshes.push(o);}
     else if(n==='zeref_eye'){eyeMat=new THREE.MeshPhysicalMaterial({map:mat.map,emissive:0xffffff,emissiveMap:mat.emissiveMap,emissiveIntensity:2.7,roughness:.25,clearcoat:1,clearcoatRoughness:.03,ior:1.4,envMapIntensity:.55});
      eyeMat.name='zeref_eye';o.material=eyeMat;happyMesh=o;
      eyeMat.onBeforeCompile=(sh:any)=>{Object.assign(sh.uniforms,{uHappy,uStarT:starT,uSwirl,uChaos});
@@ -198,7 +203,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
        vec3 p=vec3(0.,.62,0.)+d*vec3(.40,.52,.34)+(d*.3+vec3(0.,.55,0.))*life*(.45+.6*uChaos);
        float a=uSwirl*.5*life+aSeed.x*6.2831*.05;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
        vA=uStir*smoothstep(0.,.12,life)*(1.-life)*(.5+.5*aSeed.y);vC=mix(vec3(.65,.4,1.),vec3(.45,.9,1.),aSeed.x);
-       vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(.012+.02*aSeed.y)*uScale*(1.-.4*life)/-mv.z;gl_Position=projectionMatrix*mv;}`,
+       vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=min((.012+.02*aSeed.y)*uScale*(1.-.4*life)/-mv.z,40.)*smoothstep(.35,1.1,-mv.z);gl_Position=projectionMatrix*mv;}`,
      fragmentShader:`varying float vA;varying vec3 vC;void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float k=smoothstep(.5,0.,d);gl_FragColor=vec4(vC*k*k*vA*1.6,1.);}`});
     motes=new THREE.Points(g,m);motes.frustumCulled=false;motes.renderOrder=30;pivot.add(motes);}
    gltf0=gltf;pivot.add(gltf.scene);driver=createZerefDriver(THREE,gltf.scene,{seed,mood:live.current.mood});
@@ -212,6 +217,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
   const unguard=guardCanvasTouch(el,{hint:'↔ Drag sideways to spin Zeref'});let drag:{x:number,yaw:number}|null=null;
   const pd=(e:PointerEvent)=>{drag={x:e.clientX,yaw};};const pm=(e:PointerEvent)=>{if(!drag)return;const w=el.getBoundingClientRect().width||1;yaw=drag.yaw-(e.clientX-drag.x)/w*Math.PI*2;live.current={...live.current,spin:false,angle:THREE.MathUtils.radToDeg(yaw)};};
   const pu=()=>{drag=null;};el.addEventListener('pointerdown',pd);el.addEventListener('pointermove',pm);el.addEventListener('pointerup',pu);el.addEventListener('pointercancel',pu);
+  const cstTT=createCSTTurntable(seed,{speed:.5});// CST inertia + damping + Lorenz sway instead of a linear spin
   let last=performance.now(),yaw=qYaw?THREE.MathUtils.degToRad(Number(qYaw)):0,perfN=0,perfAcc=0;
   const qManual=qp.get('manual')==='1';let manualDt=0,manualMood:any=null;
   const review:any={setYaw:(d:number)=>{live.current={...live.current,spin:false,angle:d};yaw=THREE.MathUtils.degToRad(d);},
@@ -226,7 +232,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
    // adaptive tier: if frames run slow for ~2 s, step down (never in manual/forced mode)
    if(!qManual&&!tierLocked&&driver&&tier!=='low'){perfAcc+=dt;perfN++;if(perfN>=120){if(perfAcc/perfN>1/38){tier=tier==='high'?'med':'low';applyTier();el!.dataset.zerefTier=tier;}perfN=0;perfAcc=0;}}
    starT.value+=reduced?0:dt;
-   if(L.spin&&!reduced)yaw+=dt*.5;else yaw+=(THREE.MathUtils.degToRad(L.angle)-yaw)*Math.min(1,qManual?1:dt*6);
+   if(L.spin&&!reduced){const p0=cstTT.yaw;cstTT.step(dt);yaw+=cstTT.yaw-p0;}else yaw+=(THREE.MathUtils.degToRad(L.angle)-yaw)*Math.min(1,qManual?1:dt*6);
    pivot.rotation.y=-yaw;
    camera.position.set(0,.85,3.9);camera.lookAt(0,.66,0);
    if(driver){driver.setMood((manualMood as ZerefMood)||(qMood as ZerefMood)||L.mood);driver.update(reduced?0:dt);
@@ -240,6 +246,7 @@ export default function ZerefGlb3D({spin=true,angle=0,mood='calm',seed='zeref'}:
     for(const p of pulseMats)p.mat.emissiveIntensity=p.base*(1+.7*uBeat.value*(.5+.5*cz.stir));
     const mp:any=driver.params;uWind.value.set(mp.wind.x*.25,0,mp.wind.z*.25);}
    tv.copy(rim.position).normalize().transformDirection(camera.matrixWorldInverse);uRimView.value.copy(tv);
+   if(zerefLight)paintKeyAndSky({on:true,sec:Date.now()/1000,up:[camera.up.x,camera.up.y,camera.up.z],key,hemi});
    if(composer&&TIERS[tier].bloom)composer.render(dt);else renderer.render(scene,camera);
    if(!(qManual&&now===0))raf=requestAnimationFrame(tick);
   }

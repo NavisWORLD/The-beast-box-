@@ -1,28 +1,45 @@
 {
  "schema": "rawrphos-public-pin-v1",
  "model_id": "rawrphos-native",
- "training_steps": 22128,
- "checkpoint_sha256": "fa74b998c7043757d84bb5956c93037c1aa27797b8a43bf090968cf37e730e07",
+ "training_steps": 50544,
+ "checkpoint_sha256": "dc8592ddd52b26d22cfcdfdcde803a9cfd695d4601b38c58dfa65730c31fa98f",
  "promotion": {
-  "release_tag": "zeref-006-cycle-20-fa74b998c704",
-  "release_asset_sha256": "ae8ad2d5955d39bbb6308674d086183b3b85c91ae1ad2052608f6abc3ac9e725",
-  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/38916905839",
+  "release_tag": "zeref-006-cycle-101-dc8592ddd52b",
+  "release_asset_sha256": "c8f74a7d92874ab797adfb9e928e2eb21cec3ba719ee877d3fcf3e70982088fa",
+  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46799128242",
   "chat_eval_schema": "rawrphos-chat-eval-v2",
-  "chat_eval_sha256": "dc45c260b9133e606199872c06703edbd1e860246581af37f878af591470c6f3",
+  "chat_eval_sha256": "c61b4818353cd39eb37ffd7dc5ae196bce011abfaab7044002350a82f3c85043",
   "chat_not_worse": true,
   "baseline_sha256": "4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5",
-  "candidate_sha256": "fa74b998c7043757d84bb5956c93037c1aa27797b8a43bf090968cf37e730e07",
-  "baseline_ref_nll": 4.048708760738373,
-  "candidate_ref_nll": 4.037432444095612,
-  "baseline_ok": 8,
-  "candidate_ok": 8,
+  "candidate_sha256": "dc8592ddd52b26d22cfcdfdcde803a9cfd695d4601b38c58dfa65730c31fa98f",
+  "baseline_ref_nll": 5.002573382854462,
+  "candidate_ref_nll": 3.3445807194709776,
+  "baseline_ok": 47,
+  "candidate_ok": 49,
   "candidate_leaks": 0,
   "decoding": {
    "no_repeat_ngram": 3,
    "repetition_penalty": 1.15,
    "same_for_baseline_and_candidate": true
   },
-  "rollback": "set promotion to null and training_steps/checkpoint_sha256 back to 14000"
+  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 50864 / bc3a2b91c2add939ec5f233815cb0ea5b66f52116644a4e63a050c467d58bded",
+  "ledger_accounting": {
+   "S_lived": 1603,
+   "S_taught_lessons": 1614,
+   "S_taught_self_study": 0,
+   "R_pin": 50544
+  }
  },
- "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays."
+ "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays.",
+ "gate_v2": {
+  "schema": "zeref-gate-v2",
+  "sets": "scripts/zeref_gate_sets_v2.json",
+  "n_a": 100,
+  "n_b": 100,
+  "set_a_pin_nll": 3.8245065069198607,
+  "set_b_pin_nll": 3.8485333776474,
+  "set_a_tolerance": 0.005,
+  "set_b_tolerance": 0.0,
+  "note": "pin 7ebc9cb2 re-scored on the 100-item sets (same pair_nll formula); every run re-scores the pin again and uses that as the bar"
+ }
 }

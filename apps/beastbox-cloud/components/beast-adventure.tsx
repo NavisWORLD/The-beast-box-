@@ -11,6 +11,7 @@ import { MuseLink, mockTraits } from '../lib/companion/spark/muse.mjs';
 import BeastCareDeck from './beast-care-deck';
 import { useBeastSession } from './beast-session';
 import { useCompanion } from './companion-provider';
+import { useActiveBeastName } from './use-active-beast-name';
 import PixelBeast from './pixel-beast';
 import css from './beast-adventure.module.css';
 
@@ -29,6 +30,8 @@ const OFF: Sensors = {
 type Job = { state?: string; error?: string; result?: { result?: { response?: string } }; response?: string };
 
 export default function BeastAdventure() {
+  // Play map: dragging pans the trail (Cosmo's audit) instead of selecting text.
+  const [pan, setPan] = useState({ x: 0, y: 0 }); const panDrag = useRef<{ x: number; y: number } | null>(null);
   const { ready, session, trail, sensorLog, change, setTrail, noteSensor } = useBeastSession();
   const [sensors, setSensors] = useState<Sensors>(OFF);
   const [cameraOn, setCameraOn] = useState(false);
@@ -40,7 +43,9 @@ export default function BeastAdventure() {
   const [label, setLabel] = useState('No message yet.');
   // Sensor problems (e.g. no Web Bluetooth on iPhone Safari) get their own line and never replace the chat.
   const [sensorNote, setSensorNote] = useState('');
-  const { profile: companion } = useCompanion();
+  const { profile: companionRaw } = useCompanion();
+  const activeName = useActiveBeastName();
+  const companion = companionRaw && activeName ? { ...companionRaw, name: activeName } : companionRaw; // the active beast's name, not the seeded starter's
   const [bluetooth, setBluetooth] = useState<boolean | null>(null);
   useEffect(() => { setBluetooth(typeof navigator !== 'undefined' && 'bluetooth' in navigator); }, []);
   const [reduced, setReduced] = useState(false);
@@ -298,10 +303,14 @@ export default function BeastAdventure() {
   return <main className={css.page}>
     <header className={css.top}>
       <Link href="/beast-cage">✦ BEAST CAGE</Link>
-      <Link href="/workspace#brain-bay">BRAIN BAY ↗</Link>
+      <Link href="/brain-bay">BRAIN BAY ↗</Link>
     </header>
     <div className={css.layout}>
-      <section className={css.map} aria-label="Adventure trail">
+      <section className={css.map} aria-label="Adventure trail" data-map-pan={`${Math.round(pan.x)},${Math.round(pan.y)}`}
+        onPointerDown={(e) => { if ((e.target as Element).closest('button')) return; panDrag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { const d = panDrag.current; if (!d) return; const nx = Math.max(-160, Math.min(160, pan.x + e.clientX - d.x)), ny = Math.max(-120, Math.min(120, pan.y + e.clientY - d.y)); panDrag.current = { x: e.clientX, y: e.clientY }; setPan({ x: nx, y: ny }); }}
+        onPointerUp={() => { panDrag.current = null; }} onPointerCancel={() => { panDrag.current = null; }}>
+        <div className={css.mapPan} style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
         {['grove', 'shore', 'observatory', 'nest'].map((id) => {
           const spot = placeById(id);
           return <button key={id} type="button" className={css.place} style={{ left: `${spot.x}%`, top: `${spot.y}%` }} aria-pressed={trail.place === id} onClick={() => setTrail(goTo(trail, id))}>{spot.name}</button>;
@@ -310,6 +319,7 @@ export default function BeastAdventure() {
           {beast ? <PixelBeast publicSpark={!!beast?.qbeast} genome={{ ...beast.genome, facing: trail.facing }} stage={beast.stage} pose={reaction.pose === 'emote' ? 'emote' : reaction.pose} emote={reaction.emote} facing={trail.facing} reduced={reduced} label={`${shownName(beast)} ${reaction.pose}, ${reaction.reason}`} /> : null}
         </div>
         <p className={css.emote} style={{ left: `${trail.beast.x}%`, top: `${trail.beast.y}%` }}>{beast ? reaction.reason : companion?.name ? `${companion.name} is your companion. Bring ${companion.name} onto the trail from the care deck below.` : 'Meet a spark beast in the care deck.'}</p>
+        </div>
         <video ref={video} muted playsInline style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} aria-hidden="true" />
       </section>
       <section className={css.side} aria-label="Adventure talk">

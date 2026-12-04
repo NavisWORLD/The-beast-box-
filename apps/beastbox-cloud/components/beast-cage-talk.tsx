@@ -1,4 +1,5 @@
 'use client';
+import {useTalkPersona} from './use-talk-target';
 import {useCallback,useEffect,useState} from 'react';
 import Link from 'next/link';
 import CosmicCompanion3D,{type CreatureState} from './cosmic-companion-3d';
@@ -13,13 +14,20 @@ import {useBeastSession} from './beast-session';
 import styles from './beast-cage-talk.module.css';
 
 const CREATURE:Record<TalkState,CreatureState>={idle:'idle',thinking:'thinking',listening:'listening',speaking:'celebrating',replied:'observing',offline:'idle'};
-const CAPTION:Record<TalkState,string>={idle:'WAITING FOR YOUR MESSAGE',thinking:'MODEL REQUEST PENDING',listening:'LISTENING',speaking:'READING THE REPLY ALOUD',replied:'REPLY VERIFIED',offline:'MODEL OFFLINE · NO REPLY INVENTED'};
+const CAPTION:Record<TalkState,string>={idle:'WAITING FOR YOUR MESSAGE',thinking:'MODEL REQUEST PENDING',listening:'LISTENING',speaking:'READING THE REPLY ALOUD',replied:'Reply from the model · not checked',offline:'MODEL OFFLINE · NO REPLY INVENTED'};
 
 /** Talk to Beast page: the animated habitat reacts to the real request state of the shared talk panel. */
 export default function BeastCageTalk(){
  const {profile}=useCompanion();
  const {session}=useBeastSession();
  const zeref=!session?.beast&&!profile;
+ const {persona,companion,choose}=useTalkPersona(session?.beast||null,profile);
+ const [askedBeast,setAskedBeast]=useState(false);
+ useEffect(()=>{try{setAskedBeast(new URLSearchParams(location.search).get('with')==='beast');}catch{}},[]);
+ // Menu deep links: 'Talk to Zeref' -> ?with=zeref (bb-deada969, rawrphos-local); 'Talk to {beast}' -> ?with=beast.
+ useEffect(()=>{try{const w=new URLSearchParams(location.search).get('with');if(w==='zeref')choose('zeref',false);else if(w==='beast')choose('companion',false);}catch{}},[]);// eslint-disable-line react-hooks/exhaustive-deps
+ const talkingToZeref=persona.source==='zeref';
+ useEffect(()=>{document.title=`Talk to ${persona.name} · BEAST BOX`;},[persona.name]);
  const savedId=session?.beast?.qbeast?.profile?.id||'';
  const canSolid=zeref||savedId===SAVED_ZEREF_ID||savedId===MOONWRAITH_DISPLAY_ID;
  const [solid,setSolid]=useState(false);
@@ -32,22 +40,26 @@ export default function BeastCageTalk(){
  return <div className={styles.shell}>
   <section className={styles.hero} aria-labelledby="talk-title">
    <span className={styles.eyebrow}>BEAST BOX // REAL MODEL CONVERSATION</span>
-   <h1 id="talk-title">Talk to <em>your Beast.</em></h1>
-   <p>Your Beast keeps its own name, personality and memories. Pick a brain to give it a voice: the free RAWRPHØS guest model, a model on your own computer, or your own key. Every reply comes from that model, and if it is offline you will see that instead of a made-up answer.</p>
+   <h1 id="talk-title" data-talk-with={talkingToZeref?'zeref':'beast'}>Talk to <em>{persona.name}.</em></h1>
+   {askedBeast&&!companion?<p data-talk-no-beast>You haven’t met your own beast yet, so Zeref is answering. <Link href="/beast-cage">Find your beast in the Cage</Link>.</p>:null}
+   {/* site_labels.json (Emeth): each creature thinks with its own brain on the shared RAWRPHØS model, never as Zeref */}
+   {talkingToZeref?<p data-talk-subtitle>He's still learning to speak. Some replies come out strange.</p>:<p data-talk-subtitle>{persona.name} thinks with its own brain, built on Zeref (RAWRPHØS). It's still learning, so some replies come out strange.</p>}
+   <p data-talk-honesty>{talkingToZeref?'Zeref is RAWRPHØS, running on the rawrphos-local model. Every reply comes from that model. If it is offline you will see that, never a made-up answer.':`${persona.name} keeps its own name, traits and memories. Zeref answers through the RAWRPHØS model. If it's offline, you'll see that.`}</p>
+   <p data-self-learn-disclosure>Zeref may learn from this chat (personal info removed). A chat does not change him until a training round learns from it and passes the fair gate.</p>
   </section>
   <div className={styles.main}>
    <section className={styles.scene} aria-label="Animated cosmic companion">
     <div className={styles.orbit} aria-hidden="true"/>
     {zeref&&solid?<div className={styles.zeref}><ZerefSprite3D greet={greet}/></div>:zeref&&!solid?<div className={styles.zeref}><ZerefMoonwraith greet={greet} showCaption={false}/></div>:
      <CosmicCompanion3D state={motion&&!reduced?CREATURE[talk]:'idle'} speaking={talk==='speaking'} look="nebula" profile={dimensionalId?null:profile} dimensionalId={dimensionalId} preferSprite={!dimensionalId&&Boolean(session?.beast?.genome?.seed)} spriteGenome={session?.beast?.genome?.seed?session.beast.genome:null} spriteStage={session?.beast?.nativeStage||session?.beast?.stage||1} className={styles.creature} label={(dimensionalId?'Artistic 3D '+dimensionalId+' · ':'Your creature: ')+CREATURE[talk]}/>}
-    <div className={styles.caption}>✧ {CAPTION[talk]}</div>
+    {talk==='replied'?<div className={styles.chip} data-talk-chip>{CAPTION[talk]}</div>:<div className={styles.caption}>✧ {CAPTION[talk]}</div>}
     <button className={styles.motion} type="button" aria-pressed={motion} onClick={()=>setMotion(v=>!v)}>{motion?'Pause':'Enable'} reactive animation</button>
     {canSolid?<button className={styles.motion+" "+styles.formToggle} type="button" aria-pressed={solid} onClick={()=>setSolid(v=>!v)}>{solid?'Flat art':'3D form'}</button>:null}
    </section>
    <div className={styles.panel}>
     <div className={styles.yard}><SparkWanderer profile={profile} pulse={talk==='replied'?'reply':''} thinking={talk==='thinking'}/></div>
     <BeastTalkPanel onState={onState}/>
-    <div className={styles.foot}><Link href="/beast-cage/go">Lost Cosmos field ↗</Link><Link href="/brain-bay">Brain Bay ↗</Link><Link href="/beast-cage">Beast Cage ↗</Link><Link href="/sol-game">Lost COSMOS ↗</Link><Link href="/try">Other guest options ↗</Link></div>
+    <div className={styles.foot}><Link href="/beast-cage/go">Star field ↗</Link><Link href="/brain-bay">Brain Bay ↗</Link><Link href="/beast-cage">Beast Cage ↗</Link><Link href="/sol-game">Lost COSMOS ↗</Link><Link href="/try">Other guest options ↗</Link></div>
    </div>
   </div>
   <BeastCareDeck />

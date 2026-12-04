@@ -8,3 +8,27 @@ for(const name of ['session','learn','adventure','beast-audio','beast-audio-engi
  const text=readFileSync(src,'utf8');
  writeFileSync(dest,name==='beast-talk'?text.replace('../../public/spark/engine.mjs','../engine.mjs'):text);
 }
+// beast-talk imports the deterministic length/extraction helpers from ../library/ (see lib/library/).
+for(const name of ['text','limits']){
+ const src=new URL(`../lib/library/${name}.mjs`,import.meta.url);
+ const dest=new URL(`../public/spark/library/${name}.mjs`,import.meta.url);
+ mkdirSync(new URL('.',dest),{recursive:true});
+ writeFileSync(dest,readFileSync(src,'utf8'));
+}
+
+// beast-talk imports the lived-exchange receipt helpers from ../zeref/ (see lib/zeref/).
+// Without this copy the browser module graph 404s on /spark/zeref/lived-exchange.mjs,
+// app.mjs never runs, and the Spark page hangs at boot (006 capture stall, 2026-11-08).
+{
+ const src=new URL('../lib/zeref/lived-exchange.mjs',import.meta.url);
+ const dest=new URL('../public/spark/zeref/lived-exchange.mjs',import.meta.url);
+ mkdirSync(new URL('.',dest),{recursive:true});
+ writeFileSync(dest,readFileSync(src,'utf8'));
+}
+
+// Beach Two's toy.js loads these as raw public files. Byte copies, not a second sun.
+for (const name of ['one-sun.mjs', 'light-rig.mjs']) {
+ const src=new URL(`../lib/universe/${name}`,import.meta.url);
+ const dest=new URL(`../public/universe/${name}`,import.meta.url);
+ writeFileSync(dest,readFileSync(src,'utf8'));
+}
