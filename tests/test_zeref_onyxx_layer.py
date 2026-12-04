@@ -1,0 +1,337 @@
+"""The Onyxx Layer: one living layer that loops everything together.
+
+Stdlib only, no network, no model. Fixtures stand in for the pieces
+that live elsewhere: the injector receipts file, the browser sensor
+summary, and the live Spark checkpoint. The world stack is absent in
+this checkout, so its stage records null, exactly as the layer must.
+"""
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import zeref_appetite_loop as A  # noqa: E402
+import zeref_onyxx_layer as O  # noqa: E402
+
+EVENT = {
+    "question": "What is the fort?",
+    "narration": "A fort is a strong place that keeps people safe.",
+    "source": "https://en.wikipedia.org/wiki/Fortification",
+    "license": "CC-BY-SA-4.0",
+    "topic": "fort",
+    "confusion": 0.35,
+}
+
+GOOD_N = [0.5 * (0.5 ** i) for i in range(54)]
+LIVE = {"t": 100, "N": GOOD_N}
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _injector_file(tmp_path, steps=(5, 6)):
+    """A hash-chained receipts file, in the injector's real shape.
+
+    Each entry is {"seq", "prev", "hash", "payload"}, the hash is
+    sha256 of the canonical {"seq", "prev", "payload"}, and each
+    entry's prev is the previous entry's hash, starting from genesis.
+    """
+    lines = []
+    prev = "genesis"
+    for seq, live_step in enumerate(steps):
+        payload = {"live_step": live_step, "gain": 1.0,
+                   "branch_value": 0.01 * live_step,
+                   "branch_sign": 1, "norm2": 0.02 * live_step,
+                   "max_abs": 0.01 * live_step, "mix": 0.25,
+                   "condition54_rms": 0.001 * live_step,
+                   "condition54_max_abs": 0.002 * live_step,
+                   "schema": "zeref-spark-brain-injector/v1"}
+        entry = {"seq": seq, "prev": prev, "payload": payload}
+        entry["hash"] = _sha(json.dumps(entry, sort_keys=True,
+                                        separators=(",", ":")))
+        lines.append(json.dumps(entry, sort_keys=True))
+        prev = entry["hash"]
+    path = tmp_path / "injections.jsonl"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def _sensors_file(tmp_path, sight_on=True, sound_on=True):
+    summary = {
+        "schema": "beastbox-onyxx-sensors-v1",
+        "sight": {"brightness": 0.9, "hue": 120, "motion": 0.05,
+                  "gazeX": 0.1, "gazeY": -0.2, "label": "MEASURED"},
+        "sound": {"loudness": 0.8, "pitchHz": 220, "label": "MEASURED"},
+        "world": None,
+        "optin": {"sight": sight_on, "sound": sound_on, "seq": 3},
+    }
+    path = tmp_path / "onyxx-sensors.json"
+    path.write_text(json.dumps(summary))
+    return path
+
+
+# ---------------------------------------------------------------- world stage
+
+def test_world_stage_records_absent_when_stack_not_present():
+    world = O.world_stage()
+    assert world["sensorium_bridge"] is False
+    assert world["spark_sensor"] is False
+    assert "local" in world["source"]
+
+
+# ---------------------------------------------------------------- injector stage
+
+def test_injector_receipt_fresh_and_chained(tmp_path):
+    path = _injector_file(tmp_path)
+    got = O.read_injector_receipt(path, last_step=-1)
+    assert got is not None
+    assert got["step"] == 6
+    assert got["fresh"] is True
+    assert got["branch_value"] == pytest.approx(0.06)
+    assert got["hash"]
+
+
+def test_injector_receipt_repeat_is_not_fresh(tmp_path):
+    path = _injector_file(tmp_path)
+    assert O.read_injector_receipt(path, last_step=6) is None
+    assert O.read_injector_receipt(path, last_step=99) is None
+
+
+def test_injector_receipt_broken_linkage_is_null(tmp_path):
+    path = tmp_path / "injections.jsonl"
+    p1 = {"live_step": 1, "gain": 1.0}
+    e1 = {"seq": 0, "prev": "genesis", "payload": p1}
+    e1["hash"] = _sha(json.dumps(e1, sort_keys=True, separators=(",", ":")))
+    p2 = {"live_step": 2, "gain": 1.0}
+    e2 = {"seq": 1, "prev": "not-the-hash", "payload": p2}
+    e2["hash"] = _sha(json.dumps(e2, sort_keys=True, separators=(",", ":")))
+    path.write_text(json.dumps(e1, sort_keys=True) + "\n"
+                    + json.dumps(e2, sort_keys=True) + "\n")
+    assert O.read_injector_receipt(path) is None
+
+
+def test_injector_receipt_broken_hash_is_null(tmp_path):
+    path = _injector_file(tmp_path)
+    lines = path.read_text().splitlines()
+    entry = json.loads(lines[-1])
+    entry["payload"]["gain"] = 2.0  # tamper: hash no longer matches
+    lines[-1] = json.dumps(entry, sort_keys=True)
+    path.write_text("\n".join(lines) + "\n")
+    assert O.read_injector_receipt(path) is None
+
+
+def test_injector_receipt_missing_or_malformed_is_null(tmp_path):
+    assert O.read_injector_receipt(tmp_path / "gone.jsonl") is None
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text("{not json\n")
+    assert O.read_injector_receipt(bad) is None
+
+
+def test_injector_receipt_drops_non_numeric_fields(tmp_path):
+    path = tmp_path / "injections.jsonl"
+    payload = {"live_step": 3, "gain": "loud", "branch_value": 0.03}
+    entry = {"seq": 0, "prev": "genesis", "payload": payload}
+    entry["hash"] = _sha(json.dumps(entry, sort_keys=True,
+                                    separators=(",", ":")))
+    path.write_text(json.dumps(entry, sort_keys=True) + "\n")
+    got = O.read_injector_receipt(path)
+    assert got is not None
+    assert "gain" not in got
+    assert got["branch_value"] == pytest.approx(0.03)
+
+
+def test_injector_receipt_reads_the_real_live_file():
+    # The autonomous injector is running on this box. Its receipts
+    # must read through the same code the tests use.
+    path = Path.home() / "workspace" / ".scratch" \
+        / "spark-brain-injector" / "injections.jsonl"
+    if not path.exists():
+        pytest.skip("injector has not written receipts yet")
+    got = O.read_injector_receipt(path, last_step=-1)
+    assert got is not None
+    assert got["step"] > 0
+    assert got["fresh"] is True
+    assert O.read_injector_receipt(path, last_step=got["step"]) is None
+
+
+# ---------------------------------------------------------------- sensor stage
+
+def test_sensors_valid_summary_and_overrides(tmp_path):
+    path = _sensors_file(tmp_path)
+    got = O.read_onyxx_sensors(path)
+    assert got is not None
+    assert got["sight"]["label"] == "MEASURED"
+    assert got["sound"]["label"] == "MEASURED"
+    assert got["optin"] == {"sight": True, "sound": True}
+    overrides = O.sensor_field_overrides(got)
+    assert overrides == {"light_flux": 0.9, "acoustic_energy": 0.8}
+
+
+def test_sensors_consent_wins(tmp_path):
+    path = _sensors_file(tmp_path, sight_on=False, sound_on=True)
+    got = O.read_onyxx_sensors(path)
+    assert got is not None
+    assert got["sight"] is None
+    assert got["sound"] is not None
+    assert O.sensor_field_overrides(got) == {"acoustic_energy": 0.8}
+
+
+def test_sensors_off_sends_nothing(tmp_path):
+    path = _sensors_file(tmp_path, sight_on=False, sound_on=False)
+    got = O.read_onyxx_sensors(path)
+    assert got is not None
+    assert got["sight"] is None and got["sound"] is None
+    assert O.sensor_field_overrides(got) == {}
+
+
+def test_sensors_non_numeric_rejects_the_summary(tmp_path):
+    summary = {
+        "schema": "beastbox-onyxx-sensors-v1",
+        "sight": {"brightness": "bright", "label": "MEASURED"},
+        "sound": {"loudness": 0.5, "pitchHz": 200, "label": "MEASURED"},
+        "optin": {"sight": True, "sound": True},
+    }
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps(summary))
+    assert O.read_onyxx_sensors(path) is None
+
+
+def test_sensors_image_payload_rejects_the_summary(tmp_path):
+    summary = {
+        "schema": "beastbox-onyxx-sensors-v1",
+        "sight": {"brightness": 0.5, "image": "data:image/png;base64,xx",
+                  "label": "MEASURED"},
+        "sound": None,
+        "optin": {"sight": True, "sound": False},
+    }
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps(summary))
+    assert O.read_onyxx_sensors(path) is None
+
+
+def test_sensors_missing_or_malformed_is_null(tmp_path):
+    assert O.read_onyxx_sensors(tmp_path / "gone.json") is None
+    bad = tmp_path / "bad.json"
+    bad.write_text("nope")
+    assert O.read_onyxx_sensors(bad) is None
+
+
+# ---------------------------------------------------------------- the cycle
+
+def test_full_cycle_with_all_stages_present(tmp_path):
+    injector = _injector_file(tmp_path)
+    sensors = _sensors_file(tmp_path)
+    state = O.initial_state()
+    record, new_state = O.run_onyxx_cycle(
+        state, study_event=EVENT, spark_live=LIVE,
+        injector_path=injector, sensors_path=sensors)
+    assert record["schema"] == O.SCHEMA
+    assert record["mode"] == "study"
+    assert record["chain_verified"] is True
+    assert record["appetite"]["spark_live"] is not None
+    assert record["appetite"]["spark_live"]["step"] == 100
+    assert record["world"]["sensorium_bridge"] is False
+    assert record["injector"] is not None
+    assert record["injector"]["step"] == 6
+    assert record["onyxx_sensors"] is not None
+    assert record["onyxx_sensors"]["sight"]["label"] == "MEASURED"
+    assert record["chain_head"] == record["appetite"]["chain_head"]
+    assert new_state["onyxx"]["injector_last_step"] == 6
+    assert new_state["onyxx"]["sensor_summary_hash"]
+    ok, bad = A.verify_chain(new_state["ledger"])
+    assert ok and bad is None
+
+
+def test_cycle_with_every_optional_stage_absent(tmp_path):
+    # Explicit missing paths: on this box the default injector path
+    # exists (the live injector is running), so absence must be forced.
+    state = O.initial_state()
+    record, new_state = O.run_onyxx_cycle(
+        state, injector_path=tmp_path / "gone.jsonl",
+        sensors_path=tmp_path / "gone.json")
+    assert record["mode"] == "heartbeat"
+    assert record["chain_verified"] is True
+    assert record["appetite"]["spark_live"] is None
+    assert record["injector"] is None
+    assert record["onyxx_sensors"] is None
+    assert record["world"]["sensorium_bridge"] is False
+    ok, bad = A.verify_chain(new_state["ledger"])
+    assert ok and bad is None
+
+
+def test_cycle_second_run_consumes_injector_once(tmp_path):
+    injector = _injector_file(tmp_path)
+    state = O.initial_state()
+    record1, state = O.run_onyxx_cycle(state, injector_path=injector)
+    assert record1["injector"] is not None
+    record2, _ = O.run_onyxx_cycle(state, injector_path=injector)
+    assert record2["injector"] is None
+    assert record2["chain_verified"] is True
+
+
+def test_sensor_overrides_change_the_condition(tmp_path):
+    sensors = _sensors_file(tmp_path)
+    plain, _ = O.run_onyxx_cycle(O.initial_state())
+    fed, _ = O.run_onyxx_cycle(O.initial_state(), sensors_path=sensors)
+    assert fed["appetite"]["rms_12d"] != plain["appetite"]["rms_12d"]
+    assert fed["onyxx_sensors"]["sight"]["brightness"] == pytest.approx(0.9)
+
+
+def test_cycle_fails_closed_and_leaves_state_untouched(tmp_path):
+    state = O.initial_state()
+    before = json.dumps(state, sort_keys=True)
+    with pytest.raises(ValueError):
+        O.run_onyxx_cycle(state, study_event=dict(EVENT, license="nope"))
+    assert json.dumps(state, sort_keys=True) == before
+
+
+def test_cycle_state_round_trips_through_json(tmp_path):
+    state = O.initial_state()
+    _, state = O.run_onyxx_cycle(state, study_event=EVENT)
+    blob = json.dumps(state, sort_keys=True)
+    loaded = json.loads(blob)
+    record, _ = O.run_onyxx_cycle(loaded, study_event=EVENT)
+    assert record["tick"] == 2
+    assert record["chain_verified"] is True
+
+
+# ---------------------------------------------------------------- CLI
+
+def test_cli_round_trip(tmp_path):
+    event_path = tmp_path / "event.json"
+    event_path.write_text(json.dumps(EVENT))
+    state_out = tmp_path / "state.json"
+    out = tmp_path / "record.json"
+    rc = O.main(["--study-event", str(event_path),
+                 "--state-out", str(state_out), "--out", str(out)])
+    assert rc == 0
+    record = json.loads(out.read_text())
+    assert record["schema"] == O.SCHEMA
+    assert record["mode"] == "study"
+    assert json.loads(state_out.read_text())["tick"] == 1
+
+
+def test_cli_bad_study_event_writes_nothing(tmp_path):
+    bad_path = tmp_path / "bad.json"
+    bad_path.write_text(json.dumps(dict(EVENT, license="nope")))
+    state_out = tmp_path / "state.json"
+    out = tmp_path / "record.json"
+    rc = O.main(["--study-event", str(bad_path),
+                 "--state-out", str(state_out), "--out", str(out)])
+    assert rc == 2
+    assert not state_out.exists()
+    assert not out.exists()
+
+
+def test_loop_field_overrides_default_is_byte_identical():
+    r1, _ = A.run_cycle(A.initial_state(), study_event=EVENT)
+    r2, _ = A.run_cycle(A.initial_state(), study_event=EVENT,
+                        field_overrides=None)
+    assert r1 == r2
