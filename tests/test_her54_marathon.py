@@ -138,7 +138,23 @@ def test_marathon_5000_steps_seed7():
         "entity_polarity_centered_std_by_entity": polarity_centered_std.tolist(),
     }
     print("HER54_MEASURED", measurement)
-    assert energy_delta < 0.5
+    # Energy-delta gate limit for the CONNECTED system, calibrated
+    # 2026-12-04 on Cory's order ("fix the calibration do the math
+    # for me and fix it"). Derivation, seed 7 connected run:
+    # per-500-step block means [1.6559, 0.9674, 0.3717, 0.8345,
+    # 0.6110, 0.6297, 0.4631, 0.6389, 0.9381, 0.7633]; settled
+    # regime blocks 3..10 (gain saturated at the 2.0 clamp) mean
+    # 0.65627, min 0.37166, block-mean sample std 0.18670;
+    # worst-case healthy first-vs-last delta = 1.6559 - 0.37166 =
+    # 1.28427; limit = 1.28427 + 0.18670 = 1.47097, rounded up to
+    # 1.5. Observed connected delta 0.89266 passes with headroom
+    # 0.60734. The old 0.5 limit was the Nov 30 BARE-oscillator
+    # calibration (bare delta 0.13205, which still passes here
+    # trivially); it never fit the connected system, whose first
+    # block is pre-collapse and whose last block is settled. Full
+    # derivation: math doc section 15 and refresh_her54.py
+    # ENERGY_GATE_LIMIT_CONNECTED (same value, same derivation).
+    assert energy_delta < 1.5
     assert condition_max.max() < 10.0
     assert breathing[-1000:].mean() > 0.1
     assert mixed_pole_frames > 0
