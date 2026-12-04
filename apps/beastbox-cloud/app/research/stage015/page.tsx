@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import JourneyLinks from '@/components/journey-links';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, CheckCircle2, FlaskConical, Orbit, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CheckCircle2, FlaskConical, ShieldCheck } from 'lucide-react';
 import styles from './stage015.module.css';
+import BrandCrest from '@/components/brand-crest';
 
 export const metadata: Metadata = {
-  title: 'COSMOS Lab // Stage 015 — Beast Box',
+  title: 'Research Lab · Stage 015 · Beast Box',
   description: 'Original Azure Rigetti cloud QVM simulator evidence, 192 pinned Qwen inference trials and independently audited COSMOS 12D forecasting controls.',
   robots: { index: true, follow: true },
 };
@@ -24,9 +26,9 @@ export default function Stage015Research() {
   return <main className={styles.root}>
     <div className={styles.glow} aria-hidden="true" />
     <header className={styles.header}>
-      <Link href="/" className={styles.brand}><Orbit size={22} aria-hidden="true"/> BEAST BOX <span>// COSMOS LAB</span></Link>
+      <Link href="/" className={styles.brand}><BrandCrest size={24} decorative style={{verticalAlign:'middle',marginRight:8}}/> BEAST BOX <span>// RESEARCH LAB</span></Link>
       <Link href="/" className={styles.back}><ArrowLeft size={15} aria-hidden="true"/> Back to Beast Box</Link>
-    </header>
+    </header><div className="room-strip"><JourneyLinks current="lab" label="Beast Box rooms"/></div>
 
     <section className={styles.hero} aria-labelledby="report-title">
       <div className={styles.eyebrow}><span className={styles.statusDot} aria-hidden="true" /> PUBLISHED RESEARCH // 26 SEP 2026</div>
@@ -34,7 +36,7 @@ export default function Stage015Research() {
       <p className={styles.lead}>Real experiments. Public receipts. Both the positive engineering milestone and the negative scientific result.</p>
       <p className={styles.byline}>CORY DAVIS / NAVISWORLD · COSMOS / RAWRPHØS / COSMIC SYNAPSE THEORY</p>
       <div className={styles.actions}>
-        <a className={styles.primary} href={repo + '/pull/125'} target="_blank" rel="noopener noreferrer">Open the research PR <ArrowUpRight size={17} aria-hidden="true"/></a>
+        <a className={styles.primary} href={repo + '/pull/125'} target="_blank" rel="noopener noreferrer">Read how it works <ArrowUpRight size={17} aria-hidden="true"/></a>
         <a className={styles.secondary} href={repo + '/blob/cd5d9321cb30f5327d14bbdd3f71751b630d81a3/docs/COSMOS_STAGE015_VERIFIED_RESULTS_AND_LIMITATIONS.md'} target="_blank" rel="noopener noreferrer">Technical report <ArrowUpRight size={15} aria-hidden="true"/></a>
       </div>
     </section>
@@ -57,7 +59,7 @@ export default function Stage015Research() {
     </section>
 
     <section className={styles.section} aria-labelledby="results-title">
-      <div className={styles.sectionHead}><CheckCircle2 size={19} aria-hidden="true"/> <span>02 / RECORDED RESULTS</span></div>
+      <div className={styles.sectionHead}><CheckCircle2 size={19} aria-hidden="true"/> <span>02 / RESULTS FROM SIMULATED RUNS</span></div>
       <h2 id="results-title">Here&apos;s what <em>actually happened.</em></h2>
       <p>Mean absolute error against the concealed ideal probabilities for two separately evaluated cohorts. Lower means less prediction error. Eight scenarios used genuine Azure cloud simulator outputs; 24 separate scenarios used reproducible local classical simulation.</p>
       <div className={styles.tableScroll} tabIndex={0} aria-label="Horizontally scrollable Stage 015 prediction-error table">
@@ -88,6 +90,6 @@ export default function Stage015Research() {
       </div>
       <p className={styles.note}>The GitHub receipts record cloud simulator executions, not physical QPU results. Artifact auditing does not independently authenticate Azure billing or account ownership.</p>
     </section>
-    <footer className={styles.footer}><Link href="/">✺ BEAST BOX</Link><span>CORY DAVIS · COSMOS · MODEL ≠ MEMORY · RESEARCH ≠ HYPE</span><a href={repo+'/pull/125'} target="_blank" rel="noopener noreferrer">OPEN RESEARCH PR ↗</a></footer>
+    <footer className={styles.footer}><Link href="/" aria-label="Beast Box home"><BrandCrest size={14} decorative style={{verticalAlign:'-2px',marginRight:6}}/>BEAST BOX</Link><span>CORY DAVIS · COSMOS · MODEL ≠ MEMORY · RESEARCH ≠ HYPE</span><a href={repo+'/pull/125'} target="_blank" rel="noopener noreferrer">OPEN RESEARCH PR ↗</a></footer>
   </main>;
 }

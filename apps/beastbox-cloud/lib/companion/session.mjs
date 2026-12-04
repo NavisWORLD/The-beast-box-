@@ -3,7 +3,9 @@
  * and emulator heartbeat live on this object. Views only read it.
  */
 
+import { beastDisplayName } from "./beast-name.mjs";
 import { createMind, importMind, isKidSafe, observeText, replyFromMind } from "./learn.mjs";
+import {recordCreatureExperience as recordBehaviorFeedback,validateBehavior} from "./behavior.mjs";
 
 export const TABS = ["play", "cage", "train", "talk", "bestiary", "gba", "lab"];
 export const STAGE_XP = [0, 40, 120];
@@ -123,7 +125,7 @@ export function applyGameReturn(session, payload) {
 
 export function shownName(beast) {
   if (!beast) return "Beast";
-  return beast.displayName || beast.genome?.names?.[String(beast.stage)] || beast.genome?.names?.[beast.stage] || "Beast";
+  return beastDisplayName(beast) || "Beast";
 }
 
 export function adoptBeast(session, genome, displayName = "") {
@@ -167,7 +169,12 @@ export function careAction(session, kind) {
   const table = { pet: 4, feed: 6, rest: 2, spark: 3 };
   if (!(kind in table)) throw new Error("unknown care");
   if (session.beast) session.beast.bond = Math.min(100, (session.beast.bond || 0) + (kind === "pet" ? 2 : 1));
-  return grantXp(session, table[kind], kind);
+  const result = grantXp(session, table[kind], kind);
+  // Real care is a bounded feedback event, not quantum evidence or model learning.
+  if (/^[0-9a-f]{16,128}$/i.test(session.beast?.seed || "")) {
+    recordBehaviorFeedback(session, {kind: "care:" + kind, place: session.beast.behavior?.events?.at(-1)?.place || "grove", reward: kind === "rest" ? .4 : 1});
+  }
+  return result;
 }
 
 export function finishTraining(session, hits, total = 6) {
@@ -175,18 +182,24 @@ export function finishTraining(session, hits, total = 6) {
   session.train.rounds += 1;
   session.train.score += score;
   const result = grantXp(session, 2 + score * 3, "train");
+  if(/^[0-9a-f]{16,128}$/i.test(session.beast?.seed||''))recordBehaviorFeedback(session,{kind:'training',place:session.beast.behavior?.events?.at(-1)?.place||'grove',reward:score/Math.max(1,total)});
   return { ...result, score, total };
 }
 
 export function talk(session, text) {
   const name = shownName(session.beast);
   const safe = isKidSafe(text);
-  session.chat.push({ role: "you", text: String(text || "").slice(0, 400) });
+  const said = String(text || "");
+  if (!Array.isArray(session.chatArchive)) session.chatArchive = session.chat.slice();
+  session.chatArchive.push({ role: "you", text: said });
+  session.chat.push({ role: "you", text: said.slice(0, 400) });
   // Local Hebbian pattern update. Not inference-model training and not QBEAST identity.
-  if (safe) observeText(session.mind, text);
   const reply = replyFromMind(session.mind, text, name);
-  if (safe) observeText(session.mind, reply);
+  // Read prior experience before learning the current turn. Authored pattern prose
+  // is not an external experience and must not recursively train itself.
+  if (safe) observeText(session.mind, text,{seed:session.beast?.seed||''});
   session.chat.push({ role: "beast", text: reply });
+  session.chatArchive.push({ role: "beast", text: reply });
   if (session.chat.length > 80) session.chat.splice(0, session.chat.length - 80);
   if (session.beast && safe) {
     session.beast.bond = Math.min(100, session.beast.bond + 1);
@@ -204,6 +217,7 @@ export function exportSession(session) {
     beast: session.beast,
     bestiary: session.bestiary,
     chat: session.chat,
+    chatArchive: Array.isArray(session.chatArchive) ? session.chatArchive : session.chat,
     mind: session.mind,
     emulator: { mounted: true, ticks: session.emulator.ticks, booted: !!session.emulator.booted },
     train: session.train,
@@ -216,9 +230,10 @@ export function importSession(raw) {
   const session = createSession();
   if (!raw || raw.schema !== "beastbox-companion-session-v1") return session;
   if (TABS.includes(raw.tab)) session.tab = raw.tab;
-  session.beast = raw.beast || null;
-  session.bestiary = Array.isArray(raw.bestiary) ? raw.bestiary : [];
-  session.chat = Array.isArray(raw.chat) ? raw.chat.slice(-80) : [];
+  session.beast = raw.beast ? structuredClone(raw.beast) : null;
+  session.bestiary = Array.isArray(raw.bestiary) ? structuredClone(raw.bestiary) : [];
+  session.chatArchive = Array.isArray(raw.chatArchive) ? structuredClone(raw.chatArchive) : (Array.isArray(raw.chat) ? structuredClone(raw.chat) : []);
+  session.chat = Array.isArray(raw.chat) ? structuredClone(raw.chat.slice(-80)) : session.chatArchive.slice(-80);
   session.mind = importMind(raw.mind);
   session.emulator.ticks = Number(raw.emulator?.ticks) || 0;
   session.emulator.booted = !!raw.emulator?.booted;
@@ -228,6 +243,12 @@ export function importSession(raw) {
   };
   session.mood = raw.mood || "idle";
   session.pet = raw.pet && raw.pet.modelWeightsTrained === false ? raw.pet : null;
-  if (session.beast) mirrorGrowth(session);
+  if (session.beast) {
+    if(session.beast.behavior)session.beast.behavior=structuredClone(validateBehavior(session.beast.behavior,session.beast));
+    mirrorGrowth(session);
+  }
   return session;
 }
+
+// Non-authoritative deterministic behavior: no native progress or XP rewards.
+export {advanceCreature,recordCreatureExperience} from './behavior.mjs';

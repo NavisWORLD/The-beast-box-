@@ -1,4 +1,5 @@
 """One loaded native checkpoint, bounded serial generation and measured timing."""
+import os
 import threading
 import time
 import math
@@ -11,6 +12,10 @@ from pathlib import Path
 from rawrphos.architecture.generation import generate
 
 class Engine:
+    # Chat decoding anti-repetition, shared by the served path and the chat eval
+    # (baseline and candidate identically). Probes call generate() directly.
+    REPETITION_PENALTY=1.15
+    NO_REPEAT_NGRAM=3
     def __init__(self,checkpoint,max_new_tokens=256,threads=4,expected_sha256=None,device='cpu'):
         if type(max_new_tokens) is not int or not 1<=max_new_tokens<=1024: raise ValueError('invalid host token budget')
         if device not in {'cpu', 'cuda'}: raise ValueError('unsupported inference device')
@@ -21,14 +26,21 @@ class Engine:
             loaded = load_inference_snapshot(checkpoint, expected_checkpoint_sha256=expected_sha256)
         else:
             loaded = load_checkpoint(checkpoint,expected_checkpoint_sha256=expected_sha256,load_training_state=False)
-        self.model=loaded['model'].eval().to(device); self.device=device
+        model=loaded['model']
+        # 2026-10-22 (009): original-kit Trinity state + per-session Hebbian fast weights ON by default
+        # at serve time (RAWRPHOS_KIT_LAYERS=0 disables). Weights on disk are never modified; new parts
+        # start at zero (identical replies at upgrade); fast weights reset per request (stateless guest).
+        if os.environ.get('RAWRPHOS_KIT_LAYERS','1')!='0':
+            from rawrphos.architecture.model import upgrade_to_trinity,upgrade_to_hebbian
+            model=upgrade_to_hebbian(upgrade_to_trinity(model))
+        self.model=model.eval().to(device); self.device=device
         self.tokenizer=loaded['tokenizer']; self.metadata=loaded['metadata']
         self.load_seconds=time.perf_counter()-started; self.max_new_tokens=max_new_tokens
         self.lock=threading.Lock(); self.last_success=None; self.last_metrics={}
     def info(self):
         m=self.metadata
         return {'model_id':'rawrphos-native','display_name':'RAWRPHØS','family':'RAWRPHOS',
-            'architecture':self.model.config.to_dict(),'parameter_count':self.model.parameter_count(),
+            'architecture':self.model.config.to_dict(),'hebbian':bool(self.model.config.hebbian),'state_mode':self.model.config.state_mode,'cond54':bool(self.model.config.cond54),'parameter_count':self.model.parameter_count(),
             'checkpoint_sha256':m['checkpoint_sha256'],'tokenizer_sha256':m['tokenizer_sha256'],
             'context_limit':self.model.config.max_seq_len,'training_seq_len':m.get('training_seq_len'),
             'context_extrapolation_validated':False,'training_steps':m['training_steps'],
@@ -36,10 +48,14 @@ class Engine:
             'release_status':m.get('release_status','trained-candidate'),'ready':True,
             'load_seconds':self.load_seconds,'last_successful_inference':self.last_success,
             'weight_bytes':sum(p.numel()*p.element_size() for p in self.model.parameters())}
-    def tokens(self,prompt,max_tokens=64,temperature=.8,seed=67,use_cache=True,timeout=60,cancelled=None,control_vector=None):
+    def tokens(self,prompt,max_tokens=64,temperature=.8,seed=67,use_cache=True,timeout=60,cancelled=None,control_vector=None,repetition_penalty=None,no_repeat_ngram=None,condition54=None):
+        rp=self.REPETITION_PENALTY if repetition_penalty is None else repetition_penalty
+        nr=self.NO_REPEAT_NGRAM if no_repeat_ngram is None else no_repeat_ngram
         if not isinstance(prompt,str) or len(prompt.encode('utf-8'))>65536: raise ValueError('invalid or oversized prompt')
         if type(max_tokens) is not int or not 1<=max_tokens<=self.max_new_tokens: raise ValueError('token budget exceeds host limit')
         cv=None if control_vector is None else torch.tensor([self.validate_control(control_vector)],dtype=torch.float32,device=self.device)
+        c54=None if condition54 is None else torch.tensor([self.validate_condition54(condition54)],dtype=torch.float32,device=self.device)
+        if c54 is not None and not self.model.config.cond54: raise ValueError('this model does not declare cond54')
         t0=time.perf_counter(); ids=self.tokenizer.encode(prompt,add_bos=True); tokenize=time.perf_counter()-t0
         if len(ids)+max_tokens>self.model.config.max_seq_len: raise ValueError('prompt plus output exceeds context limit')
         if not self.lock.acquire(blocking=False): raise RuntimeError('native provider is busy')
@@ -48,7 +64,7 @@ class Engine:
             for token,full in generate(self.model,torch.tensor([ids],device=self.device),max_new_tokens=max_tokens,
                     temperature=temperature,top_k=min(40,self.tokenizer.vocab_size),eos_token_id=self.tokenizer.eos_id,
                     generator=gen,use_cache=use_cache,deadline=time.monotonic()+timeout,cancelled=cancelled,
-                    control_vector=cv):
+                    control_vector=cv,repetition_penalty=rp,no_repeat_ngram=nr,condition54=c54):
                 if first is None: first=time.perf_counter()-started
                 generated.append(token); decoded=self.tokenizer.decode(generated); stable=decoded.rstrip('\ufffd')
                 delta=stable[len(emitted):]; emitted=stable
@@ -62,6 +78,13 @@ class Engine:
                 'total_tokens_per_second':len(generated)/max(seconds,1e-9),'cache_enabled':use_cache}
             self.last_success=time.time()
         finally: self.lock.release()
+    @staticmethod
+    def validate_condition54(value):
+        """Routed 12D+42D state as numbers only (masked slots are exactly 0.0 upstream)."""
+        if (not isinstance(value,list) or len(value)!=54 or
+            any(type(x) not in (int,float) or not math.isfinite(x) or abs(x)>1 for x in value)):
+            raise ValueError('condition54 must be 54 finite values in [-1,1]')
+        return [float(x) for x in value]
     @staticmethod
     def validate_control(value):
         """External numeric controls are data, never model tools or authority."""
@@ -102,7 +125,7 @@ class Engine:
                 forward=self.model(input_ids,control_vector=cv)
                 logits[label]=forward['logits'][:,-1,:].float()
                 norm[label]=round(float(cv.norm()) if cv is not None else 0.0,8)
-                gates[label]=[round(float(t['gate']),8) for t in forward['telemetry']]
+                gates[label]=[round(float(t['gate']),8) for t in forward['telemetry'] if 'gate' in t]
                 if time.monotonic()-started>18:raise TimeoutError('matched probe timeout')
             def distance(a,b):
                 return round(float(torch.linalg.vector_norm(logits[a]-logits[b])),10)
@@ -193,7 +216,7 @@ class Engine:
                 forward=self.model(input_ids,control_vector=cv)
                 logits[label]=forward['logits'][:,-1,:].float().detach().clone()
                 telemetry=[]
-                for item in forward['telemetry']:
+                for item in [x for x in forward['telemetry'] if 'gate' in x]:
                     telemetry.append({
                         'gate':round(float(item['gate']),8),
                         'sigma':round(float(item['sigma']),8),

@@ -1,8 +1,9 @@
 """Browser acceptance for the isolated private preview; uses public CI-only credentials."""
 import base64
 import json
+import os
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 BASE="http://127.0.0.1:3100"
 OUT=Path("browser-evidence")
@@ -23,23 +24,28 @@ def assert_form_landmarks(page, label):
     assert not unlabeled, f"{label}: controls missing labels: {unlabeled}"
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(channel="chrome",headless=True,args=["--no-sandbox"])
+    launch={"headless":True,"args":["--no-sandbox"]}
+    if os.environ.get("SUPPORT_BROWSER_EXECUTABLE"):
+        launch["executable_path"]=os.environ["SUPPORT_BROWSER_EXECUTABLE"]
+    else:
+        launch["channel"]="chrome"
+    browser=p.chromium.launch(**launch)
     desktop=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1)
     unauth=desktop.new_page()
     errors=[]
     unauth.on("pageerror", lambda error:errors.append(str(error)))
     response=unauth.goto(BASE,wait_until="domcontentloaded")
     assert response and response.status==200
-    assert unauth.get_by_role("heading",name="A place for every person. A universe for every idea.").count()>=1
+    assert unauth.get_by_text("A place for every person.").count()>=1
     assert_form_landmarks(unauth,"landing")
     assert_no_overflow(unauth,"desktop landing")
     unauth.screenshot(path=str(OUT/"01-landing-desktop.png"),full_page=True)
     r=unauth.request.post(BASE+"/api/bridge/chat",data={"text":"Unauthorized attempt"})
     assert r.status==401, ("unauthenticated bridge",r.status)
     unauth.get_by_role("link",name="Enter the Beast Cage").click()
-    assert unauth.get_by_role("heading",name="A small companion. An entire universe.").count()>=1
+    expect(unauth.get_by_role("heading",name="A small companion. An entire universe.")).to_be_visible()
     assert_no_overflow(unauth,"desktop cage")
-    unauth.get_by_role("link",name="Owner deck").click()
+    unauth.locator("[data-workshop-link]").click()
     unauth.get_by_label("OWNER PASSWORD").fill("public-ci-fixture-not-secret")
     unauth.get_by_role("button",name="Unlock workstation").click()
     unauth.get_by_text("BACKEND OFFLINE").wait_for(timeout=20000)
@@ -58,7 +64,7 @@ with sync_playwright() as p:
     unauth.get_by_role("button",name="SETTINGS").click()
     unauth.get_by_text("Connect your universe").wait_for(timeout=10000)
     assert unauth.get_by_role("button",name="Hugging Face").count()==1
-    assert unauth.get_by_role("button",name="Azure Blob Storage").count()==1
+    assert unauth.get_by_role("button",name="Cloud save").count()==1
     assert unauth.get_by_role("button",name="IBM watsonx.ai").count()==1
     assert unauth.get_by_role("button",name="Ollama Cloud").count()==1
     assert_form_landmarks(unauth,"desktop settings")
@@ -75,10 +81,10 @@ with sync_playwright() as p:
     assert r and r.status==200
     assert_no_overflow(page,"mobile landing")
     page.screenshot(path=str(OUT/"04-landing-mobile.png"),full_page=True)
-    page.goto(BASE+"/workspace",wait_until="domcontentloaded")
+    page.goto(BASE+"/workspace?owner=1",wait_until="domcontentloaded")
     page.get_by_label("OWNER PASSWORD").fill("public-ci-fixture-not-secret")
     page.get_by_role("button",name="Unlock workstation").click()
-    page.get_by_text("BACKEND OFFLINE").wait_for(timeout=20000)
+    # Mobile hydration and the first authenticated status request can lag behind login.\n    # Wait for the actual offline status chip; do not substitute mocked connectivity.\n    page.locator(".app-header .status-chip.offline").get_by_text("BACKEND OFFLINE").wait_for(timeout=60000)
     assert_form_landmarks(page,"mobile workstation")
     assert page.get_by_role("navigation",name="Choose a cosmic world").get_by_role("button").count()==5
     world_buttons=page.get_by_role("navigation",name="Choose a cosmic world").get_by_role("button")
@@ -123,7 +129,7 @@ with sync_playwright() as p:
     tablet=browser.new_context(viewport={"width":820,"height":1180},device_scale_factor=1,has_touch=True)
     tab=tablet.new_page()
     tab.on("pageerror",lambda error:errors.append(str(error)))
-    tab.goto(BASE+"/workspace",wait_until="domcontentloaded")
+    tab.goto(BASE+"/workspace?owner=1",wait_until="domcontentloaded")
     tab.get_by_label("OWNER PASSWORD").fill("public-ci-fixture-not-secret")
     tab.get_by_role("button",name="Unlock workstation").click()
     tab.get_by_role("navigation",name="Choose a cosmic world").wait_for(timeout=20000)

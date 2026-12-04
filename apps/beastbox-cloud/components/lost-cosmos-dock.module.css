@@ -21,7 +21,7 @@
 .actions{display:flex;gap:5px;align-items:center}
 .bar button,.generate{border:0;border-radius:8px;padding:6px 7px;background:#243156;color:#e7fbff;font-weight:800;font-size:9px;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap}
 .generate{background:#172842;color:#aef6ff;border:1px solid rgba(104,229,238,.2)}
-.close{width:26px;min-width:26px;padding:6px 0!important;font-size:15px!important;background:#211b35!important;color:#f4dbff!important}
+.close{width:48px;min-width:48px;min-height:48px;padding:0!important;font-size:18px!important;border:0!important;background:radial-gradient(circle at center,#120c24e6 0 15px,#b48cff8c 15px 16px,transparent 16.5px)!important;color:#f5eeff!important}
 .screen{position:relative;min-height:128px;max-height:148px;background:#070b16;overflow:hidden}
 .wide .screen{flex:1;min-height:420px;max-height:none}
 .screen canvas,.screen iframe{max-width:100%}
@@ -56,7 +56,25 @@
  .dock.tucked .bar{padding:5px 8px 5px 10px}
  .dock.tucked .tab{display:grid;place-items:center;pointer-events:auto;border:0;background:transparent;color:#e7fbff;font-size:16px;width:28px;height:28px;padding:0;cursor:pointer}
 }
+/* Desktop: the same pill/tab when the preview card would cover a page control (see avoid-rects). */
+@media(min-width:761px){
+ .dock.pill .screen,.dock.pill .status{display:none}
+ .dock.pill:not(.full){width:auto;max-width:calc(100vw - 28px);border-radius:999px}
+ .dock.pill .bar{min-height:40px;padding:5px 6px 5px 12px}
+ .dock.tucked:not(.full){right:0;border-radius:999px 0 0 999px;border-right:0}
+ .dock.tucked .bar>strong,.dock.tucked .bar>span,.dock.tucked .actions>:not(.close){display:none}
+ .dock.tucked .bar{padding:5px 8px 5px 10px}
+ .dock.tucked .tab{display:grid;place-items:center;pointer-events:auto;border:0;background:transparent;color:#e7fbff;font-size:16px;width:28px;height:28px;padding:0;cursor:pointer}
+}
 @media(max-width:360px){.dock:not(.full){width:min(232px,calc(100vw - 64px))}.wide{width:calc(100vw - 12px);right:6px}}
 @media(prefers-reduced-motion:reduce){.dock{transition:none}}
 
 .wide .screen{overflow:auto}.screen [data-spark-player]{font-size:11px}.screen [data-spark-player] button{font-size:10px}
+
+/* The existing persistent layout owns the sole native player on both game routes. */
+.sparkDock{position:fixed;inset:8px;z-index:70;pointer-events:none;overflow:auto;padding:max(0px,env(safe-area-inset-top)) max(0px,env(safe-area-inset-right)) max(0px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left))}
+.sparkDock [data-lost-cosmos-player-shell]{pointer-events:auto}
+/* Full player starts below the page nav (measured in lost-cosmos-dock.tsx); minimized/mini rules below still win. */
+.sparkDock[data-cosmos-mode=full]{top:var(--nav-clear,8px)}
+.sparkDock[data-cosmos-mode=mini],.sparkDock[data-cosmos-mode=parked]{inset:auto;right:8px;bottom:8px;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
+.sparkDock:has([data-player-mode=minimized]){inset:auto;right:0;bottom:0;width:0;height:0;overflow:visible}

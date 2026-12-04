@@ -1,13 +1,22 @@
 'use client';
+import {useActiveBeastName} from '@/components/use-active-beast-name';
+import {useUniverseMotion} from './use-universe-motion';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {getBeastAudio} from '../lib/companion/beast-audio-engine.mjs';
 import {Volume2,VolumeX} from 'lucide-react';
 import {generateCreature,type BaseLook,type CreatureProfile} from '../lib/creature-profile';
 import {blit,renderBeast,SPRITE} from '../public/spark/draw.mjs';
+import {resolveConceptSprite,conceptFrameAt,paintConceptThumb} from '../public/spark/concept-sprites.mjs';
 import {buildGenome} from '../public/spark/genome.mjs';
+import {SHOWN_KEY,activeBeastName} from '../lib/companion/beast-name.mjs';
 import {Voice} from '../public/spark/voice.mjs';
 import styles from './spark-beast-companion.module.css';
+import {dockDodge} from '../lib/three/dock-dodge';
 import {useBeastSession} from './beast-session';
 import {loadSparkRuns} from '../public/spark/runs.mjs';
+import SparkRig,{type RigDriver} from './spark-rig';
+import {ZEREF_PROFILE,ZEREF_RECORDED_SOURCE} from '../lib/zeref/zeref-mind.mjs';
+import {shownName} from '../lib/companion/session.mjs';
 
 type VisualState='idle'|'listening'|'thinking'|'remembering'|'observing'|'sleeping'|'celebrating'|'halted';
 type Run={
@@ -15,6 +24,7 @@ type Run={
  shots:number;counts:Record<string,number>;counts_sha256:string;
 };
 export type Genome={
+ seed:string;
  names:Record<number,string>;island:string;temperament:string;element:string;body:string;
  pose:string;ears:string;wings:string;tail:string;quantum:{top_state:string};
  behavior:{
@@ -38,6 +48,12 @@ type Props={
  seedTraits?:{focus:number;calm:number;spark:number};
  /** Optional: receive the built Spark genome (e.g. for the seeded habitat attack moves). */
  onGenome?:(genome:Genome)=>void;
+ /** Draw the high-quality ZEREF vector rig (Zeref skin or genome-tinted variant) instead of the pixel sprite. */
+ rig?:boolean;
+ /** Optional pocket driver (Beast Cage habitat): roaming, discoveries, growth stage. */
+ rigDriver?:RigDriver|null;
+ /** In the Cage, the verified saved QBEAST is authoritative over the separate starter display profile. */
+ preferSavedBeast?:boolean;
 };
 
 function expand(row:Record<string,unknown>):Run{
@@ -84,31 +100,28 @@ function driveFor(mood:string,intensity:number){
 
 export default function SparkBeastCompanion({
  profile,fallbackLook='nebula',state='idle',paused=false,intensity=0,
- compact=false,controls=false,audioChannel,className='',label='Spark Beast companion',
- seedRunKey='',seedTraits,onGenome
+ compact=false,controls=false,audioChannel,className='',label='Beast companion',
+ seedRunKey='',seedTraits,onGenome,rig=false,rigDriver=null,preferSavedBeast=false
 }:Props){
  const fallback=useMemo(()=>generateCreature('beastbox-spark-'+fallbackLook,fallbackLook==='aurora'?'aurora':fallbackLook==='starlight'?'starlight':'nebula'),[fallbackLook]);
  const active=profile??fallback;
  const {session}=useBeastSession();
- const sameSpark=session?.beast?.qbeast?.profile?.id===active.id?session.beast:null;
+ const sameSpark=session?.beast?.qbeast&&(preferSavedBeast||session.beast.qbeast.profile.id===active.id)?session.beast:null;
+ const dodgeOff=useRef<(()=>void)|null>(null);
+ const metaRef=useCallback((el:HTMLElement|null)=>{dodgeOff.current?.();dodgeOff.current=el?dockDodge(el):null;},[]);
  const canvas=useRef<HTMLCanvasElement>(null),mover=useRef<HTMLDivElement>(null);
  const frame=useRef<number>(0),lastEye=useRef(''),utterance=useRef(0);
- const audio=useRef<AudioContext|null>(null),audioOut=useRef<AudioNode|null>(null);
+ const voiceNodes=useRef(new Map<GainNode,ReturnType<typeof setTimeout>>());
  const [run,setRun]=useState<Run|null>(null),[gen,setGen]=useState<Genome|null>(null);
  const [stage,setStage]=useState<1|2|3>(2),[sound,setSound]=useState(false);
- const [error,setError]=useState(''),[reduced,setReduced]=useState(false);
+ const [error,setError]=useState('');
+ const {reduced}=useUniverseMotion();
 
- useEffect(()=>{
-  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const update=()=>setReduced(media.matches);
-  update();media.addEventListener('change',update);
-  return()=>media.removeEventListener('change',update);
- },[]);
 
  useEffect(()=>{
   let cancelled=false;
   void (async()=>{
-   const runs=await loadSparkRuns();
+   const runs=await loadSparkRuns({includeQvm:Boolean(sameSpark),includeNewHardware:true});
    const chosen=sameSpark?runs.find(item=>item.key===sameSpark.genome.inputs.quantum_run):(runs.find(item=>item.key===seedRunKey)||runs[hash(active.id+'|'+active.seed)%runs.length]);
    if(!chosen)throw new Error('Saved Spark run is unavailable');
    if(!cancelled)setRun(chosen);
@@ -136,6 +149,7 @@ export default function SparkBeastCompanion({
   canvas.current.width=SPRITE*scale;canvas.current.height=SPRITE*scale;
   const start=performance.now();
   let previous=start;
+  const concept=resolveConceptSprite({genome:gen as any});let lastConcept=-1;
   const behavior=gen.behavior;
   const mood=moodFor(state);
   const loop=(now:number)=>{
@@ -147,9 +161,13 @@ export default function SparkBeastCompanion({
    else if(mood==='spark')eye='sparkle';
    else if((t%blink)<.12)eye='closed';
    else if(mood==='calm')eye='sleepy';
-   if(eye!==lastEye.current){
-    blit(ctx,renderBeast(gen,stage,eye),0,0,scale);
-    lastEye.current=eye;
+   // Approved concept art (exact id/seed only): seeded idle frames, frame 0 when reduced/paused/halted.
+   const cframe=concept?conceptFrameAt(concept,now,paused||reduced||state==='halted'):-1;
+   if(eye!==lastEye.current||(concept&&cframe!==lastConcept)){
+    if(!(concept&&paintConceptThumb(ctx,gen,SPRITE*scale,{frame:cframe,onReady:()=>{lastConcept=-1;}}))){
+     blit(ctx,renderBeast(gen,stage,eye),0,0,scale);
+    }
+    lastEye.current=eye;lastConcept=concept?cframe:-1;
    }
    const node=mover.current;
    if(node){
@@ -178,31 +196,42 @@ export default function SparkBeastCompanion({
   return()=>cancelAnimationFrame(frame.current);
  },[gen,stage,state,paused,reduced,compact]);
 
- const speak=useCallback(async (voiceIntensity=intensity||.55)=>{
+ const speak=useCallback(async(voiceIntensity=intensity||.55,explicit=false)=>{
   if(!gen)return;
   try{
-   let ac=audio.current;
-   if(!ac){
-    const AC=window.AudioContext||((window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext);
-    if(!AC)throw new Error('WebAudio unavailable');
-    ac=new AC();
-    audio.current=ac;
-    audioOut.current=Voice.master(ac) as AudioNode;
-    (audioOut.current as GainNode).gain.value=.13;
+   const engine=getBeastAudio();
+   if(explicit){engine.sparkUnmute();engine.unlock();}
+   const output=engine.output();if(!output)return;
+   const {ctx,dest}=output;
+   if(ctx.state==='suspended'){
+    try{await ctx.resume();}catch{return;}
+    if(ctx.state!=='running'||engine.getSnapshot().sparkMuted||engine.getSnapshot().hidden)return;
    }
-   if(ac.state==='suspended')await ac.resume();
    const mood=moodFor(state);
    const u=Voice.utterance(gen.voice,stage,mood,utterance.current++,driveFor(mood,voiceIntensity));
-   Voice.schedule(ac,audioOut.current,ac.currentTime+.03,gen.voice,u);
+   const node=ctx.createGain();node.gain.value=.17;node.connect(dest);
+   Voice.schedule(ctx,node,ctx.currentTime+.03,gen.voice,u);
    setSound(true);
-   window.setTimeout(()=>setSound(false),Math.max(400,Math.ceil((u.dur||1)*1000)));
+   const timer=setTimeout(()=>{
+    voiceNodes.current.delete(node);
+    try{node.disconnect();}catch{}
+    if(voiceNodes.current.size===0)setSound(false);
+   },Math.max(400,Math.ceil((u.dur||1)*1000)+150));
+   voiceNodes.current.set(node,timer);
   }catch(err){setError(err instanceof Error?err.message:'Creature voice unavailable');}
  },[gen,stage,state,intensity]);
 
  useEffect(()=>{
-  const mute=()=>{void audio.current?.close();audio.current=null;audioOut.current=null;setSound(false);};
-  window.addEventListener('beastbox:spark-mute',mute);
-  return()=>{window.removeEventListener('beastbox:spark-mute',mute);mute();};
+  const silence=()=>{
+   for(const [node,timer] of voiceNodes.current){
+    clearTimeout(timer);try{node.disconnect();}catch{}
+   }
+   voiceNodes.current.clear();setSound(false);
+  };
+  window.addEventListener('beastbox:spark-mute',silence);
+  const visibility=()=>{if(document.hidden)silence();};
+  document.addEventListener('visibilitychange',visibility);
+  return()=>{window.removeEventListener('beastbox:spark-mute',silence);document.removeEventListener('visibilitychange',visibility);silence();};
  },[]);
  useEffect(()=>{
   if(!audioChannel)return;
@@ -216,26 +245,38 @@ export default function SparkBeastCompanion({
   return()=>window.removeEventListener('beastbox:spark-chirp',onChirp);
  },[audioChannel,intensity,speak]);
 
- const name=sameSpark?.displayName||gen?.names?.[stage]||active.name;
- return <figure className={[styles.root,compact?styles.compact:'',className].filter(Boolean).join(' ')}
+ const activeName=useActiveBeastName();
+ const name=(sameSpark?shownName(sameSpark):null)||gen?.names?.[stage]||activeName||active.name;
+ // Rig mode with no chosen Beast: the site guide Zeref lives in the habitat (same rule as the home page).
+ const guide=rig&&!profile&&!sameSpark;
+ // Publish the Beast genome for the 3D pocket (plush creature). Guide/compact views never publish.
+ useEffect(()=>{if(compact||!gen)return;(window as any).__beastGenome=guide?null:gen;window.dispatchEvent(new Event('beastbox:genome'));},[gen,guide,compact]);
+ // One name everywhere: the device creature's shown genome name feeds 'Talk to {beast}' when nothing else names it.
+ useEffect(()=>{if(compact||guide||!name)return;try{const src=activeBeastName(localStorage).source;if(src==='saved'||src==='seeded')return;if(localStorage.getItem(SHOWN_KEY)!==name){localStorage.setItem(SHOWN_KEY,name);window.dispatchEvent(new Event('beastbox:beast-name'));}}catch{}},[compact,guide,activeName,name]);
+ const rigName=guide?ZEREF_PROFILE.name:name;
+ const rigStats=active.game?.stats as unknown as Record<string,number>|undefined;
+ return <figure className={[styles.root,compact?styles.compact:'',rig?styles.rigMode:'',className].filter(Boolean).join(' ')}
    data-spark-beast="true" data-creature-id={active.id} data-cosmetic-hue={active.appearance.hueShift}
    data-state={state} data-stage={stage} aria-label={label}>
   <div className={styles.aura} aria-hidden="true"/>
   <div className={styles.mover} ref={mover}>
-   <canvas ref={canvas} className={styles.canvas} aria-label={name+' pixel creature sprite'}/>
+   {rig?(gen?<SparkRig gen={guide?null:gen} id={guide?ZEREF_PROFILE.id:active.id} name={rigName} stats={guide?ZEREF_PROFILE.stats:rigStats}
+     state={state} reduced={reduced} channel={audioChannel||'habitat'} driver={rigDriver} className={styles.rig}/>:<span className={styles.rigWait} aria-hidden="true"/>)
+    :<canvas ref={canvas} className={styles.canvas} data-beast-sprite="true" aria-label={name+' pixel creature sprite'}/>}
   </div>
-  {!compact?<figcaption className={styles.meta}>
-   <strong>{name}</strong>
-   <span>{gen?gen.temperament+' · '+gen.body+' · '+gen.island:'Building Spark genome…'}</span>
-   {run?<small>RECORDED QUANTUM SEED · {run.backend} · {run.num_bits}-bit · {run.counts_sha256.slice(0,10)}…</small>:null}
-   <small>Recorded counts seed the game art. No live quantum link, awareness, or sensor authority.</small>
+  {!compact?<figcaption ref={metaRef} className={styles.meta}>
+   <strong>{guide?'Zeref':name}</strong>
+   {guide?<span>Zeref · site guide · exploring the pocket</span>:<span>{gen?gen.temperament+' · '+gen.body+' · '+gen.island:'Building Spark genome…'}</span>}
+   {guide?<small className={styles.seedLine}>IBM seed RECORDED on IBM hardware · {ZEREF_RECORDED_SOURCE.backend} · Zeref&apos;s own recorded job {ZEREF_RECORDED_SOURCE.job_id} (not the universe genesis job)</small>
+    :run?<small className={styles.seedLine}>{(run as any).qvm?'SIMULATED RIGETTI SEED':'RECORDED QUANTUM SEED'} · {run.backend} · {run.num_bits}-bit · {run.counts_sha256.slice(0,10)}…</small>:null}
+   <small className={styles.disclaimer}>Recorded counts seed the game art. No live quantum link, awareness, or sensor authority.</small>
   </figcaption>:null}
   {controls&&!compact?<div className={styles.controls}>
    <div className={styles.stages} role="group" aria-label="Preview evolution stage">
     {([1,2,3] as const).map(value=><button type="button" key={value} aria-pressed={stage===value}
       onClick={()=>{setStage(value);lastEye.current='';}}>Preview {value}</button>)}
    </div>
-   <button type="button" className={styles.voice} onClick={()=>void speak()} disabled={!gen}
+   <button type="button" className={styles.voice} onClick={()=>void speak(intensity||.55,true)} disabled={!gen}
      aria-label="Play this creature's generated Spark voice">{sound?<VolumeX size={15}/>:<Volume2 size={15}/>} {sound?'Speaking…':'Hear Beast'}</button>
   </div>:null}
   {error?<span className={styles.error} role="status">{error}</span>:null}
