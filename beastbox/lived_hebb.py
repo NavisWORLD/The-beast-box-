@@ -13,6 +13,7 @@ from typing import Any, Mapping, Sequence
 
 from .dyn12 import update_dyn12
 from .lived_events import BASIS, reduce_sensor
+from .spark_hebb import clamp_factor
 
 RULE = "lived-hebb-v1"
 PROJECTION = "text-drive-dyn12-v1"
@@ -69,8 +70,18 @@ def update_weights(
     pre: Sequence[float],
     post: Sequence[float],
     dt: float,
+    spark_factor: float = 1.0,
 ) -> list[list[float]]:
-    step = clip_dt(dt)
+    """One lived-hebb-v1 weight step, optionally Spark-rate-modulated.
+
+    step = clip_dt(dt) * clamp_factor(spark_factor). The factor scales
+    the WHOLE update term, so the equilibrium W = pre * post is
+    unchanged for any positive factor. spark_factor defaults to 1.0,
+    which is the plain rule exactly. The factor is clamped to [1, 2]
+    (beastbox/spark_hebb.py), so the effective step is at most
+    2 * DT_MAX and the [0, 1] clip still bounds every weight.
+    """
+    step = clip_dt(dt) * clamp_factor(spark_factor)
     out: list[list[float]] = []
     for i in range(12):
         row: list[float] = []
@@ -119,6 +130,7 @@ def recorded_transition(
     *,
     use_weights: bool = True,
     rule: str = RULE,
+    spark_factor: float = 1.0,
 ) -> dict[str, Any]:
     if rule not in PARAMS:
         raise ValueError("unknown lived hebb rule")
@@ -132,13 +144,16 @@ def recorded_transition(
         mixed = list(base)
     nxt = _step12(list(state), mixed, int(step), params["retain"])
     post = [abs(float(item)) for item in nxt]
+    factor = clamp_factor(spark_factor)
     return {
         "state12": nxt,
-        "weights": update_weights(weights, pre, post, dt),
+        "weights": update_weights(weights, pre, post, dt, spark_factor=factor),
         "drive": mixed,
         "pre_activation": pre,
         "post_activation": post,
         "dt": clip_dt(dt),
+        "dt_eff": clip_dt(dt) * factor,
+        "spark_factor": factor,
         "drive_label": "computed",
         "rule": rule,
         "basis": BASIS,
@@ -157,6 +172,7 @@ def replay_weights(initial_state: Sequence[float], events: Sequence[Mapping[str,
             stepped = recorded_transition(
                 state, weights, str(body.get("text") or ""), body.get("dt", 0.0), int(body["sequence"]),
                 rule=body["hebb_rule"],
+                spark_factor=body.get("spark_factor", 1.0),
             )
             weights = stepped["weights"]
             state = stepped["state12"]
