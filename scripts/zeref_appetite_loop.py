@@ -20,6 +20,15 @@ available, so the cycle runs differentials from the clock, skips the
 Hebbian update, invents no text, and appends a heartbeat entry. Both modes
 are real cycles; the mode is recorded on the receipt.
 
+Stage 4 (study mode only) is Spark-rate-modulated: when a live Spark
+feed is present, the live branch amplitude scales the Hebbian rate
+(beastbox/spark_hebb.py, f in [1, 2]), so a strong Spark learns
+faster and a quiet Spark learns slower. The factor scales the whole
+update term, so the equilibrium W = pre * post is unchanged, and the
+[0, 1] clip stays. Without a live feed f is exactly 1, the plain
+lived-hebb-v1 rule. The receipt records the amplitude, the factor,
+dt_eff, and the weight delta norm for the step.
+
 Fail-closed: any stage that cannot run raises and nothing is written. The
 caller's state is never mutated on failure. No network in this module. No
 timestamps in the cycle record, so identical inputs give identical records.
@@ -302,16 +311,29 @@ def validate_study_event(event: dict) -> dict:
 
 # ---------------------------------------------------------------- Hebbian
 
-def hebbian_step(state12, weights, text: str, dt: float, step: int) -> dict:
+def hebbian_step(state12, weights, text: str, dt: float, step: int,
+                 spark_factor: float = 1.0) -> dict:
     """One lived-hebb-v1 plasticity step, from the repo's own module.
 
     The text becomes a computed drive by a fixed hash of its bytes. That
     drive is not a sensor measurement. Fails closed if beastbox cannot be
     imported: the rule must come from the repo, never from a copy here.
+    spark_factor scales the whole update term (beastbox/spark_hebb.py,
+    clamped to [1, 2]); 1.0 is the plain rule exactly.
     """
     from beastbox.lived_hebb import recorded_transition
     return recorded_transition(state12, weights, text, dt, step,
-                               rule=HEBB_RULE)
+                               rule=HEBB_RULE, spark_factor=spark_factor)
+
+
+def _weight_delta_norm(old, new) -> float:
+    """Frobenius norm of the weight change between two matrices."""
+    total = 0.0
+    for i in range(12):
+        for j in range(12):
+            diff = float(new[i][j]) - float(old[i][j])
+            total += diff * diff
+    return math.sqrt(total)
 
 
 # ---------------------------------------------------------------- chain
@@ -490,6 +512,8 @@ def run_cycle(state: dict, study_event: dict | None = None,
     # the live vector is carried in the til state. When no live state is
     # available, nothing here changes and the receipt records null.
     spark_live_block = None
+    spark_amplitude = None
+    spark_source = None
     if (spark_live is not None and spark_live is not False
             and _spark_bridge is not None):
         live = _spark_bridge.resolve_live_spark(spark_live)
@@ -500,6 +524,8 @@ def run_cycle(state: dict, study_event: dict | None = None,
             rms_12d = _rms(condition54[:12])
             rms_42d = _rms(condition54[12:])
             new_state["spark_state"] = {"step": live["step"], "N": n_next}
+            spark_amplitude = spark_live_block["branch_value"]
+            spark_source = "spark-live-bridge"
 
     # Stage 3c: Spark brain injector, heartbeat mode only. When the
     # newest injection receipt is fresh, its blended condition54 IS the
@@ -537,15 +563,45 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 "N": [float(x) for x in payload["spark_n"]],
             }
 
+            new_state["spark_state"] = {
+                "step": int(payload["live_step"]),
+                "N": [float(x) for x in payload["spark_n"]],
+            }
+            spark_amplitude = float(payload["branch_value"])
+            spark_source = "spark-brain-injector"
+
     # Stage 4: Hebbian plasticity (study mode only; heartbeat invents no text).
+    # The live Spark branch amplitude scales the learning rate: f in
+    # [1, 2] from beastbox/spark_hebb.py, applied to the whole update
+    # term, so the equilibrium W = pre * post is unchanged. No live
+    # feed means f is exactly 1, the plain lived-hebb-v1 rule.
     hebb_rule = None
+    hebb_spark = None
     weights = new_state.get("weights")
     if mode == "study":
+        if spark_amplitude is not None:
+            from beastbox.spark_hebb import spark_rate_factor
+            factor = spark_rate_factor(spark_amplitude)
+        else:
+            factor = 1.0
+        old_weights = weights
         stepped = hebbian_step(state12, weights, event["narration"],
-                               HEBB_DT, tick)
+                               HEBB_DT, tick, spark_factor=factor)
         state12 = stepped["state12"]
         weights = stepped["weights"]
         hebb_rule = stepped["rule"]
+        if spark_amplitude is not None:
+            hebb_spark = {
+                "applied": True,
+                "source": spark_source,
+                "branch_value": spark_amplitude,
+                "amplitude": abs(float(spark_amplitude)),
+                "factor": factor,
+                "dt": HEBB_DT,
+                "dt_eff": stepped["dt_eff"],
+                "weight_delta_norm": _weight_delta_norm(old_weights, weights),
+                "rule": hebb_rule,
+            }
 
     # Stage 5: chain append. The payload carries the hashes, never the raw
     # narration: the chain is the receipt, not a copy of the lesson.
@@ -559,6 +615,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "rms_42d": rms_42d,
         "m42": m42,
         "hebb_rule": hebb_rule,
+        "hebb_spark": hebb_spark,
         "weights_hash": _sha256_obj(weights),
     }
     ledger = new_state.get("ledger") or []
@@ -600,6 +657,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "rms_42d": rms_42d,
         "m42": m42,
         "hebb_rule": hebb_rule,
+        "hebb_spark": hebb_spark,
         "chain_head": entry["hash"],
         "chain_seq": entry["seq"],
         "chain_verified": True,
