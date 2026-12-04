@@ -1,0 +1,16 @@
+export const LIVE_CONTEXT_LABEL:string;
+export const SHELF_SOURCES:ReadonlyArray<{id:string,path:string}>;
+export function composeLiveUniverseLines(world:any,maxChars?:number):string;
+export function liveUniverseReceipt(world:any):any;
+export function parseShelfDialogue(text:string,shelfId:string):any[];
+export function buildShelfIndex(rows:any[]):any;
+export function matchShelf(shelf:any,query:string,o?:{k?:number}):any[];
+export function composeShelfLines(hits:any[],maxChars?:number):string;
+export function shelfReceipt(hits:any[]):any;
+export function loadShelfIndex():Promise<any>;
+export function assembleServedPreface(o:{continuity?:string,recompose?:((n:number)=>string)|null,world?:any,shelfHits?:any[],budget?:number}):{preface:string,live:any,library:any};
+export const BRIDGE_CONTEXT_CAPS:{continuity:number,universe:number,library:number,sight:number,total:number};
+export const BRIDGE_CONTEXT_FIELDS:readonly string[];
+export function contextOmitsCanonicalState(context:unknown):boolean;
+export type ReadFrom={title:string,excerpt:string,source_url:string|null,license:string|null,doc_id:string,sha256:string|null,label:string,origin:string};
+export function assembleBridgeContext(o:{continuity?:string,recompose?:((n:number)=>string)|null,world?:any,shelfHits?:any[],feedHit?:any,sight?:string,sightMeta?:any,refitSight?:((n:number)=>{text:string,receipt:any})|null}):{context:{continuity?:string,universe?:string,library?:string,sight?:string},bytes:{continuity:number,universe:number,library:number,sight:number,total:number},live:any,library:any,read_from:ReadFrom|null,sight:any};

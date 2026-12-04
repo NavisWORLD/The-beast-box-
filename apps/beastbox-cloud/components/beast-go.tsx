@@ -1,4 +1,6 @@
 'use client';
+import {WORLD_SCENE_BG} from '@/lib/world-scene';
+import {useActiveBeastName} from '@/components/use-active-beast-name';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { care, goTo, PLACES, placeById, rememberExchange, talkAndGrow } from '../lib/companion/adventure.mjs';
@@ -18,6 +20,7 @@ import SparkFieldRoster from './spark-field-roster';
 import SparkMachine from './spark-machine';
 import SparkWanderer from './spark-wanderer';
 import MetaMusePanel from './meta-muse-panel';
+import CameraField from './camera-field';
 import css from './beast-go.module.css';
 import GbaControls, {controllerInput as normalizedControllerInput} from './gba-controls';
 
@@ -27,6 +30,7 @@ const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'z
 
 export default function BeastGo() {
   const { profile, selectProfile } = useCompanion();
+  const activeName = useActiveBeastName();
   const { ready, session, trail, sensorLog, change, setTrail } = useBeastSession();
   const [sheet, setSheet] = useState<SheetId>(null);
   const [touch, setTouch] = useState(false);
@@ -37,6 +41,8 @@ export default function BeastGo() {
   const [guestMode, setGuestMode] = useState(true);
   const [label, setLabel] = useState('Guests play with a beast saved in this browser. No owner authority and no private memory. Talk uses the guest-safe brain.');
   const [guestOpen, setGuestOpen] = useState(false);
+  const [camLive, setCamLive] = useState(false);
+  const [padOpen, setPadOpen] = useState(true);
   const drag = useRef<{ y: number; id: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -288,16 +294,17 @@ export default function BeastGo() {
     sfx('blip');
   }
 
-  return <main className={css.field} data-go-screen="true">
-    <h1 className={css.sr}>Lost Cosmos field</h1>
+  return <main className={css.field} data-go-screen="true" style={{background:WORLD_SCENE_BG}}>
+    <h1 className={css.sr}>Lost COSMOS Field</h1>
+    <div className={css.cameraLayer} data-go-camera-field="true"><CameraField fullscreen floorPx={!nativePlayer && touch && !sheet && !(camLive && !padOpen) ? 270 : 0} onLive={(on) => { setCamLive(on); setPadOpen(!on); }} /></div>
     {guestMode && guestOpen ? <p className={css.guestNote} data-guest-play="true" id="go-guest-note">Guests play with a beast saved in this browser. No owner authority and no private memory. Talk uses the guest-safe brain.</p> : null}
     <div className={css.card} ref={cardRef}>
       <span className={css.portrait}>
-        <SparkBeastCompanion profile={profile} fallbackLook={profile?.baseLook ?? 'nebula'} compact state={sparkVisualState(card.mood)} className={css.spark} label={`${profile?.name || 'Spark Beast'} portrait`} />
+        <SparkBeastCompanion profile={profile} fallbackLook={profile?.baseLook ?? 'nebula'} compact state={sparkVisualState(card.mood)} className={css.spark} label={`${profile?.name || 'Your beast'} portrait`} />
       </span>
       <button type="button" className={css.identity} onClick={() => toggle('beasts')}>
         <span className={css.meta}>
-          <strong>{ready ? (profile?.name || 'Spark Beast') : 'Loading save'}</strong>
+          <strong>{ready ? (beast?.genome?.seed ? shownName(beast) : (activeName || profile?.name || 'Pick a creature')) : 'Loading save'}</strong>
           <span>Lv {card.stage} · {card.mood}</span>
           <span className={css.xp} role="meter" aria-label={`Experience ${card.xp}`} aria-valuemin={0} aria-valuemax={card.goal || card.xp || 1} aria-valuenow={card.xp}><i style={{ width: `${Math.round(card.ratio * 100)}%` }} /></span>
         </span>
@@ -305,7 +312,9 @@ export default function BeastGo() {
       {guestMode ? <button type="button" className={css.guestChip} data-guest-play="true" aria-expanded={guestOpen} aria-controls="go-guest-note"
         aria-label={guestOpen ? 'Hide the guest play note' : 'Show the guest play note'} onClick={() => setGuestOpen((value) => !value)}>Guest {guestOpen ? '▴' : 'ⓘ'}</button> : null}
     </div>
-    {!nativePlayer && touch && !sheet ? <div className={css.handheld} ref={deckRef}>
+    {!nativePlayer && touch && !sheet && camLive && !padOpen ? <button type="button" className={css.padToggle} data-pad-toggle="show" onClick={() => setPadOpen(true)}>🎮 Controls</button> : null}
+    {!nativePlayer && touch && !sheet && !(camLive && !padOpen) ? <div className={css.handheld} ref={deckRef}>
+      {camLive ? <button type="button" className={css.padToggle} data-pad-toggle="hide" style={{position:'absolute',top:-44,right:12}} onClick={() => setPadOpen(false)}>Hide controls</button> : null}
       <GbaControls shoulders onMenu={() => toggle('menu')} />
     </div> : <div className={css.screenMenu} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <button type="button" className={css.handle} aria-label="Swipe up for the menu" onClick={() => toggle('menu')}><i /></button>
@@ -321,6 +330,8 @@ export default function BeastGo() {
         <div className={css.list}>
           {QUICK.map((item) => <button key={item.id} type="button" onClick={() => { sfx('confirm'); setSheet(item.id as SheetId); }}>{item.label}</button>)}
           <button type="button" data-meta-muse-entry="menu" onClick={() => { sfx('confirm'); setSheet('metamuse'); }}>Pair with Meta Muse</button>
+          <button type="button" data-go-site-menu onClick={() => { sfx('confirm'); setSheet(null); window.dispatchEvent(new Event('beastbox:open-site-nav')); }}>Site menu</button>
+          <button type="button" data-go-talk onClick={(e) => { sfx('confirm'); setSheet(null); window.dispatchEvent(new CustomEvent('beastbox:open-chat', { detail: { opener: e.currentTarget } })); }}>Talk</button>
         </div>
       </> : null}
       {sheet === 'bag' ? <>
@@ -331,7 +342,7 @@ export default function BeastGo() {
       </> : null}
       {sheet === 'beasts' ? <>
         <h2>Beasts</h2>
-        <p>{profile ? `${profile.name} · ${profile.family} is the Spark Beast game profile on this browser.` : 'Customize chooses the Spark Beast. This portrait uses that same profile, including the preview when none is saved yet.'}</p>
+        <p>{profile ? `${profile.name} · ${profile.family} is your game beast on this browser.` : 'Customize chooses your beast. This portrait uses that same profile, including the preview when none is saved yet.'}</p>
         <div className={css.row}><Link href="/beast-cage#customize">Customize this Beast</Link></div>
         <div className={css.list}>
           {(session?.bestiary || []).map((item: { seed: string; name?: string }) => <button key={item.seed} type="button" aria-pressed={beast?.seed === item.seed} onClick={() => { sfx('confirm'); change((draft) => { focusBeast(draft, item.seed); },{allowUnsignedAdoption:true}); }}>{item.name || 'Beast'}{beast?.seed === item.seed ? ' · with you' : ''}</button>)}
@@ -355,7 +366,7 @@ export default function BeastGo() {
       </> : null}
       {sheet === 'map' ? <>
         <h2>Map</h2>
-        <p>Lost Cosmos on this cartridge is the world. These field notes share the care trail with Adventure. You are near {place.name}.</p>
+        <p>Lost COSMOS on this cartridge is the world. These field notes share the care trail with Adventure. You are near {place.name}.</p>
         <div className={css.list}>
           {PLACES.map((spot) => <button key={spot.id} type="button" aria-pressed={trail.place === spot.id} onClick={() => { sfx('blip'); setTrail(goTo(trail, spot.id)); }}>{spot.name}</button>)}
         </div>
@@ -379,7 +390,7 @@ export default function BeastGo() {
         <div className={css.row}>
           <Link href="/beast-cage">Cage</Link>
           <Link href="/beast-cage/play">Adventure</Link>
-          <Link href="/workspace">Owner deck</Link>
+          <Link href="/workspace?owner=1">Workshop</Link>
         </div>
         <div className={css.row}>
           <button type="button" data-meta-muse-entry="settings" onClick={() => { sfx('confirm'); setSheet('metamuse'); }}>Pair with Meta Muse</button>
