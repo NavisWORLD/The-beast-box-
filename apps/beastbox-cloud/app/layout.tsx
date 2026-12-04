@@ -6,6 +6,7 @@ import { BRAND_CREST_SMALL_SVG, BRAND_ICONS } from '../lib/brand';
 import CompanionProvider from '../components/companion-provider';
 import SiteSoundDock from '../components/site-sound-dock';
 import ZerefVoiceDock from '../components/zeref-voice-dock';
+import CornerLauncher from '../components/corner-launcher';
 import SiteDock from '../components/site-dock';
 import SiteNav from '../components/site-nav';
 import ShareWorld from '../components/share-world';
@@ -22,5 +23,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const livedOn = livedFlag == null || livedFlag.trim() === '' || livedFlag === 'on';
   const sensorium = livedOn && await isOwner();
   // Park is the one look; the page skin (app/park-skin.css) keys off this attribute.
-  return <html lang="en" data-look="park"><body><OneWorldProvider/><SiteNav/><CompanionProvider>{children}</CompanionProvider><HonestLine/><SiteSoundDock/><ZerefVoiceDock/><SiteDock/><ShareWorld/>{sensorium ? <SensoriumProvider enabled /> : null}<GlDebugOverlay/></body></html>;
+  return <html lang="en" data-look="park"><body><OneWorldProvider/><SiteNav/><CompanionProvider>{children}</CompanionProvider><HonestLine/><SiteSoundDock/><ZerefVoiceDock/><CornerLauncher/><SiteDock/><ShareWorld/>{sensorium ? <SensoriumProvider enabled /> : null}<GlDebugOverlay/></body></html>;
 }

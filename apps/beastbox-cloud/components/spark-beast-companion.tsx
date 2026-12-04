@@ -251,6 +251,7 @@ export default function SparkBeastCompanion({
  const guide=rig&&!profile&&!sameSpark;
  // Publish the Beast genome for the 3D pocket (plush creature). Guide/compact views never publish.
  useEffect(()=>{if(compact||!gen)return;(window as any).__beastGenome=guide?null:gen;window.dispatchEvent(new Event('beastbox:genome'));},[gen,guide,compact]);
+ const noPick=!profile&&!sameSpark;
  // One name everywhere: the device creature's shown genome name feeds 'Talk to {beast}' when nothing else names it.
  useEffect(()=>{if(compact||guide||!name)return;try{const src=activeBeastName(localStorage).source;if(src==='saved'||src==='seeded')return;if(localStorage.getItem(SHOWN_KEY)!==name){localStorage.setItem(SHOWN_KEY,name);window.dispatchEvent(new Event('beastbox:beast-name'));}}catch{}},[compact,guide,activeName,name]);
  const rigName=guide?ZEREF_PROFILE.name:name;
@@ -265,8 +266,8 @@ export default function SparkBeastCompanion({
     :<canvas ref={canvas} className={styles.canvas} data-beast-sprite="true" aria-label={name+' pixel creature sprite'}/>}
   </div>
   {!compact?<figcaption ref={metaRef} className={styles.meta}>
-   <strong>{guide?'Zeref':name}</strong>
-   {guide?<span>Zeref · site guide · exploring the pocket</span>:<span>{gen?gen.temperament+' · '+gen.body+' · '+gen.island:'Building Spark genome…'}</span>}
+   <strong>{guide||noPick?'Zeref':name}</strong>
+   {guide||noPick?<span>Zeref · site guide · exploring the pocket</span>:<span>{gen?gen.temperament+' · '+gen.body+' · '+gen.island:'Building Spark genome…'}</span>}
    {guide?<small className={styles.seedLine}>IBM seed RECORDED on IBM hardware · {ZEREF_RECORDED_SOURCE.backend} · Zeref&apos;s own recorded job {ZEREF_RECORDED_SOURCE.job_id} (not the universe genesis job)</small>
     :run?<small className={styles.seedLine}>{(run as any).qvm?'SIMULATED RIGETTI SEED':'RECORDED QUANTUM SEED'} · {run.backend} · {run.num_bits}-bit · {run.counts_sha256.slice(0,10)}…</small>:null}
    <small className={styles.disclaimer}>Recorded counts seed the game art. No live quantum link, awareness, or sensor authority.</small>
