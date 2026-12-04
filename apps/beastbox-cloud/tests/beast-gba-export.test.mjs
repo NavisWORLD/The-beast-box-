@@ -9,9 +9,9 @@ test('guest game-lab is public, local and separated from stateless real model ch
  assert.match(lab,/makeGbaZip\(look,null\)/);
  assert.match(lab,/No camera, microphone or memory access/);
  assert.doesNotMatch(lab,/\/api\/bridge|ownerToken|BEASTBOX_CLOUD_BRIDGE_TOKEN|navigator\.mediaDevices/);
- const guest=read('components/beast-cage-talk.tsx');
- assert.match(guest,/fetch\('\/api\/guest'/);
- assert.match(guest,/guest_stateless!==true/);
+ const guest=read('lib/companion/beast-talk.mjs'),brain=read('lib/companion/brain.mjs');
+ assert.match(guest,/fetchImpl\("\/api\/guest"/);
+ assert.match(brain,/guest_stateless === true/);
 });
 test('portable GBA export never copies private content into guest pack',()=>{
  const source=read('lib/gba-companion.ts');
@@ -64,7 +64,7 @@ test('Quantum Beast bridge launches the same portable identity into current Lost
  const bridge=read('../../packages/quantum-beast/src/lost_cosmos.ts');
  assert.match(transfer,/PLAY THIS BEAST IN LOST COSMOS/);
  assert.match(transfer,/lostCosmosShareUrl/);
- assert.match(transfer,/window\.location\.assign\(url\)/);
+ assert.match(transfer,/window\.location\.assign\('\/sol-game\?import='/);assert.match(transfer,/window\.location\.assign\(await lostCosmosShareUrl/);
  assert.match(bridge,/5dd5ea0081ef61922f0a7b4b394736c9ac321629/);
  assert.match(bridge,/beastbox-lost-cosmos-transfer-v1/);
  assert.match(bridge,/LCSHARE1/);
@@ -82,15 +82,15 @@ test('public Spark game path points to Lost COSMOS and never the retired SIM wor
  assert.doesNotMatch(bridge,/SIM_EARTH|Pocket Reality|standalone\//);
 });
 
-test('the dock and GO serve V11.3 plus controller and iPhone audio bridges',()=>{
+test('the dock and GO serve V12.2 plus controller and iPhone audio bridges',()=>{
  const rom=read('app/api/gba-rom/route.ts');
- assert.match(rom,/const SHA='6f9c22fa22b32694d606c854b4da26b4394b2ecaa86842cc1998c8cfe57b1fb3'/);
+ assert.match(rom,/const SHA='0f5c91554d03aa0facfb41b6af472e948f62fa2c0cad53e33019fe9eb8f661e7'/);
  assert.match(rom,/arcade\/lost-cosmos\/rom\/lost-cosmos\.gba/);
  const api=read('app/api/gba-release/route.ts');
- assert.match(api,/lost_cosmos_main_commit:'f1647ef9e148d442299b76ef097545b3c1210852'/);
- assert.match(api,/lost_cosmos_main_prs:\[33,34,35,38,39,40,41,44,45,46,47\]/);
- assert.ok(read('../../.github/workflows/sol-spark-public.yml').includes("ref: f1647ef9e148d442299b76ef097545b3c1210852"),'CI boots the native bridge named by the public receipt');
- assert.match(api,/rom_sha256:'6f9c22fa22b32694d606c854b4da26b4394b2ecaa86842cc1998c8cfe57b1fb3'/);
+ assert.match(api,/lost_cosmos_main_commit:'e823f5fb01efabc7b2ecae2b0d85940db44714f7'/);
+ assert.match(api,/lost_cosmos_main_prs:\[33,34,35,38,39,40,41,44,45,46,47,65\]/);
+ assert.ok(read('../../.github/workflows/sol-spark-public.yml').includes("ref: e823f5fb01efabc7b2ecae2b0d85940db44714f7"),'CI boots the native bridge named by the public receipt');
+ assert.match(api,/rom_sha256:'0f5c91554d03aa0facfb41b6af472e948f62fa2c0cad53e33019fe9eb8f661e7'/);
  assert.match(api,/beast-boy-controller-bridge/);
  assert.match(api,/cache-busted-controller-receiver/);
  assert.match(api,/iphone-safari-audio-unlock/);

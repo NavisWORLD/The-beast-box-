@@ -15,16 +15,20 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   const buttons=Array.from({length:16},()=>({pressed:false,value:0}));window.__testPad={id:'Standard Gamepad API fixture',index:0,connected:true,mapping:'standard',timestamp:0,buttons,axes:[0,0]};
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[window.__testPad]});
   window.__shellMessages=[];window.addEventListener('message',event=>{if(event.origin==='https://navisworld.github.io'&&event.data?.type?.startsWith('sol-spark-'))window.__shellMessages.push(event.data);});
+  window.__focusInputTrace=[];
+  for(const type of ['focusin','focusout','keydown','keyup','beastbox:gba-input','beastbox:gba-release']){
+   window.addEventListener(type,event=>{window.__focusInputTrace.push({type:event.type,target:event.target?.tagName,key:event.key,trusted:event.isTrusted,detail:event.detail});window.__focusInputTrace=window.__focusInputTrace.slice(-80);},true);
+  }
  });
  const page=await context.newPage(),errors=[],romRequests=[];
  page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(request.url().includes('/rom/lost-cosmos.gba'))romRequests.push(request.url());});
  try{
   await page.goto(root+'/sol-game');
   const freshShell=page.locator('[data-lost-cosmos-player-shell]');
-  await freshShell.getByRole('link',{name:'Choose your Spark Beast',exact:true}).waitFor({timeout:5000});
+  await freshShell.getByRole('link',{name:'Choose your Beast',exact:true}).waitFor({timeout:5000});
   assert.equal(await freshShell.getByRole('button',{name:'SEND BEAST',exact:true}).isDisabled(),true,'fresh visitors choose their Beast before sending it');
   assert.equal(await page.locator('iframe').count(),0,'choosing a Beast does not boot another cartridge');
-  await freshShell.getByRole('link',{name:'Choose your Spark Beast',exact:true}).click();await page.waitForURL(root+'/spark/index.html');
+  await freshShell.getByRole('link',{name:'Choose your Beast',exact:true}).click();await page.waitForURL(root+'/spark/index.html');
   await page.waitForFunction(()=>document.querySelector('#view')?.dataset.creatureId);
   await page.locator('#generate').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Spawned'));
   const qbeast=await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem('beastbox-quantum-beast-public-v1')).text));
@@ -32,11 +36,13 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   // RED: current main has no dedicated shell/fullscreen action.
   const shell=page.locator('[data-lost-cosmos-player-shell]');
   await shell.getByRole('button',{name:'FULL SCREEN',exact:true}).waitFor({timeout:5000});
+  // Do not block the real cartridge handshake script before admission.
+  // Only intercept the subsequent START phase, which the test intentionally fails.
+  await shell.getByRole('button',{name:'SEND BEAST',exact:true}).click();
+  await shell.getByRole('status').filter({hasText:'identity validated. Ready to start Lost COSMOS'}).waitFor({timeout:60000});
   let releaseLoader;const loaderGate=new Promise(resolve=>{releaseLoader=resolve;});
   const loaderPattern='**/arcade/sol-spark-gate/handheld.mjs?**';
   await context.route(loaderPattern,async route=>{await loaderGate;await route.fallback();});
-  await shell.getByRole('button',{name:'SEND BEAST',exact:true}).click();
-  await shell.getByRole('status').filter({hasText:'same Beast verified'}).waitFor({timeout:60000});
   const releasePattern='**/arcade/lost-cosmos/rom/release.json';
   await context.route(releasePattern,route=>route.fulfill({status:503,body:'forced startup failure fixture'}));
   await shell.getByRole('button',{name:'START LOST COSMOS',exact:true}).click();
@@ -52,6 +58,8 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   assert.equal(await core.evaluate(()=>!!EJS_emulator.elements.menuToggle),true,'touch fixture exposes the actual emulator menu toggle');
   assert.equal(await core.evaluate(()=>['menu','menuToggle'].every(key=>!EJS_emulator.elements[key]||getComputedStyle(EJS_emulator.elements[key]).display==='none')),true,'embedded cartridge leaves controls and fullscreen ownership to the player shell');
   await core.evaluate(()=>{window.__originalCore=EJS_emulator;const gm=EJS_emulator.gameManager,sim=gm.simulateInput.bind(gm);window.__shellInputs=[];gm.simulateInput=(p,i,v)=>{window.__shellInputs.push([p,i,v]);return sim(p,i,v);};});
+  const verified=await core.evaluate(async snapshot=>{const {importPayload}=await import('../spark-beasts/trade.mjs');const record=await importPayload(new TextEncoder().encode(JSON.stringify(snapshot))),save=EJS_emulator.gameManager.getSaveFile(false),dv=new DataView(save.buffer,save.byteOffset,save.byteLength);return {id:record.publicId,seed:record.profile.gameSeed,nativeId:dv.getUint32(24712,true),nativeSeed:dv.getUint32(24716,true),bytes:save.length,art:String.fromCharCode(...save.subarray(24704,24708))};},qbeast);
+  assert.equal(verified.id,verified.nativeId);assert.equal(verified.seed,verified.nativeSeed);assert.equal(verified.bytes,32768);assert.equal(verified.art,'SPK1');
   const identity=await core.evaluate(()=>Array.from(EJS_emulator.gameManager.getSaveFile(false).subarray(24704,24832)));
   const continuity=async label=>{
    assert.equal(await shell.locator('iframe').evaluate((node,original)=>node===original,iframe),true,label+' keeps the iframe node');
@@ -76,18 +84,22 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   // Fullscreen owns both native pixels and the real model chat. Do not hide
   // the composer behind the emulator or unmount it when docking the player.
   await shell.getByRole('button',{name:/^TALK TO /}).click();
-  const gameComposer=shell.locator('textarea');
+  const chat=page.locator('[data-companion-chat-overlay]'),gameComposer=chat.locator('textarea');
+  const composerNode=await gameComposer.elementHandle();
   const draft='Same Beast, same story through the Game Boy.';
   await gameComposer.fill(draft);
   await gameComposer.scrollIntoViewIfNeeded();
   assert.equal(await gameComposer.evaluate(node=>{const rect=node.getBoundingClientRect();return rect.top>=0&&rect.bottom<=innerHeight+2;}),true,'fullscreen conversation composer is viewport-reachable');
+  await chat.getByRole('button',{name:'Minimize chat',exact:true}).click();await chat.waitFor({state:'hidden'});
   await shell.getByRole('button',{name:'MINIMIZE',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-lost-cosmos-player-shell]')?.dataset.playerMode==='minimized');
   await continuity('chat minimized');
   await shell.getByRole('button',{name:'RESTORE GAME',exact:true}).click();
   await continuity('chat restored');
+  await shell.getByRole('button',{name:/^TALK TO /}).click();await chat.waitFor({state:'visible'});
+  assert.equal(await gameComposer.evaluate((node,original)=>node===original,composerNode),true,'chat composer remains mounted');
   assert.equal(await gameComposer.inputValue(),draft,'minimize/restore keeps the same unsent message and chat instance');
-  await shell.getByRole('button',{name:'CLOSE TALK',exact:true}).click();
+  await chat.getByRole('button',{name:'Close chat',exact:true}).click();await chat.waitFor({state:'hidden'});
   const resize=async(width,height)=>{
    if(await page.evaluate(()=>!!document.fullscreenElement))await page.evaluate(()=>document.exitFullscreen());
    else if(await shell.getAttribute('data-player-mode')==='immersive')await shell.getByRole('button',{name:'RETURN',exact:true}).click();
@@ -136,7 +148,9 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   assert.deepEqual(await core.evaluate(n=>window.__shellInputs.slice(n,n+2),before),[[0,7,1],[0,7,0]],'keyboard reaches native core after restore');
   before=await core.evaluate(()=>window.__shellInputs.length);await page.keyboard.down('z');await control('A').tap();await page.keyboard.up('z');await core.waitForFunction(n=>window.__shellInputs.length>=n+2,before);
   assert.deepEqual(await core.evaluate(n=>window.__shellInputs.slice(n),before),[[0,8,1],[0,8,0]],'touch release never cancels a keyboard-held A');
-  await shell.getByRole('button',{name:/^TALK TO /}).click();
+  await resize(1280,900);
+  await shell.getByRole('button',{name:/^TALK TO /}).click();await chat.waitFor({state:'visible'});
+  // Desktop chat is modeless; the player remains an accessible focus target.
   // Focus a real, keyboard-accessible player target. A nonfocusable <strong>
   // does not reliably reclaim focus after using Talk in all browser engines.
   await shell.focus();
@@ -145,13 +159,21 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   await page.keyboard.down('ArrowLeft');
   await core.waitForFunction(n=>window.__shellInputs.length>=n+1,before);
   assert.deepEqual(await core.evaluate(n=>window.__shellInputs.slice(n,n+1),before),[[0,6,1]],'the held Left press reaches native core before focus transfer');
-  await shell.locator('textarea').focus();
-  // Release must reach the native core as soon as an editor takes focus.
-  // Never depend on an eventual keyup being delivered to the original target.
-  await core.waitForFunction(n=>window.__shellInputs.length>=n+2,before);
+  // The native Left-UP may race the diagnostic snapshot immediately after
+  // the verified key-down. Observe it relative to the pre-keydown baseline,
+  // rather than accidentally discarding a valid early release.
+  await gameComposer.focus();
+  // Require an actual native LEFT-UP event before issuing keyboard.up.
+  // This still checks the physical emulator signal, never a mocked release.
+  // Poll on a wall-clock interval: the emulator iframe may suspend requestAnimationFrame
+  // while the chat textarea is focused, although native key-up has arrived.
+  try{await core.waitForFunction(n=>window.__shellInputs.slice(n).some(e=>e[0]===0&&e[1]===6&&e[2]===0),before,{polling:100,timeout:30000});}catch(error){
+   console.log('FOCUS_RELEASE_DIAGNOSTIC '+JSON.stringify({page:await page.evaluate(()=>({active:document.activeElement?.outerHTML?.slice(0,300),hasFocus:document.hasFocus(),trace:window.__focusInputTrace})),native:await core.evaluate(()=>window.__shellInputs.slice(-16))}));throw error;
+  }
   await page.keyboard.up('ArrowLeft');
   assert.deepEqual(await core.evaluate(n=>window.__shellInputs.slice(n),before),[[0,6,1],[0,6,0]],'focus transfer releases held native Left exactly once, even after keyboard up');
-  await shell.getByRole('button',{name:'CLOSE TALK',exact:true}).click();
+  await chat.getByRole('button',{name:'Close chat',exact:true}).click();await chat.waitFor({state:'hidden'});
+  await resize(390,844);
   // A controlled standard Gamepad API fixture; this is not a physical-controller receipt.
   before=await core.evaluate(()=>window.__shellInputs.length);await page.evaluate(()=>{window.__testPad.buttons[0]={pressed:true,value:1};});await core.waitForFunction(n=>window.__shellInputs.length>n,before);
   await page.evaluate(()=>{window.__testPad.buttons[0]={pressed:false,value:0};});await core.waitForFunction(n=>window.__shellInputs.length>=n+2,before);
@@ -178,16 +200,16 @@ const root=process.argv[2]||'http://127.0.0.1:3000',out=process.argv[3]||'/tmp/p
   const battery=await core.evaluate(()=>{EJS_emulator.pause();const gm=EJS_emulator.gameManager;gm.saveSaveFiles();return Array.from(gm.getSaveFile(false));});
   await shell.getByRole('button',{name:'FULL SCREEN',exact:true}).click();await shell.getByRole('button',{name:'MINIMIZE',exact:true}).click();await shell.getByRole('button',{name:'RESTORE GAME',exact:true}).click();
   assert.equal(digest(await core.evaluate(()=>{const gm=EJS_emulator.gameManager;gm.saveSaveFiles();return Array.from(gm.getSaveFile(false));})),digest(battery),'layout transitions preserve every native battery byte at a fixed CPU checkpoint');
-  await shell.getByRole('button',{name:'SAVE JOURNEY',exact:true}).click();await shell.getByRole('status').filter({hasText:'journey saved to the same Beast'}).waitFor({timeout:15000});
+  await (async()=>{const m=shell.getByRole('button',{name:'☰ MENU',exact:true}).last();if(await m.getAttribute('aria-expanded')!=='true')await m.click();})();await shell.getByRole('button',{name:'SAVE JOURNEY',exact:true}).click();await shell.getByRole('status').filter({hasText:'journey saved to the same Beast'}).waitFor({timeout:15000});
   const returned=await page.evaluate(()=>JSON.parse(localStorage.getItem('beastbox-companion-session-v1')));
   assert.equal(returned.beast.localGrowth.status,'unsigned-local');assert.deepEqual(returned.beast.qbeast,qbeast);
   assert.equal(digest(Buffer.from(returned.beast.game.native_save,'base64')),digest(battery),'same Beast receives actual native battery after resize/minimize/restore');
   const applied=returned.beast.localGrowth.applied.length;
-  await shell.getByRole('button',{name:'SAVE JOURNEY',exact:true}).click();await shell.getByRole('status').filter({hasText:'journey saved to the same Beast'}).waitFor();
+  await (async()=>{const m=shell.getByRole('button',{name:'☰ MENU',exact:true}).last();if(await m.getAttribute('aria-expanded')!=='true')await m.click();})();await shell.getByRole('button',{name:'SAVE JOURNEY',exact:true}).click();await shell.getByRole('status').filter({hasText:'journey saved to the same Beast'}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('beastbox-companion-session-v1')).beast.localGrowth.applied.length),applied,'identical native return is replay protected');
   await core.evaluate(()=>EJS_emulator.play());
   // Client-side browsing must not remount the persistent dock's native iframe.
-  await shell.getByRole('link',{name:'BEAST BOX ↗',exact:true}).click();await page.waitForURL(root+'/beast-cage');await continuity('browse Beast Box');
+  await (async()=>{const m=shell.getByRole('button',{name:'☰ MENU',exact:true}).last();if(await m.getAttribute('aria-expanded')!=='true')await m.click();})();await shell.getByRole('link',{name:'BEAST BOX ↗',exact:true}).click();await page.waitForURL(root+'/beast-cage');await continuity('browse Beast Box');
   await page.getByRole('link',{name:'Home',exact:true}).click();await page.waitForURL(root+'/');await continuity('browse homepage');
   for(const width of [320,375,390,430]){
    await page.setViewportSize({width,height:844});

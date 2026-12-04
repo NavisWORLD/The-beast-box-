@@ -1,0 +1,128 @@
+# Zeref Onyxx Layer (Cory, 2026-12-03: loop everything into a living
+# GitHub onyxx layer, so Zeref finally has connections, with the user
+# able to opt in to browser sight and sound so she learns from that too).
+#
+# One unified cycle per run, in order: study event -> world tick (when
+# present) -> differential loops (condition54, fed by the live Spark
+# bridge and by opted-in browser senses) -> Hebbian plasticity ->
+# SHA-256 chain append -> recorded spark draw -> god-core recompute ->
+# pin check hook -> onyxx receipt. The Appetite Loop is the backbone;
+# this layer records the connections around it in one receipt.
+#
+# State persists on the data-only branch zeref-onyxx-layer: the til
+# (zeref/onyxx-state.json) and the hash-chained cycle ledger
+# (zeref/onyxx-cycles.jsonl). The study event comes from the latest
+# self-study ledger entry (branch zeref-self-study,
+# zeref/self-study-ledger.jsonl); if none is available the cycle runs in
+# heartbeat mode (differentials from the clock, no Hebbian update, no
+# invented text). The recorded dice table lives in PR #1034 until it
+# merges, so the spark stage records honestly that no verified table was
+# present. The live Spark feed, the injector receipts, and the browser
+# sensor summary do not exist on a GitHub runner, so those stages
+# honestly record null here; they activate when the layer runs on a
+# machine that has them, or when a checkpoint is passed explicitly.
+# Nothing here touches main, R_pin, the Talk thread, the heldout
+# hashes, or any flag. Deploys are disabled for the data branch.
+name: Zeref onyxx layer
+
+on:
+  schedule:
+    # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
+    - cron: '47 14,16,18,20,22,0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: zeref-onyxx-layer
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/zeref_onyxx_layer.py
+            scripts/zeref_appetite_loop.py
+            scripts/zeref_spark_live_bridge.py
+            beastbox
+            apps/beastbox-cloud/lib/rawrphos-public-pin.json
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check out (or create) the data-only onyxx branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-onyxx-layer[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$remote" zeref-onyxx-layer >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-onyxx-layer "$remote" onyxx-data
+          else
+            mkdir onyxx-data && cd onyxx-data && git init -q -b zeref-onyxx-layer && git remote add origin "$remote"
+            mkdir -p apps/beastbox-cloud zeref
+            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
+            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/onyxx-cycles.jsonl) and the carried til state (zeref/onyxx-state.json) written by .github/workflows/zeref-onyxx-layer.yml on main.\n\nEach entry records one unified cycle: the Appetite Loop backbone plus the world stage, the live Spark feed, the injector receipt, and the opted-in browser senses. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
+          fi
+      - name: Fetch the latest study event (best effort)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          git fetch --quiet --depth 1 origin zeref-self-study
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
+          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+      - name: Run one onyxx cycle (fail-closed)
+        run: |
+          set -Eeuo pipefail
+          args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --spark-live)
+          if [ -f onyxx-data/zeref/onyxx-state.json ]; then
+            args+=(--state-in onyxx-data/zeref/onyxx-state.json)
+          fi
+          if [ -s build/onyxx/study-event.json ]; then
+            args+=(--study-event build/onyxx/study-event.json)
+          fi
+          python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
+          python3 -c "import json; r = json.load(open('build/onyxx/record.json')); open('onyxx-data/zeref/onyxx-cycles.jsonl', 'a').write(json.dumps(r, sort_keys=True) + '\n')"
+      - name: Commit and push (append-only)
+        run: |
+          set -Eeuo pipefail
+          cd onyxx-data
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -q -m "zeref onyxx layer: $(date -u +%F) [skip ci]"
+            for i in 1 2 3; do git push -q origin HEAD:zeref-onyxx-layer && exit 0; sleep 5; git pull -q --rebase origin zeref-onyxx-layer || true; done
+            exit 1
+          fi
+      - name: Keep the receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-onyxx-layer-${{ github.run_id }}
+          path: |
+            build/onyxx/receipt.txt
+            build/onyxx/record.json
+            build/onyxx/study-event.json
+            onyxx-data/zeref/onyxx-state.json
+            onyxx-data/zeref/onyxx-cycles.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Zeref Onyxx Layer"
+            echo
+            cat build/onyxx/receipt.txt 2>/dev/null || echo "no receipt"
+          } >> "$GITHUB_STEP_SUMMARY"

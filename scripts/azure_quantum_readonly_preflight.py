@@ -1,60 +1,84 @@
 #!/usr/bin/env python3
-"""READ-ONLY Azure Quantum connection and Rigetti QVM target discovery.
+"""Read-only Azure Quantum workspace connectivity check.
 
-Never submits jobs, exposes a workspace connection string, or opens Cosmos DB.
-Rigetti QVM is a simulator. It is not an Azure Cosmos DB persistence service.
+AZURE_QUANTUM_CONNECTION_STRING is used only in the GitHub runner environment.
+No simulator/hardware job, Azure Cosmos DB write, key display or billing claim.
 """
 from __future__ import annotations
+
 import json
 import os
+import re
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
-def main():
-    connection=os.environ.get("AZURE_QUANTUM_CONNECTION_STRING","").strip()
+OUT = Path("_azure_quantum_readiness/receipt.json")
+SCHEMA = "beastbox-azure-quantum-readonly-preflight-v1"
+SAFE_TARGET = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+
+
+def sanitize_targets(targets):
+    if isinstance(targets, dict):
+        targets = list(targets.values())
+    if not isinstance(targets, (list, tuple)):
+        try:
+            targets = list(targets)
+        except TypeError:
+            raise ValueError("Azure Quantum target list unavailable") from None
+    safe = []
+    for target in targets:
+        name = getattr(target, "name", None)
+        if not isinstance(name, str) or SAFE_TARGET.fullmatch(name) is None:
+            # Avoid putting untrusted resource metadata in public CI artifacts.
+            continue
+        safe.append({
+            "target": name,
+            "is_simulator_name": ".sim." in name or "simulator" in name.lower(),
+        })
+    return sorted({x["target"]: x for x in safe}.values(), key=lambda x: x["target"])
+
+
+def receipt_for(targets):
+    safe = sanitize_targets(targets)
+    return {
+        "schema": SCHEMA,
+        "observed_utc": datetime.now(timezone.utc).isoformat(),
+        "auth_status": "workspace-target-list-read-succeeded",
+        "simulator_targets_present": any(t["is_simulator_name"] for t in safe),
+        "rigetti_qvm_target_present": any(t["target"] == "rigetti.sim.qvm" for t in safe),
+        "target_count": len(safe),
+        "targets": safe,
+        "jobs_submitted": 0,
+        "cloud_database_writes": 0,
+        "cosmos_db_verified": False,
+        "billing_and_free_credits_verified": False,
+        "notice": "Connectivity and advertised target names only; does not prove free simulator capacity or storage continuity.",
+    }
+
+
+def run():
+    connection = os.environ.get("AZURE_QUANTUM_CONNECTION_STRING", "").strip()
     if not connection:
-        print("AZURE_QUANTUM_PREFLIGHT "+json.dumps({
-            "connection_variable":"AZURE_QUANTUM_CONNECTION_STRING",
-            "secret_present":False,
-            "workspace_reachable":False,
-            "rigetti_qvm_listed":False,
-            "jobs_submitted":0,
-            "db_writes":0,
-            "status":"MISSING_GITHUB_ACTIONS_SECRET"
-        }))
-        return 2
-    try:
-        from qdk.azure import Workspace
-        workspace=Workspace.from_connection_string(connection)
-        targets=workspace.get_targets()
-        if not isinstance(targets,(tuple,list)):
-            targets=[targets]
-        names=sorted(set(str(t.name) for t in targets if getattr(t,"name",None)))
-        qvm="rigetti.sim.qvm" in names
-        print("AZURE_QUANTUM_PREFLIGHT "+json.dumps({
-            "connection_variable":"AZURE_QUANTUM_CONNECTION_STRING",
-            "secret_present":True,
-            "workspace_reachable":True,
-            "rigetti_qvm_listed":qvm,
-            "available_simulators":[n for n in names if ".sim." in n][:20],
-            "jobs_submitted":0,
-            "db_writes":0,
-            "source_class":"READ_ONLY_AZURE_QUANTUM_WORKSPACE",
-            "status":"READY_FOR_SEPARATELY_APPROVED_QVM_JOB" if qvm else "RIGETTI_QVM_NOT_IN_WORKSPACE"
-        }))
-        return 0 if qvm else 3
-    except Exception as exc:
-        # No exception message: SDK errors can contain request URLs or auth context.
-        print("AZURE_QUANTUM_PREFLIGHT "+json.dumps({
-            "connection_variable":"AZURE_QUANTUM_CONNECTION_STRING",
-            "secret_present":True,
-            "workspace_reachable":False,
-            "rigetti_qvm_listed":False,
-            "jobs_submitted":0,
-            "db_writes":0,
-            "status":"READ_ONLY_DISCOVERY_FAILED",
-            "error_type":type(exc).__name__
-        }))
-        return 4
+        raise RuntimeError("GitHub Actions secret AZURE_QUANTUM_CONNECTION_STRING is absent")
+    from qdk.azure import Workspace
+    # The actual successful QDK probe used explicit connection-string auth.
+    # Keep the existing sanitized receipt and never print or parse credentials.
+    workspace = Workspace.from_connection_string(connection)
+    return receipt_for(workspace.get_targets())
 
-if __name__=="__main__":
-    sys.exit(main())
+
+if __name__ == "__main__":
+    try:
+        result = run()
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        OUT.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n", encoding="utf8")
+        print(json.dumps({k: result[k] for k in (
+            "schema", "auth_status", "simulator_targets_present",
+            "rigetti_qvm_target_present", "target_count", "jobs_submitted",
+            "cosmos_db_verified")}, sort_keys=True))
+    except Exception as err:
+        # SDK errors may contain connection strings, tenant IDs and URLs.
+        # Only the exception class is exposed; no raw exception text.
+        print("AZURE_WORKSPACE_PREFLIGHT_FAILED: " + type(err).__name__, file=sys.stderr)
+        sys.exit(1)
