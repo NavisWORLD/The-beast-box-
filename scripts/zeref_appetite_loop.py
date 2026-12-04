@@ -367,7 +367,7 @@ def draw_spark(table_path, position: int) -> dict:
     if hashlib.sha256(data).hexdigest() != TABLE_SHA256:
         raise ValueError("dice table sha256 does not match the pinned table")
     pos = int(position) % TOTAL_SHOTS
-    bit = (data[pos // 8] >> (pos % 8)) & 1
+    bit = (data[pos // 8] >> (7 - (pos % 8))) & 1  # MSB-first, as packed
     return {"drawn": True, "position": pos, "bit": bit,
             "table_sha256": TABLE_SHA256}
 
