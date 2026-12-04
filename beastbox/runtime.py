@@ -89,6 +89,7 @@ class CosmosRuntime:
             quantum_spark=packet.quantum_spark,
             person_state12=safe_packet.get("person_state12"),
             buddy_metric12=safe_packet.get("buddy_metric12"),
+            conditioning_vector=packet.conditioning_vector or None,
         )
         state = MissionState(
             mission_id=f"conversation-{self.turn}",

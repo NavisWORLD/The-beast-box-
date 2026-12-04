@@ -30,7 +30,7 @@ from beastbox.device_observations import normalize_device_observations
 from beastbox.durable import DurableRuntime
 from beastbox.engine_growth_report import engine_growth_report
 from beastbox.guest_local import guest_local_infer
-from beastbox.ollama_models import MODEL_ID, ModelInventoryUnavailable, fetch_public_models
+from beastbox.ollama_models import ModelInventoryUnavailable, fetch_public_models, MODEL_ID
 from beastbox.quantum_buddy.cosmos_repository import (
     BuddyStateNotFound,
     BuddyStorageUnavailable,
@@ -45,24 +45,18 @@ from beastbox.quantum_buddy.state import (
     BuddyStateError,
     validate_vector12,
 )
-from beastbox.rawrphos_experimental_local import profile as experimental_profile
-from beastbox.rawrphos_experimental_local import status as experimental_status
-from beastbox.rawrphos_hf import MODEL as HF_NATIVE_MODEL
-from beastbox.rawrphos_hf import SPACE_URL as HF_NATIVE_URL
-from beastbox.rawrphos_hf import STEP as HF_NATIVE_STEP
-from beastbox.rawrphos_hf import WEIGHT_SHA as HF_NATIVE_SHA
-from beastbox.rawrphos_hf import PrivateSpaceProvider
-from beastbox.rawrphos_hf import profile as hosted_native_profile
-from beastbox.rawrphos_local import MODEL as NATIVE_ID
-from beastbox.rawrphos_local import SHA as NATIVE_SHA
-from beastbox.rawrphos_local import URL as NATIVE_URL
-from beastbox.rawrphos_local import profile as native_profile
-from beastbox.rawrphos_local import status as native_status
+from beastbox.rawrphos_experimental_local import profile as experimental_profile, status as experimental_status
+from beastbox.rawrphos_hf import (MODEL as HF_NATIVE_MODEL, SPACE_URL as HF_NATIVE_URL,
+                                  WEIGHT_SHA as HF_NATIVE_SHA, STEP as HF_NATIVE_STEP,
+                                  profile as hosted_native_profile, PrivateSpaceProvider)
+from beastbox.rawrphos_local import MODEL as NATIVE_ID, profile as native_profile, status as native_status
+from beastbox.signal_model_probe import signal_model_probe
+from beastbox.soul.archive_summary import archive_manifest
 from beastbox.tiny_local import LOCAL_URL, compatible_profile, verify_model
 
 MAX_BYTES = 256_000
 GET_ALLOW = frozenset({"orbit", "memory", "trace", "provider", "conversation", "storage", "context", "connections", "bio", "chat-job", "observations", "models", "model-inventory", "engine-growth", "quantum-buddy"})
-POST_ALLOW = frozenset({"chat", "chat-start", "context", "connections", "bio", "observations", "models", "azure-read", "guest-local", "cns-model-probe", "quantum-buddy/state", "quantum-buddy/shadow"})
+POST_ALLOW = frozenset({"chat", "chat-start", "context", "connections", "bio", "observations", "models", "azure-read", "guest-local", "cns-model-probe", "signal-model-probe", "quantum-buddy/state", "quantum-buddy/shadow"})
 
 
 class OwnerBridge:
@@ -838,9 +832,12 @@ class OwnerBridge:
             return 200, {"enabled": self.device_memory_enabled, "raw_media_accepted": False,
                          "owner": "SINGLE_OWNER_CONSENT", "source_verified": False}
         if name == "bio" and method == "GET":
+            signal_probe_enabled = os.environ.get("BEASTBOX_SIGNAL_MODEL_PROBE_ENABLED", "no") == "yes"
             return 200, {"enabled": self.bio_enabled,
                          "cst_preview_enabled": self.cst_preview_enabled,
                          "cns_model_probe_enabled": os.environ.get("BEASTBOX_CNS_MODEL_PROBE_ENABLED", "no") == "yes",
+                         "signal_model_probe_enabled": signal_probe_enabled,
+                         "quantum_archive": archive_manifest() if signal_probe_enabled else None,
                          "persist_enabled": self.bio_persist_enabled,
                          "remote_enabled": self.bio_remote_allowed,
                          "owner": "SINGLE_OWNER_PREVIEW",
@@ -874,6 +871,9 @@ class OwnerBridge:
         if name == "cns-model-probe":
             with self.app._lock:
                 return self.chat_jobs.run_when_idle(lambda: cns_model_probe(data))
+        if name == "signal-model-probe":
+            with self.app._lock:
+                return self.chat_jobs.run_when_idle(lambda: signal_model_probe(data))
         if name == "guest-local":
             if not self.chat_jobs.acquire_guest():
                 return 429, {"error": "Owner inference or local guest slot is busy"}
