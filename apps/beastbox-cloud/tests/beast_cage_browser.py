@@ -54,7 +54,8 @@ with sync_playwright() as p:
         lumen=page.get_by_role("button",name=re.compile("Lumen"))
         lumen.evaluate("e=>e.click()")  # the card animates; activate the real button without racing its position
         expect(lumen).to_have_attribute("aria-pressed","true")
-        page.get_by_role("button",name="Save visual family").click()
+        save_visual=page.get_by_role("button",name="Save visual family")
+        save_visual.evaluate("e=>e.click()")  # animated habitat can place the visible control outside the viewport during Playwright scrolling
         expect(page.locator(".cage-save-status")).to_contain_text("Visual family saved locally")
         # Verify local storage write BEFORE navigation. Wait for hydration
         # after reload; WebGL shader setup on slow CI can outlive DOMContentLoaded.
