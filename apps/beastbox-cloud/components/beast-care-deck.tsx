@@ -126,6 +126,7 @@ export default function BeastCareDeck({ chat = true, sprite = true }: { chat?: b
       if (ok) { setHits(0); setRound(0); started.current = 0; } return;
     }
     setHits(nextHits); setRound(nextRound);
+    setStatus(`Training ${nextRound}/6. ${hit ? 'Nice hit. ' : 'Missed the bright window. '}Keep going.`);
   }
   async function speak(event: React.FormEvent) {
     event.preventDefault(); const text = line.trim(); if (!text || !beast) return;
