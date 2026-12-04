@@ -17,17 +17,24 @@ import secrets
 import sys
 import tempfile
 import threading
+import time
 from collections import deque
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 import urllib.parse
 
 from .cosmic_ui import render_cosmic_ui
+from .activation_queue import ActivationEngine
 from .cypher.workspace import FULL_REPLACEMENT_DIFF_HEADER, Workspace
 from .durable import DurableRuntime
+from .lived_exchange import speak_owner
+from . import self_learn
+from . import hybrid_reviser
+from .semantic_retrieval import EmbeddingProvider
 from .optional_resources import ResourceUnavailable, quantum_event
 from .portable_state import import_snapshot, verify_snapshot
 from .product_services import AuthoritySession, ProductService
-from .providers import CompatibleChatProvider, LocalOllamaProvider, ReferenceTextProvider, TextProvider
+from .providers import CompatibleChatProvider, LocalOllamaProvider, ReferenceTextProvider, TextProvider, ProviderDiagnosticError
+from .rawrphos_hf import PrivateSpaceProvider, MODEL as HF_NATIVE_MODEL, SPACE_URL as HF_NATIVE_URL
 from .sealed_storage import encryption_status
 
 _MAX_REQUEST_BYTES = 1024 * 1024
@@ -80,8 +87,8 @@ class ProviderProfile:
         base_url = value.get("base_url", "")
         allow_remote = value.get("allow_remote", False)
         api_key_env = value.get("api_key_env")
-        if not isinstance(kind, str) or kind not in {"reference", "ollama", "compatible"}:
-            raise ValueError("provider kind must be reference, ollama, or compatible")
+        if not isinstance(kind, str) or kind not in {"reference", "ollama", "compatible", "hf_space"}:
+            raise ValueError("provider kind must be reference, ollama, compatible or hf_space")
         if not isinstance(model, str) or not model.strip() or len(model) > 256:
             raise ValueError("provider model must contain 1..256 characters")
         if not isinstance(base_url, str) or len(base_url) > 2048:
@@ -96,13 +103,16 @@ class ProviderProfile:
             base_url = "http://127.0.0.1:11434"
         if kind == "compatible" and not base_url:
             base_url = "http://127.0.0.1:1234/v1"
+        if kind == "hf_space" and (model != HF_NATIVE_MODEL or base_url != HF_NATIVE_URL
+                                   or allow_remote is not True or api_key_env is not None):
+            raise ValueError("unknown or unauthorized hosted RAWRPHOS profile")
         profile = cls(kind, model.strip(), base_url, allow_remote, api_key_env)
         profile.make_provider()
         return profile
 
     @property
     def remote(self) -> bool:
-        return self.kind == "compatible" and not _is_loopback_url(self.base_url)
+        return self.kind == "hf_space" or (self.kind == "compatible" and not _is_loopback_url(self.base_url))
 
     @property
     def identity(self) -> tuple[str, str, str]:
@@ -113,6 +123,9 @@ class ProviderProfile:
             return ReferenceTextProvider(prefix=self.model)
         if self.kind == "ollama":
             return LocalOllamaProvider(model=self.model, base_url=self.base_url)
+        if self.kind == "hf_space":
+            return PrivateSpaceProvider(model=self.model, base_url=self.base_url,
+                                        allow_remote=self.allow_remote)
         return CompatibleChatProvider(
             model=self.model,
             base_url=self.base_url,
@@ -162,14 +175,25 @@ def _regular_directory(value: str | Path) -> Path:
 class CosmicApp:
     """Testable owner controller; HTTP is only a transport adapter around this."""
 
-    def __init__(self, root: str | Path, *, workspace_roots: Iterable[str | Path] = ()) -> None:
+    def __init__(self, root: str | Path, *, workspace_roots: Iterable[str | Path] = (), provider_secret_resolver: Callable[[ProviderProfile], str | None] | None = None, embedding_provider: EmbeddingProvider | None = None, recent_dialogue_limit: int = 0, closed_loop: bool = False, unicode_mode: bool = False) -> None:
         supplied_root = Path(root).expanduser()
         if supplied_root.is_symlink():
             raise ValueError("cosmic runtime root cannot be a symlink")
         self.root = supplied_root.absolute()
+        if type(closed_loop) is not bool or type(unicode_mode) is not bool:
+            raise ValueError("closed-loop and Unicode host flags must be booleans")
+        self._closed_loop = closed_loop
+        self._unicode_mode = unicode_mode
         self.authority = AuthoritySession()
-        self.service = ProductService(self.root, authority=self.authority)
+        self.service = ProductService(
+            self.root, authority=self.authority, closed_loop=closed_loop, unicode_mode=unicode_mode,
+        )
         self.profile = load_provider_profile(self.root)
+        self._provider_secret_resolver = provider_secret_resolver
+        # Explicit host-only, transient adapter. No provider or vector is persisted
+        # in the model profile, substrate checkpoint or owner-authority grants.
+        self._embedding_provider = embedding_provider
+        self._recent_dialogue_limit = recent_dialogue_limit
         self.workspace_allowlist: set[Path] = set()
         self.workspace: Workspace | None = None
         self.contexts: list[dict[str, Any]] = []
@@ -188,10 +212,29 @@ class CosmicApp:
         selected = profile or self.profile
         if selected.remote and not self.authority.allowed("cloud"):
             raise PermissionError("cloud authority required")
-        return selected.make_provider()
+        provider = selected.make_provider()
+        if isinstance(provider, (CompatibleChatProvider, PrivateSpaceProvider)) and self._provider_secret_resolver is not None:
+            secret = self._provider_secret_resolver(selected)
+            if secret is not None:
+                if selected.api_key_env is not None:
+                    raise ValueError("vault secret cannot be combined with environment-secret profile")
+                provider.api_key = secret
+        return provider
 
     def _runtime(self, profile: ProviderProfile | None = None) -> DurableRuntime:
-        return DurableRuntime(self.root, self._provider(profile))
+        return DurableRuntime(
+            self.root, self._provider(profile), embedding_provider=self._embedding_provider,
+            recent_dialogue_limit=self._recent_dialogue_limit,
+            closed_loop=self._closed_loop, unicode_mode=self._unicode_mode,
+        )
+
+    def _activation(self) -> ActivationEngine:
+        return ActivationEngine(
+            self.root,
+            provider_factory=self._provider,
+            closed_loop=self._closed_loop,
+            unicode_mode=self._unicode_mode,
+        )
 
     def _set_profile(self, raw: dict[str, Any]) -> tuple[ProviderProfile, bool, list[str]]:
         previous = self.profile.identity
@@ -203,6 +246,11 @@ class CosmicApp:
         changed = previous != profile.identity
         revoked = self.authority.revoke_all() if changed else []
         if changed:
+            engine = self._activation()
+            try:
+                engine.set_stopped(True, reason="provider changed; fresh host approval required")
+            finally:
+                engine.close()
             self.session_events.append({"kind": "brain_handoff", "model": profile.model, "authority_revoked": revoked})
         return profile, changed, revoked
 
@@ -212,6 +260,11 @@ class CosmicApp:
             return 400, {"error": "invalid authority action"}
         if action == "master_stop" and set(body) == {"action"}:
             stopped = self.authority.master_privacy_stop()
+            engine = self._activation()
+            try:
+                engine.set_stopped(True, reason="master privacy stop")
+            finally:
+                engine.close()
             self.session_events.append({"kind": "master_stop", "revoked": stopped})
             return 200, {"stopped": stopped, "authority": self.authority.snapshot()}
         if action not in {"grant", "revoke"} or set(body) != {"action", "name"}:
@@ -224,6 +277,11 @@ class CosmicApp:
                 self.authority.grant(name)
             else:
                 self.authority.revoke(name)
+                engine = self._activation()
+                try:
+                    engine.set_stopped(True, reason="host authority revoked; explicit reapproval required")
+                finally:
+                    engine.close()
         except ValueError as exc:
             return 400, {"error": str(exc)}
         self.session_events.append({"kind": "authority", "action": action, "name": name})
@@ -253,7 +311,21 @@ class CosmicApp:
         runtime = self._runtime(profile)
         try:
             before = runtime.inspect()
-            result = runtime.respond(text, transient_context=context)
+            result = speak_owner(
+                self.root, text, lambda: runtime.respond(text, transient_context=context),
+                now_ms=int(time.time() * 1000),
+            )
+            learn = self_learn.maybe_record(
+                Path(self.root), scope="owner", user=text.strip(),
+                reply=(result.get("reply") or "") if isinstance(result, dict) else "",
+            )
+            # BEASTBOX_HYBRID_REVISER=on (default off; needs Cory's explicit yes): the RAWRPHOS reply above is
+            # the draft (already captured and remembered as his own words); the backend model may only revise
+            # its wording for display. Off = result unchanged.
+            if hybrid_reviser.enabled() and profile.model == "rawrphos-native" and isinstance(result, dict) \
+                    and isinstance(result.get("reply"), str) and result["reply"].strip():
+                served, reviser_receipt = hybrid_reviser.revise(text.strip(), result["reply"])
+                result = {**result, "reply": served, "hybrid_reviser": reviser_receipt}
             after = runtime.inspect()
         finally:
             runtime.close()
@@ -265,6 +337,7 @@ class CosmicApp:
             "context_used": ids,
             "response_persistent": not bool(context),
             "result": result,
+            **({"self_learn": learn} if learn is not None else {}),
             "runtime": after,
             "brain_changed": changed,
             "authority_revoked": revoked,
@@ -289,6 +362,35 @@ class CosmicApp:
         finally:
             runtime.close()
         return 200, {"result": result, "runtime": inspection, "raw_media_transmitted": False}
+
+    def _activation_request(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        action = body.get("action")
+        engine = self._activation()
+        try:
+            if action == "enqueue_event" and set(body) == {"action", "event"}:
+                if not self.authority.allowed("sensors"):
+                    return 403, {"error": "sensors authority required"}
+                event = body.get("event")
+                if not isinstance(event, dict):
+                    return 400, {"error": "invalid activation event"}
+                return 200, engine.enqueue("event", event)
+            if action == "enqueue_maintenance" and set(body) == {"action"}:
+                return 200, engine.enqueue("maintenance", {})
+            if action == "run" and set(body) == {"action", "max_tasks", "wall_seconds"}:
+                tasks, seconds = body.get("max_tasks"), body.get("wall_seconds")
+                if type(tasks) is not int or type(seconds) not in (int, float):
+                    return 400, {"error": "invalid activation run budget"}
+                return 200, engine.run(max_tasks=tasks, wall_seconds=seconds)
+            if action in {"stop", "resume"} and set(body) == {"action", "reason"}:
+                return 200, engine.set_stopped(action == "stop", reason=body.get("reason"))
+            if action == "cancel" and set(body) == {"action", "task_id", "reason"}:
+                task_id = body.get("task_id")
+                if not isinstance(task_id, str):
+                    return 400, {"error": "invalid activation task id"}
+                return 200, engine.cancel(task_id, reason=body.get("reason"))
+            return 400, {"error": "invalid activation request"}
+        finally:
+            engine.close()
 
     def _quantum(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if not self.authority.allowed("quantum_live"):
@@ -636,6 +738,12 @@ class CosmicApp:
                 }
             if method == "GET" and path == "/api/resources":
                 return 200, {"resources": self.service.resource_status()}
+            if method == "GET" and path == "/api/activation":
+                engine = self._activation()
+                try:
+                    return 200, {**engine.status(), "tasks": engine.tasks()}
+                finally:
+                    engine.close()
             if method == "GET" and path == "/api/workspace":
                 return 200, self._workspace_snapshot()
             if method == "GET" and path == "/api/workspace/status":
@@ -665,6 +773,8 @@ class CosmicApp:
                 return self._chat(data)
             if method == "POST" and path == "/api/event":
                 return self._event(data)
+            if method == "POST" and path == "/api/activation":
+                return self._activation_request(data)
             if method == "POST" and path == "/api/quantum":
                 return self._quantum(data)
             if method == "POST" and path == "/api/workspace/allow":
@@ -699,7 +809,12 @@ class CosmicApp:
             return 404, {"error": "not found"}
         except PermissionError as exc:
             return 403, {"error": str(exc)}
-        except (OSError, ValueError, RuntimeError, json.JSONDecodeError):
+        except ProviderDiagnosticError as exc:
+            # Only the bounded code escapes; never expose upstream body,
+            # headers, provider error strings, context or credentials.
+            return 502, {"error": "model provider request was not confirmed; no fallback",
+                         "provider_failure": exc.code}
+        except (OSError, ValueError, RuntimeError, LookupError, json.JSONDecodeError):
             return 400, {"error": "request rejected; no fallback was performed"}
 
 
@@ -720,7 +835,7 @@ class _CosmicHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(self), microphone=(self), bluetooth=(self), geolocation=()")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
@@ -786,12 +901,17 @@ class CosmicHTTPServer(ThreadingHTTPServer):
     session_token: str
 
 
-def serve(root: str | Path, host: str = "127.0.0.1", port: int = 8081) -> None:
+def serve(
+    root: str | Path, host: str = "127.0.0.1", port: int = 8081,
+    *, closed_loop: bool = False, unicode_mode: bool = False,
+) -> None:
     bind = validate_bind_host(host)
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("port must be an integer in 1..65535")
+    if type(closed_loop) is not bool or type(unicode_mode) is not bool:
+        raise ValueError("host flags must be exact booleans")
     server = CosmicHTTPServer((bind, port), _CosmicHandler)
-    server.cosmic_app = CosmicApp(root)
+    server.cosmic_app = CosmicApp(root, closed_loop=closed_loop, unicode_mode=unicode_mode)
     server.session_token = secrets.token_urlsafe(32)
     try:
         runtime = server.cosmic_app.service.orbit_snapshot()["runtime"]

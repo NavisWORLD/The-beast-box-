@@ -1,36 +1,24 @@
-# Beast Box 0.7.1 — Trace layout patch
+# Beast Box 0.7.1 — Synapse Trace layout patch
 
 **Release-hardened experimental software. Not universal production-ready software.**
 
-Beast Box 0.7.1 is a narrow patch release over v0.7.0. It keeps durable memory, software state, routing, provenance and authority policy outside replaceable inference providers. Model replacement still does not transfer tool authority automatically, and continuity measurements remain separate from model-answer quality.
+Beast Box 0.7.1 is a narrow patch release built from the current verified source. It preserves the v0.7.0 release and its public audit result as historical evidence rather than replacing or rewriting those artifacts.
 
-## 0.7.1 patch
+## What changed
 
-- Fixes the Synapse Trace technical JSON layout so long provenance/routing values stay inside their panel instead of widening the page.
-- Applies the containment fix across COSMIC.CYPHER, the modular HTML client and the standalone HTML client.
-- Adds real Chromium regression coverage on desktop and at 390px mobile width, including opened trace technical details.
-- Keeps the public v0.7.0 stranger-audit failure as immutable historical evidence. v0.7.0 is not rewritten, replaced or silently reclassified.
+- Fixed long Synapse Trace / provenance JSON forcing browser panels wider than the viewport.
+- Applied the containment and safe wrapping correction across COSMIC.CYPHER, the modular HTML runtime, and the literal standalone HTML client shipped in the combined kit.
+- Added real Chromium regression checks for the trace surface at desktop and 390 px mobile widths, including opened COSMIC technical details.
+- Kept the runtime authority model, continuity semantics, memory behavior, model-provider boundary, and scientific claim boundaries unchanged.
 
-## Exact-source release gates
+## Release discipline
 
-The v0.7.1 release uses the existing source-bound, fail-closed release workflow. Publication requires the current release source to pass the canonical CI, Product CI, configuration contract, standalone Web Runtime checks, repository security audit, Python package/clean-install checks, Rust/native builds, portable desktop checks, Android emulator acceptance, iOS simulator acceptance, Linux-to-Windows portable-state handoff and the separate real-model story gate.
+The v0.7.0 public stranger audit remains immutable historical evidence. The source correction is distributed only under the new v0.7.1 tag. This release workflow refuses stale `main`, requires the exact package version, reruns canonical/product/configuration/web/platform gates, rebuilds source-bound artifacts, regenerates checksums and release provenance, and then tests the published download separately.
 
-The publishing job refuses a stale `main` SHA and refuses to replace an existing release tag. Final assets are staged from required predecessor jobs, hashed again and accompanied by release verification, portable handoff and story receipts.
+## Scope and limitations
 
-## Public stranger acceptance
+Beast Box remains a local-first experimental AI runtime and research/product harness. Deterministic reference providers used by acceptance tests are fixtures, not claims about trained model quality. iOS signing and physical-device validation remain external gates. Android may use debug signing when an owner release keystore is not supplied. Optional IBM/Azure workloads require owner credentials and do not establish quantum advantage, consciousness, sentience, biological life, or new physics.
 
-After publication, the public stranger smoke downloads the published `SHA256SUMS.txt`, wheel and combined kit through public GitHub Release URLs; verifies hashes; installs the wheel into a blank environment away from the repository; exercises restart, export/import, tamper rejection and default authority denial; then boots both the installed COSMIC surface and the standalone `/html/` surface from public artifacts.
+## Patch acceptance target
 
-That post-publication result is recorded separately. These notes do not claim it passed before the public v0.7.1 assets actually exist.
-
-## Boundaries
-
-**MODEL ≠ SYSTEM · MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ PROVENANCE · MODEL ≠ AUTHORITY**
-
-**STATE MAY TRAVEL. INFORMATION MAY TRAVEL. AUTHORITY DOES NOT TRAVEL AUTOMATICALLY.**
-
-Persistent software state is not evidence of consciousness, sentience, biological life, personal identity, resurrection, a soul, quantum advantage, extra physical dimensions or new physics. Optional IBM/Azure paths remain separate experimental integrations and are not implied by this release.
-
-Android release signing still requires owner keystore credentials for a store-distribution build. iOS signing, physical-device acceptance, TestFlight and App Store publication remain external owner actions.
-
-Keep verified backups. Uninstalling, clearing data, disk failure, exhausted storage or owner deletion can destroy local state; there is no unconditional forever-retention guarantee.
+A v0.7.1 release is accepted only when exact-source release gates complete successfully, public checksums validate, the public wheel installs in a blank environment, continuity survives restart/export/import, default tool authority remains denied, tampered portable state is rejected, both browser surfaces start from the public artifacts, and the post-publication stranger smoke succeeds.

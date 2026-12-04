@@ -1,4 +1,4 @@
-"""End-to-end product acceptance for the 0.7.1 patch. No production claim."""
+"""End-to-end product acceptance for the 0.7.1 candidate. No production claim."""
 
 from __future__ import annotations
 

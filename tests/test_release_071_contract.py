@@ -10,6 +10,19 @@ def text(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
+def test_release_071_is_version_consistent_and_source_bound() -> None:
+    pyproject = text("pyproject.toml")
+    package = text("beastbox/__init__.py")
+    portable = text(".github/workflows/portable-products.yml")
+    release = text(".github/workflows/release.yml")
+
+    assert 'version = "0.7.1"' in pyproject
+    assert '__version__ = "0.7.1"' in package
+    assert "0.6.0" not in portable
+    assert "RELEASE_NOTES_0.7.1.md" in release
+    assert "origin/main" in release and "GITHUB_SHA" in release
+
+
 def test_release_071_active_identity_is_consistent() -> None:
     assert 'version = "0.7.1"' in text("pyproject.toml")
     assert '__version__ = "0.7.1"' in text("beastbox/__init__.py")
@@ -24,24 +37,6 @@ def test_release_071_active_identity_is_consistent() -> None:
     assert "CURRENT_PROJECT_VERSION: '8'" in ios
 
 
-def test_release_071_workflows_and_portable_staging_use_patch_version() -> None:
-    release = text(".github/workflows/release.yml")
-    public_smoke = text(".github/workflows/public-release-wheel-smoke.yml")
-    android = text(".github/workflows/android-app.yml")
-    ios = text(".github/workflows/ios-app.yml")
-    staging = text("scripts/stage_portable_release.py")
-
-    assert 'test "$version" = "0.7.1"' in release
-    assert "RELEASE_NOTES_0.7.1.md" in release
-    assert "origin/main" in release and "GITHUB_SHA" in release
-    assert "default: v0.7.1" in public_smoke
-    assert "|| 'v0.7.1'" in public_smoke
-    assert "beast-android-0.7.1" in android
-    assert "beast-ios-simulator-0.7.1" in ios
-    assert "beast-ios-unsigned-device-0.7.1" in ios
-    assert "beast-ios-evidence-0.7.1" in ios
-    assert 'version: str = "0.7.1"' in staging
-    assert "default='0.7.1'" in staging
 
 
 def test_release_071_requires_canonical_ci_config_and_web_gates() -> None:

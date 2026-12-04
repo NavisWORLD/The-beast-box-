@@ -1,0 +1,80 @@
+.dock{position:fixed;z-index:40;right:14px;bottom:14px;width:min(284px,calc(100vw - 84px));border:1px solid rgba(104,229,238,.42);border-radius:16px;background:#0c1228f2;box-shadow:0 14px 38px #0008;color:#eef0ff;overflow:hidden;transition:width .22s ease,height .22s ease,transform .22s ease}
+.full{inset:0;z-index:32;width:100%;height:100dvh;left:0;top:0;right:0;bottom:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;background:#070b16}
+.full .bar,.full .status,.full .launcher{display:none}
+.full .screen{flex:1;min-height:0;max-height:none;height:100%}
+.full .screen canvas,.full .screen iframe{max-height:none;height:100%;width:100%}
+/* Field safe area: the game sits between the portrait card and the bottom HUD /
+   touch pad that /beast-cage/go publishes, at the GBA's native 3:2 aspect. */
+.full .screen{display:grid;place-items:center;box-sizing:border-box;padding:var(--go-safe-top,104px) max(0px,env(safe-area-inset-right)) var(--go-safe-bottom,176px) max(0px,env(safe-area-inset-left));container-type:size}
+.full .game{width:min(100cqw,150cqh);height:auto;aspect-ratio:3/2;max-width:100%;max-height:100%;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(104,229,238,.18),0 18px 50px #0009}
+.full .game canvas{width:100%!important;height:100%!important}
+/* Our field touch pad drives the cartridge; EmulatorJS's own virtual gamepad would sit on top of it. */
+.full :global(.ejs_virtualGamepad_parent){display:none!important}
+.wide{width:min(920px,calc(100vw - 24px));height:min(640px,calc(100dvh - 24px));display:flex;flex-direction:column}
+.parked{position:fixed;left:-240vw;top:0;width:280px;height:180px;visibility:hidden;pointer-events:none}
+.closed{width:auto;border:0;background:transparent;box-shadow:none;overflow:visible}
+.closed .bar,.closed .screen,.closed .status{display:none}
+.launcher{display:flex;align-items:center;gap:7px;border:1px solid rgba(104,229,238,.46);border-radius:999px;background:#101a31ee;color:#eef8ff;padding:8px 10px;box-shadow:0 10px 28px #0007;backdrop-filter:blur(10px);cursor:pointer}
+.launcher strong{font-size:9px;letter-spacing:.09em}.launcher small{font-size:9px;color:#9debf1}.launcher span{font-size:13px}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 9px;font-size:10px;letter-spacing:.07em;min-height:42px}
+.bar>strong{font-size:10px;white-space:nowrap}.bar>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c8d0e8}
+.actions{display:flex;gap:5px;align-items:center}
+.bar button,.generate{border:0;border-radius:8px;padding:6px 7px;background:#243156;color:#e7fbff;font-weight:800;font-size:9px;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap}
+.generate{background:#172842;color:#aef6ff;border:1px solid rgba(104,229,238,.2)}
+.close{width:48px;min-width:48px;min-height:48px;padding:0!important;font-size:18px!important;border:0!important;background:radial-gradient(circle at center,#120c24e6 0 15px,#b48cff8c 15px 16px,transparent 16.5px)!important;color:#f5eeff!important}
+.screen{position:relative;min-height:128px;max-height:148px;background:#070b16;overflow:hidden}
+.wide .screen{flex:1;min-height:420px;max-height:none}
+.screen canvas,.screen iframe{max-width:100%}
+.dock:not(.wide):not(.full) .screen canvas,.dock:not(.wide):not(.full) .screen iframe{max-height:148px}
+/* Mini is a passive preview: only its real controls may capture taps. */
+.dock:not(.wide):not(.full){pointer-events:none}
+.dock:not(.wide):not(.full) .bar{pointer-events:none}
+.dock:not(.wide):not(.full) .bar button,.dock:not(.wide):not(.full) .generate,.dock:not(.wide):not(.full) .poster button,.dock:not(.wide):not(.full) .launcher{pointer-events:auto}
+.dock:not(.wide):not(.full) .screen{pointer-events:none}
+.poster{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:10px 12px;gap:6px}
+.poster button{border:0;border-radius:10px;padding:9px 11px;font-weight:800;font-size:11px;background:linear-gradient(110deg,#a1f4f8,#c9b1ff);color:#18102d;cursor:pointer}
+.poster p{margin:0;color:#c5d0ea;font-size:10px;line-height:1.35;max-width:240px}
+.tab{display:none}
+.status{position:relative;margin:0;padding:6px 9px;color:#aebbd9;font-size:9px;line-height:1.35;border-top:1px solid rgba(104,229,238,.1)}
+@media(max-width:760px){
+ .dock:not(.full){right:8px;bottom:8px;width:min(250px,calc(100vw - 72px));border-radius:14px}
+ .full{left:0;right:0;top:0;bottom:0;width:100%;height:100dvh;border-radius:0}
+ .bar{padding:7px 8px;min-height:40px}.bar>span{display:none}.generate{display:inline-grid;place-items:center;width:27px;height:27px;padding:0;font-size:0}.generate::after{content:'✦';font-size:11px}
+ .dock:not(.full) .screen{min-height:112px;max-height:126px}.dock:not(.wide):not(.full) .screen canvas,.dock:not(.wide):not(.full) .screen iframe{max-height:126px}
+ .wide{width:calc(100vw - 16px);height:min(560px,calc(100dvh - 16px))}
+ .wide .bar>span,.wide .generate{display:inline-flex}.wide .screen{min-height:360px;max-height:none}
+ .poster{padding:8px}.poster p{font-size:9px}.poster button{padding:8px 10px;font-size:10px}
+}
+@media(max-width:760px){
+ /* Phone mini player: a collapsed pill (bar only) so it never covers page controls; Expand opens the real player. */
+ .dock.pill .screen,.dock.pill .status{display:none}
+ .dock.pill:not(.full){width:auto;max-width:calc(100vw - 16px);border-radius:999px}
+ .dock.pill .bar{min-height:38px;padding:5px 6px 5px 12px;gap:7px}
+ .dock.tucked:not(.full){right:0;border-radius:999px 0 0 999px;border-right:0}
+ /* Tucked keeps only the tab and the close button, so the player can always be closed. */
+ .dock.tucked .bar>strong,.dock.tucked .actions>:not(.close){display:none}
+ .dock.tucked .bar{padding:5px 8px 5px 10px}
+ .dock.tucked .tab{display:grid;place-items:center;pointer-events:auto;border:0;background:transparent;color:#e7fbff;font-size:16px;width:28px;height:28px;padding:0;cursor:pointer}
+}
+/* Desktop: the same pill/tab when the preview card would cover a page control (see avoid-rects). */
+@media(min-width:761px){
+ .dock.pill .screen,.dock.pill .status{display:none}
+ .dock.pill:not(.full){width:auto;max-width:calc(100vw - 28px);border-radius:999px}
+ .dock.pill .bar{min-height:40px;padding:5px 6px 5px 12px}
+ .dock.tucked:not(.full){right:0;border-radius:999px 0 0 999px;border-right:0}
+ .dock.tucked .bar>strong,.dock.tucked .bar>span,.dock.tucked .actions>:not(.close){display:none}
+ .dock.tucked .bar{padding:5px 8px 5px 10px}
+ .dock.tucked .tab{display:grid;place-items:center;pointer-events:auto;border:0;background:transparent;color:#e7fbff;font-size:16px;width:28px;height:28px;padding:0;cursor:pointer}
+}
+@media(max-width:360px){.dock:not(.full){width:min(232px,calc(100vw - 64px))}.wide{width:calc(100vw - 12px);right:6px}}
+@media(prefers-reduced-motion:reduce){.dock{transition:none}}
+
+.wide .screen{overflow:auto}.screen [data-spark-player]{font-size:11px}.screen [data-spark-player] button{font-size:10px}
+
+/* The existing persistent layout owns the sole native player on both game routes. */
+.sparkDock{position:fixed;inset:8px;z-index:70;pointer-events:none;overflow:auto;padding:max(0px,env(safe-area-inset-top)) max(0px,env(safe-area-inset-right)) max(0px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left))}
+.sparkDock [data-lost-cosmos-player-shell]{pointer-events:auto}
+/* Full player starts below the page nav (measured in lost-cosmos-dock.tsx); minimized/mini rules below still win. */
+.sparkDock[data-cosmos-mode=full]{top:var(--nav-clear,8px)}
+.sparkDock[data-cosmos-mode=mini],.sparkDock[data-cosmos-mode=parked]{inset:auto;right:8px;bottom:8px;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
+.sparkDock:has([data-player-mode=minimized]){inset:auto;right:0;bottom:0;width:0;height:0;overflow:visible}
