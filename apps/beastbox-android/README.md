@@ -4,7 +4,7 @@ Turns an Android phone into a Bluetooth LE **Beast Box device**. The app wraps t
 WebView and uses Android's native `BluetoothLeAdvertiser` plus a `BluetoothGattServer` to advertise as a BLE
 peripheral named **`Beast Box · <beast name>`**. Browsers can't advertise BLE; native Android apps can.
 
-> Status: **experimental v0.1, debug build, not tested on a real phone yet.** CI builds it, runs the JVM
+> Status: **experimental v0.2, debug build, not tested on a real phone yet.** CI builds it, runs the JVM
 > unit tests for the command and state encoding, and runs Android lint. Nothing here has been run on hardware.
 
 Beasts are game companions. The quantum data behind Spark Beasts is recorded historical IBM counts used as
@@ -20,9 +20,9 @@ built separately on a Raspberry Pi with your own SDK token) and the Beast Box MC
 
 ## Install (sideload)
 
-1. On the phone, open the pre-release **`beastbox-android-experimental-v0.1`** on GitHub and download
-   `beastbox-android-experimental-v0.1-debug.apk`. You can also grab it from the
-   `beastbox-android-experimental-v0.1-debug` artifact of a green **Beast Box Android device (experimental)**
+1. On the phone, open the pre-release **`beastbox-android-experimental-v0.2`** on GitHub and download
+   `beastbox-android-experimental-v0.2-debug.apk`. You can also grab it from the
+   `beastbox-android-experimental-v0.2-debug` artifact of a green **Beast Box Android device (experimental)**
    workflow run.
 2. Open the APK. Android will ask you to allow installs from that source (Chrome or Files):
    **Settings → Apps → Special app access → Install unknown apps → [your browser/files app] → Allow**.
@@ -43,8 +43,8 @@ Requires Android 8.0+ (API 26) and a phone whose Bluetooth chip supports periphe
   No scanning and no location permission are used.
 - **Settings**:
   - Web app: **Spark Beasts (public, default)**
-    `https://navisworld.github.io/Cosmic-synapse-the-living-universe-sim-engine-/arcade/spark-beasts/`,
-    **Beast Box web app** `https://the-beast-box-zerefs-end.vercel.app` (behind Vercel SSO), or a
+    `https://www.beastboxcosmos.xyz/spark/index.html`,
+    **Beast Box web app** `https://www.beastboxcosmos.xyz/`, or a
     **custom https URL**.
   - **Rename phone Bluetooth while advertising** (on by default). Android only puts the adapter's own name
     in the BLE advert, so the app temporarily renames the phone's Bluetooth to `Beast Box · <name>` and
@@ -112,7 +112,7 @@ After each page load on the configured origin, the app injects
 [`assets/beastbox-bridge.js`](app/src/main/assets/beastbox-bridge.js):
 
 - **Page → phone.** About every 1.5 s, the bridge sends `{displayName, species, stage, xp, bond, energy}` to
-  `BeastBoxNative.reportState(json)`. If the page defines `window.BeastBoxDevice.getState()`, that is used
+  the origin-scoped `BeastBoxNative.postMessage(...)` channel. If the page defines `window.BeastBoxDevice.getState()`, that is used
   first. This is the explicit hook for the Beast Box web app. Otherwise the bridge reads the Spark Beasts
   local store (`localStorage["spark-beasts-v1"]`, active beast).
 - **Phone → page.** A BLE command calls `window.__beastBoxDevice.receive(json)` with
@@ -123,13 +123,12 @@ After each page load on the configured origin, the app injects
 
   | BLE command | Spark Beasts control |
   |---|---|
-  | feed | `#act-rest` (Rest; restores energy) |
-  | play | `#act-play` (Play) |
-  | attack | `#act-focus` (Focus training) |
-  | talk | fills `#chat-input` and submits `#chat-form` |
+  | feed | `#care` (Care/feed) |
+  | play | `#play` (Play) |
+  | attack | `#train` (Training) |
+  | talk | opens the shared chat pop-up with a draft; the user presses Send |
 
-The bridge only accepts calls while the top-level page is on the configured origin, and it never lets page
-JS control Bluetooth. A same-origin page can only report state.
+The bridge uses AndroidX `WebMessageListener` with the exact configured HTTPS origin and a main-frame check. Cross-origin pages and every iframe are denied. Default HTTPS port 443 is normalized; embedded URL credentials are rejected. Older System WebView versions without that API show a recovery message while web play remains available. No all-frame JavaScript interface is exposed. A trusted main page can only report state. BLE Talk supplies a bounded draft and never submits a model request automatically.
 
 ## Muse findings
 
@@ -196,3 +195,5 @@ gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 
 If you push a tag `beastbox-android-experimental-v*`, CI also publishes a not-latest pre-release with the
 debug APK and its SHA-256.
+
+API 35 system bars, display cutouts and IME insets are applied to the existing layout. Back navigates WebView history (including shared chat history entries) before closing the activity. WebView storage stays separate from Chrome: use the existing Spark QBEAST export/import for explicit transfer; clearing app data removes local saves. Audio requires a user gesture. Camera and microphone remain permission-disabled in this wrapper; Open in browser is available for supported sensor flows.

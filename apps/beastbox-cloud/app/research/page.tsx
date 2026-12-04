@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
+import Details from '@/components/details-toggle';
+import JourneyLinks from '@/components/journey-links';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Atom, BrainCircuit, FlaskConical, ShieldCheck } from 'lucide-react';
 import styles from './research.module.css';
+import GodCoreInspector from '@/components/god-core-inspector';
+import BrandCrest from '@/components/brand-crest';
+import ZerefResearchCard from '@/components/zeref-research-card';
 
 export const metadata: Metadata = {
-  title: 'COSMOS Lab // The Two Falsification Tests — Beast Box',
+  title: 'Research Lab · Beast Box',
   description: 'Cory Davis / NavisWORLD: actual RAWRPHØS self-correction and independently trained native 12D controls, original CPU evidence and honest negative outcomes.',
   robots: { index: true, follow: true },
 };
@@ -23,9 +28,9 @@ export default function ResearchIndex() {
     <main className={styles.page}>
       <div className={styles.aura} aria-hidden="true" />
       <header className={styles.header}>
-        <Link href="/" className={styles.brand}>✦ BEAST BOX <span>// COSMOS LAB</span></Link>
+        <Link href="/" className={styles.brand} aria-label="Beast Box home"><BrandCrest size={28} decorative style={{verticalAlign:'middle',marginRight:8}}/>BEAST BOX <span>// RESEARCH LAB</span></Link>
         <Link href="/" className={styles.back}><ArrowLeft size={15} aria-hidden="true" /> Back to the Beast</Link>
-      </header>
+      </header><div className="room-strip"><JourneyLinks current="lab" label="Beast Box rooms"/></div>
       <div className={styles.content}>
         <section className={styles.hero} aria-labelledby="research-title">
           <p className={styles.eyebrow}>CORY DAVIS / NAVISWORLD · VERIFIED RESEARCH · 29 SEPTEMBER 2026</p>
@@ -44,6 +49,7 @@ export default function ResearchIndex() {
           </div>
         </section>
 
+        <ZerefResearchCard/>
         <section className={styles.summary} aria-label="Experiment overview">
           <div><span className={styles.mono}>005</span><strong>REAL SELF-CRITIQUE</strong><small>Original native checkpoint and Qwen calibration</small></div>
           <div><span className={styles.mono}>006</span><strong>TRAINED 12D CONTROLS</strong><small>3 seeds · 3 independently trained attention modes</small></div>
@@ -108,6 +114,34 @@ export default function ResearchIndex() {
           </div>
         </section>
 
+        <GodCoreInspector />
+
+        <section className={styles.section} aria-labelledby="hf-substrate-title">
+          <p className={styles.sectionTag}><BrainCircuit size={18} aria-hidden="true" /> 04 / PUBLISHED HUGGING FACE LINEAGE</p>
+          <h2 id="hf-substrate-title">The model can change. <em>The Beast stays.</em></h2>
+          <p>
+            The verified public <strong>phera-ra/QC67_cosmo</strong> research release preserves
+            architecture notes, training lineage, quantum-genesis documentation, a measurement
+            manifest and negative findings. These are source artifacts, not a silent new model
+            installation. Brain Bay only runs a model after the existing provider verifies it;
+            the local Beast stores its identity and permitted memory separately.
+          </p>
+          <div className={styles.links}>
+            <a href="https://huggingface.co/phera-ra/QC67_cosmo" target="_blank" rel="noopener noreferrer">Public model/research release <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="https://huggingface.co/phera-ra/QC67_cosmo/tree/main/architecture" target="_blank" rel="noopener noreferrer">PHOS / CST architecture <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="https://huggingface.co/phera-ra/QC67_cosmo/blob/main/FINDINGS.md" target="_blank" rel="noopener noreferrer">Findings, controls and null results <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="https://huggingface.co/phera-ra/QC67_cosmo/blob/main/QUANTUM_CREATURE.md" target="_blank" rel="noopener noreferrer">Quantum creature genesis notes <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="https://huggingface.co/phera-ra/QC67_cosmo/blob/main/data/quantum_measurements_manifest.json" target="_blank" rel="noopener noreferrer">Measurement manifest <ArrowUpRight size={14} aria-hidden="true" /></a>
+          </div>
+          <p>
+            Inside Lost COSMOS, a connected Brain Bay can now use a bounded summary of the
+            selected Beast&apos;s saved conversations only if its keeper enables memory sharing.
+            Guest chat is still stateless. Game-frame brightness and color signals are
+            opt-in measurements, not full image understanding. No remote model receives
+            QBEAST signing authority or raw camera frames from this feature.
+          </p>
+        </section>
+
         <section className={styles.boundaries} aria-labelledby="bounds-title">
           <h2 id="bounds-title"><ShieldCheck size={22} aria-hidden="true" /> What we are—and are not—claiming</h2>
           <p>
@@ -123,7 +157,7 @@ export default function ResearchIndex() {
           </div>
         </section>
       </div>
-      <footer className={styles.footer}>CORY DAVIS // NAVISWORLD · MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ AUTHORITY</footer>
+      <footer className={styles.footer}>CORY DAVIS // NAVISWORLD <Details inline>MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ AUTHORITY</Details></footer>
     </main>
   );
 }

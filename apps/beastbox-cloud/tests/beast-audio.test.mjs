@@ -197,3 +197,83 @@ test("audio sources stay procedural and the Music control is in the sound UI", (
   assert.match(read("components/lost-cosmos-dock.tsx"), /beastbox:gba-running/);
   assert.match(read("components/companion-provider.tsx"), /beastbox:spark-unmute/);
 });
+
+
+test("browser audio unlock surface includes iPhone touch and click gestures", () => {
+  const engine = read("lib/companion/beast-audio-engine.mjs");
+  assert.match(engine, /"touchstart"/);
+  assert.match(engine, /"touchend"/);
+  assert.match(engine, /"click"/);
+});
+
+test("site mute persists and volume reaches the shared SFX bus",()=>{
+ const storage=memoryStorage(),{audio,log}=engine(storage);
+ audio.unlock();audio.setScene({id:"site",...sceneFor(1),enabled:true});
+ audio.setVolume(0.3);
+ const output=audio.output();
+ assert.ok(output && output.dest.gain.events.some(e=>e[0]==="setTargetAtTime"&&Math.abs(e[1]-0.27)<1e-9));
+ audio.sparkMute();
+ assert.equal(storage.getItem("beastbox-site-sound-v1"),"off");
+ assert.equal(audio.sfx("blip"),false);
+ audio.sparkUnmute();
+ assert.equal(storage.getItem("beastbox-site-sound-v1"),"on");
+ audio.setHidden(true);
+ assert.equal(audio.output(),null,"hidden app should not provide audio");
+ assert.equal(audio.sfx("blip"),false,"hidden app must not chirp");
+ audio.setHidden(false);
+ assert.equal(audio.sfx("blip"),true);
+});
+test("cross-page sound dock and one-context creature voice",()=>{
+ const dock=read("components/site-sound-dock.tsx"),css=read("components/site-sound-dock.module.css");
+ const sprite=read("components/spark-beast-companion.tsx");
+ assert.match(read("app/layout.tsx"),/<SiteSoundDock\/>/);
+ assert.match(dock,/Beast Box music, creature and effect volume/);
+ assert.match(dock,/spark-mute/);
+ assert.match(css,/safe-area-inset-bottom/);
+ assert.match(sprite,/getBeastAudio\(\)/);
+ assert.doesNotMatch(sprite,/new AC\(\)/);
+ assert.match(read("public/spark/app.mjs"),/beastbox-site-sound-v1/);
+});
+
+test("Safari UI can distinguish configured audio from the actual context readiness", () => {
+  const {audio} = engine();
+  const before = audio.getSnapshot();
+  assert.equal(before.contextState,"locked");
+  assert.equal(before.unlocked,false);
+  audio.unlock();
+  assert.equal(audio.getSnapshot().contextState,"running");
+  assert.equal(audio.getSnapshot().unlocked,true);
+  audio.sparkMute();
+  assert.equal(audio.getSnapshot().sparkMuted,true);
+});
+
+test("repeated healthy audio gestures keep one snapshot and do not notify controls",()=>{
+  const {audio}=engine();audio.unlock();
+  const before=audio.getSnapshot();let updates=0;
+  const unsubscribe=audio.subscribe(()=>updates++);
+  for(let n=0;n<5;n++)audio.unlock();
+  assert.equal(updates,0,"unchanged audio must not synchronously reset controlled form inputs");
+  assert.equal(audio.getSnapshot(),before);
+  audio.setVolume(.3);assert.equal(updates,1);
+  assert.equal(audio.getSnapshot().volume,.3);
+  unsubscribe();
+});
+
+test("unchanged unavailable audio is stable while a suspended context still resumes",async()=>{
+  const unavailable=createBeastAudio();unavailable.unlock();
+  const before=unavailable.getSnapshot();unavailable.unlock();
+  assert.equal(unavailable.getSnapshot(),before);
+  const context=fakeContext([]);let resumes=0;
+  context.resume=async()=>{resumes++;context.state="running";};
+  const audio=createBeastAudio({createContext:()=>context});audio.unlock();
+  context.state="suspended";audio.unlock();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(resumes,1);assert.equal(audio.getSnapshot().contextState,"running");
+});
+
+test("public Spark first sound tap enables audio instead of muting a ready speaker",()=>{
+  const app=read("public/spark/app.mjs");
+  assert.match(app,/SOUND READY must activate on the first tap/);
+  assert.match(app,/soundWanted&&voiceOn&&beastAudio\.getSnapshot\(\)\.contextState==='running'/);
+  assert.doesNotMatch(app,/if\(soundWanted\)\{soundWanted=false;saveSoundWanted\(\);await stopVoice\(\);\}/);
+});

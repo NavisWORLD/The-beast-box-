@@ -8,7 +8,7 @@ import { wanderFrame } from "../lib/companion/wander.mjs";
 import { noteModelActivity, petClaim, petPose } from "../lib/companion/pet-dragon.mjs";
 import { adoptBeast, createSession } from "../lib/companion/session.mjs";
 import { FULL_PATH, modeFor } from "../lib/companion/gba-dock.mjs";
-import { focusBeast, hudCard, keyboardLegend, pressCartridge, QUICK, sheetGesture, sparkVisualState } from "../lib/companion/go-hud.mjs";
+import { focusBeast, gamepadButtons, hudCard, keyboardLegend, pressCartridge, QUICK, sheetGesture, sparkVisualState } from "../lib/companion/go-hud.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
@@ -29,7 +29,7 @@ test("the field route is full screen and every other page keeps the cartridge pa
   assert.match(dock, /data-cosmos-mode=\{mode\}/);
   assert.match(dock, /EJS_gameUrl = '\/api\/gba-rom'/);
   assert.match(dock, /data-rom-source="\/api\/gba-rom"/);
-  assert.match(dock, /V11\.2 Spark/);
+  assert.match(dock, /V12\.2/);
   assert.doesNotMatch(dock, /1\.11|11\.1/);
   assert.match(dock, /id="lost-cosmos-screen"/);
   assert.match(read("components/lost-cosmos-dock.module.css"), /left:-240vw/);
@@ -61,15 +61,17 @@ test("Brain Bay, Model Bay, cosmos world, and owner settings are not edited for 
   assert.match(read("components/beast-adventure.tsx"), /\/api\/bridge\/chat-start/);
 });
 
-test("cage nav links the field beside Adventure and the deploy guard stays off", () => {
+test("cage keeps game discovery paths and main deployment remains intentionally enabled", () => {
   const portal = read("components/beast-cage-portal.tsx");
-  assert.match(portal, /href="\/beast-cage\/play">Adventure<\/Link><Link href="\/beast-cage\/go">Go<\/Link>/);
+  assert.match(portal, /href="\/beast-cage\/play">Adventure walk<\/Link>/);
+  assert.match(portal, /href="\/sol-game"/);
   assert.match(read("components/beast-care-deck.tsx"), /href="\/beast-cage\/go"/);
   assert.match(read("app/beast-cage/go/page.tsx"), /BeastGo/);
   assert.match(read("app/layout.tsx"), /<CompanionProvider>\{children\}<\/CompanionProvider>/);
   assert.match(read("components/studio.tsx"), /<CosmosWorld /);
   const guard = JSON.parse(read("vercel.json"));
-  assert.equal(guard.git.deploymentEnabled.main, false);
+  assert.equal(guard.git.deploymentEnabled.main, true);
+  assert.equal(guard.git.deploymentEnabled['feature/cosmic-chaos-vercel-app-001'], false);
 });
 
 test("the field HUD is a portrait, quick buttons, a round menu, and swipe sheets over the same talk path", () => {
@@ -109,10 +111,28 @@ test("touch controls press the GBA keys the cartridge already listens for", () =
   assert.equal(pressCartridge("a", true, host), true);
   assert.equal(pressCartridge("a", false, host), true);
   assert.deepEqual(presses, [[0, 8, 1], [0, 8, 0]]);
+  assert.equal(events.length,0,'the direct API must not also emit a second key transport');
+  const fallback={dispatchEvent:event=>events.push(event)};
+  pressCartridge('a',true,fallback);pressCartridge('a',false,fallback);
   assert.equal(events[0].type, "keydown");
   assert.equal(events[0].key, "z");
   assert.equal(events[1].type, "keyup");
   assert.equal(pressCartridge("nope", true, host), false);
+});
+
+test("standard physical gamepads normalize into the same logical cartridge controls", () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  buttons[0] = { pressed: true, value: 1 };
+  buttons[9] = { pressed: true, value: 1 };
+  buttons[12] = { pressed: true, value: 1 };
+  assert.deepEqual(new Set(gamepadButtons({ buttons, axes: [0.8, 0] })), new Set(["a", "start", "up", "right"]));
+  assert.deepEqual(gamepadButtons({ buttons: [], axes: [0.2, -0.3] }), []);
+  const ui = read("components/beast-go.tsx");
+  assert.match(ui, /navigator\.getGamepads/);
+  assert.match(ui, /gamepadconnected/);
+  assert.match(ui, /gamepaddisconnected/);
+  assert.match(ui, /controllerInput\(button, true\)/);
+  assert.match(ui, /controllerInput\(button, false\)/);
 });
 
 test("focusing another beast keeps the care stats on the party row", () => {
@@ -133,7 +153,7 @@ function jsonResponse(body, ok = true) {
   return { ok, json: async () => body };
 }
 
-test("field talk uses Brain Bay, then the guest host, and leaves an empty reply when neither answers", async () => {
+test("field talk uses the owner mouth and does not fall through to the guest door", async () => {
   const calls = [];
   const owner = await askBeast({
     context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
@@ -169,17 +189,44 @@ test("field talk uses Brain Bay, then the guest host, and leaves an empty reply 
   assert.match(pending.label, /No substitute reply was invented/);
   assert.equal(pendingCalls.includes("/api/guest"), false);
 
+  const quietCalls = [];
   const quiet = await askBeast({
     context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
     saying: "anyone?",
     fetchImpl: async (url) => {
+      quietCalls.push(String(url));
       if (url === "/api/status") return jsonResponse({ owner: false, backendReachable: false, providerKind: "" });
-      return jsonResponse({ error: "Guest model host is not configured" });
+      throw new Error("the field must not open a second mouth");
     },
   });
   assert.equal(quiet.reply, "");
   assert.equal(quiet.pending, false);
-  assert.match(quiet.label, /not configured/);
+  assert.match(quiet.label, /No language model is connected/);
+  assert.deepEqual(quietCalls, ["/api/status"]);
+
+  const lived = {
+    schema: "lived-state-receipt-v1", status: "delivered", sequence: 2,
+    state_sha256: "ab".repeat(32), descriptor_sha256: "cd".repeat(32),
+    conditioned: true, changes_model_tensors: false, counts_as_memory_used: false,
+    omitted_current_text_bytes: 0, scope: "owner",
+  };
+  const carried = await askBeast({
+    context: { name: "Moss", location: "Eridoria Grove", nearby: [], mood: "idle", level: 1, xp: 0, bond: 1, energy: 100, memories: [], sensors: [] },
+    saying: "hello",
+    fetchImpl: async (url) => {
+      if (url === "/api/status") return jsonResponse({ owner: true, backendReachable: true, providerKind: "ollama_cloud" });
+      if (url === "/api/bridge/chat-start") return jsonResponse({
+        job_id: "job-3", state: "done", result: { result: { response: "From Brain Bay.", lived_state: lived } },
+      });
+      throw new Error("guest door");
+    },
+    uuid: () => "11111111-1111-4111-8111-111111111111",
+  });
+  assert.equal(carried.reply, "From Brain Bay.");
+  assert.equal(carried.lived_state.status, "delivered");
+  assert.equal(carried.lived_state.state_sha256, lived.state_sha256);
+  assert.equal(carried.lived_state.scope, "owner");
+  assert.match(carried.lived_state.exchange_id, /^[0-9a-f]{32}$/);
 });
 
 test("guests on the field use the guest-safe brain and a local beast, with no owner route", async () => {
@@ -225,13 +272,17 @@ test("guests on the field use the guest-safe brain and a local beast, with no ow
   assert.match(ui, /No owner authority and no private memory/);
   assert.match(ui, /guest-safe brain/);
   assert.doesNotMatch(ui, /mockReply|fakeAnswer|Math\.random/);
-  for (const path of ["app/page.tsx", "app/try/page.tsx", "components/gba-guest-lab.tsx", "components/beast-cage-talk.tsx"]) {
+  // The simplified homepage enters Lost COSMOS through its primary game route;
+  // the field's existing guest entry points retain their direct Go link.
+  assert.match(read('app/page.tsx'), /href="\/sol-game"/);
+  for (const path of ["app/try/page.tsx", "components/gba-guest-lab.tsx", "components/beast-cage-talk.tsx"]) {
     assert.match(read(path), /href="\/beast-cage\/go"/);
   }
   const talk = read("components/beast-cage-talk.tsx");
   assert.match(talk, /CosmicCompanion3D/);
   assert.match(talk, /SparkWanderer/);
-  assert.match(talk, /fetch\('\/api\/guest'/);
+  assert.match(talk, /<BeastTalkPanel/);
+  assert.match(read("lib/companion/beast-talk.mjs"), /fetchImpl\("\/api\/guest"/);
   assert.doesNotMatch(talk, /\/api\/bridge|localStorage|ownerToken|mockReply|fakeAnswer|Math\.random/);
   assert.match(read("components/gba-guest-lab.tsx"), /No camera, microphone or memory access/);
   assert.doesNotMatch(read("components/gba-guest-lab.tsx"), /\/api\/bridge|ownerToken|navigator\.mediaDevices/);
@@ -338,16 +389,28 @@ test("the pet dragon loops from a recorded seed and only grows on-device weights
   assert.match(dock, /selectSafeRoamSpot/);
   assert.match(read("components/companion-provider.tsx"), /data-pet-dragon="true"/);
   assert.match(read("components/studio.tsx"), /beastbox:pet-growth/);
-  assert.match(read("components/beast-care-deck.tsx"), /not trained by the pet dragon/);
+  assert.match(read("components/beast-care-deck.tsx"), /A selected model is not trained by this companion/);
   assert.doesNotMatch(dock, /Math\.random/);
 });
 
-test("field touch UI is one Game Boy-style deck with a closable sheet instead of stacked floating controls", () => {
+test("field touch UI is one Game Boy-style deck with a closable sheet and a real cartridge bridge", () => {
   const ui = read("components/beast-go.tsx");
   const css = read("components/beast-go.module.css");
-  assert.match(ui, /data-handheld-controls="game-boy"/);
-  assert.match(ui, /aria-label="Select"/);
+  const player = read("components/sol-spark-player.tsx");
+  const controls = read("components/gba-controls.tsx");
+  assert.match(ui, /<GbaControls/);
+  assert.match(controls, /data-handheld-controls="game-boy"/);
+  assert.match(controls, /GBA_KEYS\[name\]\.label/);
   assert.match(ui, /aria-label="Close field menu"/);
+  assert.match(ui, /function controllerInput/);
+  assert.match(ui, /Cross-origin LOST COSMOS core/);
+  assert.match(ui, /beastbox:gba-input/);
+  assert.match(ui, /!event\.isTrusted/);
+  assert.match(ui, /window\.addEventListener\('keyup', onKey\)/);
+  assert.match(controls, /Android\/WebView fallback/);
+  assert.match(controls, /lostpointercapture/);
+  assert.match(player, /sol-spark-input/);
+  assert.match(player, /beastbox:gba-input/);
   assert.match(css, /\.handheld\{/);
   assert.match(css, /\.sheetClose\{/);
   assert.doesNotMatch(css, /\.orb\{/);

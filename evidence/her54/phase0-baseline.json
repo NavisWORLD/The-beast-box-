@@ -1,0 +1,51 @@
+{
+  "schema": "her54-phase0-baseline-v1",
+  "captured_utc": "2026-11-28",
+  "repository": "NavisWORLD/The-beast-box-",
+  "main_head": "8a73ef776fc8eb3863bd359ab18979c9f934b271",
+  "phase1_base_pr": 1050,
+  "phase1_base_head": "6069411f493d83965e3ed7110868006dc73e851b",
+  "current_pin": {
+    "R_pin": 48304,
+    "checkpoint_sha256": "84fae433b0639b3b9bc19dd787e3d4961854c35e73824116d931763bcab5cdd4",
+    "release_tag": "zeref-006-cycle-94-84fae433b063",
+    "release_asset_sha256": "6194f4eb1747f187e88d0786dc7148e2d5394fe1c1e339ada98f8792fb367489",
+    "previous_pin_rollback_reference": {
+      "R_pin": 47664,
+      "checkpoint_sha256": "b2678b9a19eb982772b916bab0be3097a95c4a240dca59ac1060baa631abc34"
+    }
+  },
+  "heldout": {
+    "count": 5827,
+    "manifest_path": "evidence/zeref-self-study/heldout-hashes.json",
+    "git_blob_sha1": "ba62f2c8a8fcb8d085c0d823d2b272de6a48538a",
+    "oracle_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+    "raw_manifest_sha256": "NULL_NOT_COMPUTED"
+  },
+  "open_pr_heads": {
+    "1047": "9adbbbf77c393a5e8529e0a733a884b47bc5df44",
+    "1050": "6069411f493d83965e3ed7110868006dc73e851b",
+    "1051": "a38eb1ec7a9a832132950d2c4fc0cc58b565e8f2",
+    "1052": "5f1b8712544cea7d8c8d211401a8cfbabbf48998",
+    "1053": "8d21e7a478259accf81ff74d7d4b201fdc270f91",
+    "1054": "82a520337d2aadfc76f643dbf0d03db5385b075d",
+    "1056": "5183b259310ec0472e3e57edb37aac4c2baed32e"
+  },
+  "preservation": {
+    "talk_thread_mutated": false,
+    "S_lived_mutated": false,
+    "S_taught_mutated": false,
+    "pin_mutated": false,
+    "heldout_mutated": false,
+    "feature_flags_mutated": false,
+    "checkpoints_overwritten": false,
+    "phase0_status": "IMPLEMENTED baseline receipt captured; raw heldout manifest SHA-256 remains NULL"
+  },
+  "phase1_energy_definition": {
+    "metric": "E(x12, x42) = 0.5 * (mean(x12**2) + mean(x42**2))",
+    "implementation": "float(0.5 * (np.mean(x12**2) + np.mean(x42**2)))",
+    "normalization": "Mean over all elements in each tensor independently, then average the two means with factor 0.5.",
+    "status": "PHASE1_METRIC_EXPLICITLY_SELECTED_FOR_THIS_IMPLEMENTATION; original handover formula not independently recovered or verified",
+    "note": "This records the requested current Phase 1 metric. It is not represented as a verbatim historical handover formula."
+  }
+}

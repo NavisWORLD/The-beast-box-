@@ -1,19 +1,23 @@
 /*
- * Beast Box device bridge, injected by the Android app after each page load on the configured origin.
+ * Beast Box Android bridge, injected after each trusted page load.
  *
- * Page -> phone: every ~1.5 s the live creature is reported to window.BeastBoxNative.reportState(json).
- *   Source order: window.BeastBoxDevice.getState() if the web app defines it (preferred, explicit API),
- *   else the Spark Beasts local store (localStorage "spark-beasts-v1", active beast).
- * Phone -> page: BLE commands arrive via window.__beastBoxDevice.receive(json).
- *   A "beastbox:command" CustomEvent is always dispatched on window. If the page defines
- *   window.BeastBoxDevice.onCommand(cmd) and it returns true, nothing else happens. Otherwise a
- *   best-effort Spark Beasts adapter presses the matching care control (documented in README).
+ * Current Spark v0.2:
+ * - reports the active QBEAST/care state from the explicit BeastBoxDevice hook first;
+ * - falls back to beastbox-companion-session-v1 when the hook is unavailable;
+ * - routes BLE feed/play/attack/talk into the current Spark controls;
+ * - never exposes Bluetooth control to page JavaScript.
  */
 (function () {
   'use strict';
   if (window.__beastBoxDevice || !window.BeastBoxNative) return;
-  var NATIVE = window.BeastBoxNative;
-  var STORE_KEY = 'spark-beasts-v1';
+  var channel = window.BeastBoxNative;
+  if (typeof channel.postMessage !== 'function') return;
+  var NATIVE = {
+    reportState: function (json) { channel.postMessage(JSON.stringify({ kind: 'state', json: json })); },
+    log: function (message) { channel.postMessage(JSON.stringify({ kind: 'log', message: String(message).slice(0, 300) })); }
+  };
+  var SESSION_KEY = 'beastbox-companion-session-v1';
+  var LEGACY_KEY = 'spark-beasts-v1';
   var lastSent = '';
 
   function num(v, lo, hi, dflt) {
@@ -26,13 +30,34 @@
     try {
       var hook = window.BeastBoxDevice;
       if (hook && typeof hook.getState === 'function') return hook.getState() || null;
-    } catch (e) { /* page hook failed; fall through */ }
+    } catch (e) {}
     return null;
   }
 
-  function fromSparkStore() {
+  function fromCurrentSession() {
     try {
-      var raw = window.localStorage.getItem(STORE_KEY);
+      var raw = window.localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var session = JSON.parse(raw);
+      var beast = session && session.beast;
+      if (!beast) return null;
+      var genome = beast.genome || {};
+      var names = genome.names || {};
+      var stage = num(beast.nativeStage || beast.stage, 1, 3, 1);
+      return {
+        displayName: beast.displayName || names[stage] || names[1] || '',
+        species: names[stage] || names[1] || beast.displayName || '',
+        stage: stage,
+        xp: beast.xp || 0,
+        bond: beast.bond || 0,
+        energy: beast.energy
+      };
+    } catch (e) { return null; }
+  }
+
+  function fromLegacyStore() {
+    try {
+      var raw = window.localStorage.getItem(LEGACY_KEY);
       if (!raw) return null;
       var store = JSON.parse(raw);
       var beast = store && store.beasts && store.active ? store.beasts[store.active] : null;
@@ -49,7 +74,7 @@
   }
 
   function snapshot() {
-    var s = fromPageHook() || fromSparkStore();
+    var s = fromPageHook() || fromCurrentSession() || fromLegacyStore();
     if (!s) return { displayName: '', species: '', stage: 0, xp: 0, bond: 0, energy: null };
     return {
       displayName: String(s.displayName || s.name || '').slice(0, 32),
@@ -65,7 +90,7 @@
     var json = JSON.stringify(snapshot());
     if (!force && json === lastSent) return;
     lastSent = json;
-    try { NATIVE.reportState(json); } catch (e) { /* bridge gone */ }
+    try { NATIVE.reportState(json); } catch (e) {}
   }
 
   function click(id) {
@@ -75,20 +100,31 @@
     return true;
   }
 
-  // Spark Beasts has no feed/attack buttons; these map onto its nearest care actions.
-  var SPARK_ADAPTER = {
-    feed: function () { return click('act-rest'); },
-    play: function () { return click('act-play'); },
-    attack: function () { return click('act-focus'); },
-    talk: function (cmd) {
-      var input = document.getElementById('chat-input');
-      var form = document.getElementById('chat-form');
-      if (!input || !form) return false;
-      input.value = (cmd.text || 'Hi from a Beast Box device!').slice(0, 120);
-      if (typeof form.requestSubmit === 'function') form.requestSubmit();
-      else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-      return true;
+  function talk(cmd) {
+    // A nearby BLE client may suggest a draft; only the user can authorize Send.
+    // The shared React/Spark pop-up receives the same event without creating another chat client.
+    try {
+      window.dispatchEvent(new CustomEvent('beastbox:open-chat', {
+        detail: { draft: String(cmd.text || 'Hi from a Beast Box device!').slice(0, 120) }
+      }));
+    } catch (e) { return false; }
+    var open = document.getElementById('talk');
+    var input = document.getElementById('talk-text') || document.getElementById('chat-input');
+    if (!input && open) {
+      open.click();
+      input = document.getElementById('talk-text') || document.getElementById('chat-input');
     }
+    if (!input) return true; // The shared pop-up adapter owns its React draft state.
+    input.value = String(cmd.text || 'Hi from a Beast Box device!').slice(0, 120);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  var SPARK_ADAPTER = {
+    feed: function () { return click('care') || click('rest') || click('act-rest'); },
+    play: function () { return click('play') || click('act-play'); },
+    attack: function () { return click('train') || click('act-focus'); },
+    talk: talk
   };
 
   function receive(json) {
@@ -99,16 +135,18 @@
     var handled = false;
     try {
       var hook = window.BeastBoxDevice;
-      if (hook && typeof hook.onCommand === 'function') handled = hook.onCommand(cmd) === true;
+      if (cmd.command !== 'talk' && hook && typeof hook.onCommand === 'function') handled = hook.onCommand(cmd) === true;
     } catch (e) {}
     if (!handled && SPARK_ADAPTER[cmd.command]) handled = SPARK_ADAPTER[cmd.command](cmd);
     try { NATIVE.log('command ' + cmd.command + ' from ' + cmd.source + (handled ? ' applied' : ' not applied')); } catch (e) {}
-    setTimeout(function () { report(true); }, 400);
+    setTimeout(function () { report(true); }, 450);
     return handled;
   }
 
-  window.__beastBoxDevice = { receive: receive, report: report, version: 1 };
+  window.__beastBoxDevice = { receive: receive, report: report, version: 2 };
   window.addEventListener('storage', function () { report(false); });
+  window.addEventListener('beastbox:spark-selected', function () { report(true); });
+  window.addEventListener('beastbox:session-changed', function () { report(true); });
   setInterval(function () { report(false); }, 1500);
   report(true);
 })();
