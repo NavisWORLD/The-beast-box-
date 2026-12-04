@@ -4,6 +4,7 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import JourneyLinks from '@/components/journey-links';
 import CosmicCompanion3D,{type CreatureLook,type CreatureState} from '@/components/cosmic-companion-3d';
+import ZerefTrue3D from '@/components/zeref-true3d';
 import dynamic from 'next/dynamic';
 import type {ZerefMood} from '@/components/zeref-glb-3d';
 const ZerefGlb3D=dynamic(()=>import('@/components/zeref-glb-3d'),{ssr:false});
@@ -26,6 +27,7 @@ export default function CreatureTurntable(){
  const [look,setLook]=useState<CreatureLook>(profile?.baseLook??'nebula');
  const [spin,setSpin]=useState(true),[angle,setAngle]=useState<number>(0);
  const [showProcess,setShowProcess]=useState(false);
+ const [zeref3d,setZeref3d]=useState(false);
  const [subject,setSubject]=useState<Subject>('workshop');
  useEffect(()=>{try{if(new URLSearchParams(location.search).get('with')==='zeref')setSubject('moonwraith');}catch{}},[]);
  const [pose,setPose]=useState<CreatureState>('idle');
@@ -87,7 +89,13 @@ export default function CreatureTurntable(){
     </div>
   </section>
   <section className={styles.process}>
-    <h2>The actual creation process</h2>
+   <h2>Zeref dimensional preview</h2>
+   <p>An opt-in artistic mesh for the Moonwraith guide, posed by the same deterministic mind as the SVG — not a new phenotype. Off by default until its browser evidence lands.</p>
+   <button type="button" onClick={()=>setZeref3d(v=>!v)} aria-expanded={zeref3d} data-zeref-3d-toggle>{zeref3d?'Hide':'Show'} Zeref true-3D</button>
+   {zeref3d?<div className={styles.stage} data-stage="zeref-true3d-preview" aria-label="Dimensional Zeref mesh preview"><ZerefTrue3D turntable={spin} turntableAngle={spin?null:angle} label="Zeref dimensional preview"/></div>:null}
+  </section>
+  <section className={styles.process}>
+   <h2>The actual creation process</h2>
     <p>Original character concept → source-editable vector reference → Three.js procedural geometry → textured galaxy material, 11 extruded fins, 3D star eyes and golden orbital star → browser-tested rotating model.</p>
     <button type="button" onClick={()=>setShowProcess(v=>!v)} aria-expanded={showProcess}>{showProcess?'Hide':'Show'} source prompt / process</button>
     {showProcess?<div className={styles.source}>
