@@ -157,6 +157,18 @@ def test_spark_draws_from_a_verified_table(tmp_path, monkeypatch):
     assert A.draw_spark(table, 4)["position"] == 4
 
 
+def test_spark_bit_order_matches_msb_first_packing(tmp_path, monkeypatch):
+    # The table is packed MSB-first (beastbox.qrec_sampler, PR #1034):
+    # byte 0b10000000 must read bit 1 at position 0, bit 0 at position 7.
+    data = bytes([0b10000000]) + bytes(15)
+    table = tmp_path / "dice.bin"
+    table.write_bytes(data)
+    monkeypatch.setattr(A, "TABLE_SHA256", hashlib.sha256(data).hexdigest())
+    monkeypatch.setattr(A, "TOTAL_SHOTS", 128)
+    assert A.draw_spark(table, 0)["bit"] == 1
+    assert A.draw_spark(table, 7)["bit"] == 0
+
+
 def test_shuffled_position_stays_in_range_and_spreads():
     seen = {A.shuffled_position(n) for n in range(1000)}
     assert len(seen) == 1000
