@@ -126,7 +126,8 @@ def test_thread_is_restored_into_the_next_request(monkeypatch, tmp_path):
     infer, sent = _serve(monkeypatch, tmp_path)
     code, out = infer({"text": "hello", "guest_identity": ID_A, "context": CONTEXT})
     assert code == 200 and out["hebbian_mode"] == "persisted" and out["memory_used"] is False
-    assert out["guest_thread"] == {"loaded_turns": 0, "stored_turns": 2, "training_eligible": False}
+    assert out["guest_thread"] == {"loaded_turns": 0, "stored_turns": 2, "training_eligible": False,
+                                   "save_ok": True, "archive_ok": True, "archived_turns": 2}
     assert sent[0]["messages"] == [{"role": "system", "content": CONTEXT["continuity"]},
                                    {"role": "user", "content": "hello"}]
     code, out = infer({"text": "me again", "guest_identity": ID_A, "context": CONTEXT})
@@ -154,9 +155,15 @@ def test_plain_path_is_unchanged_and_never_persists(monkeypatch, tmp_path):
     infer, sent = _serve(monkeypatch, tmp_path)  # persistence enabled, but no context sent
     code, out = infer({"text": "hello", "guest_identity": ID_A})
     assert code == 200
-    assert sent[0] == {"model": guest_local.MODEL,
-                       "messages": [{"role": "user", "content": "hello"}],
-                       "max_tokens": 64, "temperature": 0.3, "stream": False}
+    # The served body itself: model, the lone user message, the token budget,
+    # and (since the 2026-11-03 decoding fix) the canonical temperature plus a
+    # fresh per-request seed. The response and the no-persistence guarantees
+    # below are the unchanged part of the plain path.
+    assert sent[0]["model"] == guest_local.MODEL
+    assert sent[0]["messages"] == [{"role": "user", "content": "hello"}]
+    assert sent[0]["max_tokens"] == 64 and sent[0]["stream"] is False
+    assert sent[0]["temperature"] == guest_local.CHAT_TEMPERATURE == 0.8
+    assert type(sent[0]["seed"]) is int and 0 <= sent[0]["seed"] < 2 ** 63
     assert out == {"schema": "beastbox-guest-local-v1", "model": guest_local.MODEL,
                    "step": guest_local.STEP, "checkpoint_sha256": guest_local.SHA,
                    "reply": "hi there", "memory_used": False, "hebbian": True,
@@ -303,3 +310,57 @@ def test_assembly_cuts_library_then_sight_before_universe():
     system = msgs[0]["content"]
     assert "s" * 300 not in system and "u" * 300 in system and "c" * 100 in system
     assert msgs[-1] == {"role": "user", "content": "t" * 1200}
+
+
+def test_receipt_archived_count_grows_and_failed_save_is_not_success(monkeypatch, tmp_path):
+    infer, _ = _serve(monkeypatch, tmp_path)
+    # Test-only: lift the per-minute burst guard so one guest can pass the 40-turn window quickly.
+    monkeypatch.setattr(guest_local.GuestQuota, "reserve", lambda self, identity, now=None: (200, "t", ""))
+    monkeypatch.setattr(guest_local.GuestQuota, "release", lambda self, token: None)
+    for i in range(guest_hebbian.MAX_TURNS):  # past the 40-turn window
+        code, out = infer({"text": f"hi {i}", "guest_identity": ID_A, "context": CONTEXT})
+        assert code == 200 and out["guest_thread"]["archive_ok"] is True
+    assert out["guest_thread"]["archived_turns"] == 2 * guest_hebbian.MAX_TURNS
+    assert out["guest_thread"]["stored_turns"] <= guest_hebbian.MAX_TURNS
+    monkeypatch.setattr(GuestHebbianStore, "save", lambda self, *a, **k: None)
+    code, out = infer({"text": "one more", "guest_identity": ID_A, "context": CONTEXT})
+    assert code == 200 and out["guest_thread"]["save_ok"] is False and out["guest_thread"]["archive_ok"] is False
+    assert out["guest_thread"]["archived_turns"] == 2 * guest_hebbian.MAX_TURNS
+
+
+def test_lived_descriptor_keeps_continuity_and_the_byte_cap():
+    from beastbox.guest_hebbian import _formatted_bytes, assemble_lived_messages
+    descriptor = "D" * 800
+    context = {"continuity": "c" * 100, "universe": "u" * 300, "library": "l" * 300}
+    fitted = assemble_lived_messages(context, [], "t" * 1200, descriptor)
+    assert fitted["descriptor_included"] is True
+    assert _formatted_bytes(fitted["messages"]) <= guest_hebbian.MAX_ASSEMBLED_BYTES
+    assert len(fitted["messages"]) <= 32
+    system = "\n".join(m["content"] for m in fitted["messages"] if m["role"] == "system")
+    assert descriptor in system and "c" * 100 in system and "l" * 300 not in system
+    assert guest_hebbian.MAX_ASSEMBLED_BYTES == 1900
+    assert guest_hebbian.MAX_CONTEXT_TOTAL == 1300
+    assert guest_hebbian.CONTEXT_CAPS["memory"] == 300
+
+
+def test_lived_prompt_window_excerpt_leaves_the_archive_whole(monkeypatch, tmp_path):
+    infer, sent = _serve(monkeypatch, tmp_path)
+    monkeypatch.setenv("BEASTBOX_LIVED_BACKBONE", "on")
+    monkeypatch.setenv("BEASTBOX_LIVED_ORIGIN_COMMITMENT", "ab" * 32)
+    monkeypatch.setenv("BEASTBOX_LIVED_PRIOR_HEAD", "cd" * 32)
+    text = "😀" * 300
+    context = {"continuity": "c" * 600, "universe": "u" * 300, "sight": "s" * 300, "library": "l" * 100}
+    code, out = infer({"text": text, "guest_identity": ID_A, "context": context})
+    assert code == 200
+    assert out["memory_used"] is False
+    assert out["lived_state"]["counts_as_memory_used"] is False
+    assert out["lived_state"]["status"] == "unavailable"
+    assert out["lived_state"]["conditioned"] is False
+    assert out["lived_state"]["changes_model_tensors"] is False
+    assert out["lived_state"]["omitted_current_text_bytes"] > 0
+    spoken = sent[0]["messages"][-1]["content"]
+    assert spoken != text and "omitted" in spoken
+    from beastbox.guest_hebbian import _formatted_bytes
+    assert _formatted_bytes(sent[0]["messages"]) <= guest_hebbian.MAX_ASSEMBLED_BYTES
+    archived = GuestHebbianStore(tmp_path).archived(ID_A)
+    assert archived[0]["t"] == text and archived[0]["r"] == "u"

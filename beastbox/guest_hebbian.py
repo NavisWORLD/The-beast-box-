@@ -31,14 +31,25 @@ SCHEMA = "beastbox-guest-hebbian-v1"
 # The sight field (the door's fourth piece: his world's light DERIVED, a
 # visitor's light MEASURED, each labelled) carries its own cap, and the
 # total rose by exactly that cap; no other field's cap changed.
-CONTEXT_CAPS = {"continuity": 600, "universe": 300, "library": 300, "sight": 300}
-CONTEXT_ORDER = ("continuity", "universe", "sight", "library")
+CONTEXT_CAPS = {"continuity": 600, "universe": 300, "library": 300, "sight": 300,
+                # Self-memory (zeref-self-memory/v1): his own labelled notes, read before he speaks. Its own
+                # 300-byte cap INSIDE the unchanged 1300 total; it is the first field cut under pressure.
+                "memory": 300}
+CONTEXT_ORDER = ("continuity", "universe", "sight", "library", "memory")
 MAX_CONTEXT_TOTAL = 1300
 MAX_TEXT_WITH_CONTEXT = 1200
 # Assembled prompt ceiling: 1900 bytes + BOS + the 64-token reply budget stays
 # under the served model's 2048-token context even at one token per byte.
 MAX_ASSEMBLED_BYTES = 1900
 MAX_REPLAY_MESSAGES = 28  # the model server accepts at most 32 messages
+# Prompt replay window: the trained served shape carries 1-3 prior exchanges
+# (scripts/zeref_served_shape.py), so only the most recent 3 exchanges are
+# replayed into the prompt. The store keeps the full thread and the archive
+# keeps everything; this caps only what the mouth is asked to continue, so
+# his own past fragment replies stop dominating the context he answers from.
+SERVED_REPLAY_MESSAGES = 6
+# Reserved host descriptor. Not a client context field. The caps above stay put.
+MAX_DESCRIPTOR_BYTES = 1200
 MAX_TURNS = 40
 MAX_TURN_CHARS = 600
 MAX_THREAD_CHARS = 8000
@@ -108,13 +119,15 @@ def assemble_messages(context: dict, history: list[dict], text: str) -> list[dic
     continuity field and the guest's current text are never cut.
     """
     fields = [context[name] for name in CONTEXT_ORDER if context.get(name)]
-    hist = list(history)
+    hist = list(history)[-SERVED_REPLAY_MESSAGES:]
+    while hist and hist[0]["role"] != "user":  # replay starts with the guest's words
+        hist = hist[1:]
 
     def build() -> list[dict]:
         msgs = []
         if fields:
             msgs.append({"role": "system", "content": "\n".join(fields)})
-        msgs.extend(hist[-MAX_REPLAY_MESSAGES:])
+        msgs.extend(hist[-SERVED_REPLAY_MESSAGES:])
         msgs.append({"role": "user", "content": text})
         return msgs
 
@@ -128,6 +141,85 @@ def assemble_messages(context: dict, history: list[dict], text: str) -> list[dic
         fields = fields[:-1]  # library first, then sight, then universe; continuity stays
         msgs = build()
     return msgs
+
+
+def _excerpt_user(text: str, fits) -> tuple[str, int]:
+    """Shorten the prompt window of the current text. The caller keeps the full turn."""
+    raw = text.encode("utf-8", "surrogatepass")
+    if fits(text):
+        return text, 0
+    keep = len(raw)
+    while keep > 0:
+        keep -= 1
+        while keep > 0 and (raw[keep] & 0xC0) == 0x80:
+            keep -= 1
+        omitted = len(raw) - keep
+        shown = raw[:keep].decode("utf-8", "surrogatepass") + f" [omitted {omitted} utf-8 bytes]"
+        if fits(shown):
+            return shown, omitted
+    omitted = len(raw)
+    shown = f"[omitted {omitted} utf-8 bytes]"
+    if fits(shown):
+        return shown, omitted
+    return text, -1
+
+
+def assemble_lived_messages(context: dict, history: list[dict], text: str, descriptor: str) -> dict:
+    """assemble_messages plus one reserved descriptor, inside the same budgets.
+
+    Cut order matches the context contract: oldest history, then fields from
+    the end, and only then the current-text window. Continuity is kept. The
+    durable archive is not this function's input. A descriptor that does not
+    fit is left out and descriptor_included is false.
+    """
+    plain = assemble_messages(context, history, text)
+    encoded = descriptor.encode("utf-8", "surrogatepass") if isinstance(descriptor, str) else b""
+    if (
+        not isinstance(descriptor, str) or not descriptor or "\x00" in descriptor
+        or len(encoded) > MAX_DESCRIPTOR_BYTES
+        or "LIVED-STATE-DESCRIPTOR" in descriptor
+    ):
+        return {"messages": plain, "omitted_current_text_bytes": 0, "descriptor_included": False}
+    fields = [context[name] for name in CONTEXT_ORDER if context.get(name)]
+    hist = list(history)[-SERVED_REPLAY_MESSAGES:]
+    while hist and hist[0]["role"] != "user":  # replay starts with the guest's words
+        hist = hist[1:]
+
+    def build(user_text: str) -> list[dict]:
+        msgs = [{"role": "system", "content": descriptor}]
+        if fields:
+            msgs.append({"role": "system", "content": "\n".join(fields)})
+        msgs.extend(hist[-SERVED_REPLAY_MESSAGES:])
+        msgs.append({"role": "user", "content": user_text})
+        return msgs
+
+    def over(user_text: str) -> bool:
+        return _formatted_bytes(build(user_text)) > MAX_ASSEMBLED_BYTES
+
+    while over(text) and hist:
+        hist = hist[1:]
+        while hist and hist[0]["role"] != "user":
+            hist = hist[1:]
+    while over(text) and len(fields) > 1:
+        fields = fields[:-1]
+    if not over(text):
+        messages = build(text)
+    else:
+        shown, omitted = _excerpt_user(text, lambda user_text: not over(user_text))
+        if omitted < 0 or over(shown):
+            return {"messages": plain, "omitted_current_text_bytes": 0, "descriptor_included": False}
+        messages = build(shown)
+        if _formatted_bytes(messages) > MAX_ASSEMBLED_BYTES or len(messages) > 32:
+            return {"messages": plain, "omitted_current_text_bytes": 0, "descriptor_included": False}
+        included = any(m.get("role") == "system" and m.get("content") == descriptor for m in messages)
+        return {
+            "messages": messages,
+            "omitted_current_text_bytes": omitted,
+            "descriptor_included": included,
+        }
+    if _formatted_bytes(messages) > MAX_ASSEMBLED_BYTES or len(messages) > 32:
+        return {"messages": plain, "omitted_current_text_bytes": 0, "descriptor_included": False}
+    return {"messages": messages, "omitted_current_text_bytes": 0, "descriptor_included": True}
 
 
 class GuestHebbianStore:
@@ -153,7 +245,33 @@ class GuestHebbianStore:
             (guest_key TEXT PRIMARY KEY, turns TEXT NOT NULL,
              updated_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
              exchanges INTEGER NOT NULL)""")
+        # Archive first, then window (2026-11-07, Cory: memory is never lost). guest_thread above is the
+        # bounded replay window (MAX_TURNS, MAX_THREAD_CHARS, TTL, max_guests) and may trim or evict;
+        # guest_archive is insert-only: this module never UPDATEs or DELETEs it.
+        db.execute("""CREATE TABLE IF NOT EXISTS guest_archive
+            (seq INTEGER PRIMARY KEY AUTOINCREMENT, guest_key TEXT NOT NULL, at INTEGER NOT NULL,
+             role TEXT NOT NULL, text TEXT NOT NULL, training_eligible INTEGER NOT NULL DEFAULT 0)""")
         return db
+
+    def archived_count(self, identity: str) -> int | None:
+        """Number of archived turns for THIS guest, or None when the store cannot be read."""
+        try:
+            with self._connect() as db:
+                return db.execute("SELECT COUNT(*) FROM guest_archive WHERE guest_key=?",
+                                  (guest_key(identity),)).fetchone()[0]
+        except (OSError, sqlite3.Error):
+            return None
+
+    def archived(self, identity: str) -> list[dict]:
+        """Every archived turn for THIS guest only, oldest first."""
+        key = guest_key(identity)
+        try:
+            with self._connect() as db:
+                rows = db.execute("SELECT at, role, text FROM guest_archive WHERE guest_key=? ORDER BY seq",
+                                  (key,)).fetchall()
+        except (OSError, sqlite3.Error):
+            return []
+        return [{"at": a, "r": r, "t": t} for a, r, t in rows]
 
     @staticmethod
     def _parse(raw) -> list[dict]:
@@ -175,6 +293,26 @@ class GuestHebbianStore:
     def _live(self, turns: list[dict], now: int) -> list[dict]:
         cutoff = now - self.ttl_s
         return [t for t in turns if t["at"] >= cutoff]
+
+    def retrieve(self, identity: str, query: str, k: int = 2) -> list[dict]:
+        """Turns from the append-only archive that the live window has already dropped.
+
+        Keyword overlap with ``query``, oldest first, at most ``k`` turns. The
+        replay window from ``load`` stays the prompt window; this is how a later
+        turn still reaches the full record.
+        """
+        words = {w for w in str(query).lower().split() if len(w) > 2}
+        if not words or k < 1:
+            return []
+        rows = self.archived(identity)
+        older = rows[:-MAX_TURNS] if len(rows) > MAX_TURNS else []
+        hits = []
+        for row in older:
+            if words.intersection(row["t"].lower().split()):
+                hits.append({"role": "user" if row["r"] == "u" else "assistant", "content": row["t"]})
+                if len(hits) >= k:
+                    break
+        return hits
 
     def load(self, identity: str) -> list[dict] | None:
         """The guest's thread as model messages, oldest first.
@@ -222,6 +360,8 @@ class GuestHebbianStore:
                 turns = self._live(self._parse(row[0]), now) if row else []
                 created = row[1] if row else now
                 exchanges = (row[2] if row else 0) + 1
+                db.executemany("INSERT INTO guest_archive(guest_key,at,role,text) VALUES(?,?,?,?)",
+                               [(key, now, "u", user_text), (key, now, "a", reply_text)])
                 turns = (turns + fresh)[-MAX_TURNS:]
                 while sum(len(t["t"]) for t in turns) > MAX_THREAD_CHARS and len(turns) > 2:
                     turns = turns[1:]
@@ -239,3 +379,9 @@ class GuestHebbianStore:
                 return len(turns)
         except (OSError, sqlite3.Error):
             return None
+
+
+def memory_in_prompt(context: dict | None, messages: list[dict]) -> bool:
+    """True only when the context's memory field survived assembly into the system message."""
+    mem = (context or {}).get("memory")
+    return bool(mem) and any(m.get("role") == "system" and mem in m.get("content", "") for m in messages)

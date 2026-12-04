@@ -10,6 +10,7 @@ import { Stream } from "../../public/spark/engine.mjs";
 import { beastIdentity, shownName } from "./session.mjs";
 import { gameObservationLine } from "./native-optics.mjs";
 import { ownerChatBody, interpretModelResult, RAWRPHOS_PUBLIC_PIN } from "./brain.mjs";
+import { mintExchangeId, mouthReceipt, ownerTalkReceipt } from "../zeref/lived-exchange.mjs";
 import { fitMessage } from "../library/text.mjs";
 import { MAX_TYPED_CHARS, BRAIN, readBudgetNote } from "../library/limits.mjs";
 
@@ -268,7 +269,8 @@ export async function talkToBeast(input) {
       if(payload?.state!=="done")return failure(route,payload?.error||(TERMINAL.has(payload?.state)?`Brain Bay chat job ${payload.state}. No reply was received.`:"Brain Bay did not finish within 55 seconds. No reply was received."));
       const read=interpretModelResult("owner-bridge",payload);
       if(!read.ok||!read.reply||read.reply.length>6000)return failure(route,read.reason||"No verified Brain Bay reply.");
-      return {ok:true,route,reply:read.reply,model:clean(status.providerKind||"Brain Bay",80),label:ROUTE_INFO[route].label,at:Date.now()};
+      const lived=ownerTalkReceipt(payload,await mintExchangeId("owner","owner",text));
+      return {ok:true,route,reply:read.reply,model:clean(status.providerKind||"Brain Bay",80),label:ROUTE_INFO[route].label,at:Date.now(),...(lived?{lived_state:lived}:{})};
     }
     if (route === "shared-ollama") {
       const response = await fetchImpl("/api/teacher/ollama", {
@@ -333,6 +335,15 @@ export async function talkToBeast(input) {
     if (!response.ok) {
       const reason = typeof payload?.error === "string" ? payload.error : "";
       const status = response.status;
+      // Spark on receipt (Cory, 2026-11-03): a 429 carrying a spark receipt is a
+      // refractory pause, not an outage: the message arrived, its spark fired and
+      // was recorded, and the window opens after retry_after_seconds. Callers hold
+      // the message and deliver it themselves; "offline" is for true failures.
+      const spark = payload?.spark && payload.spark.fired === true && Number.isInteger(payload.spark.tick) && payload.spark.tick >= 1 ? payload.spark : null;
+      if (status === 429 && spark) {
+        const retryAfterMs = Number.isInteger(payload?.retry_after_seconds) ? Math.min(300, Math.max(1, payload.retry_after_seconds)) * 1000 : 30000;
+        return { ok: false, route, status, recharging: true, spark: { tick: spark.tick, at: spark.at }, retryAfterMs, error: "Synapse recharging · your spark landed", help: [] };
+      }
       const message = status === 429 ? `The free guest brain is resting: ${reason || "usage limit reached"}.`
         : status === 403 && /trial/i.test(reason) ? "The free guest brain's trial period has ended."
           : status === 503 ? `The free guest brain is offline right now (${reason || "host unavailable"}).`
@@ -342,7 +353,8 @@ export async function talkToBeast(input) {
     const read = interpretModelResult("guest-rawrphos", payload);
     if (!read.ok || !read.reply || read.reply.length > 6000) return failure(route, read.reason || "The guest brain sent no verified reply.");
     const promptChars = Number.isFinite(payload?.prompt_chars) ? payload.prompt_chars : undefined;
-    return { ok: true, route, reply: read.reply, model: oneVoiceLabel(payload, read.step ?? RAWRPHOS_PUBLIC_PIN.step), label: ROUTE_INFO[route].label, at: Date.now(), read: readInfo(text, GUEST_LIMIT, libraryBlock(library, GUEST_LIMIT).length), promptChars };
+    const lived = mouthReceipt(payload?.lived_state, {exchangeId: payload?.lived_state?.exchange_id, scope: "guest", spokenBy: payload?.lived_state?.spoken_by});
+    return { ok: true, route, reply: read.reply, model: oneVoiceLabel(payload, read.step ?? RAWRPHOS_PUBLIC_PIN.step), label: ROUTE_INFO[route].label, at: Date.now(), read: readInfo(text, GUEST_LIMIT, libraryBlock(library, GUEST_LIMIT).length), promptChars, ...(lived ? {lived_state: lived} : {}) };
   } catch (error) {
     if (signal?.aborted) return failure(route, "The request was cancelled or timed out. No reply was received.");
     if (fetchFailed(error)) {
@@ -354,19 +366,46 @@ export async function talkToBeast(input) {
   }
 }
 
-/** Bounded per-Beast chat log (verified replies only) so minimizing or navigating never wipes it. */
+/** Per-Beast chat log. The window key stays MAX_LOG for the prompt and the panel.
+ *  The archive key is append-only: a later write never drops a line already stored.
+ *  An empty write clears the window only. It does not delete the archive.
+ */
 export const LOG_PREFIX = "beastbox-talk-log-v1:";
+export const LOG_ARCHIVE_PREFIX = "beastbox-talk-log-archive-v1:";
 export const MAX_LOG = 24;
+function talkRows(raw){
+  return Array.isArray(raw) ? raw.filter((r) => r && (r.role === "you" || r.role === "beast") && typeof r.text === "string") : [];
+}
+function talkKey(row){
+  return row.id || JSON.stringify([row.role, row.text, row.at ?? null]);
+}
+export function readTalkArchive(storage, key) {
+  try { return talkRows(JSON.parse(storage?.getItem(LOG_ARCHIVE_PREFIX + key) || "[]")); }
+  catch { return []; }
+}
 export function readTalkLog(storage, key) {
   try {
-    const rows = JSON.parse(storage?.getItem(LOG_PREFIX + key) || "[]");
-    return Array.isArray(rows) ? rows.filter((r) => r && (r.role === "you" || r.role === "beast") && typeof r.text === "string").slice(-MAX_LOG) : [];
+    const rows = talkRows(JSON.parse(storage?.getItem(LOG_PREFIX + key) || "[]"));
+    return rows.slice(-MAX_LOG);
   } catch {
     return [];
   }
 }
 export function writeTalkLog(storage, key, rows) {
-  try { storage?.setItem(LOG_PREFIX + key, JSON.stringify(rows.slice(-MAX_LOG))); return true; } catch { return false; }
+  const incoming = talkRows(rows);
+  const archive = readTalkArchive(storage, key);
+  const seen = new Set(archive.map(talkKey));
+  for (const row of incoming) {
+    const id = talkKey(row);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    archive.push(row);
+  }
+  let archived = true;
+  try { storage?.setItem(LOG_ARCHIVE_PREFIX + key, JSON.stringify(archive)); }
+  catch { archived = false; }
+  try { storage?.setItem(LOG_PREFIX + key, JSON.stringify(incoming.slice(-MAX_LOG))); return archived; }
+  catch { return false; }
 }
 
 export const TALK_RETENTION_KEY="beastbox-talk-retention-v1";

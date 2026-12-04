@@ -95,9 +95,28 @@ def _spark_pulse() -> dict | None:
     except Exception:
         return None  # ABSENT, never a 0.5 stand-in
 
-def growing_infer(root: Path, payload: dict) -> tuple[int, dict]:
+
+def _mem_in(context, messages) -> bool:
+    from .guest_hebbian import memory_in_prompt
+    return memory_in_prompt(context, messages)
+
+
+def growing_infer(root: Path, payload: dict, *, exchange_id: str | None = None) -> tuple[int, dict]:
     if os.environ.get("BEASTBOX_GROWING_ENABLED", "no") != "yes":
         return 503, {"error": "Growing Zeref route is off"}
+    # Self-memory (zeref-self-memory/v1): an OPTIONAL bounded context carrying only his own labelled notes
+    # ("memory"), checked by the same validate_context as the forever door. The plain {text, guest_identity}
+    # contract is unchanged byte for byte.
+    from .lived_prompt import CLIENT_STATE_KEYS, backbone_ready, fit_guest, guest_view
+    context = None
+    if isinstance(payload, dict) and set(payload) & CLIENT_STATE_KEYS:
+        return 400, {"error": "Invalid bounded guest request"}
+    if isinstance(payload, dict) and set(payload) == {"text", "guest_identity", "context"}:
+        from .guest_hebbian import validate_context
+        context = validate_context(payload["context"])
+        if not context or set(context) != {"memory"}:
+            return 400, {"error": "Invalid bounded guest request"}
+        payload = {"text": payload["text"], "guest_identity": payload["guest_identity"]}
     if (not isinstance(payload, dict) or set(payload) != {"text", "guest_identity"}
             or not isinstance(payload.get("guest_identity"), str) or not _GUEST_ID.fullmatch(payload["guest_identity"])
             or not isinstance(payload.get("text"), str) or not 1 <= len(payload["text"].strip()) <= MAX_PROMPT
@@ -112,27 +131,43 @@ def growing_infer(root: Path, payload: dict) -> tuple[int, dict]:
     try:
         key = os.environ.get("RAWRPHOS_API_KEY", "")
         if len(key) < 32: return 503, {"error": "Local model key unavailable"}
-        body = json.dumps({"model": "rawrphos-native", "messages": [{"role": "user", "content": payload["text"].strip()}],
+        lived_receipt = None
+        spoken = payload["text"].strip()
+        if context is not None:
+            from .guest_hebbian import MAX_TEXT_WITH_CONTEXT, assemble_messages
+            if len(spoken.encode("utf-8", "surrogatepass")) > MAX_TEXT_WITH_CONTEXT:
+                return 400, {"error": "Invalid bounded guest request"}
+            messages = assemble_messages(context, [], spoken)
+        else:
+            messages = [{"role": "user", "content": spoken}]
+        if backbone_ready():
+            messages, lived_receipt = fit_guest(
+                context, [], spoken, guest_view(payload["guest_identity"], exchange_id),
+            )
+        body = json.dumps({"model": "rawrphos-native", "messages": messages,
                            "max_tokens": MAX_OUTPUT_TOKENS, "temperature": 0.3, "stream": False}).encode()
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/chat/completions", data=body, method="POST",
                                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
         with _local_opener().open(req, timeout=45) as r:
             raw = r.read(16001)
-        if len(raw) > 16000: return 502, {"error": "Native response too large"}
+        if len(raw) > 16000: return 502, {"error": "Native response too large", "reason": "oversize"}
         result = json.loads(raw)
         if result.get("model") != "rawrphos-native" or result.get("checkpoint_sha256") != info["checkpoint_sha256"]:
-            return 502, {"error": "Growing model identity check failed"}
+            return 502, {"error": "Growing model identity check failed", "reason": "identity_fail"}
         text = result["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip() or len(text) > 6000:
-            return 502, {"error": "Native response was empty or invalid"}
+            return 502, {"error": "Native response was empty or invalid", "reason": "empty_reply"}
         return 200, {"schema": SCHEMA, "label": LABEL, "model": "rawrphos-native", "tag": info["tag"], "step": info["step"],
                      "checkpoint_sha256": info["checkpoint_sha256"], "reply": text, "is_public_pin": False, "gated": False,
                      "memory_used": False, "owner_tools_used": False, "provider_key_shared": False,
                      "hebbian": result.get("hebbian") is True,
                      # One more sensorium input: the RECORDED origin spark pulse at this moment (None = ABSENT).
-                     "sensorium": {"spark_pulse": _spark_pulse()}}
-    except (OSError, ValueError, TypeError, KeyError, IndexError, urllib.error.HTTPError):
-        return 502, {"error": "Growing Zeref unavailable; no fallback"}
+                     "sensorium": {"spark_pulse": _spark_pulse()},
+                     **({"memory_used": _mem_in(context, messages)} if context is not None else {}),
+                     **({"lived_state": lived_receipt} if lived_receipt else {})}
+    except (OSError, ValueError, TypeError, KeyError, IndexError, urllib.error.HTTPError) as exc:
+        from .reason_codes import reason_for
+        return 502, {"error": "Growing Zeref unavailable; no fallback", "reason": reason_for(exc)}
     finally:
         quota.release(token)
 

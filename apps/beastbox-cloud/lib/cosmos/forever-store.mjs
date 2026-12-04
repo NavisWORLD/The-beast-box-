@@ -26,6 +26,7 @@
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {getBlob,putBlob,listBlobs} from './azure-blob.mjs';
 import {ZEREF_DIR} from './zeref-cloud.mjs';
+import {publicDiaryMood,publicDiaryLearning,publicPromotion,publicGate,publicFairGate,publicLivedState,publicTraining} from '../liveness-public.mjs';
 
 export const GUESTBOOK_DIR=`${ZEREF_DIR}/guestbook`;
 export const THREAD_ID_RE=/^[a-f0-9]{32}$/;
@@ -97,6 +98,104 @@ export async function appendExchange(cfg,id,{guestText,reply,step,at}){
  return {persisted:false,turns:0};
 }
 
+/**
+ * FULL THREAD ARCHIVE (2026-11-06, Cory: memory is never lost; his memory of a
+ * guest accumulates). threads/<id>.json above stays the short rolling window
+ * (MAX_THREAD_TURNS) that feeds the prompt; this is the complete record of the
+ * same thread, append-only: one JSON line per turn, existing lines are never
+ * rewritten, reordered or removed (every write is verified to keep the old
+ * body as an exact prefix, under an etag guard). Same guest-origin labels,
+ * training_eligible:false, outside diary/lessons/experiences.
+ */
+export const ARCHIVE_SCHEMA='beastbook-guest-thread-archive/v1';
+export const MAX_ARCHIVE_READ_BYTES=8_000_000;
+const archiveName=id=>`${GUESTBOOK_DIR}/archive/${id}.jsonl`;
+const archiveLine=(id,t,extra={})=>JSON.stringify({schema:ARCHIVE_SCHEMA,thread:id,origin:'guest',source_kind:'public',training_eligible:false,
+ at:t.at??null,from:t.from==='zeref'?'zeref':'guest',text:String(t.text??''),...(Number.isInteger(t.step)?{step:t.step}:{}),...extra});
+
+/** Parse archive lines. Foreign schemas and other threads are skipped, never trusted. */
+export function parseArchiveLines(text,id){
+ const out=[];
+ for(const l of String(text??'').split('\n')){if(!l)continue;try{const r=JSON.parse(l);if(r?.schema===ARCHIVE_SCHEMA&&r.thread===id&&typeof r.text==='string')out.push(r);}catch{}}
+ return out;
+}
+/**
+ * Every archived turn for THIS thread, oldest first.
+ * MAX_ARCHIVE_READ_BYTES remains the size at which a single response is larger than
+ * the old hidden-record cutoff. Growing past it no longer returns []. [] only when
+ * there is no archive, the id is foreign, or the blob cannot be read.
+ */
+export async function readArchive(cfg,id){
+ if(!isThreadId(id))return [];
+ const b=await getBlob(cfg,archiveName(id));
+ if(!b)return [];
+ return parseArchiveLines(b.text,id);
+}
+
+/**
+ * Append one verified exchange to the archive. On the archive's first write,
+ * the turns still in the rolling window are carried in first (marked
+ * carried_from:'thread-window', their original timestamps kept) so nothing
+ * that still exists is left out. Idempotent per exchange_id. -> {archived, turns}
+ */
+export async function appendArchive(cfg,id,{guestText,reply,step,at,exchange_id,windowTurns=[]}){
+ if(!isThreadId(id))return {archived:false,turns:0};
+ const fresh=[archiveLine(id,{at,from:'guest',text:guestText},{exchange_id}),archiveLine(id,{at,from:'zeref',text:reply,step},{exchange_id})];
+ for(let attempt=0;attempt<2;attempt++){
+  const cur=await getBlob(cfg,archiveName(id));
+  const old=cur?.text||'';
+  if(exchange_id&&old.includes(`"exchange_id":"${exchange_id}"`))return {archived:true,turns:old.split('\n').filter(Boolean).length};
+  const carried=cur?[]:(Array.isArray(windowTurns)?windowTurns:[]).filter(t=>t&&typeof t.text==='string').map(t=>archiveLine(id,t,{carried_from:'thread-window'}));
+  const body=old+[...carried,...fresh].join('\n')+'\n';
+  if(!body.startsWith(old))return {archived:false,turns:0}; // append-only invariant
+  try{
+   if(cur)await putBlob(cfg,archiveName(id),body,{contentType:'application/x-ndjson',ifMatch:cur.etag});
+   else await putBlob(cfg,archiveName(id),body,{contentType:'application/x-ndjson',ifNoneMatch:'*'});
+   return {archived:true,turns:body.split('\n').filter(Boolean).length};
+  }catch(e){if((e.status===409||e.status===412)&&attempt===0)continue;throw e;}
+ }
+ return {archived:false,turns:0};
+}
+
+/**
+ * Append-only monthly shard (archive first, then window): every line written to a bounded
+ * tail log is ALSO appended here, never trimmed. Existing body is kept as an exact prefix
+ * (etag guard); a line whose dedupe key is already present is a no-op. -> boolean
+ */
+export const monthShard=(dir,stem,at)=>`${dir}/archive/${stem}-${/^\d{4}-\d{2}/.test(String(at))?String(at).slice(0,7):'undated'}.jsonl`;
+export async function appendShardLine(cfg,name,line,dedupe){
+ for(let attempt=0;attempt<2;attempt++){
+  const cur=await getBlob(cfg,name);const old=cur?.text||'';
+  if(dedupe&&old.includes(dedupe))return true;
+  const body=old+line+'\n';
+  if(!body.startsWith(old))return false;
+  try{
+   if(cur)await putBlob(cfg,name,body,{contentType:'application/x-ndjson',ifMatch:cur.etag});
+   else await putBlob(cfg,name,body,{contentType:'application/x-ndjson',ifNoneMatch:'*'});
+   return true;
+  }catch(e){if((e.status===409||e.status===412)&&attempt===0)continue;throw e;}
+ }
+ return false;
+}
+
+const LIVED_REPLICA=`${ZEREF_DIR}/lived-replica/exchanges.jsonl`;
+
+/** Hash-only replica of an owner exchange receipt. Not the chain root, and not the diary. */
+export async function mirrorLivedExchange(cfg,receipt){
+ if(!receipt||receipt.scope!=='owner'||receipt.status!=='lived'||receipt.canonical===true)return {mirrored:false,status:'skipped',canonical:false};
+ if(receipt.text!=null||receipt.reply!=null||receipt.heard!=null||receipt.raw_video!=null||receipt.raw_audio!=null)return {mirrored:false,status:'unconfirmed',canonical:false};
+ const exchangeId=receipt.exchange_id,role=receipt.role;
+ if(typeof exchangeId!=='string'||!/^[0-9a-f]{32,64}$/.test(exchangeId))return {mirrored:false,status:'unconfirmed',canonical:false};
+ const line=JSON.stringify({schema:'lived-exchange-replica-v1',canonical:false,scope:'owner',exchange_id:exchangeId,role:typeof role==='string'?role:null,
+  event_id:typeof receipt.event_id==='string'?receipt.event_id:null,text_sha256:typeof receipt.text_sha256==='string'?receipt.text_sha256:null,
+  state_sha256:typeof receipt.state_sha256==='string'?receipt.state_sha256:null,label:receipt.label==='RECORDED'?'RECORDED':null,
+  counts:receipt.counts&&typeof receipt.counts==='object'?{chars:receipt.counts.chars??null,utf8_bytes:receipt.counts.utf8_bytes??null}:null});
+ try{
+  const ok=await appendShardLine(cfg,LIVED_REPLICA,line,`"exchange_id":${JSON.stringify(exchangeId)},"role":${JSON.stringify(typeof role==='string'?role:null)}`);
+  return ok?{mirrored:true,status:'replica',canonical:false}:{mirrored:false,status:'unconfirmed',canonical:false};
+ }catch{return {mirrored:false,status:'unconfirmed',canonical:false};}
+}
+
 /** Append one guest-origin event (counts only, never guest text). Best-effort by contract: callers treat false as "not recorded". */
 export async function appendGuestEvent(cfg,event){
  const line=JSON.stringify({schema:'beastbook-guest-event/v1',kind:'guest_exchange',origin:'guest',source_kind:'public',
@@ -108,6 +207,8 @@ export async function appendGuestEvent(cfg,event){
   const lines=(cur?.text||'').split('\n').filter(Boolean);
   // Never count one exchange twice: a retried append with the same exchange_id is a no-op.
   if(event.exchange_id&&lines.some(l=>l.includes(`"exchange_id":"${event.exchange_id}"`)))return true;
+  // Archive first (append-only, monthly shard), then the bounded tail below.
+  if(!await appendShardLine(cfg,monthShard(GUESTBOOK_DIR,'events',event.at),line,event.exchange_id?`"exchange_id":"${event.exchange_id}"`:null))return false;
   lines.push(line);
   const body=lines.slice(-MAX_GUEST_EVENTS).join('\n')+'\n';
   try{
@@ -117,6 +218,19 @@ export async function appendGuestEvent(cfg,event){
   }catch(e){if((e.status===409||e.status===412)&&attempt===0)continue;throw e;}
  }
  return false;
+}
+
+/** Every guest-event line in the monthly shards, oldest shard first. The events.jsonl tail stays MAX_GUEST_EVENTS. */
+export async function readGuestEventArchive(cfg){
+ const prefix=`${GUESTBOOK_DIR}/archive/events-`;
+ const names=(await listBlobs(cfg,prefix)).filter(n=>n.startsWith(prefix)&&n.endsWith('.jsonl')).sort();
+ const out=[];
+ for(const name of names){
+  const b=await getBlob(cfg,name);
+  if(!b)continue;
+  for(const l of b.text.split('\n')){if(!l)continue;try{const r=JSON.parse(l);if(r?.schema==='beastbook-guest-event/v1')out.push(r);}catch{}}
+ }
+ return out;
 }
 
 /** His Azure model record (written by the cloud sync from the reviewed pin). -> parsed object | null. */
@@ -174,7 +288,7 @@ export function composeContinuityPreface({pinStep,diary,threadTurns=[]}={},maxCh
  * a missing source becomes state DOWN / null, never an invented value.
  * Labels follow the codebase conventions (world-live.mjs, zeref-diary.mjs).
  */
-export function shapeLiveness({now,pin,diary,diaryVerified,bridge,azure,world}={}){
+export function shapeLiveness({now,pin,diary,diaryVerified,bridge,azure,world,pinCommit,training,livedState}={}){
  const doc={
   schema:'beastbox-liveness/v1',ok:true,generated_at:now,
   brain:{step:pin?.training_steps??null,checkpoint_sha256:pin?.checkpoint_sha256??null,
@@ -189,6 +303,10 @@ export function shapeLiveness({now,pin,diary,diaryVerified,bridge,azure,world}={
   doc.diary={tick:diary.tick,xp:diary.xp??null,bond:diary.bond??null,stage:diary.stage??null,
    stage_name:diary.stage_name??null,last_tick_at:diary.last_tick_at??null,verified:diaryVerified===true,
    source:'zeref-diary branch (GitHub Actions loop)',label:'RECORDED (hash-chained diary; its growth circuit is Rigetti SIMULATED)'};
+  const mood=publicDiaryMood(diary);
+  if(mood)doc.diary.mood=mood.mood;
+  const learn=publicDiaryLearning(diary);
+  if(learn)doc.diary.learning=learn;
  }else doc.diary={state:'DOWN',source:'zeref-diary branch (GitHub Actions loop)',label:'RECORDED (hash-chained diary; its growth circuit is Rigetti SIMULATED)',reason:'diary unreachable'};
  if(bridge&&typeof bridge==='object'&&bridge.schema==='beastbox-bridge-health-v2'){
   doc.bridge={pin_step:bridge.pin_step??null,served_step:bridge.served_step??null,
@@ -201,6 +319,14 @@ export function shapeLiveness({now,pin,diary,diaryVerified,bridge,azure,world}={
    lessons:azure.counts?.lessons??null,experiences:azure.counts?.experiences??null,
    source:'Azure Blob beasts/bb-deada969 (cosmos store)'};
  }else doc.azure={configured:false,source:'Azure Blob beasts/bb-deada969 (cosmos store)'};
- if(world&&typeof world==='object')doc.life_signals={schema:world.schema||'beast-world-live/v1',links:world.links||null,all_connected:world.all_connected===true,labels:world.labels||null,source:'/api/world/live channels (zeref-spark, zeref-live-tick branches)'};
+ if(world&&typeof world==='object')doc.life_signals={schema:world.schema||'beast-world-live/v1',links:world.links||null,all_connected:world.all_connected===true,stalls:world.stalls??null,river:world.river??null,senses:Array.isArray(world.senses)?world.senses:null,labels:world.labels||null,source:'/api/world/live channels (zeref-spark, zeref-live-tick, zeref-diary branches)'};
+ // Public-safe additions for the Pages profile card. Missing sources stay
+ // unpublished / DOWN; thought text and guest data are never copied in.
+ doc.promotion=publicPromotion(pin,pinCommit);
+ doc.gate=publicGate(pin);
+ doc.fair_gate=publicFairGate();
+ doc.lived_state=publicLivedState(livedState);
+ const learn=doc.diary&&doc.diary.learning?doc.diary.learning:publicDiaryLearning(diary);
+ doc.learning={diary:learn||null,training:publicTraining(training,pin),pin_step:pin?.training_steps??null};
  return doc;
 }
