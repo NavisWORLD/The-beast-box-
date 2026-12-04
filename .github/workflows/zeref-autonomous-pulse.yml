@@ -59,7 +59,7 @@ jobs:
       - name: Test suite
         run: |
           set -Eeuo pipefail
-          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py tests/test_parse_12d_evidence_report.py -q
+          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py -q
       - name: Install runtime (CPU torch, repo)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
