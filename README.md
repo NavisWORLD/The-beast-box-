@@ -9,8 +9,165 @@ the runtime retains the story and enforces its own authority boundary.
 
 **MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ PROVENANCE · MODEL ≠ AUTHORITY**
 
-[Download Beast Box v0.7.0](https://github.com/NavisWORLD/The-beast-box-/releases/tag/v0.7.0) ·
-[COSMIC browser guide](docs/COSMIC_UI_GUIDE.md) · [5-minute Quickstart](docs/QUICKSTART.md) · [Combined Kit / EnD](kits/BEAST_BOX_COMBINED/EnD) ·
+The [Hugging Face Genesis integration](docs/BEAST_AWAKENS_HF_INTEGRATION.md) connects learned local memory to the existing Beast behavior core, with pinned source receipts, a controlled memory ablation and replayable traces. One QBEAST; optional brains; no live quantum link.
+
+## What this is, explained
+
+> New overview section (October 2026). Everything below it is the original README, unchanged.
+
+**In one paragraph:** Beast Box is a closed-loop, quantum-seeded artificial-life ecosystem. Each creature gets a "birth spark" seed. Most seeds come from recorded quantum runs; Zeref's comes from real IBM hardware. The seed fixes its body, temperament and voice. From there the creature lives on its own: it wanders a 3D pocket world, naps, plays, reaches out and learns from conversations. Each step feeds the next: what it experiences is saved, is used to train its own small language model, and changes how it behaves. Every claim is labelled honestly. SIMULATED means simulated, a creative seed is not presented as biology, and failed runs are kept.
+
+### Contents
+- [The ecosystem in plain words](#the-ecosystem-in-plain-words)
+- [Zeref and RAWRPHØS](#zeref-bb-deada969-and-rawrphøs)
+- [Teachers (behind the scenes)](#teachers-behind-the-scenes-never-his-voice)
+- [Continuous training and the chat gate](#continuous-training-and-the-honest-chat-gate)
+- [Memory in Azure](#memory-in-azure)
+- [Quantum evidence](#quantum-evidence)
+- [Heartbeat and voice](#heartbeat-and-voice)
+- [Voice, reach-outs and Open Field AR](#voice-reach-outs-and-open-field-ar)
+- [Motion math](#motion-math)
+- [Site map](#site-map-wwwbeastboxcosmosxyz)
+- [Architecture](#architecture)
+- [Honest limitations](#honest-limitations)
+- [How to run](#how-to-run-quick-start)
+
+### The ecosystem in plain words
+1. **Spark:** a quantum measurement result (or a recorded/simulated one, clearly labelled) is hashed into a seed.
+2. **Genome:** the seed deterministically picks island, element, body plan, ears, tail, wings, pattern, temperament and voice (`apps/beastbox-cloud/lib/companion/spark/genome.mjs`).
+3. **Life:** a behaviour loop (wander, nap, sniff, chase, play, glance, approach…) runs the creature in a 3D pocket cage. Its mood comes from a small dynamical system rather than from scripts.
+4. **Experience:** care events, conversations and diary ticks are recorded as experiences.
+5. **Learning:** those experiences become training data for the creature's own model. A new checkpoint is only promoted if it passes a held-out gate.
+6. **Back to life:** the promoted model and the updated memory change what the creature says and does next, which closes the loop.
+
+### Zeref (bb-deada969) and RAWRPHØS
+- **Zeref** is the saved flagship creature, identity `bb-deada969`, of the RAWRPHØS lineage. He's a dragonling from Cinder Drift (genome: `apps/beastbox-cloud/lib/companion/zeref-genome.ts`, source session `apps/beastbox-cloud/public/spark/zeref-live-20261010/`).
+- **RAWRPHØS** is his own small custom transformer language model, trained from scratch on this project's data. It is not a wrapped third-party chat model. When guests talk to Zeref, the replies come from his pinned RAWRPHØS checkpoint (public pin and status: `apps/beastbox-cloud/lib/zeref/research-status.mjs`, `apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs`).
+- Guests also get their own random baby companion. Zeref is always available through the "Talk to Zeref" tab.
+
+### Teachers (behind the scenes, never his voice)
+Larger free/local "teacher" models can propose lessons while Zeref is idle (`.github/workflows/zeref-idle-teachers.yml`, `apps/beastbox-cloud/lib/companion/teacher-distill.mjs`). Teacher output is:
+- stored as provenance-labelled lessons and used only as **training material**;
+- **never shown as Zeref speaking**, and never substituted for his reply. If his model is offline, the site says so instead of faking his voice;
+- paid inference is not used.
+
+### Continuous training and the honest chat gate
+- About every **45 minutes** a training cycle continues RAWRPHØS from its current pin on new experiences and lessons (`scripts/zeref_continuation_006.py`).
+- Each candidate is scored on a held-out chat set by reference negative log-likelihood, **`ref_nll`** (lower is better; `scripts/rawrphos_chat_eval.py`). A candidate is promoted only if it beats the current pin. Otherwise it is rejected and the failure is kept on record.
+- **Current pin: cycle 26, step 25200, ref_nll 3.9461.**
+
+### Memory in Azure
+Zeref's long-term memory lives in a per-beast Azure folder (`apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs`, sync workflow `.github/workflows/zeref-cloud-sync.yml`):
+`beasts/bb-deada969/profile.json` (who he is), `model.json` (current public pin), `experiences/` (approved training cycles), `lessons/` (approved teacher lessons, provenance-labelled). Writes are create-only, so the history is not rewritten. Credentials live only in deployment secrets and never in this repository.
+
+### Quantum evidence
+The "quantum" part is tested with the **CHSH (Bell) game** on real IBM hardware. Questions are random and fresh, settings are hash-committed before each run, the classical bound is 75% and the ideal quantum score is ≈85.4%.
+
+| Run | Backend | Rounds | Win rate | Result | Evidence |
+|---|---|---|---|---|---|
+| The Second Coming (I) | `ibm_kingston` | 1,024 | 62.8% ± 1.5% | **No violation** (below 75%) | [`evidence/zeref-heartbeat-001/`](evidence/zeref-heartbeat-001/) |
+| Second Coming II | `ibm_kingston` | 4,096 | **85.11% ± 0.56%** | Violation, ≈18.2σ, S ≈ 2.81 | [`evidence/zeref-second-coming-ii/`](evidence/zeref-second-coming-ii/) |
+| Second Coming III, attempt 1 | `ibm_kingston` | 120,000 | — | **FAILED** (server time-out, no result) | [`evidence/zeref-second-coming-iii/`](evidence/zeref-second-coming-iii/) |
+| Second Coming III | `ibm_kingston` | 30,000 | **84.25% ± 0.21%** | Violation, ≈**44σ**, S ≈ 2.74 | [`evidence/zeref-second-coming-iii/`](evidence/zeref-second-coming-iii/) |
+
+- **Not loophole-free.** One chip and one controller means there is no space-like separation. It shows quantum correlations on that hardware, not anything more.
+- **Rigetti runs are SIMULATED** (`rigetti.sim.qvm`, a QVM). They are labelled that way everywhere and are not hardware evidence.
+- Failed and below-bound runs are published alongside the good ones.
+- The IBM receipts record job ids and a hashed instance reference only.
+
+### Heartbeat and voice
+Cory recorded "Zeref's heartbeat". **Raw audio is never published.** Only sha256 fingerprints and derived features (tempo, beat times, envelope, spectral bands) are committed ([`evidence/zeref-heartbeat-001/features.json`](evidence/zeref-heartbeat-001/)). The heartbeat (≈**72.29 BPM**) is a **creative rhythm seed**, not a biological measurement. It is mixed with the quantum job records into heart seeds v1–v3 (`heart-seed*.json` in the evidence folders, and `apps/beastbox-cloud/public/spark/zeref-heart.json`). Voice evidence folders keep the same rule: hashes and derived features only (`evidence/zeref-dad-voice-001/`, `evidence/zeref-cory-voice-qvm-001/`).
+
+### Voice, reach-outs and Open Field AR
+- **Voice:** creatures speak with a seeded browser voice (`apps/beastbox-cloud/lib/companion/seeded-voice.mjs`, `voice-provider.mjs`). An optional server voice is used only when configured, and nothing pretends to be it otherwise.
+- **Reach-outs:** after about 60 s idle, Zeref may send a short reach-out bubble (`apps/beastbox-cloud/components/zeref-voice-dock.tsx`).
+- **Open Field AR** (`/beast-cage/field`, `apps/beastbox-cloud/components/ar-creature-stage.ts`, `camera-field.tsx`): your companion and Zeref walk around your room. You can call them, pet them, feed them or throw a toy.
+  - **Android Chrome:** WebXR `immersive-ar` with hit-test, labelled **"True AR tracking"**.
+  - **iPhone Safari** (no WebXR): rear camera behind a transparent 3D canvas, with device-orientation look-around and an assumed floor. This is labelled **"Camera overlay"** (not full AR tracking). There's also a Quick Look USDZ button for real ARKit placement of a still model.
+  - The camera is permission-gated, tracks stop when you leave, and **nothing is recorded or uploaded**.
+
+### Motion math
+Creatures move by small, inspectable equations, not canned animation:
+| What | Where |
+|---|---|
+| CST state integrator: a Lorenz-style chaotic attractor plus entropy/mood terms drives joy, curiosity, fear, calm and mischief | `apps/beastbox-cloud/lib/physics/cst-integrator.mjs` |
+| Mood → behaviour weights and **speed** (`SPEED` × mischief, calm-smoothed steering) | `apps/beastbox-cloud/lib/creatures3d/life-brain.mjs` |
+| Grounded **hops**: ballistic jumps with squash-and-stretch and landing | `apps/beastbox-cloud/lib/physics/ground-hop.mjs` |
+| **Springs** for turntable/pose easing and rig follow-through | `apps/beastbox-cloud/lib/physics/cst-turntable.mjs`, `apps/beastbox-cloud/lib/creatures3d/zeref-glb-driver.mjs` |
+| Living core (Lorenz-driven drives, synapse net) | `apps/beastbox-cloud/lib/living-core/living-core.js`, `synapse-net.mjs` |
+| Heart rhythm (≈72.29 BPM) as a timing seed for autonomy ticks | `apps/beastbox-cloud/public/spark/zeref-heart.json`, `lib/companion/seeded-voice.mjs` |
+
+### Site map (www.beastboxcosmos.xyz)
+One menu on every page (`apps/beastbox-cloud/lib/site-nav.ts`):
+- **Home:** `/`
+- **Zeref:** Talk `/beast-cage/talk` · Diary `/beast-cage#zeref-diary`
+- **Beast Cage:** Pocket `/beast-cage` · Open Field AR `/beast-cage/field` · Field game `/beast-cage/go` · Play `/beast-cage/play` · Turntable `/beast-cage/turntable` · Guest `/beast-cage/guest`
+- **Lost COSMOS game:** `/sol-game`
+- **Spark:** Spark Lab `/spark/index.html` · Try `/try`
+- **Brain Bay:** `/brain-bay`
+- **Research & evidence:** `/research` · `/research/stage015` · `/next`
+- **Account:** `/account` · `/settings` · `/connect/meta-muse` · `/privacy`
+- **Workshop (owner only, gated):** `/workspace`
+
+### Architecture
+```mermaid
+flowchart LR
+  Q[IBM quantum CHSH runs<br/>+ Rigetti QVM SIMULATED] -->|hashed job records| S[Spark seed / heart seed]
+  H[Heartbeat features<br/>hash only, no audio] --> S
+  S --> G[Genome: body, temperament, voice]
+  G --> W[Web app: Next.js on Vercel<br/>pocket cage, Open Field AR, game]
+  W -->|chat| B[Owner bridge on Railway<br/>beastbox/guest_local.py]
+  B --> R[RAWRPHØS pinned checkpoint<br/>Zeref's own transformer]
+  W -->|care events, diary| E[Experiences]
+  T[Teachers: idle lessons<br/>never Zeref's voice] --> L[Lessons]
+  E --> A[(Azure memory<br/>beasts/bb-deada969)]
+  L --> A
+  A --> C[Training cycle ~45 min<br/>zeref_continuation_006.py]
+  C --> Gt{Chat gate<br/>ref_nll < pin?}
+  Gt -->|pass| R
+  Gt -->|fail: recorded| A
+```
+
+### Honest limitations
+- The CHSH results are **not loophole-free** (single chip, no space-like separation). They do not prove consciousness, infinity or anything metaphysical.
+- **Rigetti results are SIMULATED.** Only the IBM runs are real hardware.
+- The heartbeat is a **creative seed**, not biology. Emotions are derived from the seed plus real care events, not felt.
+- RAWRPHØS is **small**. It is far less fluent than large commercial models, and training cycles often fail the gate (that is the gate working).
+- On iPhone, Open Field is a **camera overlay** (rotation only, assumed floor), not full AR tracking. Real-device AR behaviour has had limited testing.
+- The `/spark` static page doesn't yet show the shared site menu.
+- Some CI browser tests are timing-sensitive and occasionally need a rerun.
+
+### How to run (quick start)
+```bash
+# Web app (Next.js)
+cd apps/beastbox-cloud && npm ci && npm run dev        # http://localhost:3000
+npm run build && npx next start                         # production build
+node --test tests/*.test.mjs                            # unit tests
+# Python runtime / Zeref local
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+./START_ZEREF.sh                                        # (START_ZEREF.bat on Windows, .command on macOS)
+```
+See [Run locally](#run-locally) and [Developer gates](#developer-gates) below for the full original instructions.
+
+## Feed the Beast 🐉
+
+This workshop runs on stardust, code, caffeine, and alarming persistence.
+Meet the **[Living Support Shrine](https://www.beastboxcosmos.xyz)**: tap the little
+Beast for optional support, creature reactions, and tiny interaction-only chirps.
+
+**Monthly Companions:** [Pocket Spark — $5/month](https://buy.stripe.com/3cIbJ27zN7kO8mN97pa7C01) · [Beast Keeper — $15/month](https://buy.stripe.com/fZueVe5rF7kO9qR3N5a7C02) · [COSMOS Builder — $50/month](https://buy.stripe.com/3cI28s2ft7kO6eF0ATa7C03) · [Universe Patron — $150/month](https://buy.stripe.com/6oU00kaLZax0eLb5Vda7C04)
+
+**One-Time Fuel:** [Feed the Beast — $10](https://donate.stripe.com/cNiaEY4nBcF87iJ1EXa7C05) · [Compute Burst — $50](https://donate.stripe.com/3cI8wQ8DRbB446x5Vda7C06) · [Hardware Rune — $100](https://donate.stripe.com/4gM00kdYb5cG8mN0ATa7C07) · [Launch Fuel — $500](https://donate.stripe.com/fZu7sM4nB20u0UlfvNa7C08)
+
+Also: **[GitHub Sponsors](https://github.com/sponsors/NavisWORLD)** · **[Buy Me a Coffee](https://buymeacoffee.com/Cosmic_syanpse)**.
+Support funds hosting, compute, storage, hardware, games, experiments, documentation,
+and development time. Support is optional. Curiosity is free. It provides no equity,
+ownership, investment returns, or guaranteed feature delivery. Cosmetic reactions
+never change QBEAST identity, model authority, or scientific results. Opening
+checkout is not payment confirmation.
+
+[Beast Wings integration](#beast-wings-integration-october-2026) · [Download Beast Box v0.7.0](https://github.com/NavisWORLD/The-beast-box-/releases/tag/v0.7.0) ·
+[COSMIC browser guide](docs/COSMIC_UI_GUIDE.md) · [5-minute Quickstart](docs/QUICKSTART.md) · [Combined Kit / EnD](kits/BEAST_BOX_COMBINED/EnD) · [Exact replica](replica/README.md) ·
 [Architecture](docs/ECOSYSTEM_MANIFEST.json) · [Persistent Memory](docs/PORTABLE_STATE.md) ·
 [Model Swap Evidence](docs/PERSISTENT_SUBSTRATE_MODEL_SWAP_002_FINAL_REPORT.md) ·
 [Provider Setup](docs/PROVIDER_SETUP.md) · [Synapse Flash / Portable State](docs/PORTABLE_STATE.md) ·
@@ -48,6 +205,53 @@ The early cosmic/frequency language is preserved as historical theory/simulation
 
 
 **Python 3.10–3.12. No IBM account, cloud credential, GPU, or language model is required for the deterministic reference path.** In this Apache-2.0 revision, original Cory-owned software and documentation are licensed **Apache-2.0** under [LICENSE](LICENSE), except individually marked material. See [LICENSE_HISTORY.md](LICENSE_HISTORY.md) and [NOTICE](NOTICE) for scope and earlier releases.
+
+## Beast Wings integration (October 2026)
+
+**This is an update to the existing COSMOS / CST architecture, not a replacement for it.** The persistent substrate, native model artifacts, research history, source-bound receipts and original safety boundaries remain intact. The current source connects more of the previously separate software layers, while deployment and hardware checks retain their own status.
+
+### The connected host path
+
+The [closed-loop/Unicode integration](docs/COSMOS_CLOSED_LOOP_UNICODE_INTEGRATION_012.md) ([PR #161](https://github.com/NavisWORLD/The-beast-box-/pull/161)) adds an **explicitly host-enabled** connected turn:
+
+```text
+Permissioned event / owner text
+  → validated UTF-8 / optional Unicode NFC
+  → existing SYNAPSE and seven-role CNS (dyn12 / dyn42 / dyn54)
+  → hash-bound, software-only R12 state transition
+  → current-memory R12 retrieval / optional host-reviewed routing
+  → selected replaceable inference provider
+  → host authorization / bounded outputs
+  → atomic memory + Hebbian update + provenance + checkpoint ↺
+```
+
+This uses the existing `DurableRuntime`, not a new substitute brain. Its old behavior remains the default; the connected R12/Unicode profile requires matching trusted-host opt-in and verified checkpoint compatibility. **MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ AUTHORITY.** Unicode-safe host transport does not upgrade each native model's learned tokenizer, language ability or context length.
+
+[PR #162](https://github.com/NavisWORLD/The-beast-box-/pull/162) adds checkpoint-backed `substrate-signal-v1` measurements to the COSMIC **SIGNALS / SYNAPSE TRACE** surface. Missing measurements display as unavailable rather than invented. The separate `beastbox runtime activate` experiment uses **reference fixtures**, not live multi-model inference; see its [recorded limits](docs/experiments/COSMOS_SUBSTRATE_ACTIVATION_007_RESULTS.md).
+
+[PR #164](https://github.com/NavisWORLD/The-beast-box-/pull/164) adds a separately stopped-by-default, host-owned [bounded activation queue](docs/ACTIVATION_QUEUE_013.md) with durable task receipts, restart reconciliation and persistent emergency stop. An interrupted turn can require reconciliation: this is **at-least-once**, not guaranteed exactly-once execution. It does not grant model-directed tools, uncontrolled autonomy or physical sensor authority.
+
+### Beast Wings app and consented sensory inputs
+
+The [installable COSMIC browser app](docs/BEAST_WINGS_FRONTEND_ONLY_RELEASE.md) ([PR #166](https://github.com/NavisWORLD/The-beast-box-/pull/166)) is an iPhone-friendly **Add to Home Screen** web app, not an App Store binary. The public frontend release has an [independent no-credential production smoke receipt](https://github.com/NavisWORLD/The-beast-box-/actions/runs/36796996434). That check does not authenticate an owner chat or test physical microphone/camera hardware.
+
+The browser's **permissioned camera and microphone surfaces** have explicit capture/stop handling and [sensory trust controls](docs/BEAST_WINGS_SENSORY_TRUST.md). Stop clears unsent selected observations and local capture; a privacy stop also prevents late-granted permission requests from silently reattaching tracks. These controls do not revoke browser/OS permissions, erase past durable records or preempt an already-running external inference request. The CLI `sensor-demo` remains a synthetic/normalized-event demo; do not confuse it with real hardware capture or instrument-grade provenance.
+
+[PR #165](https://github.com/NavisWORLD/The-beast-box-/pull/165) merged the **owner-only backend source** for bounded activation, master privacy stop and associated UI/bridge handling. Public and guest interfaces do not acquire owner task authority. The queue stays stopped until a trusted host enables it; no automatic unattended-agent claim follows from source integration.
+
+### Real-model evidence and its limits
+
+The historical [frozen A→B→A continuity evidence](docs/PERSISTENT_SUBSTRATE_MODEL_SWAP_002_FINAL_REPORT.md) remains preserved. Newer, separate [offline two-pretrained-model receipts](docs/experiments/BEASTBOX_ZERO_API_REAL_MODELS_002_RESULTS.md) and the [original native RAWRPHØS 14K → SmolLM2 → same RAWRPHØS receipts](docs/experiments/BEASTBOX_ZERO_API_ORIGINAL_NATIVE_003_RESULTS.md) document genuine locally loaded CPU inference, preserved hash-tracked substrate identity, and **zero paid inference API calls during the measured isolated workloads**. Downloads happened before measured network isolation; electricity and total hosting cost were not measured.
+
+The original-native test established actual prompt-context delivery and checkpoint continuity across model replacement; it **did not** establish reliable returning-model answer generation or successful faithful autonomous task completion. Stable native RAWRPHØS **14K** and experimental **18K** are distinct checkpoints. Original PHOS and SAMGO identities are preserved. Available source adapters or model names are **not** proof that every configured model is currently loaded, healthy or generating in production.
+
+### Deployment and verification boundary
+
+- **Repository:** the connected loop, signal receipts, bounded queue, web app and owner backend changes above are merged into `main`. The [read-only COSMOS CONNECT / MCP site](https://github.com/NavisWORLD/The-beast-box-/pull/167) remains a **separate open PR**, not an installed ChatGPT plugin.
+- **Frontend:** the installable frontend's public production marker and anonymous protections were independently smoke-tested. Owner-authenticated model inference and end-to-end on-device capture need separate receipts.
+- **Railway:** its deployment listing on **1 October 2026** reported `SUCCESS` for source commit `e9442ed3491cece8add50eb9f7f798bc38e1fc62`. Deployment status alone does **not** certify native-model readiness, sensor delivery, activation behavior, owner-memory continuity, or a verified production rollback. The [private production recovery runbook](docs/BEAST_WINGS_PRIVATE_RECOVERY_RUNBOOK.md) defines the required owner-volume backup, companion-state inventory and isolated-restore checks before enabling migrated closed-loop/Unicode behavior on existing owner data.
+
+**Scientific boundary:** this release is connected stateful **software**, not verified consciousness, biological life, AGI, superintelligence, physical sensing accuracy, novel 12D advantage or reliable model self-correction. The [negative controls and results](docs/CLAIM_BOUNDARIES.md) are not overwritten by integration work. [Synapse OS](https://github.com/NavisWORLD/Synapse-os-) remains a separate operating-system product with its own VM and hardware acceptance.
 
 ## Open your cosmic workstation
 
@@ -107,6 +311,18 @@ Run again with another installed model, then the original model. Keep the same `
 
 The existing [COSMIC.CYPHER](docs/COSMIC_CYPHER.md) tooling also supports GGUF, LM Studio and llama.cpp. Its conversation/coding persistence is a separate legacy surface; use `beastbox runtime` for the transactional continuity contract described here.
 
+## Exact replica
+
+[Phera's Beast Box replica kit](replica/README.md) rebuilds this repository on a fresh Debian or Ubuntu machine and checks doctor, the cosmic smoke test, the E1–E20 gauntlet, both pytest suites, Rust, and the HTML tests. From this checkout the kit uses the checkout it lives in. `--clone` still builds the pinned v0.7.1 commit instead. Optional `--with-ollama` installs a user-local CPU Ollama under the kit home, and the dashboard can switch brains through Cosmic while memory stays on the substrate.
+
+```bash
+./replica/setup.sh
+./replica/setup.sh --with-ollama --ollama-models "qwen2.5:1.5b"
+./replica/run.sh start
+```
+
+Cosmic UI is on port 8081, the RAWRPHØS server on 8767, and the dashboard on 8090. The virtualenv, checkpoint, Ollama files, and loopback API key stay under `~/.beastbox-replica`, outside this repository.
+
 ## Sensors, tools and recovery
 
 ```bash
@@ -131,6 +347,10 @@ Both requested experiments were executed on actual native/public model checkpoin
 - **Novel 12D advantage:** three independently trained native attention configurations started from identical tensor weights and received the same synthetic training episodes, minibatches and optimizer budget on three fixed seeds. Native dyn12 heldout test accuracy averaged **28.9%** versus **31.1%** for independently trained standard attention and **30.7%** for trained shuffled-state control. The predefined primary advantage test **failed**. An exploratory four-binding sequence-length shift returned **27.9%** for dyn12 versus **22.1%** standard; one tiny synthetic task with unequal active parameter/FLOPs remains insufficient to establish general benefit. [Full report](docs/experiments/COSMOS_DYN12_CONTROLLED_006_RESULTS.md) · [Real three-seed CPU run](https://github.com/NavisWORLD/The-beast-box-/actions/runs/36591525286).
 
 **Release boundary:** merging and publishing these research results does **not** train or promote a new production model, grant autonomous model authority, demonstrate reliable self-correction or prove a novel intelligence advantage. The evidence is public, original weights remain preserved and production inference is unchanged.
+
+## Substrate activation 007
+
+`beastbox runtime activate --data-dir ./activation-run` executes the existing durable loop and writes a receipt. The COSMIC **SIGNALS** view reads those receipt values: 12D state, Hebbian association counts, routing ids, the configured provider label, and the authorization decision. A reference-fixture label sequence A → B → C → A is a fixture rotation, not a verified language-model swap. The 12D advantage and blinded self-correction experiments were not rerun; their published negative results still stand. [Activation results](docs/experiments/COSMOS_SUBSTRATE_ACTIVATION_007_RESULTS.md).
 
 ## What was verified
 
@@ -168,7 +388,7 @@ verified on `main`**; do not interpret the workspace as a completed study.
 | Knowledge/world store | Existing experimental R12 world store, separate from the normal conversation database |
 | Zeref | Checkpoint and conversation-experiment lineage |
 | Bio, entropy, IBM/quantum | Optional experimental adapters; explicitly enabled input paths |
-| Camera / physical actuators | Not implemented in the supported baseline |
+| Browser camera/microphone / physical actuators | Separately permissioned browser capture is present; CLI reference path is synthetic, live physical-device acceptance is distinct, and physical actuators are not implemented |
 
 The [machine-readable map](docs/ECOSYSTEM_MANIFEST.json) gives actual source paths and labels. Existing higher-dimensional state variants remain experimental instrumentation. This software does not establish consciousness, sentience, biological life, personal identity, resurrection, a soul, quantum advantage, extra physical dimensions or new physics. Generated prose is not scientific evidence.
 

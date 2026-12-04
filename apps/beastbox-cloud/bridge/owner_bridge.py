@@ -13,6 +13,8 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.parse
+import threading
+import time
 
 from dataclasses import asdict
 from beastbox.cosmic_web import CosmicApp, ProviderProfile
@@ -26,6 +28,10 @@ from beastbox.cst_sensor_preview import compare_sensor_state
 from beastbox.engine_growth_report import engine_growth_report
 from beastbox.device_observations import normalize_device_observations
 from beastbox.durable import DurableRuntime
+from beastbox.lived_chain_public import backbone_db_path, public_diary_chain, public_lived_chain
+from beastbox.lived_events import CANONICAL_SUBJECT, ActivationRejected, SampleRejected, host_attachment
+from beastbox.lived_prompt import CLIENT_STATE_KEYS
+from beastbox.lived_state import LivedStore
 from beastbox.background_consolidation import OwnerMemoryLoop
 from beastbox.qc67_local import (PINS as QC67_PINS, URL as QC67_URL,
                                   profile as qc67_profile, status as qc67_status)
@@ -37,22 +43,47 @@ from beastbox.rawrphos_hf import (MODEL as HF_NATIVE_MODEL, SPACE_URL as HF_NATI
                                   WEIGHT_SHA as HF_NATIVE_SHA, STEP as HF_NATIVE_STEP,
                                   profile as hosted_native_profile, PrivateSpaceProvider)
 from beastbox.chat_jobs import ChatJobs
-from beastbox.guest_local import guest_local_infer
+from beastbox.guest_local import SPARK_LABEL, guest_local_infer, record_guest_spark
+from beastbox.growing import growing_infer
+from beastbox.private_features import FeatureStore, extract_numeric, make_source, AUDIO_KINDS
 from beastbox.cns_model_probe import cns_model_probe
 from beastbox.signal_model_probe import signal_model_probe
 from beastbox.soul.archive_summary import archive_manifest
 
 MAX_BYTES = 256_000
-GET_ALLOW = frozenset({"orbit", "memory", "trace", "provider", "conversation", "storage", "context", "connections", "bio", "chat-job", "observations", "models", "model-inventory", "hf-model-inventory", "engine-growth", "engine-loop"})
-POST_ALLOW = frozenset({"chat", "chat-start", "context", "connections", "bio", "observations", "models", "azure-read", "guest-local", "cns-model-probe", "signal-model-probe"})
+GET_ALLOW = frozenset({"orbit", "memory", "trace", "provider", "conversation", "storage", "context", "connections", "bio", "chat-job", "observations", "models", "model-inventory", "hf-model-inventory", "engine-growth", "engine-loop", "activation", "sensorium", "self-learn-export"})
+POST_ALLOW = frozenset({"chat", "chat-start", "context", "connections", "bio", "observations", "models", "azure-read", "guest-local", "guest-growing", "cns-model-probe", "signal-model-probe", "activation", "authority", "features", "sensorium"})
+_SENSOR_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_SENSOR_FORBIDDEN = frozenset({
+    "subject_id", "beast_id", "scope", "image", "images", "transcript", "audio",
+    "video", "frames", "pixels", "waveform", "url", "origin", "heartbeat", "feelings",
+})
 
 
 class OwnerBridge:
     def __init__(self, root: Path, token: str):
+        # Live routing on by default for the owner bridge: sensors + Rigetti SIMULATED spark -> 12D/42D/54D each turn.
+        os.environ.setdefault("BEASTBOX_LIVE_ROUTING", "on")
+        os.environ.setdefault("BEASTBOX_FEATURE_DIR", str(Path(root) / "features"))
         if not isinstance(token, str) or len(token) < 32:
             raise ValueError("missing strong bridge token")
         self.token = token
         self.root = root
+        # Independent of app inference lock: invalidate any owner model
+        # selection admitted before a master stop, even if its catalog query
+        # finishes afterward.
+        self._stop_lock = threading.Lock()
+        self._stop_epoch = 0
+        self._control_lock = threading.Lock()
+        # Trusted owner service configuration ONLY, never browser JSON or
+        # model response. A persistent upgraded checkpoint rejects old-mode
+        # readers, so pass the SAME flags into all owner API/runtime surfaces.
+        close_flag = os.environ.get("BEASTBOX_CLOSED_LOOP_ENABLED", "no")
+        unicode_flag = os.environ.get("BEASTBOX_UNICODE_NFC_ENABLED", "no")
+        if close_flag not in {"yes", "no"} or unicode_flag not in {"yes", "no"}:
+            raise ValueError("COSMOS closed-loop/Unicode flags must be yes or no")
+        self.closed_loop_enabled = close_flag == "yes"
+        self.unicode_nfc_enabled = unicode_flag == "yes"
         self.device_memory_enabled = os.environ.get('BEASTBOX_DEVICE_MEMORY_ENABLED') == 'yes'
         self.vault = ConnectionVault(root) if os.environ.get(KEY_ENV) else None
         if self.vault is not None and os.environ.get("BEASTBOX_HF_MODEL_ID"):
@@ -68,7 +99,8 @@ class OwnerBridge:
         if not recent_raw.isascii() or not recent_raw.isdecimal() or not 0 <= int(recent_raw) <= 6:
             raise ValueError("BEASTBOX_CHAT_RECENT_TURNS must be 0..6")
         self.app = CosmicApp(root, provider_secret_resolver=self._resolve_provider_secret if self.vault else None,
-                             embedding_provider=embeddings, recent_dialogue_limit=int(recent_raw))
+                             embedding_provider=embeddings, recent_dialogue_limit=int(recent_raw),
+                             closed_loop=self.closed_loop_enabled, unicode_mode=self.unicode_nfc_enabled)
         # A persisted original research model must still be the same real
         # local checkpoint after restart; otherwise refuse stale identity.
         if self.app.profile.model in QC67_PINS and self.app.profile.base_url == QC67_URL:
@@ -84,6 +116,12 @@ class OwnerBridge:
         self.bio_remote_allowed = self.bio_persist_enabled and os.environ.get("BEASTBOX_BIO_REMOTE_ALLOWED") == "yes"
         if self.bio_persist_enabled:
             self.app.authority.grant("sensors")
+        # A separate host-only capability: enabling owner device text must
+        # never implicitly authorize arbitrary sensor events.
+        if self.device_memory_enabled:
+            self.app.authority.grant("device_memory")
+        self._sensorium_lock = threading.Lock()
+        self._lived_sensorium = None
         self.chat_jobs = ChatJobs(lambda payload: self.app.dispatch("POST", "/api/chat", payload))
         # Explicit host flag: recurring, bounded source-index maintenance,
         # never background LLM chat, online gradient steps or autonomous tools.
@@ -97,7 +135,11 @@ class OwnerBridge:
                     or not 60 <= int(interval_raw) <= 3600):
                 raise ValueError("BEASTBOX_OWNER_MEMORY_LOOP_SECONDS must be 60..3600")
             self.memory_loop = OwnerMemoryLoop(
-                root, lock=self.app._lock, interval_seconds=int(interval_raw)
+                root, lock=self.app._lock, interval_seconds=int(interval_raw),
+                runtime_factory=lambda local_root: DurableRuntime(
+                    local_root, closed_loop=self.closed_loop_enabled,
+                    unicode_mode=self.unicode_nfc_enabled,
+                ),
             )
             self.memory_loop.start()
 
@@ -119,7 +161,35 @@ class OwnerBridge:
                 return item["secret"]
         return None
 
-    def _connection_action(self, data: dict) -> tuple[int, dict]:
+    def _remote_profile_handoff(self, desired: dict, stop_epoch: int):
+        # Slow inventory lookups happen outside this short critical section.
+        # No stale model-selection request can restore a cloud grant after
+        # the owner pressed master stop.
+        with self._stop_lock:
+            if stop_epoch != self._stop_epoch:
+                raise PermissionError("owner privacy stop invalidated pending model approval")
+            allowed = self.app.authority.allowed("cloud")
+            self.app.authority.grant("cloud")
+            try:
+                profile, changed, revoked = self.app._set_profile(desired)
+            except Exception:
+                if not allowed:
+                    self.app.authority.revoke("cloud")
+                raise
+            self.app.authority.grant("cloud")
+            return profile, changed, revoked
+
+    def _guarded_queue_mutation(self, data: dict, observed_epoch: int):
+        # A pending resume admitted before master stop must NEVER unstop the
+        # durable queue after the owner has revoked current authority.
+        with self._stop_lock:
+            if observed_epoch != self._stop_epoch:
+                return 403, {"error":"Owner privacy stop invalidated pending activation approval"}
+            return self.app._activation_request(data)
+
+    def _connection_action(self, data: dict, *, stop_epoch: int | None = None) -> tuple[int, dict]:
+        if stop_epoch is None:
+            stop_epoch = self._stop_epoch
         if self.vault is None:
             return 503, {"error":"Encrypted owner vault is not provisioned on the durable host"}
         action = data.get("action")
@@ -174,13 +244,13 @@ class OwnerBridge:
                 # operation; the handoff itself revokes previous grants.
                 desired = {"kind":"compatible","model":saved["config"]["model"],
                            "base_url":endpoint,"allow_remote":True,"api_key_env":None}
-                self.app.authority.grant("cloud")
-                profile,changed,revoked = self.app._set_profile(desired)
-                self.app.authority.grant("cloud")
+                profile,changed,revoked = self._remote_profile_handoff(desired, stop_epoch)
                 return 200, {"selected":provider,"model":profile.model,
                              "brain_changed":changed,"authority_revoked":revoked,
                              "cloud_grant":"EXPLICIT_OWNER_SELECTION",
                              "inference":"NOT_ATTESTED_UNTIL_REAL_CHAT"}
+        except PermissionError:
+            return 403, {"error":"Owner stop invalidated pending cloud approval; select explicitly again"}
         except (ValueError, TypeError, KeyError):
             return 400, {"error":"connection request rejected; no secret was returned"}
         return 400, {"error":"unsupported connection action"}
@@ -312,8 +382,10 @@ class OwnerBridge:
             "no_automatic_fallback": True,
         }
 
-    def _model_action(self, data: dict) -> tuple[int, dict]:
+    def _model_action(self, data: dict, *, stop_epoch: int | None = None) -> tuple[int, dict]:
         """Owner-initiated model swap without replacing memory or authority."""
+        if stop_epoch is None:
+            stop_epoch = self._stop_epoch
         choice = data.get("choice")
         if choice == "local" and set(data) == {"choice"}:
             if not self.local_model_ready:
@@ -361,12 +433,13 @@ class OwnerBridge:
                 remote.attest()
             except Exception:
                 return 503, {"error": "Private RAWRPHØS Space identity unavailable; selection unchanged"}
-            self.app.authority.grant("cloud")
             try:
-                profile, changed, revoked = self.app._set_profile(hosted_native_profile())
+                profile, changed, revoked = self._remote_profile_handoff(
+                    hosted_native_profile(), stop_epoch)
+            except PermissionError:
+                return 403, {"error": "Owner stop invalidated pending RAWRPHØS approval; select explicitly again"}
             except (ValueError, ConnectionError):
                 return 503, {"error": "Private RAWRPHØS provider unavailable; selection unchanged"}
-            self.app.authority.grant("cloud")
             return 200, {"selected": "rawrphos_hf", "model": profile.model,
                          "loaded_step": HF_NATIVE_STEP, "checkpoint_sha256": HF_NATIVE_SHA,
                          "brain_changed": changed, "authority_revoked": revoked,
@@ -431,7 +504,7 @@ class OwnerBridge:
             try:
                 code, result = self._connection_action({
                     "action": "activate", "provider": "huggingface", "spend_approved": True
-                })
+                }, stop_epoch=stop_epoch)
                 if code != 200:
                     raise ValueError("model activation failed")
             except (ValueError, OSError, ConnectionError):
@@ -474,7 +547,7 @@ class OwnerBridge:
             try:
                 status, result = self._connection_action({
                     "action": "activate", "provider": "ollama_cloud", "spend_approved": True
-                })
+                }, stop_epoch=stop_epoch)
                 if status != 200:
                     raise ValueError("model activation failed")
             except (ValueError, OSError, ConnectionError):
@@ -492,7 +565,7 @@ class OwnerBridge:
                 and data["spend_approved"] is True):
             status, result = self._connection_action({
                 "action": "activate", "provider": choice, "spend_approved": True,
-            })
+            }, stop_epoch=stop_epoch)
             return status, result
         return 400, {"error": "Choose a configured model and approve remote usage explicitly"}
 
@@ -507,7 +580,15 @@ class OwnerBridge:
         # A stored record is retrievable by future models: no guarantee of
         # exclusion when the owner later selects a remote model.
         with self.app._lock:
-            runtime = DurableRuntime(self.root)
+            # Admission is serialized with master stop. An already admitted
+            # write may finish, but new work cannot pass after revocation.
+            with self._stop_lock:
+                if not self.app.authority.allowed("device_memory"):
+                    return 403, {"error": "Owner device-memory authority revoked; trusted host reapproval required"}
+            runtime = DurableRuntime(
+                self.root, closed_loop=self.closed_loop_enabled,
+                unicode_mode=self.unicode_nfc_enabled,
+            )
             try:
                 receipt = runtime.store_external_memory(
                     text, kind="device_observation", metadata=metadata
@@ -521,6 +602,9 @@ class OwnerBridge:
             "checkpoint_sha256": receipt["checkpoint"]["sha256"],
             "text_sha256": receipt["text_sha256"],
         }
+
+    def _features_action(self, data: dict) -> tuple[int, dict]:
+        return _features_action_impl(data)
 
     def _bio_action(self, data: dict) -> tuple[int, dict]:
         """Process only owner-consented numerical summaries; never access devices."""
@@ -577,21 +661,183 @@ class OwnerBridge:
                      "system_id": result["runtime"]["system_id"],
                      "checkpoint_sha256": result["runtime"]["checkpoint_sha256"]}
 
+    def _sensor_view(self, snap: dict) -> dict:
+        return {
+            "schema": "lived-snapshot-public-v1",
+            "subject_id": snap["subject_id"],
+            "scope": snap["scope"],
+            "basis": snap["basis"],
+            "sequence": snap["sequence"],
+            "state_sha256": snap["state_sha256"],
+            "chain_head": snap["chain_head"],
+        }
+
+    def _sensor_receipt(self, receipt: dict) -> dict:
+        keep = ("schema", "status", "code", "event_id", "sequence", "previous", "chain_head", "state_sha256", "subject_id", "scope", "kind")
+        return {key: receipt[key] for key in keep if key in receipt}
+
+    def _open_sensorium(self):
+        origin = os.environ.get("BEASTBOX_LIVED_ORIGIN_COMMITMENT", "")
+        prior = os.environ.get("BEASTBOX_LIVED_PRIOR_HEAD", "")
+        try:
+            attachment = host_attachment(origin, prior)
+        except ActivationRejected:
+            return None
+        if attachment is None:
+            return None
+        if self._lived_sensorium is not None:
+            return self._lived_sensorium
+        # open() validates again. The checked attachment carries initial_state_kind,
+        # which is not an input field, so pass only the host fields.
+        raw = {key: attachment[key] for key in (
+            "schema", "subject_id", "scope", "basis", "origin_commitment", "prior_head", "verified",
+        )}
+        path = backbone_db_path(self.root)
+        self._lived_sensorium = LivedStore.open(path, raw)
+        return self._lived_sensorium
+
+    def _sensorium_action(self, data):
+        """Admit derived numbers. The browser does not choose the subject. No model, no QPU."""
+        origin = os.environ.get("BEASTBOX_LIVED_ORIGIN_COMMITMENT", "")
+        prior = os.environ.get("BEASTBOX_LIVED_PRIOR_HEAD", "")
+        try:
+            attachment = host_attachment(origin, prior)
+        except ActivationRejected:
+            return 503, {"enabled": True, "admitted": False, "configured": False, "model_invoked": False, "qpu_invoked": False, "error": "attachment"}
+        quiet = {"enabled": False, "admitted": False, "model_invoked": False, "qpu_invoked": False}
+        if attachment is None:
+            return 200, quiet
+        if data is None:
+            path = backbone_db_path(self.root)
+            if self._lived_sensorium is None and not path.exists():
+                return 200, {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False, "snapshot": None}
+            store = self._open_sensorium()
+            if store is None:
+                return 503, {"enabled": True, "admitted": False, "configured": False, "model_invoked": False, "qpu_invoked": False, "error": "attachment"}
+            snap = store.read_lived_snapshot(store.scope)
+            return 200, {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False, "snapshot": self._sensor_view(snap)}
+        if not isinstance(data, dict) or set(data) & _SENSOR_FORBIDDEN:
+            return 400, {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False, "error": "rejected"}
+        if data.get("retention_consent") is not True:
+            return 400, {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False, "error": "consent"}
+        # Reject a measured pulse that did not come from a fingertip or a wearable
+        # before the store exists, so a camera reading never starts a chain.
+        early = data.get("samples")
+        if isinstance(early, list):
+            for raw in early:
+                channels = raw.get("channels") if isinstance(raw, dict) else None
+                pulse = channels.get("pulse_bpm") if isinstance(channels, dict) else None
+                if isinstance(pulse, dict) and pulse.get("status") == "present" and pulse.get("source") not in {"fingertip_ppg", "wearable_ppg"}:
+                    return 422, {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False, "error": "camera_pulse"}
+        try:
+            store = self._open_sensorium()
+        except ActivationRejected:
+            return 503, {"enabled": True, "admitted": False, "configured": False, "model_invoked": False, "qpu_invoked": False, "error": "attachment"}
+        if store is None:
+            return 200, quiet
+        now_ms = int(time.time() * 1000)
+        refused = {"enabled": True, "admitted": False, "model_invoked": False, "qpu_invoked": False}
+        if data.get("schema") == "sensor-feed-off-v1":
+            allowed = {"schema", "retention_consent", "session_id", "consent_epoch"}
+            session_id = data.get("session_id")
+            epoch = data.get("consent_epoch")
+            if set(data) != allowed or not isinstance(session_id, str) or not _SENSOR_ID.fullmatch(session_id) or type(epoch) is not int or epoch < 0:
+                return 400, {**refused, "error": "invalid"}
+            try:
+                with self._sensorium_lock:
+                    receipt = store.revoke_feed(session_id=session_id, consent_epoch=epoch, now_ms=now_ms)
+                    snap = store.read_lived_snapshot(store.scope)
+            except SampleRejected as exc:
+                return 422, {**refused, "error": exc.code}
+            return 200, {"enabled": True, "admitted": True, "model_invoked": False, "qpu_invoked": False, "receipts": [self._sensor_receipt(receipt)], "snapshot": self._sensor_view(snap)}
+        samples = data.get("samples")
+        if data.get("schema") != "sensor-batch-v1" or not isinstance(samples, list) or not samples or len(samples) > 32:
+            return 400, {**refused, "error": "invalid"}
+        first = samples[0] if isinstance(samples[0], dict) else {}
+        if str(data.get("nonce")) != str(first.get("source_seq")):
+            return 400, {**refused, "error": "nonce"}
+        previous = None
+        for raw in samples:
+            if not isinstance(raw, dict) or type(raw.get("source_seq")) is not int:
+                return 400, {**refused, "error": "invalid"}
+            if previous is not None and raw["source_seq"] <= previous:
+                return 400, {**refused, "error": "reordered"}
+            previous = raw["source_seq"]
+        receipts = []
+        try:
+            with self._sensorium_lock:
+                for raw in samples:
+                    captured = raw.get("captured_at_ms")
+                    admit_now = now_ms
+                    if type(captured) is int and now_ms < captured <= now_ms + 2000:
+                        admit_now = captured
+                    receipts.append(self._sensor_receipt(store.admit_sensor(raw, now_ms=admit_now)))
+                snap = store.read_lived_snapshot(store.scope)
+        except SampleRejected as exc:
+            return 422, {**refused, "error": exc.code, "receipts": receipts}
+        return 200, {"enabled": True, "admitted": True, "model_invoked": False, "qpu_invoked": False, "receipts": receipts, "snapshot": self._sensor_view(snap)}
+
+    def _export_key_ok(self, method: str, path: str, auth: str) -> bool:
+        """Dedicated self-learn export key (2026-11-19 transport fix).
+
+        ZEREF_SELF_LEARN_EXPORT_KEY is a separate random value the owner places on this service and
+        in the round workflow's ZEREF_SELF_LEARN_EXPORT_TOKEN secret. It opens exactly one route,
+        GET /api/self-learn-export (already-scrubbed candidates), and nothing else. It is not a
+        GitHub token and never equals the owner bridge token. Unset or short = off."""
+        key = os.environ.get("ZEREF_SELF_LEARN_EXPORT_KEY", "")
+        if method != "GET" or len(key) < 32 or key == self.token:
+            return False
+        if urllib.parse.urlsplit(path).path != "/api/self-learn-export":
+            return False
+        return hmac.compare_digest(auth.encode("utf-8", errors="replace"), ("Bearer " + key).encode("utf-8"))
+
+    def _self_learn_export(self, parsed):
+        query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+        since = 0
+        if "since_id" in query:
+            if set(query) != {"since_id"} or len(query["since_id"]) != 1:
+                return 400, {"error": "invalid self-learn export query"}
+            try:
+                since = int(query["since_id"][0])
+            except ValueError:
+                return 400, {"error": "invalid self-learn export query"}
+            if since < 0:
+                return 400, {"error": "invalid self-learn export query"}
+        elif query:
+            return 400, {"error": "invalid self-learn export query"}
+        from beastbox import self_learn
+        return 200, self_learn.export_payload(self.root, since_id=since)
+
     def dispatch(self, method: str, path: str, auth: str, body: bytes = b""):
+        if self._export_key_ok(method, path, auth):
+            parsed = urllib.parse.urlsplit(path)
+            if parsed.fragment:
+                return 404, {"error": "unsupported route"}
+            return self._self_learn_export(parsed)
         if not hmac.compare_digest(
             auth.encode("utf-8", errors="replace"),
             ("Bearer " + self.token).encode("utf-8")
         ):
             return 401, {"error": "unauthorized"}
         parsed = urllib.parse.urlsplit(path)
-        if parsed.fragment or (parsed.query and not (method == "GET" and parsed.path == "/api/chat-job")):
+        if parsed.fragment or (parsed.query and not (method == "GET" and parsed.path in ("/api/chat-job", "/api/self-learn-export"))):
             return 404, {"error": "unsupported route"}
         if not parsed.path.startswith("/api/"):
             return 404, {"error": "unsupported route"}
         name = parsed.path.removeprefix("/api/")
+        request_stop_epoch = self._stop_epoch
         allowed = GET_ALLOW if method == "GET" else POST_ALLOW if method == "POST" else frozenset()
         if name not in allowed:
             return 404, {"error": "unsupported route"}
+        if name == "sensorium" and method == "GET":
+            return self._sensorium_action(None)
+        if name == "activation" and method == "GET":
+            # Separate status connection: never wait for an in-flight model.
+            engine = self.app._activation()
+            try:
+                return 200, {**engine.status(), "tasks": engine.tasks(limit=30)}
+            finally:
+                engine.close()
         if name == "engine-loop" and method == "GET":
             if self.memory_loop is None:
                 return 200, {"schema": "owner-memory-loop-v1", "running": False,
@@ -620,13 +866,18 @@ class OwnerBridge:
                          "status": "PUBLIC_MODEL_LIST_ONLY",
                          "credential_reused": True, "account_access_verified": False,
                          "inference_attested": False, "model_invoked": False}
+        if name == "self-learn-export" and method == "GET":
+            return self._self_learn_export(parsed)
         if name == "chat-job" and method == "GET":
             query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
             if set(query) != {"id"} or len(query["id"]) != 1:
                 return 400, {"error": "invalid chat job query"}
             return self.chat_jobs.get(query["id"][0])
         if name == "observations" and method == "GET":
-            return 200, {"enabled": self.device_memory_enabled, "raw_media_accepted": False,
+            ready = self.device_memory_enabled and self.app.authority.allowed("device_memory")
+            return 200, {"enabled": ready, "configured": self.device_memory_enabled,
+                         "reapproval_required": self.device_memory_enabled and not ready,
+                         "raw_media_accepted": False,
                          "owner": "SINGLE_OWNER_CONSENT", "source_verified": False}
         if name == "bio" and method == "GET":
             signal_probe_enabled = os.environ.get("BEASTBOX_SIGNAL_MODEL_PROBE_ENABLED", "no") == "yes"
@@ -661,6 +912,35 @@ class OwnerBridge:
                 set(data) != {"scope", "name", "text"} or data.get("scope") != "temporary_attachment"
             ):
                 return 400, {"error": "cloud context is temporary attachment data only"}
+        if name == "authority":
+            # Cloud owner session exposes ONLY master stop, not host grants.
+            if set(data) != {"action"} or data["action"] != "master_stop":
+                return 400, {"error": "cloud authority supports only master_stop"}
+            with self._stop_lock:
+                self._stop_epoch += 1
+                return self.app._authority({"action": "master_stop"})
+        if name == "activation":
+            action = data.get("action")
+            if action == "stop" and set(data) == {"action", "reason"}:
+                # Stop bypasses the model-held lock. Provider calls already
+                # started cannot be preempted by the queue.
+                return self.app._activation_request(data)
+            if action == "enqueue_maintenance" and set(data) == {"action"}:
+                return self.chat_jobs.run_when_idle(
+                    lambda: self._guarded_queue_mutation(data, request_stop_epoch))
+            if action == "run" and set(data) == {"action", "max_tasks", "wall_seconds"}:
+                tasks, seconds = data["max_tasks"], data["wall_seconds"]
+                if type(tasks) is not int or type(seconds) not in (int, float) or (
+                        not 1 <= tasks <= 3 or not 0.1 <= seconds <= 8):
+                    return 400, {"error": "activation run budget exceeded"}
+                return self.chat_jobs.run_when_idle(
+                    lambda: (403, {"error":"Owner stop invalidated pending run"}) if
+                    request_stop_epoch != self._stop_epoch else
+                    self.app.dispatch("POST", "/api/activation", data))
+            if action in {"resume", "cancel"}:
+                return self.chat_jobs.run_when_idle(
+                    lambda: self._guarded_queue_mutation(data, request_stop_epoch))
+            return 400, {"error": "unsupported owner activation action"}
         if name == "cns-model-probe":
             with self.app._lock:
                 return self.chat_jobs.run_when_idle(lambda: cns_model_probe(data))
@@ -668,30 +948,83 @@ class OwnerBridge:
             with self.app._lock:
                 return self.chat_jobs.run_when_idle(lambda: signal_model_probe(data))
         if name == "guest-local":
+            if isinstance(data, dict) and set(data) & CLIENT_STATE_KEYS:
+                return 400, {"error": "Invalid bounded guest request"}
             if not self.chat_jobs.acquire_guest():
-                return 429, {"error": "Owner inference or local guest slot is busy"}
+                # Spark on receipt (Cory, 2026-11-03): the message arrived; its
+                # spark is recorded even though the guest slot is busy, and the
+                # 429 carries the receipt so the client can hold and resend.
+                body = {"error": "Owner inference or local guest slot is busy",
+                        "retry_after_seconds": 5,
+                        "waited_seconds": self.chat_jobs.guest_wait_seconds}
+                tick = record_guest_spark(self.root, data.get("guest_identity")) \
+                    if isinstance(data, dict) else None
+                if tick is not None:
+                    body["spark"] = {"fired": True, "tick": tick,
+                                     "at": int(time.time()), "label": SPARK_LABEL}
+                return 429, body
             try:
-                return guest_local_infer(self.root, data)
+                from beastbox.reason_codes import timed_guest_call
+                return timed_guest_call("guest-local", lambda: guest_local_infer(self.root, data))
+            finally:
+                self.chat_jobs.release_guest()
+        if name == "guest-growing":  # Growing Zeref, not the pin (beastbox/growing.py); same guest slot
+            if isinstance(data, dict) and set(data) & CLIENT_STATE_KEYS:
+                return 400, {"error": "Invalid bounded guest request"}
+            if not self.chat_jobs.acquire_guest():
+                return 429, {"error": "Owner inference or local guest slot is busy", "retry_after_seconds": 5}
+            try:
+                from beastbox.reason_codes import timed_guest_call
+                return timed_guest_call("guest-growing", lambda: growing_infer(self.root, data))
             finally:
                 self.chat_jobs.release_guest()
         if name == "chat-start":
             return self.chat_jobs.start(data)
         if name == "models":
             with self.app._lock:
-                return self.chat_jobs.run_when_idle(lambda: self._model_action(data))
+                return self.chat_jobs.run_when_idle(
+                    lambda: self._model_action(data, stop_epoch=request_stop_epoch))
         if name == "connections":
             with self.app._lock:
                 if data.get("action") in {"activate", "remove", "save", "update_model"}:
-                    return self.chat_jobs.run_when_idle(lambda: self._connection_action(data))
+                    return self.chat_jobs.run_when_idle(
+                        lambda: self._connection_action(data, stop_epoch=request_stop_epoch))
                 return self._connection_action(data)
         if name == "azure-read":
             with self.app._lock:
                 return self.chat_jobs.run_when_idle(lambda: self._azure_read_action(data))
         if name == "bio":
             return self._bio_action(data)
+        if name == "features":
+            return self._features_action(data)
         if name == "observations":
             return self._observation_action(data)
+        if name == "sensorium":
+            return self._sensorium_action(data)
         return self.app.dispatch(method, parsed.path, data)
+
+
+def _features_action_impl(data: dict) -> tuple[int, dict]:
+    """Owner device pushes numbers it extracted ON the device (never a recording): RR intervals, light samples,
+    Muse band powers, or audio/voice/music/heart feature maps. Stored as features + hashes only."""
+    if data.get("opt_in") is not True:
+        return 400, {"error": "owner opt-in required"}
+    kind = data.get("kind")
+    try:
+        if set(data) == {"kind", "opt_in", "payload"} and kind in ("heart", "light", "eeg_muse"):
+            src = extract_numeric(kind, data["payload"], opt_in=True, site="on-device")
+        elif set(data) == {"kind", "opt_in", "features"} and kind in (AUDIO_KINDS | {"heart", "light", "eeg_muse"}):
+            feats = data["features"]
+            if not isinstance(feats, dict) or not feats or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in feats.values()):
+                return 400, {"error": "features must be a map of numbers"}
+            src = make_source(kind, feats, site="on-device")
+        else:
+            return 400, {"error": "send {kind, opt_in, payload} for heart/light/eeg_muse numbers or {kind, opt_in, features}"}
+        FeatureStore().put(kind, src)
+    except (ValueError, KeyError, TypeError):
+        return 400, {"error": "invalid or unrecognized features; raw recordings are not accepted"}
+    return 200, {"stored": kind, "feature_sha256": src["provenance"]["feature_sha256"], "raw_retained": False,
+                 "extraction_site": "on-device", "fresh_for": "see routing freshness window; keep pushing to stay fresh"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -720,9 +1053,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle(self, method: str) -> None:
         # The only unauthenticated path: bounded, non-sensitive runtime readiness
-        # for a managed HTTPS reverse proxy. No model or owner state is returned.
+        # for a managed HTTPS reverse proxy. The pin fingerprint and the recomputed
+        # lived-chain and diary-chain receipts (head, entry count, subject id only).
+        # No model, owner state, or event payloads are returned.
         if method == "GET" and self.path == "/healthz":
-            self._emit(200, {"ready": True, "service": "beastbox-owner-bridge"})
+            self._emit(200, served_pin_health(self.bridge.root))
             return
         auth = self.headers.get("Authorization", "")
         if method == "POST":
@@ -755,6 +1090,48 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         # Never log user prompts, bearer values, record text, raw paths or credentials.
         return
+
+
+def served_pin_health(data_dir: Path | None = None) -> dict:
+    """Public, non-secret readiness: which public pin this image was built for,
+    which checkpoint the private loopback model is serving, and the chain heads
+    recomputed from the chains this bridge serves: the lived backbone store and
+    the diary chain his life runs on. Step, checkpoint sha, chain heads, entry
+    counts, and subject ids are public. No owner state, event payloads, keys,
+    or prompts are returned."""
+    from beastbox.rawrphos_local import STEP as PIN_STEP, SHA as PIN_SHA, status as native_pin_status
+    body = {"ready": True, "service": "beastbox-owner-bridge", "schema": "beastbox-bridge-health-v2",
+            "pin_step": PIN_STEP, "pin_checkpoint_sha256": PIN_SHA,
+            "served_step": None, "served_checkpoint_sha256": None,
+            "served_readiness": "UNKNOWN", "serving_pin": False,
+            "lived_chain": public_lived_chain(data_dir),
+            "diary_chain": public_diary_chain(data_dir)}
+    try:  # additive: which bounded context fields this bridge accepts (lets the site send self-memory only when known)
+        from beastbox.guest_hebbian import CONTEXT_CAPS
+        body["context_fields"] = sorted(CONTEXT_CAPS)
+    except Exception:
+        pass
+    try:  # capability only: an older bridge reports unavailable and does not call a model to guess the schema
+        from beastbox.lived_prompt import capability_receipt
+        body["lived_state"] = capability_receipt()
+    except Exception:
+        body["lived_state"] = {
+            "schema": "lived-state-capability-v1",
+            "state_conditioning": "unavailable",
+            "changes_model_tensors": False,
+            "clients_submit_state": False,
+        }
+    try:
+        ready = native_pin_status()
+        body["served_readiness"] = str(ready.get("readiness"))
+        if ready.get("readiness") == "INSTALLED_AND_READY":
+            body["served_step"] = ready.get("loaded_step")
+            body["served_checkpoint_sha256"] = ready.get("checkpoint_sha256")
+        body["serving_pin"] = (body["served_step"] == PIN_STEP
+                               and body["served_checkpoint_sha256"] == PIN_SHA)
+    except Exception:  # health must never crash the bridge
+        body["served_readiness"] = "STATUS_ERROR"
+    return body
 
 
 class Server(ThreadingHTTPServer):

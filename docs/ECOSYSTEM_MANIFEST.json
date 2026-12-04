@@ -293,6 +293,39 @@
       ],
       "boundary_detail": "INTERFACE",
       "boundary": "Adapter around existing COSMOS runtime with atomic SQLite memory/state/provenance checkpoints; synthetic and text events; explicitly authorized simulated tool only. Synapse/HEARTLIGHT are responsibility mappings, not imported formal products."
+    },
+    {
+      "id": "measured-signal-trace",
+      "names": [
+        "measured signals",
+        "substrate activation 007"
+      ],
+      "status": "PRODUCT",
+      "origin": "Receipt fields captured from the existing durable turn",
+      "paths": [
+        "beastbox/signals.py",
+        "beastbox/activation.py",
+        "beastbox/cosmic_ui.py"
+      ],
+      "boundary": "Displays values the runtime computed. Fixture label rotation is not a verified three-model swap. A 12D change is not an architectural-advantage result."
+    },
+    {
+      "id": "replica-kit",
+      "names": [
+        "Phera's Beast Box",
+        "exact replica"
+      ],
+      "status": "PRODUCT",
+      "origin": "Install-and-check kit for a fresh Debian or Ubuntu machine",
+      "paths": [
+        "replica/setup.sh",
+        "replica/run.sh",
+        "replica/dashboard/server.py",
+        "replica/scripts/ollama_registry_pull.py",
+        "replica/scripts/cosmic_client.py",
+        "replica/README.md"
+      ],
+      "boundary": "Rebuilds and checks this repository. The RAWRPHOS loopback key is generated at runtime into an owner-only file outside the repo. Optional Ollama is a user-local CPU extract under the kit home, not a systemd service. The dashboard switches Cosmic's existing provider and does not add model authority, remote providers, or a new runtime."
     }
   ],
   "integration_source_commit": "57d34fe",
