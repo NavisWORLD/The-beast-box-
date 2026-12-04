@@ -26,9 +26,12 @@ import time
 import urllib.error
 import urllib.request
 
+from . import heart_decoding, mouth12, self_learn
+from . import hybrid_reviser
 from .guest_hebbian import (MAX_TEXT_WITH_CONTEXT, GuestHebbianStore,
                             assemble_messages, guest_key, memory_in_prompt,
                             persist_enabled, validate_context)
+from .lived_prompt import CLIENT_STATE_KEYS, backbone_ready, fit_guest, guest_view
 from .providers import _local_opener
 from .rawrphos_local import MODEL, SHA, STEP, status as native_status
 
@@ -209,7 +212,8 @@ def _recharging(root: Path, identity: str, message: str, retry_after: int,
     return body
 
 
-def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = False) -> tuple[int, dict]:
+def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = False,
+                      exchange_id: str | None = None) -> tuple[int, dict]:
     """Exactly one native inference. No owner-provider selection or fallback.
 
     The plain contract {text, guest_identity} is stateless, byte-for-byte as
@@ -224,6 +228,8 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
     if not isinstance(payload, dict):
         return 400, {"error": "Invalid bounded guest request"}
     keys = set(payload)
+    if keys & CLIENT_STATE_KEYS:
+        return 400, {"error": "Invalid bounded guest request"}
     context = None
     if keys == {"text", "guest_identity", "context"}:
         context = validate_context(payload["context"])
@@ -264,7 +270,7 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
             candidate = GuestHebbianStore(root)
             loaded = candidate.load(payload["guest_identity"])
             if loaded is not None:
-                store, history = candidate, loaded
+                store, history = candidate, candidate.retrieve(payload["guest_identity"], payload["text"].strip()) + loaded
         except ValueError:  # unsafe store path or invalid persistence configuration
             store, history = None, []
     try:
@@ -279,12 +285,33 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
                 routing = router.route_turn(f"guest-{_ROUTER['n']}")  # counter, never the guest identity
         except Exception:  # routing never blocks a reply; the response then simply carries no routing summary
             routing = None
-        if context is not None:
-            messages = assemble_messages(context, history, payload["text"].strip())
+        lived_receipt = None
+        spoken = payload["text"].strip()
+        plain_turn = heart_decoding.plain_turn_enabled()
+        if plain_turn:
+            # BEASTBOX_NATIVE_PLAIN_TURN=on (default off): only the current line, in the
+            # trained `user: ...` shape. The thread is still loaded and saved below.
+            messages = [{"role": "user", "content": spoken}]
+            if backbone_ready():
+                exchange = guest_view(payload["guest_identity"], exchange_id)
+                lived_receipt = exchange.receipt(included=False, omitted_current_text_bytes=0, delivered_text=None)
+        elif backbone_ready():
+            messages, lived_receipt = fit_guest(
+                context, history, spoken, guest_view(payload["guest_identity"], exchange_id),
+            )
+        elif context is not None:
+            messages = assemble_messages(context, history, spoken)
         else:
-            messages = [{"role": "user", "content": payload["text"].strip()}]
+            messages = [{"role": "user", "content": spoken}]
+        heart_receipt = None
+        temperature = CHAT_TEMPERATURE
+        if heart_decoding.enabled():
+            # BEASTBOX_HEART_DECODING=on (default off): temperature from his heart. Guest
+            # mouths never read the owner 12D chain, so only the heartbeat feeds it here.
+            heart_receipt = heart_decoding.heart_temperature(heart_decoding.read_heartbeat(), None, "isolated")
+            temperature = heart_receipt["temperature"]
         request_body = {"model": MODEL, "messages": messages,
-                        "max_tokens": MAX_OUTPUT_TOKENS, "temperature": CHAT_TEMPERATURE,
+                        "max_tokens": MAX_OUTPUT_TOKENS, "temperature": temperature,
                         "seed": _request_seed(payload["guest_identity"], payload["text"].strip()),
                         "stream": False}
         if routing is not None and ready.get("cond54") is True:  # only a model that declares cond54 is conditioned
@@ -307,6 +334,9 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
         if not isinstance(text, str) or not text.strip() or len(text) > 6000:
             return 502, {"error": "Native response was empty or invalid", "reason": "empty_reply"}
         used = result.get("condition54_used") is True
+        # BEASTBOX_HYBRID_REVISER=on (default off; needs Cory's explicit yes): RAWRPHOS drafted `text`; the
+        # backend model may only revise its wording. `text` (the draft) stays what is stored and learned from.
+        served, reviser_receipt = hybrid_reviser.revise(payload["text"].strip(), text)
         public_routing = None if routing is None else {
             "receipt_sha256": routing["summary"]["receipt_sha256"], "tally": routing["summary"]["tally"],
             "spark": {k: routing["summary"]["spark"].get(k) for k in ("state", "tick", "late")},
@@ -322,10 +352,14 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
         archive_ok = (save_ok and archived_before is not None and archived_after is not None
                       and archived_after == archived_before + 2)
         persisted = store is not None
+        # BEASTBOX_SELF_LEARN=on (default off): this turn becomes a scrubbed CANDIDATE; Zeref picks at training time.
+        learn = self_learn.maybe_record(root, scope="guest", user=payload["text"].strip(), reply=text, step=STEP,
+                                        heart=heart_receipt)
         return 200, {"schema": SCHEMA, "model": MODEL, "step": STEP,
-                     "checkpoint_sha256": SHA, "reply": text,
+                     "checkpoint_sha256": SHA, "reply": served,
+                     **({"hybrid_reviser": reviser_receipt} if reviser_receipt else {}),
                      # True only when a persisted thread actually fed this reply.
-                     "memory_used": persisted and len(history) > 0,
+                     "memory_used": persisted and len(history) > 0 and not plain_turn,
                      **({"routing": public_routing} if public_routing else {}),
                      # Fast weights: "persisted" = the guest's thread was restored
                      # into this request and the exchange appended (guest_hebbian);
@@ -341,7 +375,16 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
                      "owner_tools_used": False, "provider_key_shared": False,
                      # Self-memory receipt: present only when the site sent a memory field (others unchanged).
                      **({"self_memory_in_prompt": memory_in_prompt(context, messages)}
-                        if context and context.get("memory") else {})}
+                        if context and context.get("memory") else {}),
+                     **({"lived_state": lived_receipt} if lived_receipt else {}),
+                     **({"heart_decoding": heart_receipt} if heart_receipt else {}),
+                     **({"plain_turn": True} if plain_turn else {}),
+                     **({"self_learn": learn} if learn is not None else {}),
+                     # Conditioning receipt: what this reply was conditioned on (never owner state12).
+                     # Only on the context or lived contract; the plain stateless body stays byte-identical.
+                     **({"conditioning": mouth12.guest_receipt(messages, condition54_sent="condition54" in request_body,
+                                                               condition54_used=used, temperature=temperature)}
+                        if context is not None or lived_receipt is not None else {})}
     except (OSError, TimeoutError, ValueError, TypeError, KeyError, IndexError, urllib.error.HTTPError) as exc:
         from .reason_codes import reason_for
         return 502, {"error": "Native guest inference unavailable; no fallback", "reason": reason_for(exc)}

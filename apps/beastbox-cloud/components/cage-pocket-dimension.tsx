@@ -11,6 +11,9 @@ import {inBlock as gjInBlock,islandGround,GJ as GJ_ALL} from '../lib/geyser/geys
 const GJ_V=GJ_ALL.volcano,GJ_G=GJ_ALL.geyser;
 import {addHeaven,HEAVEN} from '../lib/worlds/heaven';
 import {oneSunAt} from '../lib/universe/one-sun.mjs';
+import {addParkPocketSky,pocketLightColors} from '../lib/look/park-pocket';
+import {scaleMix} from './pocket-god-view';
+import {browserLightOn,paintKeyAndSky} from '@/public/universe/one-universe-light.mjs';
 /** ONE SUN (SEEDED): the pocket's far sun sits where the living world's one sun is, not at a second seeded spot. */
 const pocketSunDir=():[number,number,number]=>{const d=oneSunAt(Date.now()/1000).dir;return [d[0],Math.max(.08,d[1]),d[2]];};
 /** By day keep only the sun disc (PR #688 treatment): the additive halo, rays, shaft, motes and flares hide; lights stay. */
@@ -40,6 +43,7 @@ import {environmentWeights,isFresh} from '../lib/environment/environment-link.mj
 import {getEnvironment} from '../lib/environment/environment-store.mjs';
 import {guardCanvasTouch} from '../lib/three/touch-guard';
 import {isSoftwareGL} from '../lib/three/soft-gl';
+import {glDebugDispose,glDebugOwner} from '../lib/three/gl-debug';
 import {whenShown} from '../lib/three/when-shown.mjs';
 import {whenLaidOut} from '../lib/three/gl-size.mjs';
 import {createPocketPaintClaim} from '../lib/three/pocket-paint-claim.mjs';
@@ -252,8 +256,11 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     // panel. verifySnapshot does no fetching; its hash continuation just never
     // runs if this effect goes on into the shader link. Wait until that panel
     // marks the check finished. A page with no bridge does not wait.
-    const bridgeDeadline=performance.now()+20000;
-    while(!disposed&&performance.now()<bridgeDeadline){
+    // verifySnapshot only needs the main thread. A deadline that gives up and then
+    // links shaders is what froze the thread with the bridge still pending, so the
+    // download control never became enabled inside the click wait. Stay on timers
+    // until the panel says the check finished. A page with no bridge does not wait.
+    while(!disposed){
      const panel=document.querySelector('[data-bridge-settled]');
      if(!panel||panel.getAttribute('data-bridge-settled')==='yes')break;
      await new Promise(r=>setTimeout(r,40));
@@ -288,6 +295,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     // CPU rasteriser starves the main thread (taps, sound dock, game shell all time out), and antialias can't be undone later.
     const softProbe=isSoftwareGL();
     const phoneGpu=low&&!reduced&&!softProbe&&visualSettings.quality!=='low';
+    glDebugOwner('home-pocket');
     const renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:(!low||phoneGpu)&&!softProbe,powerPreference:phoneGpu?'default':'low-power'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?(phoneGpu?1.25:1):1.5));
     // Software GL (CI SwiftShader, very old phones): force the low tier so the main thread never starves.
@@ -301,18 +309,18 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     // Living Cosmos polish: filmic tone mapping for deeper, less flat contrast.
     renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=HEAVEN.exposure;
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color(0x05040f);
-    scene.fog=new THREE.FogExp2(0x0d0a26,.017);
+    scene.background=new THREE.Color(0x3bcbfd);// Park: day sky behind everything (the Park dome below paints the gradient, clouds and the one sun)
+    scene.fog=new THREE.FogExp2(0x90d4e8,.017);
     const camera=new THREE.PerspectiveCamera(46,1,.1,30000);
-    const hemi=new THREE.HemisphereLight(0x94d9ff,0x20113b,1.8);scene.add(hemi);
+    const hemi=new THREE.HemisphereLight(0x7ec8e8,0x4c9661,1.8);scene.add(hemi);
     const moonlight=new THREE.PointLight(0xa8eaff,24,12);
     moonlight.position.set(0,4,1);scene.add(moonlight);
-    const glow=new THREE.PointLight(0xba82f4,13,11);glow.position.set(-2,2,-3);scene.add(glow);
+    const glow=new THREE.PointLight(0xffe7a8,9,11);glow.position.set(-2,2,-3);scene.add(glow);
     const heaven=addHeaven(THREE,scene,{low,rand:randomFor(key+':heaven'),far:soft?undefined:{dir:pocketSunDir(),dist:70}});// the user's heaven: warm divine light, endless depth, serene flow
     // Lost COSMOS look: dark cosmic sand floor instead of blue stone.
-    const stone=new THREE.MeshStandardMaterial({color:0x1c1530,emissive:0x0a0618,roughness:1,metalness:.02});
-    const floraMat=new THREE.MeshStandardMaterial({color:0x6fe7ff,emissive:0x2aa6d6,emissiveIntensity:.9,metalness:.3,roughness:.18,transparent:true,opacity:.9});
-    const crystalMat=new THREE.MeshStandardMaterial({color:0xc6a2ff,emissive:0x7a4fe0,emissiveIntensity:.95,metalness:.3,roughness:.18,transparent:true,opacity:.92});
+    const stone=new THREE.MeshStandardMaterial({color:0x4c9661,emissive:0x10301c,roughness:1,metalness:.02});// Park: meadow floor
+    const floraMat=new THREE.MeshStandardMaterial({color:0x9ff0d0,emissive:0x2f9a7a,emissiveIntensity:.35,metalness:.15,roughness:.3,transparent:true,opacity:.92});// Park re-grade: mint glass, softer glow
+    const crystalMat=new THREE.MeshStandardMaterial({color:0xcdeeff,emissive:0x4dd9fc,emissiveIntensity:.3,metalness:.15,roughness:.25,transparent:true,opacity:.92});// Park re-grade: pale sky-blue crystal
     const ground=new THREE.Mesh(new THREE.BoxGeometry(9.1,.22,9.1),stone);
     ground.position.y=-.17;scene.add(ground);
     // Feet on the world: a real downward raycast against the habitat floor (cached on a coarse grid; the floor is static).
@@ -324,7 +332,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     // Bigger universe: the same grid continues far out (same colours, even fainter) on a wide dark floor.
     const farGrid=new THREE.GridHelper(UNIVERSE_R*2.2,low?40:72,0x4983a4,0x284c74);farGrid.position.y=-.06;
     (farGrid.material as import('three').Material).transparent=true;(farGrid.material as import('three').Material).opacity=.05;scene.add(farGrid);
-    const farFloor=new THREE.Mesh(new THREE.CircleGeometry(UNIVERSE_R*1.1,low?48:96),new THREE.MeshBasicMaterial({color:0x0b0820,transparent:true,opacity:.92,depthWrite:false}));farFloor.rotation.x=-Math.PI/2;farFloor.position.y=-.075;farFloor.renderOrder=-1;scene.add(farFloor);
+    const farFloor=new THREE.Mesh(new THREE.CircleGeometry(UNIVERSE_R*1.1,low?48:96),new THREE.MeshBasicMaterial({color:0x3e7d52,transparent:true,opacity:.95,depthWrite:false}));farFloor.rotation.x=-Math.PI/2;farFloor.position.y=-.075;farFloor.renderOrder=-1;scene.add(farFloor);
     // Faded, not deleted: the grid now only whispers under the sand.
     (grid.material as import('three').Material).transparent=true;(grid.material as import('three').Material).opacity=.07;
     // Dimensional pocket: finite cubic world occupying only the circle.
@@ -332,6 +340,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
       new THREE.EdgesGeometry(new THREE.BoxGeometry(9.2,5.2,9.2)),
       new THREE.LineBasicMaterial({color:0x8f7ad8,transparent:true,opacity:.06}));
     bounds.position.y=2.45;scene.add(bounds);
+    grid.visible=false;farGrid.visible=false;bounds.visible=false;// Park: no wire grid or box edges over the meadow
     const seedRandom=randomFor(key),flora:import('three').Object3D[]=[];
     for(let i=0;i<(low?17:34);i++){
      const x=(seedRandom()-.5)*7.8,z=(seedRandom()-.5)*7.8;
@@ -364,17 +373,23 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     const starMat=new THREE.PointsMaterial({color:0xb2dfff,size:.042,transparent:true,opacity:.75});
     flowStars(starMat,flowU);flowGrid(grid.material as import('three').Material,flowU);flowGrid(farGrid.material as import('three').Material,flowU);
     scene.add(new THREE.Points(starsGeom,starMat));
+    // Park day sky: gradient dome, seeded painted clouds and a sun disc on the ONE sun (one-sun.mjs, same clock as the living world).
+    if(lcForced)(window as any).__pocketScene=scene;// capture hook only with ?livingcore=1 (scene review)
+    const parkSky=addParkPocketSky(THREE,scene,{seed:String(key||'pocket'),low,radius:60,sunDir:()=>oneSunAt(Date.now()/1000).dir});
     // Living Cosmos depth polish (visual only): far star shell for parallax,
     // a soft portal rim at the pocket floor, and a nebula backdrop.
     const farGeom=new THREE.BufferGeometry(),far:number[]=[];
     for(let i=0;i<(low?70:180);i++){const t=seedRandom()*Math.PI*2,u=seedRandom()*.9+.05,r=26;far.push(Math.cos(t)*Math.sin(u*Math.PI)*r,Math.cos(u*Math.PI)*r*.6+6,Math.sin(t)*Math.sin(u*Math.PI)*r);}
     farGeom.setAttribute('position',new THREE.Float32BufferAttribute(far,3));
-    scene.add(new THREE.Points(farGeom,new THREE.PointsMaterial({color:0xe6d9ff,size:.16,transparent:true,opacity:.55,fog:false,depthWrite:false})));
+    const farStarMat=new THREE.PointsMaterial({color:0xe6d9ff,size:.16,transparent:true,opacity:.55,fog:false,depthWrite:false});scene.add(new THREE.Points(farGeom,farStarMat)); /* Park: shown only at night or zoomed out, faded with the grade below */
     const rim=new THREE.Mesh(new THREE.RingGeometry(4.25,4.75,low?48:96),new THREE.MeshBasicMaterial({color:0x7fe6ff,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
     rim.rotation.x=-Math.PI/2;rim.position.y=-.04;scene.add(rim);
     // Nebula shader adapted from Cory's "Genesis Engine: The Definitive Core" (createNebula: fbm noise,
     // additive, BackSide sphere) and tinted to the Lost COSMOS violet/cyan palette.
-    const nebulaMat=new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
+    // Software GL compiles this 5-octave fbm on the CPU. That one program, together
+    // with the universe shaders below, froze the cage's clicks and the pocket-state
+    // wait. Keep the shell; skip the custom program.
+    const nebulaMat=soft?new THREE.MeshBasicMaterial({color:0x2a1860,transparent:true,opacity:.35,side:THREE.BackSide,depthWrite:false}):new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
      uniforms:{time:{value:0},baseColor:{value:new THREE.Color(0x5b2fb0)},altColor:{value:new THREE.Color(0x1f8fb8)},noiseScale:{value:.09},density:{value:.85}},
      vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
      fragmentShader:'uniform float time;uniform vec3 baseColor;uniform vec3 altColor;uniform float noiseScale;uniform float density;varying vec3 vP;'+
@@ -384,15 +399,15 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
       'void main(){vec3 p=vP*noiseScale+vec3(time*.015,0.0,time*.01);float f=fbm(p);float g=fbm(p*2.3+f);float m=smoothstep(.38,.9,f*.7+g*.5)*density;'+
       'vec3 c=mix(baseColor,altColor,smoothstep(.3,.8,g));gl_FragColor=vec4(c*m,m*.8);}'});
     const nebula=new THREE.Mesh(new THREE.SphereGeometry(30,low?24:40,low?12:24),nebulaMat);
-    scene.add(nebula);
+    scene.add(nebula);nebula.visible=false;// Park: the day sky replaces the violet nebula shell
     // Cosmic dust (Lost COSMOS particles): additive motes drifting up through the pocket.
     const dustN=low?60:220,dustGeom=new THREE.BufferGeometry(),dust=new Float32Array(dustN*3);
     for(let i=0;i<dustN;i++){dust[i*3]=(seedRandom()-.5)*8.6;dust[i*3+1]=seedRandom()*4.8;dust[i*3+2]=(seedRandom()-.5)*8.6;}
     dustGeom.setAttribute('position',new THREE.BufferAttribute(dust,3));
-    const dustPts=new THREE.Points(dustGeom,new THREE.PointsMaterial({color:0xd7b8ff,size:.07,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
+    const dustPts=new THREE.Points(dustGeom,new THREE.PointsMaterial({color:0xffe7a8,size:.06,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
     scene.add(dustPts);
     // Shimmering fluid pool: a small cosmic spring off to one side of the creature.
-    const poolMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{time:{value:0}},
+    const poolMat=soft?new THREE.MeshBasicMaterial({color:0x3a6ea5,transparent:true,opacity:.45,depthWrite:false}):new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{time:{value:0}},
      vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
      fragmentShader:'uniform float time;varying vec2 vU;void main(){vec2 q=vU-.5;float r=length(q)*2.0;if(r>1.0)discard;float w=.5+.5*sin(r*18.0-time*2.2)*sin(atan(q.y,q.x)*3.0+time*.7);'+
       'vec3 c=mix(vec3(.12,.55,.85),vec3(.65,.4,1.0),w);gl_FragColor=vec4(c*(1.0-r*.7),(1.0-r)*.55+.08);}'});
@@ -404,13 +419,32 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     const stepResidents=(t:number,theta:number,cam?:{x:number;z:number},beast?:{x:number;z:number;moment?:string|null}|null)=>{resi.stepResidents(t,theta,cam,beast);saved.step(t,cam);};
     const disturbers=()=>[...resi.disturbers(),...saved.disturbers()];const pickables=()=>[...resi.pickables(),...saved.pickables()];
     // God view: habitat on a small planet, orbiting its suns, inside a galaxy (Genesis Engine, recoloured).
-    const god=addGodView(THREE,scene,{rand:randomFor(key+':system'),low,counts:qvmCounts,stage:motion.current.stage||stage||1});
+    // The god-view planet is another 5-octave fbm. Software GL keeps the habitat
+    // camera on the creature instead of linking that program during the first frame.
+    const god=(!soft||lcForced)?addGodView(THREE,scene,{rand:randomFor(key+':system'),low,counts:qvmCounts,stage:motion.current.stage||stage||1}):{update(_elapsed:number,_zoom:number,habitatFocus:import('three').Vector3,out:import('three').Vector3){out.copy(habitatFocus);return out;}};
     const godFocus=new THREE.Vector3();
     // Home: the sprite-built 3D Zeref lives here, standing on the habitat floor (one world, one camera).
     const zHolder=new THREE.Group();zHolder.scale.setScalar(.45);zHolder.position.set(0,-.07,0);zHolder.rotation.y=.7;scene.add(zHolder);
     // Universe of worlds: home trees/clouds/sky dome/parallax haze + distant worlds with gravity wells; Zeref travels between them.
-    const neonU=neonUniforms();const uw=buildWorlds(THREE,scene,{low,universe:UNIVERSE_R,neon:neonU});const land=(!soft||lcForced)?buildTerrain(THREE,scene,{low}):null;if(lcForced)(window as any).__lcLand=land;const gj=(!soft||lcForced)?buildIsland(THREE,scene,{low,open:true}):null;const gjEv=gj?addGeyserEvents(THREE,gj,{low}):null;const gjLife=gj&&gjEv?addIslandLife(THREE,gj,gjEv.puff,{low}):null;const gjSnd=gj?createGeyserSound():null;gjEv?.on(e=>{gjSnd?.event(e==='geyser-tap'?'':e);if(e==='tremor'||e==='erupt')gjLife?.scare();});gjLife?.on(e=>gjSnd?.event(e));if(lcForced){(window as any).__geyser=gj;(window as any).__geyserEv=gjEv;(window as any).__geyserLife=gjLife;}
+    const neonU=neonUniforms();
+    // Software GL already skips the terrain and the island: those shaders take tens of
+    // seconds on the CPU. buildWorlds is the same work (plasma planets, onBeforeCompile
+    // tree programs, sky and cloud shaders) and was still constructed for the first
+    // frame, which stalled the bridge click and the pocket ready signal. Real GPUs
+    // keep the universe. ?livingcore=1 still forces it.
+    const quietWorlds={
+     update(_dt?:number,_t?:number,_cam?:unknown,_traveller?:unknown,_canAuto?:boolean){return null;},
+     ground(_p?:unknown){return {y:-.07,n:{x:0,y:1,z:0},kind:'floor' as const};},
+     bodies(){return [] as {x:number;y:number;z:number;r:number}[];},
+     flash(){return 0;},
+     pulseNear(_p?:unknown,_a?:number){},
+     sensorPoints(n:number){return Array.from({length:Math.max(1,n)},(_,i)=>({x:Math.cos(i),y:1,z:Math.sin(i)}));},
+     startTrip(_i?:number,_from?:unknown){return null;},
+     dispose(){},
+    };
+    const uw=(!soft||lcForced)?buildWorlds(THREE,scene,{low,universe:UNIVERSE_R,neon:neonU}):quietWorlds;const land=(!soft||lcForced)?buildTerrain(THREE,scene,{low}):null;if(lcForced)(window as any).__lcLand=land;const gj=(!soft||lcForced)?buildIsland(THREE,scene,{low,open:true}):null;const gjEv=gj?addGeyserEvents(THREE,gj,{low}):null;const gjLife=gj&&gjEv?addIslandLife(THREE,gj,gjEv.puff,{low}):null;const gjSnd=gj?createGeyserSound():null;gjEv?.on(e=>{gjSnd?.event(e==='geyser-tap'?'':e);if(e==='tremor'||e==='erupt')gjLife?.scare();});gjLife?.on(e=>gjSnd?.event(e));if(lcForced){(window as any).__geyser=gj;(window as any).__geyserEv=gjEv;(window as any).__geyserLife=gjLife;}
     const genesisLook=soft?null:(await import('../lib/look/attach')).attachGenesisLook(THREE,scene,{seed:String(key||'cage'),phone:window.innerWidth<=820,softGL:false,heightAt:(x:number,z:number)=>terrainHeight(x,z),reduced:()=>reduced,nowMs:()=>performance.now(),classicRoots:()=>land?.root?[land.root]:[],renderer});
+    const parkLook=genesisLook?(await import('../lib/look/park')).attachParkLook(THREE,genesisLook,{seed:String(key||'cage'),heightAt:(x:number,z:number)=>terrainHeight(x,z)}):null; /* Park grades the same Genesis ground; Classic and Genesis unchanged */
     const onGj=(e:any)=>{const a=String(e?.detail?.action||'');if(a==='erupt')gjEv?.erupt();else if(a==='tremor')gjEv?.tremor();else if(a==='geyser')gjEv?.geyser();else if(a==='breach')gjLife?.breach();else if(a==='castoff')gjLife?.castoff();};window.addEventListener('beastbox:geyser',onGj);if(gj){(window as any).__geyserReady=true;window.dispatchEvent(new Event('beastbox:geyser-ready'));}
     // tap the geyser, volcano, whale or boat to trigger it (taps only; drags keep orbiting the camera)
     const gjRay=new THREE.Raycaster(),gjNdc=new THREE.Vector2();let gjDown:{x:number;y:number;t:number}|null=null;
@@ -511,19 +545,41 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
     (window as any).__pocketFocus={id:null};
     // Test/QA hook: where each tappable creature currently is on screen (client px).
     (window as any).__pocketTargets=()=>{const rect=canvas.getBoundingClientRect();return pickables().map(c=>{c.obj.getWorldPosition(tgt);tgt.y+=.25;tgt.project(camera);return {id:c.id,x:rect.left+(tgt.x+1)/2*rect.width,y:rect.top+(1-tgt.y)/2*rect.height,on:tgt.z<1&&Math.abs(tgt.x)<.95&&Math.abs(tgt.y)<.95};});};
+    // Drawables still waiting for a software-GL link. null means the boot path
+    // already linked them, or this machine is a real GPU. undefined means the
+    // canvas was below the fold at boot and the queue has not been taken yet.
+    let warmQ:any[]|null|undefined=(soft&&!inView())?undefined:null;
+    const pocketLight=browserLightOn();const heavenKey=heaven.root.children.find((o:any)=>o.isDirectionalLight);
+    // Software GL paints the on-screen pocket in one long call. That call sits on the
+    // main thread while the forge controls are still below the fold, so a smooth
+    // scroll never reaches them and the next retry starts it over. A scroll, or a
+    // frame that already ran long, keeps the painter quiet until the thread is free.
+    let quietUntil=0;
+    const holdScroll=()=>{if(soft)quietUntil=performance.now()+800;};
+    if(soft)window.addEventListener('scroll',holdScroll,{passive:true});
     const animate=(now:number)=>{
      if(disposed)return;
      frame=requestAnimationFrame(animate);
      visible=inView();
      const dt=clamp((now-last)/1000,0,.06);last=now;
+     if(soft&&now<quietUntil)return;
      // A background tab that keeps linking and painting starves the tab the
      // bridge is actually importing into. Headless Chromium leaves every page
      // focused, so the newest cage claims the painter and this one parks
      // until it is clicked.
-     if(!painter.leads()||document.hidden||(!visible&&rendered)||now-lastPaint<(soft?120:low?66:33))return;
+     if(!painter.leads()||document.hidden||(!visible&&rendered))return;
+     if(!visible)return;
+     if(warmQ!==null){
+      if(!warmQ){warmQ=[];scene.traverse((o:any)=>{if(o.material&&(o.isMesh||o.isPoints||o.isLine||o.isSprite))warmQ!.push(o);});warmQ.sort((a,b)=>Number(!!a.material?.isShaderMaterial)-Number(!!b.material?.isShaderMaterial));warmQ.forEach(o=>{o.visible=false;});}
+      const next=warmQ.shift();
+      if(next){next.visible=true;const paint=performance.now();try{renderer.render(scene,camera);}catch{setReady(false);setFailed(true);return;}if(soft){const cost=performance.now()-paint;if(cost>32)quietUntil=performance.now()+Math.min(900,Math.max(500,cost));}if(!rendered){rendered=true;setReady(true);}return;}
+      warmQ=null;
+     }
+     if(now-lastPaint<(soft?120:low?66:33))return;
      lastPaint=now;beastNode.visible=insideCreatureVisible(creatureRef.current);
      if(!reduced)elapsed+=dt;
-     nebulaMat.uniforms.time.value=elapsed;poolMat.uniforms.time.value=elapsed;
+     const nebulaTime=(nebulaMat as {uniforms?:{time?:{value:number}}}).uniforms?.time;if(nebulaTime)nebulaTime.value=elapsed;
+     const poolTime=(poolMat as {uniforms?:{time?:{value:number}}}).uniforms?.time;if(poolTime)poolTime.value=elapsed;
      if(!reduced){for(let i=0;i<dustN;i++){let y=dust[i*3+1]+dt*(.12+(i%5)*.03);if(y>4.8)y=0;dust[i*3+1]=y;dust[i*3]+=Math.sin(elapsed*.4+i)*dt*.05;}dustGeom.attributes.position.needsUpdate=true;}
      if(autoOrbitRef.current&&!reduced&&now-lastDragAt.current>2500)cameraView.current.theta+=dt*.09*HEAVEN.orbit;
      motion.current.impulse=Math.max(0,motion.current.impulse-dt*.35);
@@ -562,7 +618,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
        else if(g.id!=='wander'){try{recordArrival(lcId,g.id);}catch{}}}
       if(lcS.goal)(zActor as any).target={x:lcS.goal.x,z:lcS.goal.z};
       stepLivingCore(lcS.LC,reduced?0:dt);lcS.syn?.step(reduced?0:dt);}
-     flowU.uTime.value+=reduced?0:dt*HEAVEN.flow;heaven.update(elapsed);pocketDayDiscOnly(heaven.root);
+     flowU.uTime.value+=reduced?0:dt*HEAVEN.flow;heaven.update(elapsed);pocketDayDiscOnly(heaven.root);if(pocketLight)paintKeyAndSky({on:true,sec:Date.now()/1000,up:[camera.up.x,camera.up.y,camera.up.z],key:heavenKey,hemi});
      land?.update(elapsed,camera);gj?.update(reduced?0:dt,elapsed);gjEv?.update(reduced?0:dt,elapsed);gjLife?.update(reduced?0:dt,elapsed);uwPose=uw.update(reduced?0:dt,elapsed,camera,{x:zHolder.position.x,y:zHolder.position.y,z:zHolder.position.z},!reduced&&!!(ze?.claimed||lcS.LC));
      extras.step(reduced?0:dt*HEAVEN.flow,{x:zHolder.position.x,z:zHolder.position.z});
      if(ze?.claimed||lcS.LC){
@@ -623,22 +679,33 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
      neonU.uNeon.value=neonOn.current?1:0;neonU.uNeonDist.value=neonDistGain(camera.position.distanceTo(zHolder.position));// farther = brighter wire network
      gcam.step(reduced?0:dt);
      camera.lookAt(f);
+     {const pg=parkSky.update(camera.position);const pc=pocketLightColors(pg);const away=scaleMix(v.zoom,40,160);parkSky.group.visible=away<.98;
+      (scene.fog as import('three').FogExp2).color.setRGB(pc.fog[0],pc.fog[1],pc.fog[2]);(scene.background as import('three').Color).setRGB(pc.fog[0]*(1-away),pc.fog[1]*(1-away),pc.fog[2]*(1-away)+.02*away);
+      hemi.color.setRGB(pc.skyFill[0],pc.skyFill[1],pc.skyFill[2]);hemi.groundColor.setRGB(pc.groundFill[0],pc.groundFill[1],pc.groundFill[2]);starMat.opacity=.75*Math.max(1-pg.day,away);farStarMat.opacity=.55*Math.max(1-pg.day,away);}// Park grade on the one sun; zooming out to the god view fades the day sky into space
      try{gcam.render(camera.position.distanceTo(zHolder.position));}catch{setReady(false);setFailed(true);return;}
+     if(soft){const cost=performance.now()-now;if(cost>32)quietUntil=performance.now()+Math.min(900,Math.max(500,cost));}
      if(!rendered){rendered=true;setReady(true);}
     };
     // Link every shader program off the main thread before the first frame where the browser can (KHR_parallel_shader_compile):
     // a synchronous first-frame link of the whole pocket takes many seconds on software GL / weak GPUs and freezes the page
     // (taps, Zeref, the rest of the UI). Bounded so a driver that never reports completion still starts.
-    if(renderer.extensions.get('KHR_parallel_shader_compile')){try{await Promise.race([renderer.compileAsync(scene,camera),new Promise(r=>setTimeout(r,8000))]);}catch{}if(disposed)return;}
-    else{
-     // No parallel link (SwiftShader/llvmpipe, some mobile drivers): warm up progressively. Reveal the drawables a few at
-     // a time and render, yielding between batches, so each frame only links a handful of programs and input, Zeref and
-     // the rest of the page keep running. Visibility is restored exactly before the real loop starts.
-     const drawn:any[]=[];scene.traverse((o:any)=>{if(o.visible&&o.material&&(o.isMesh||o.isPoints||o.isLine||o.isSprite))drawn.push(o);});
-     drawn.forEach(o=>{o.visible=false;});
-     try{for(let i=0;i<drawn.length&&!disposed;i+=4){for(let j=i;j<Math.min(drawn.length,i+4);j++)drawn[j].visible=true;renderer.render(scene,camera);await new Promise(r=>setTimeout(r,0));}}
-     catch{}finally{drawn.forEach(o=>{o.visible=true;});}
-     if(disposed)return;
+    // SwiftShader reports KHR_parallel_shader_compile, then the first full render
+    // still links every remaining program in one call and the page stops answering
+    // clicks. Software GL always links one drawable per turn and publishes ready
+    // after the first of those turns. An offscreen canvas does not link at all:
+    // the phone cage never scrolls during the bridge click, and the loop below
+    // already parks while the canvas is below the fold.
+    if(!(soft&&!inView())){
+     if(!soft&&renderer.extensions.get('KHR_parallel_shader_compile')){try{await Promise.race([renderer.compileAsync(scene,camera),new Promise(r=>setTimeout(r,8000))]);}catch{}if(disposed)return;}
+     else{
+      const drawn:any[]=[];scene.traverse((o:any)=>{if(o.visible&&o.material&&(o.isMesh||o.isPoints||o.isLine||o.isSprite))drawn.push(o);});
+      drawn.sort((a,b)=>Number(!!a.material?.isShaderMaterial)-Number(!!b.material?.isShaderMaterial));
+      drawn.forEach(o=>{o.visible=false;});
+      try{for(let i=0;i<drawn.length&&!disposed;i++){drawn[i].visible=true;renderer.render(scene,camera);if(!rendered){rendered=true;setReady(true);}await new Promise(r=>setTimeout(r,0));}}
+      catch{}finally{drawn.forEach(o=>{o.visible=true;});}
+      warmQ=null;
+      if(disposed)return;
+     }
     }
     // Below the fold the warmed scene is real, but the per-frame world step is what starved OPEN GAME.
     // Leave that loop parked until the canvas is actually on screen. Scrolling in resumes it.
@@ -649,7 +716,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
      lcS.syn?.dispose();if(lcS.g){lcS.g.remove(lcS.LC.group);zActorNode.remove(lcS.g);}extras.dispose();gcam.dispose();lcBus.current=null;
      pickRef.current=null;godRef.current=null;world.dispose();window.removeEventListener('beastbox:genome',syncPlush);window.removeEventListener('beastbox:pixel-mode',syncPlush);window.removeEventListener('beastbox:spark-chirp',onTalk);document.documentElement.removeAttribute('data-beast-3d');life.dispose();plush?.dispose();
      {const ze=(window as any).__zerefEmbed;if(ze?.root?.parent===zActorNode){zActorNode.remove(ze.root);ze.root.position.y=0;ze.claimed=false;}}
-     cancelAnimationFrame(frame);genesisLook?.dispose();ro?.disconnect();io?.disconnect();
+     cancelAnimationFrame(frame);window.removeEventListener('scroll',holdScroll);parkLook?.dispose();genesisLook?.dispose();ro?.disconnect();io?.disconnect();
      canvas.removeEventListener('webglcontextlost',onContextLost);
      const geometries=new Set<import('three').BufferGeometry>(),materials=new Set<import('three').Material>();
      scene.traverse(o=>{
@@ -659,7 +726,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
        const m=o.material;(Array.isArray(m)?m:[m]).forEach(k=>materials.add(k));
       }
      });
-     texCache.forEach(t=>t.dispose());saved.dispose();sand.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();
+     texCache.forEach(t=>t.dispose());saved.dispose();sand.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());glDebugDispose('home-pocket');renderer.dispose();
     };
    }catch{
     if(!disposed){setFailed(true);setReady(false);}
@@ -701,7 +768,7 @@ export default function CagePocketDimension({seed,qbeastId,stage,reduced,behavio
  <p className={styles.sandLabel} data-open={infoOpen||!ready} data-sand-source={sandSource}>{SAND_LABEL} · {sandSource==='receipt'?'IBM seed + this Beast\u2019s Rigetti simulator counts (SIMULATED)':'IBM seed only · no simulator receipt for this Beast'}</p>
  {infoOpen?<details className={styles.residentsBox} open={residentsOpen} onToggle={e=>setResidentsOpen((e.currentTarget as HTMLDetailsElement).open)}><summary aria-label={residentsOpen?"Minimize residents":"Show residents"}>{residentsOpen?"– Residents":"✦ Who lives here"}</summary>
  <ul className={styles.residents} aria-label="Everyone who lives in this pocket" data-artist-residents={ARTIST_RESIDENTS.length} data-creations={creations.length}>
-  {creations.length?creations.map(r=><li key={r.id} data-resident-id={r.id} data-resident-kind={r.kind} data-creation-source={r.kind==='active'||r.kind==='saved'?'saved-beast':'artist'}>{r.art?<img src={r.art} alt={`${r.name}: ${r.look||''}`} width={44} height={44} loading="lazy"/>:r.genome?<CreationThumb genome={r.genome} label={`${r.name}, a saved beast`}/>:<span aria-hidden="true" style={{width:30,height:30}}/>}<span><b>{r.name}</b><small>{r.kind==='trainer'?'Trainer':r.kind==='active'?'Your beast':r.kind==='saved'?'Saved beast':'Beast'} · {r.origin}</small></span></li>):<li data-creations-empty><b>{homeLabel(homeName)}</b></li>}
+  {creations.length?creations.map(r=><li key={r.id} data-resident-id={r.id} data-resident-kind={r.kind} data-creation-source={r.source?r.source:(r.kind==='active'||r.kind==='saved'?'saved-beast':'artist')} data-mood={r.mood||undefined} data-diary-tick={r.diaryTick??undefined}>{r.art?<img src={r.art} alt={`${r.name}: ${r.look||''}`} width={44} height={44} loading="lazy"/>:r.genome?<CreationThumb genome={r.genome} label={`${r.name}, a saved beast`}/>:<span aria-hidden="true" style={{width:30,height:30}}/>}<span><b>{r.name}</b><small>{r.kind==='trainer'?'Trainer':r.kind==='active'?'Your beast':r.kind==='saved'?'Saved beast':'Beast'} · {r.origin}{r.mood?` · ${r.mood}`:''}</small></span></li>):<li data-creations-empty><b>{homeLabel(homeName)}</b></li>}
  </ul></details>:null}
  </div>;
 }

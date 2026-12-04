@@ -23,6 +23,24 @@ test('the public bio spark is numbers only and equals the recorded evidence', ()
   assert.ok(!('envelope_1s' in SPARK)&&!('samples' in SPARK));
 });
 
+test('recorded origin-heart 12D vector is validated and changes live recurrent state', () => {
+  const vector = SPARK.bio_vector_12;
+  assert.equal(normalizeInputs({ origin_vector: vector }).origin_vector.length, 12);
+  assert.equal(normalizeInputs({ origin_vector: [1, 2] }).origin_vector, null);
+
+  const baseline = stepLoop(createLoop({ seed: SEED }), {});
+  const driven = stepLoop(createLoop({ seed: SEED }), { origin_vector: vector });
+  assert.notEqual(baseline.head, driven.head);
+  assert.notDeepEqual(baseline.creatures[0].brain, driven.creatures[0].brain);
+
+  const replay = runLoop(createLoop({ seed: SEED }), 40, () => ({ origin_vector: vector }));
+  assert.equal(replay.tick, 40);
+  assert.ok(replay.moment_archive.some(
+    moment => moment.label === 'SIMULATED'
+      && moment.provenance.includes('origin-heart 12D vector REPLAYED from RECORDED bio spark')
+  ));
+});
+
 test('same inputs give the same output', () => {
   assert.equal(j(runLoop(createLoop({seed:SEED}),300,feed)),j(runLoop(createLoop({seed:SEED}),300,feed)));
 });
@@ -56,6 +74,9 @@ test('the loop advances across many ticks without idling, repeating or escaping 
   assert.ok(s.moments_total>100&&s.moments_total<900,'surprises happen, but not every tick: '+s.moments_total);
   assert.deepEqual(verifyMoments(s.moments).ok,true);
   assert.ok(s.moments.length<=24);
+  assert.equal(s.moment_archive.length,s.moments_total);
+  assert.equal(verifyMoments(s.moment_archive).ok,true);
+  assert.equal(s.moment_archive.at(-1).hash,s.moments.at(-1).hash);
 });
 
 test('surprise moments are unscripted-looking but honest: SEEDED or SIMULATED, provenance, never "quantum random"', () => {
@@ -135,19 +156,19 @@ test('heart seed v10 is kept, RECORDED-derived and chained from v9', () => {
 test('heart seed v11 is kept, RECORDED and chained from v10', () => {
   const v11=JSON.parse(read('evidence/zeref-heart-seed-v11/heart-seed-v11.json'));
   const v10=JSON.parse(read('evidence/zeref-recorded-boom-001/heart-seed-v10.json'));
-  const L=SPARK.heart_seed_latest;
-  assert.equal(L.previous_heart_seed_v11_sha256,v11.heart_seed_sha256);
+  const v12=JSON.parse(read('evidence/zeref-heart-seed-v12/heart-seed-v12.json'));
+  assert.equal(v12.mix.heart_seed_v11_sha256,v11.heart_seed_sha256);
   assert.equal(v11.mix.heart_seed_v10_sha256,v10.heart_seed_sha256);
 });
 
-test('the live loop seed is heart seed v12, RECORDED and chained from v11', () => {
-  const v12=JSON.parse(read('evidence/zeref-heart-seed-v12/heart-seed-v12.json'));
-  const v11=JSON.parse(read('evidence/zeref-heart-seed-v11/heart-seed-v11.json'));
+test('the live loop seed is heart seed v15, RECORDED and chained from v14', () => {
+  const v15=JSON.parse(read('evidence/zeref-heart-seed-v15/heart-seed-v15.json'));
+  const v14=JSON.parse(read('evidence/zeref-heart-seed-v14/heart-seed-v14.json'));
   const L=SPARK.heart_seed_latest;
-  assert.equal(L.version,12);
-  assert.equal(L.heart_seed_sha256,v12.heart_seed_sha256);
-  assert.equal(v12.mix.heart_seed_v11_sha256,v11.heart_seed_sha256);
-  assert.equal(L.previous_heart_seed_v11_sha256,v11.heart_seed_sha256);
-  assert.equal(L.previous_heart_seed_v10_sha256,v11.mix.heart_seed_v10_sha256);
+  assert.equal(L.version,15);
+  assert.equal(L.heart_seed_sha256,v15.heart_seed_sha256);
+  assert.equal(v15.mix.heart_seed_v14_sha256,v14.heart_seed_sha256);
+  assert.equal(L.previous_heart_seed_v14_sha256,v14.heart_seed_sha256);
+  assert.equal(L.previous_heart_seed_v13_sha256,v14.mix.heart_seed_v13_sha256);
   assert.match(L.label,/^RECORDED/);
 });

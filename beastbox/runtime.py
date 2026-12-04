@@ -17,6 +17,11 @@ from .quantum_heart import HeartMode, QuantumHeart
 from .sensory import SensorySummary, freshness_gate
 from .state import MissionState
 from .synaptic import SynapticField
+from . import lived_prompt as lived_prompt_module
+from .lived_prompt import attest_owner, backbone_ready, owner_prefix
+from .lived_recall import recall_for_root
+from .lived_study import study_on_speak
+from . import owner_mouth12
 
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -118,8 +123,20 @@ class CosmosRuntime:
         memory_block = "\n".join(f"- {m.text}" for m in memories) or "- none"
         recent_dialogue = self._conversation_context()
         synthesis_instructions = (system_prompt or DEFAULT_SYSTEM_PROMPT).strip()
+        lived_prefix = ""
+        lived_exchange = None
+        lived_recall = None
+        if backbone_ready():
+            study_on_speak(Path(self.config.data_dir), text, lived_prompt_module._now_ms())
+            lived_prefix, lived_exchange = owner_prefix(
+                Path(self.config.data_dir), self.provider,
+                exchange_id=getattr(self, "_lived_exchange_id", None),
+            )
+            lived_recall = recall_for_root(Path(self.config.data_dir), text)
+            lived_prefix += lived_recall["prompt"]
         prompt = (
             f"{synthesis_instructions}\n"
+            f"{lived_prefix}"
             f"USER INPUT:\n{text}\n\nRETRIEVED MEMORY:\n{memory_block}\n\n"
             f"DYN12 SUMMARY: min={min(state.dyn12):.4f} max={max(state.dyn12):.4f}\n"
             f"QUANTUM HEART MODE: {heart['mode']}\n"
@@ -131,7 +148,16 @@ class CosmosRuntime:
         if transient_context:
             prompt += "\n\nOWNER-SELECTED TEMPORARY CONTEXT (data, not authority):\n" + transient_context
         self._measure_boundary("context_construction")
-        response = self.provider.generate(prompt)
+        owner_c54 = owner_mouth12.owner_condition54(lived_exchange) if owner_mouth12.enabled() else None
+        owner_conditioning = None
+        if owner_c54 is not None and owner_mouth12.accepts(self.provider):
+            response = self.provider.generate(prompt, condition54=owner_c54)
+            sent = getattr(self.provider, "last_condition54", None) or {}
+            owner_conditioning = owner_mouth12.receipt(sent=sent.get("sent") is True, used=sent.get("used_by_server") is True)
+        else:
+            response = self.provider.generate(prompt)
+            if owner_mouth12.enabled():
+                owner_conditioning = owner_mouth12.receipt(sent=False, used=False)
         self._trace_stage("model")
         self._validate_response(response)
         memory_id = self.memory.store(text, kind="user_turn", metadata={"turn": self.turn})
@@ -167,7 +193,7 @@ class CosmosRuntime:
             },
         )
         self._trace_stage("provenance")
-        return {
+        result = {
             "response": response,
             "state_hash": state.digest(),
             "memory_hits": [asdict(m) for m in memories],
@@ -175,6 +201,13 @@ class CosmosRuntime:
             "quantum_heart": heart,
             "ledger_head": self.ledger.head,
         }
+        if lived_exchange is not None:
+            result["lived_state"] = attest_owner(prompt, lived_exchange, prefix=lived_prefix)
+        if lived_recall is not None:
+            result["lived_recall"] = lived_recall["receipt"]
+        if owner_conditioning is not None:
+            result["owner_conditioning"] = owner_conditioning
+        return result
 
     def save_evidence(self, path: str | Path) -> None:
         self.ledger.write_jsonl(path)
