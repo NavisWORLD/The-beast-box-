@@ -1,28 +1,30 @@
 {
- "disk_free_mb": 78871,
+ "disk_free_mb": 78351,
  "last_batch": {
-  "grad_norm": 5.485869884490967,
+  "grad_norm": 4.475088596343994,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 3,
    "game": 4,
    "pretrain": 2,
-   "zeref-dad-voice-001": 2,
+   "zeref-dad-voice-001": 1,
    "zeref-ibm-play-001": 1,
    "zeref-identity-001": 1,
+   "zeref-lessons-003": 1,
+   "zeref-lessons-005": 2,
    "zeref-lessons-006": 4,
-   "zeref-warm-001": 1
+   "zeref-qa-001": 1,
+   "zeref-warm-002": 1
   },
-  "step": 318
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.825494289398193, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 3, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-music-001\": 1, \"zeref-world-001\": 2}, \"step\": 316}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.83783483505249, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 5, \"zeref-warm-001\": 1, \"zeref-world-001\": 2}, \"step\": 317}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.485869884490967, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 2, \"zeref-ibm-play-001\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-006\": 4, \"zeref-warm-001\": 1}, \"step\": 318}"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.361541, -0.292899, 0.271651, -0.255851, 0.386311, -0.354029, 0.2",
+  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.3750484612584115, \"best_in_cycle_step\": 32}, \"chat_a_nll\": 3.3750484612584115, \"elapsed_s\": 4302.0, \"index\": 0, \"lr\": 5e-05, \"lr_min_fraction\": 0.1, \"seed\": 272212030363132435, \"skipped_batches\": 37}",
+  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.3750484612584115, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
  ],
- "log_bytes": 225793,
- "mem_available_mb": 9871,
+ "log_bytes": 228444,
+ "mem_available_mb": 14873,
  "run_id": "47566755741",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5212,
- "ts": 1796512221.9300656
+ "trainer_rss_mb": null,
+ "ts": 1796512272.663716
 }
