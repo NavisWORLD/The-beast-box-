@@ -1,28 +1,30 @@
 {
  "disk_free_mb": 73125,
  "last_batch": {
-  "grad_norm": 9.83398151397705,
+  "grad_norm": 68.55712890625,
   "sources": {
    "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
-   "zeref-dad-voice-001": 1,
+   "zeref-identity-001": 3,
    "zeref-knowledge-002": 1,
-   "zeref-lessons-006": 4,
-   "zeref-qa-001": 3,
-   "zeref-reviewed-dialogue": 1
+   "zeref-lessons-003": 1,
+   "zeref-lessons-006": 2,
+   "zeref-music-001": 1,
+   "zeref-qa-001": 1,
+   "zeref-world-001": 1
   },
-  "step": 10
+  "step": 16
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 134.0388641357422, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 1, \"zeref-qa-001\": 1, \"zeref-reviewed-dialogue\": 2, \"zeref-world-001\": 3}, \"step\": 9}",
-  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 134.0388641357422, \"median\": 10.042456150054932, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 1, \"zeref-qa-001\": 1, \"zeref-reviewed-dialogue\": 2, \"zeref-world-001\": 3}, \"step\": 9}",
-  "ZEREF_006_BATCH={\"grad_norm\": 9.83398151397705, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 3, \"zeref-reviewed-dialogue\": 1}, \"step\": 10}"
+  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 130.74539184570312, \"median\": 8.96512222290039, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 5, \"zeref-knowledge-002\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 2, \"zeref-world-001\": 1}, \"step\": 15}",
+  "ZEREF_006_BATCH={\"grad_norm\": 68.55712890625, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-identity-001\": 3, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 2, \"zeref-music-001\": 1, \"zeref-qa-001\": 1, \"zeref-world-001\": 1}, \"step\": 16}",
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 16, \"train_loss\": 2.242647409439087, \"anchor_drift\": 0.10420121252536774, \"grad_norm\": 68.55712890625}"
  ],
- "log_bytes": 490883,
- "mem_available_mb": 11519,
+ "log_bytes": 493167,
+ "mem_available_mb": 10210,
  "run_id": "47496776187",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 3575,
- "ts": 1796471662.4334786
+ "trainer_rss_mb": 4796,
+ "ts": 1796471724.2693863
 }
