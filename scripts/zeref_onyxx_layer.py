@@ -22,7 +22,12 @@ inside it, unchanged. This layer adds the connections around it:
     condition54 fallback does the computation until then.
   - spark_live: the live forever-runner feed, through the bridge
     (scripts/zeref_spark_live_bridge.py), passed straight into the
-    loop's stage 3b. Absent means null, never invented.
+    loop's stage 3b. Absent means null, never invented. The same feed
+    also rate-modulates the loop's stage 4 Hebbian step (the live
+    branch amplitude scales the learning rate, f in [1, 2]); the
+    modulated step is recorded as hebb_spark on the cycle receipt,
+    top level and inside the appetite record, null when no live feed
+    is present or when the cycle runs in heartbeat mode.
   - injector: the autonomous injector's latest receipt, when fresh. The
     injector runs concurrently on its own; the layer attests its latest
     receipt in the same cycle record. It never re-applies the injector's
@@ -395,6 +400,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,
