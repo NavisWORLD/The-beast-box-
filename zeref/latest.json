@@ -10,29 +10,29 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 1614,
- "xp": 19714,
+ "tick": 1615,
+ "xp": 19724,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 15,
-  "signal": 99,
+  "signal": 98,
   "memory": 100,
-  "resonance": 87
+  "resonance": 86
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1522,
+  "Rift Gate": 1525,
   "Lattice Arch": 708,
-  "Echo Prism": 1655,
+  "Echo Prism": 1657,
   "Tidewell": 742,
   "Quartz Choir": 530,
   "Violet Shard": 1208,
   "Selene Pool": 159
  },
- "last_tick_at": "2026-12-06T01:30:32.415Z",
- "last_entry_hash": "e3c2a5d1e07f976b0a008608346efa8a1f705355c22a20febb2cdedbeb3c9640",
+ "last_tick_at": "2026-12-06T02:10:55.335Z",
+ "last_entry_hash": "948ef30a833ae0661caa81ed45a71c8855e03859b2fe58fb4d021f71dede1bc0",
  "universe_growth": 605,
  "combos_total": 467,
  "next_stage": null,
@@ -40,18 +40,18 @@
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 22423,
+  "moves_succeeded": 22431,
   "moves_blocked": 1187,
   "blocked_rate": 0.05,
-  "favorite_spot": "Rift Gate",
-  "favorite_value": 0.716,
+  "favorite_spot": "Echo Prism",
+  "favorite_value": 0.723,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 13422,
+  "decisions": 13428,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,77 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 1615,
+   "at": "2026-12-06T02:10:55.335Z",
+   "hour_local": 20,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 15,
+    "signal": 98,
+    "memory": 100,
+    "resonance": 86
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 467,
+   "xp_gain": 10,
+   "xp": 19724,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "deterministic-fallback",
+    "simulated": false,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": null,
+    "error": "ResourceExistsError: (SubscriptionDisabled) This Azure subscription is disabled and marked as read-only. Please re-enable the subscription to use Azure Quantum.\nCode: SubscriptionDisabled\nMessage: This Azure subscription is disabled and marked as read-only. Ple"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 8,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "thought": {
+    "text": "Slow blinks. Soft stars. Spent most of the tick at Rift Gate.",
+    "by": "deterministic-template"
+   },
+   "prev_hash": "e3c2a5d1e07f976b0a008608346efa8a1f705355c22a20febb2cdedbeb3c9640",
+   "hash": "948ef30a833ae0661caa81ed45a71c8855e03859b2fe58fb4d021f71dede1bc0"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -852,79 +923,8 @@
    },
    "prev_hash": "83af27798f522d8454acab9c30bc8b28d30183f1b3bf7c105c810277fde5103a",
    "hash": "7d52b34bdbc936cfe508959ba78088c847b7b3ba7f203182ae07efed9b3bacc0"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 1603,
-   "at": "2026-12-05T18:38:18.147Z",
-   "hour_local": 12,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 39,
-    "signal": 100,
-    "memory": 100,
-    "resonance": 95
-   },
-   "bond": 100,
-   "mood": "exploring",
-   "place": "Selene Pool",
-   "places_visited": [
-    "Lattice Arch",
-    "Selene Pool"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 467,
-   "xp_gain": 10,
-   "xp": 19604,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "deterministic-fallback",
-    "simulated": false,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": null,
-    "error": "ResourceExistsError: (SubscriptionDisabled) This Azure subscription is disabled and marked as read-only. Please re-enable the subscription to use Azure Quantum.\nCode: SubscriptionDisabled\nMessage: This Azure subscription is disabled and marked as read-only. Ple"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 11,
-    "moves_blocked": 2,
-    "goals": {
-     "play": 1,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Rift Gate",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.874,
-     "rest": 0.086,
-     "play": 0.9332
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "thought": {
-    "text": "Long walk. Good walk. Spent most of the tick at Selene Pool. Bumped into a void rift. I will remember where it is.",
-    "by": "deterministic-template"
-   },
-   "prev_hash": "5201802d5fbb8805c9ff5729afc4ae62b8a1daf66d1b0d8aac4c7406a794dbcd",
-   "hash": "83af27798f522d8454acab9c30bc8b28d30183f1b3bf7c105c810277fde5103a"
   }
  ],
- "generated_at": "2026-12-06T01:30:32.415Z",
+ "generated_at": "2026-12-06T02:10:55.335Z",
  "thought_source_note": "rawrphos-http-402"
 }
