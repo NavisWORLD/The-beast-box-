@@ -126,6 +126,12 @@ function observationFeatures(sample, voiceFeatures) {
     }
   }
 
+  const estimatedPulse = sample?.face?.pulse;
+  if (sample?.face?.heartbeat_label === 'ESTIMATE' && Number.isFinite(estimatedPulse?.bpm)) {
+    values.push(clamp((estimatedPulse.bpm - 125) / 95));
+    sources.push('face.pulse_estimate_bpm');
+  }
+
   const pitchHz = voiceFeatures?.pitchHz;
   if (Number.isFinite(pitchHz) && pitchHz > 0) {
     const normalizedPitch = (Math.log(pitchHz) - Math.log(80)) / (Math.log(800) - Math.log(80));
