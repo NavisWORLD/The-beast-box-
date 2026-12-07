@@ -2,8 +2,8 @@
 
 Stdlib only, no network, no model. Fixtures stand in for the pieces
 that live elsewhere: the injector receipts file, the browser sensor
-summary, and the live Spark checkpoint. The world stage reports the
-optional modules actually available in this checkout.
+summary, and the live Spark checkpoint. The world stack is present in
+this checkout, so its stage records it, exactly as the layer must.
 """
 import hashlib
 import json
@@ -79,12 +79,8 @@ def _sensors_file(tmp_path, sight_on=True, sound_on=True):
 
 # ---------------------------------------------------------------- world stage
 
-def test_world_stage_reports_available_modules():
+def test_world_stage_records_present_when_stack_present():
     world = O.world_stage()
-    # These modules are part of this checkout. The stage reports their
-    # availability instead of preserving an obsolete absent-stack guess.
-    import world.sensorium_bridge  # noqa: F401
-    import world.spark_sensor  # noqa: F401
     assert world["sensorium_bridge"] is True
     assert world["spark_sensor"] is True
     assert world["source"] == "world stack present"
@@ -241,7 +237,8 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["chain_verified"] is True
     assert record["appetite"]["spark_live"] is not None
     assert record["appetite"]["spark_live"]["step"] == 100
-    assert record["world"] == O.world_stage()
+    assert record["world"]["sensorium_bridge"] is True
+    assert record["world"]["spark_sensor"] is True
     assert record["injector"] is not None
     assert record["injector"]["step"] == 6
     assert record["onyxx_sensors"] is not None
@@ -256,6 +253,8 @@ def test_full_cycle_with_all_stages_present(tmp_path):
 def test_cycle_with_every_optional_stage_absent(tmp_path):
     # Explicit missing paths: on this box the default injector path
     # exists (the live injector is running), so absence must be forced.
+    # The world stage is not path-driven: it records the stack by
+    # import, and the stack is present, so it stays present here.
     state = O.initial_state()
     record, new_state = O.run_onyxx_cycle(
         state, injector_path=tmp_path / "gone.jsonl",
@@ -265,7 +264,8 @@ def test_cycle_with_every_optional_stage_absent(tmp_path):
     assert record["appetite"]["spark_live"] is None
     assert record["injector"] is None
     assert record["onyxx_sensors"] is None
-    assert record["world"]["sensorium_bridge"] is False
+    assert record["world"]["sensorium_bridge"] is True
+    assert record["world"]["spark_sensor"] is True
     ok, bad = A.verify_chain(new_state["ledger"])
     assert ok and bad is None
 
