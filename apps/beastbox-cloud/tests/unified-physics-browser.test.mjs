@@ -63,17 +63,24 @@ test("only successful model turns advance the shared physics runtime", () => {
 });
 
 
-test("default HER54 initial state is derived from the recorded IBM Marrakesh run", () => {
+test("default HER54 state is derived from the archived Origin Heart waveform and IBM Fez original PUB", () => {
   const state = deriveRecordedIbmInitialState();
   const runtime = createHer54Runtime();
   assert.equal(state.length, HER54_DIM);
   assert.deepEqual(runtime.snapshot().state, state);
   assert.equal(RECORDED_IBM_SEED.sourceClass, "RECORDED_IBM_HARDWARE");
-  assert.equal(RECORDED_IBM_SEED.resparkId, "her54-respark-db4l2uclf4us73c2td10-v1");
-  assert.equal(RECORDED_IBM_SEED.backend, "ibm_marrakesh");
-  assert.equal(RECORDED_IBM_SEED.jobId, "db4l2uclf4us73c2td10");
-  assert.equal(RECORDED_IBM_SEED.totalShots, 8192);
-  assert.deepEqual(RECORDED_IBM_SEED.pubs.map(pub => pub.pubIndex), [1, 0]);
+  assert.equal(RECORDED_IBM_SEED.lineage, "ZEREF-ORIGIN-HEART-001");
+  assert.equal(RECORDED_IBM_SEED.resparkId, "zeref-origin-heart-001-fez-original-pub-v1");
+  assert.equal(RECORDED_IBM_SEED.backend, "ibm_fez");
+  assert.equal(RECORDED_IBM_SEED.jobId, "da55afc3jnrc73agsvv0");
+  assert.equal(RECORDED_IBM_SEED.shots, 4096);
+  assert.equal(RECORDED_IBM_SEED.matchedConditionCount, 4);
+  assert.equal(RECORDED_IBM_SEED.matchedShotsTotal, 16384);
+  assert.equal(RECORDED_IBM_SEED.sourcePacketSha256, "d6e44478b9b6045907014515c3ac565e635443250d199979ab909fc1d2734fc0");
+  assert.equal(Object.keys(RECORDED_IBM_SEED.originalCounts).length, 32);
+  assert.equal(Object.values(RECORDED_IBM_SEED.originalCounts).reduce((sum, n) => sum + n, 0), 4096);
+  assert.equal(RECORDED_IBM_SEED.waveformAngles.length, 20);
+  assert.equal(RECORDED_IBM_SEED.originWave12D.length, 12);
   assert.ok(state.every(value => Number.isFinite(value) && Math.abs(value) <= 1));
 });
 
