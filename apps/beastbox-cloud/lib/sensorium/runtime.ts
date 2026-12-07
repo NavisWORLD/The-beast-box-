@@ -55,6 +55,7 @@ export function createBrowserSensorium(options: {
   enabled: boolean;
   post: (body: unknown) => Promise<{ok?: boolean}>;
   onLine?: (line: string) => void;
+  onSample?: (sample: unknown, localVoiceFeatures: {pitchHz: number | null} | null) => void;
 }) {
   let stopped = false;
   let session: SensoriumSession | null = null;
@@ -160,14 +161,20 @@ export function createBrowserSensorium(options: {
         reading.pulse = analysed.valid ? {valid: true, bpm: analysed.bpm, quality: analysed.sqi, source: 'fingertip_ppg'} : {valid: false, bpm: null, quality: analysed.sqi, source: 'fingertip_ppg'};
         context.clearRect(0, 0, 8, 6);
       }
+      let localVoiceFeatures: {pitchHz: number | null} | null = null;
       if (meter) {
         meter.analyser.getFloatTimeDomainData(meter.buf);
-        reading.sound = analyzeAudio(meter.buf, meter.ctx.sampleRate || 48000).loudness;
+        const audioFeatures = analyzeAudio(meter.buf, meter.ctx.sampleRate || 48000);
+        reading.sound = audioFeatures.loudness;
+        localVoiceFeatures = {pitchHz: Number.isFinite(audioFeatures.pitchHz) ? audioFeatures.pitchHz : null};
         meter.buf.fill(0);
       }
       session.setReading(reading);
       const sample = session.tick(at);
-      if (sample) rememberSeq(sample.consent_epoch, sample.source_seq);
+      if (sample) {
+        rememberSeq(sample.consent_epoch, sample.source_seq);
+        options.onSample?.(sample, localVoiceFeatures);
+      }
       options.onLine?.(presenceLine(sample));
       if (session.pending().length >= 4 || session.backpressure()) void session.flush().catch(() => {});
     }, CADENCE_MS);
