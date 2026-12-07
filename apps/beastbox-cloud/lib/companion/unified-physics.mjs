@@ -6,8 +6,9 @@
  * input to this deterministic 54-coordinate recurrence regardless of
  * which provider returned the reply.
  *
- * The default initial condition is derived from recorded IBM Marrakesh
- * Bell XX and Bell ZZ measurement counts. The QPU run is historical.
+ * The default initial condition is derived from the archived Origin Heart
+ * waveform packet and the ORIGINAL PUB of a recorded IBM Fez matched run.
+ * The QPU run is historical; the three controls remain reserved for replay.
  * All recurrence steps after ingestion are classical browser computation.
  *
  * State layout is X54 = X12 || X42. The sparse symmetric coupling is
