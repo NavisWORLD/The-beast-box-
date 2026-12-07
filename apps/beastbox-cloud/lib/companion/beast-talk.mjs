@@ -374,6 +374,7 @@ async function talkToBeastWithProvider(input) {
  */
 export async function talkToBeast(input) {
   const result = await talkToBeastWithProvider(input);
+  if (input?.physicsEnabled === false) return result;
   return attachPhysicsToTurn(result, clean(input?.text, MAX_MESSAGE), input?.physicsRuntime);
 }
 
