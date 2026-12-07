@@ -32,6 +32,7 @@ export const HER54_SCHEMA = "beastbox-her54-browser-runtime-v2";
 export const RECORDED_IBM_SEED = Object.freeze({
   schema: "spark-beasts-public-seed-shard-v1",
   sourceClass: "RECORDED_IBM_HARDWARE",
+  resparkId: "her54-respark-db4l2uclf4us73c2td10-v1",
   backend: "ibm_marrakesh",
   jobId: "db4l2uclf4us73c2td10",
   countsDigestSha256: "6b5438dc3ad1ab02cd6440822ea8fe89e1b66fa664174454c9471a65196d2910",
