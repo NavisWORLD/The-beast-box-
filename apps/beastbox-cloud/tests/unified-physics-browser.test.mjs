@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {readFileSync} from "node:fs";
 import {
   HER54_DIM,
   HER54_SCHEMA,
@@ -118,4 +119,26 @@ test("estimated camera pulse and absent channels are not treated as measured sen
   const withoutSensors = createHer54Runtime().advance("same workload");
   assert.deepEqual(withEstimateOnly.state, withoutSensors.state);
   assert.equal(withEstimateOnly.sensor.featureCount, 0);
+});
+
+
+test("the HER54 seed matches the preserved IBM Marrakesh source receipt", () => {
+  const receipt = JSON.parse(readFileSync(new URL("../public/spark/ibm-marrakesh-reality-probe-20261009.json", import.meta.url), "utf8"));
+  assert.equal(receipt.source_class, RECORDED_IBM_SEED.sourceClass);
+  assert.equal(receipt.source_backend, RECORDED_IBM_SEED.backend);
+  assert.equal(receipt.source_job_id, RECORDED_IBM_SEED.jobId);
+  assert.equal(receipt.source_counts_digest_sha256, RECORDED_IBM_SEED.countsDigestSha256);
+  assert.equal(receipt.runs.reduce((sum, run) => sum + run.s, 0), RECORDED_IBM_SEED.totalShots);
+  for (const pub of RECORDED_IBM_SEED.pubs) {
+    const source = receipt.runs.find(run => run.p === pub.pubIndex);
+    assert.ok(source);
+    assert.equal(source.s, pub.shots);
+    assert.deepEqual(
+      Object.fromEntries(source.c.split(",").map(part => {
+        const [key, value] = part.split(":");
+        return [key, Number(value)];
+      })),
+      pub.counts,
+    );
+  }
 });
