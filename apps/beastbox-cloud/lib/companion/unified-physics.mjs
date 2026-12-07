@@ -136,6 +136,7 @@ export function deriveRecordedIbmInitialState() {
   return features.map(value => clamp(value));
 }
 
+/** @param {any} sample @param {{pitchHz?: number|null}|null} voiceFeatures */
 function observationFeatures(sample, voiceFeatures) {
   const values = [];
   const sources = [];
@@ -188,6 +189,7 @@ function observationFeatures(sample, voiceFeatures) {
   return {values, sources};
 }
 
+/** @param {any} sample @param {{pitchHz?: number|null}|null} [voiceFeatures] */
 export function hasSensorObservation(sample, voiceFeatures = null) {
   return observationFeatures(sample, voiceFeatures).values.length > 0;
 }
@@ -240,11 +242,12 @@ export function createHer54Runtime(options = {}) {
   if (Math.abs(driveAmplitude) > 1) throw new RangeError("driveAmplitude must be within [-1, 1]");
   if (Math.abs(sensorAmplitude) > 1) throw new RangeError("sensorAmplitude must be within [-1, 1]");
   let state = validateState(options.initialState ?? deriveRecordedIbmInitialState());
-  let seed = options.initialState === undefined ? RECORDED_IBM_SEED : Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
+  let seed = options.initialState === undefined ? RECORDED_IBM_SEED : Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', resparkId: null, mapping: 'caller-supplied'});
   let tick = 0;
 
   return Object.freeze({
     schema: HER54_SCHEMA,
+    /** @param {string} userText @param {any} [sample] @param {{pitchHz?: number|null}|null} [voiceFeatures] */
     advance(userText, sample = null, voiceFeatures = null) {
       const textDrive = driveVector(userText).map(value => value * driveAmplitude);
       const observed = observationFeatures(sample, voiceFeatures);
@@ -296,7 +299,7 @@ export function createHer54Runtime(options = {}) {
         seed = RECORDED_IBM_SEED;
       } else {
         state = validateState(nextState);
-        seed = Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
+        seed = Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', resparkId: null, mapping: 'caller-supplied'});
       }
       tick = 0;
       return this.snapshot();
