@@ -142,6 +142,10 @@ function observationFeatures(sample, voiceFeatures) {
   return {values, sources};
 }
 
+export function hasSensorObservation(sample, voiceFeatures = null) {
+  return observationFeatures(sample, voiceFeatures).values.length > 0;
+}
+
 function rms(values) {
   if (!values.length) return 0;
   return Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
