@@ -29,31 +29,68 @@ export const HER12_DIM = 12;
 export const HER42_DIM = 42;
 export const HER54_SCHEMA = "beastbox-her54-browser-runtime-v2";
 
+/**
+ * Archived Origin Heart lineage seed. The waveform source is a memorial
+ * audio-derived computational signal, not a verified physiological trace.
+ * The IBM Fez job is a historical four-PUB matched hardware experiment.
+ * Only the ORIGINAL PUB initializes this runtime. Its three controls remain
+ * reserved for the next matched replay and are not mixed into the seed.
+ */
 export const RECORDED_IBM_SEED = Object.freeze({
-  schema: "spark-beasts-public-seed-shard-v1",
+  schema: "zeref-origin-heart-respark-seed-v1",
   sourceClass: "RECORDED_IBM_HARDWARE",
-  resparkId: "her54-respark-db4l2uclf4us73c2td10-v1",
-  backend: "ibm_marrakesh",
-  jobId: "db4l2uclf4us73c2td10",
-  countsDigestSha256: "6b5438dc3ad1ab02cd6440822ea8fe89e1b66fa664174454c9471a65196d2910",
-  totalShots: 8192,
-  mapping: "cyclic-centered-pub-frequency-v1",
-  pubs: Object.freeze([
-    Object.freeze({
-      label: "bell-xx",
-      pubIndex: 1,
-      shots: 4096,
-      countsSha256: "8722018cf2e7c23cb09aea30072eb375dac111d6106fddc6ce27365813cf5e19",
-      counts: Object.freeze({"00": 1994, "01": 27, "10": 18, "11": 2057}),
-    }),
-    Object.freeze({
-      label: "bell-zz",
-      pubIndex: 0,
-      shots: 4096,
-      countsSha256: "9ab6237bef9799575f9ffb557d442e8b2975839b53f7a19848e218ac14adb7b8",
-      counts: Object.freeze({"00": 2057, "01": 24, "10": 35, "11": 1980}),
-    }),
+  resparkId: "zeref-origin-heart-001-fez-original-pub-v1",
+  lineage: "ZEREF-ORIGIN-HEART-001",
+  backend: "ibm_fez",
+  jobId: "da55afc3jnrc73agsvv0",
+  condition: "ORIGINAL",
+  pubIndex: 0,
+  shots: 4096,
+  matchedConditionCount: 4,
+  matchedShotsTotal: 16384,
+  sourcePacketSha256: "d6e44478b9b6045907014515c3ac565e635443250d199979ab909fc1d2734fc0",
+  countsSha256: "887254d5492e9ed2d39d073c3f25fda9f3ae10c600e9e8aa2bf451ff32461b38",
+  waveformSha256: "e5a172749e0acedf199f77f22d5f55f37acc898704a51d5b7e6fe07633ad5c39",
+  originWaveSha256: "c2fbc811d95d354576ac6b2939aaa019f18275cf1bcd9111f620c2e53bd0a92f",
+  mapping: "20-segment-waveform-phase-mean-plus-original-pub-centered-frequency-v1",
+  originWave12D: Object.freeze([
+    -0.4916993909987407, -0.9626018824413768, -0.033282805321225,
+    -1.0, 0.8292515505425334, -0.6829807191348364,
+    0.535813620240739, 0.21223832630417797, 0.8071556681779649,
+    -0.6603681065935961, 0.8426942281942428, 0.27888967933491343
   ]),
+  waveformAngles: Object.freeze([
+    [-3.14159265359,-2.213586932298,-3.14159265359],
+    [-3.032371016019,-1.498616625794,-2.752980171406],
+    [-2.150870022472,-1.243238713416,-1.242943097778],
+    [-1.934168146371,-1.636637649946,-1.819076523746],
+    [-1.51418367125,-0.677748467473,-0.53357110649],
+    [0.624169535409,-0.419566355097,0.090676245843],
+    [0.41467175404,0.576061562698,-0.297936236341],
+    [1.499586328446,3.14159265359,1.363844758902],
+    [2.662029108782,2.70691937876,1.66979998297],
+    [0.488381945212,1.585862858352,0.053665533254],
+    [1.120907044862,2.275212065456,0.640902172998],
+    [2.956729267319,0.964321849969,2.285411502366],
+    [2.091938147452,1.619246491287,1.666098911711],
+    [1.213173194356,1.732227588508,1.145481554627],
+    [0.51786397025,2.361349669079,0.251056000395],
+    [0.511641916594,2.923459221546,0.016654820665],
+    [0.567840665788,1.819539840996,0.09931207878],
+    [3.053557586109,3.132028653421,3.14159265359],
+    [3.14159265359,-0.274563370443,2.192884720894],
+    [0.873259456763,-3.14159265359,2.729540053433]
+  ]),
+  originalCounts: Object.freeze({
+    "00000":180,"00001":100,"00010":103,"00011":139,
+    "00100":118,"00101":48,"00110":71,"00111":89,
+    "01000":132,"01001":104,"01010":147,"01011":169,
+    "01100":250,"01101":100,"01110":124,"01111":348,
+    "10000":120,"10001":96,"10010":371,"10011":78,
+    "10100":76,"10101":95,"10110":208,"10111":137,
+    "11000":65,"11001":90,"11010":78,"11011":108,
+    "11100":84,"11101":94,"11110":103,"11111":71
+  })
 });
 
 const finite = (value, name) => {
@@ -82,12 +119,20 @@ function driveVector(text) {
 }
 
 export function deriveRecordedIbmInitialState() {
-  const features = RECORDED_IBM_SEED.pubs.flatMap(pub =>
-    ["00", "01", "10", "11"].map(outcome =>
-      (pub.counts[outcome] / pub.shots - 0.25) * 2
-    )
+  const waveform = RECORDED_IBM_SEED.waveformAngles.map(angles =>
+    (Math.sin(angles[0]) + Math.sin(angles[1]) + Math.sin(angles[2])) / 3
   );
-  return Array.from({ length: HER54_DIM }, (_, index) => features[index % features.length]);
+  const outcomes = Object.keys(RECORDED_IBM_SEED.originalCounts).sort();
+  const quantum = outcomes.map(key =>
+    (RECORDED_IBM_SEED.originalCounts[key] / RECORDED_IBM_SEED.shots - 1 / 32) * 4
+  );
+  const features = [
+    ...waveform,
+    ...quantum,
+    ...RECORDED_IBM_SEED.originWave12D.slice(0, 2)
+  ];
+  if (features.length !== HER54_DIM) throw new RangeError("Origin Heart seed must map to 54 coordinates");
+  return features.map(value => clamp(value));
 }
 
 function observationFeatures(sample, voiceFeatures) {
