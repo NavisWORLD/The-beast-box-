@@ -6,6 +6,7 @@ import {
   HER54_SCHEMA,
   RECORDED_IBM_SEED,
   deriveRecordedIbmInitialState,
+  hasSensorObservation,
   attachPhysicsToTurn,
   createHer54Runtime,
   sparkStepScalar,
@@ -122,4 +123,22 @@ test("estimated camera pulse is distinct from a measured pulse channel", () => {
   assert.equal(estimateOnly.sensor.sources.includes("pulse_bpm"), false);
   assert.equal(estimateOnly.sensor.sources.includes("face.pulse_estimate_bpm"), true);
   assert.equal(estimateOnly.sensor.featureCount, 1);
+});
+
+
+test("sensorium absence does not create synthetic sensor ticks", () => {
+  const absent = {
+    channels: {
+      brightness: {label: "ABSENT", value: null},
+      hue: {label: "ABSENT", value: null},
+      frame_motion: {label: "ABSENT", value: null},
+      device_motion: {label: "ABSENT", value: null},
+      sound: {label: "ABSENT", value: null},
+      pulse_bpm: {label: "ABSENT", value: null},
+    },
+    face: null,
+  };
+  assert.equal(hasSensorObservation(absent, null), false);
+  assert.equal(hasSensorObservation(absent, {pitchHz: null}), false);
+  assert.equal(hasSensorObservation(absent, {pitchHz: 220}), true);
 });
