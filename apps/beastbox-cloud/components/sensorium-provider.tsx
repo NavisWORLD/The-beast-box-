@@ -42,7 +42,7 @@ export default function SensoriumProvider({enabled}: {enabled: boolean}) {
       onSample: (sample, localVoiceFeatures) => {
         if (!hasSensorObservation(sample, localVoiceFeatures)) return;
         const receipt = sharedHer54Runtime.advance('sensorium', sample, localVoiceFeatures);
-        setPhysics({tick: receipt.tick, rms12: receipt.rms12, rms42: receipt.rms42, resparkId: receipt.seed.resparkId});
+        setPhysics({tick: receipt.tick, rms12: receipt.rms12, rms42: receipt.rms42, resparkId: receipt.seed.resparkId ?? receipt.seed.sourceClass});
       },
     });
     runtimeRef.current = next;
