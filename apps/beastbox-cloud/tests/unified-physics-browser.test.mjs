@@ -101,7 +101,7 @@ test("consented derived voice, face, and measured channels drive the shared 54D 
   assert.ok(sensed.sensor.sources.includes("face.present"));
   assert.ok(sensed.sensor.sources.includes("face.scale"));
   assert.ok(sensed.sensor.sources.includes("pulse_bpm"));
-  assert.ok(!sensed.sensor.sources.includes("face.pulse"));
+  assert.ok(sensed.sensor.sources.includes("face.pulse_estimate_bpm"));
 });
 
 test("estimated camera pulse and absent channels are not treated as measured sensor input", () => {
@@ -119,7 +119,8 @@ test("estimated camera pulse and absent channels are not treated as measured sen
   const withEstimateOnly = createHer54Runtime().advance("same workload", sample);
   const withoutSensors = createHer54Runtime().advance("same workload");
   assert.deepEqual(withEstimateOnly.state, withoutSensors.state);
-  assert.equal(withEstimateOnly.sensor.featureCount, 0);
+  assert.equal(withEstimateOnly.sensor.sources.includes("pulse_bpm"), false);
+  assert.equal(withEstimateOnly.sensor.sources.includes("face.pulse_estimate_bpm"), true);
 });
 
 
