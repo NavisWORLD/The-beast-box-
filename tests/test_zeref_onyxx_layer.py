@@ -2,8 +2,8 @@
 
 Stdlib only, no network, no model. Fixtures stand in for the pieces
 that live elsewhere: the injector receipts file, the browser sensor
-summary, and the live Spark checkpoint. The world stack is absent in
-this checkout, so its stage records null, exactly as the layer must.
+summary, and the live Spark checkpoint. The world stage reports the
+optional modules actually available in this checkout.
 """
 import hashlib
 import json
@@ -79,11 +79,15 @@ def _sensors_file(tmp_path, sight_on=True, sound_on=True):
 
 # ---------------------------------------------------------------- world stage
 
-def test_world_stage_records_absent_when_stack_not_present():
+def test_world_stage_reports_available_modules():
     world = O.world_stage()
-    assert world["sensorium_bridge"] is False
-    assert world["spark_sensor"] is False
-    assert "local" in world["source"]
+    # These modules are part of this checkout. The stage reports their
+    # availability instead of preserving an obsolete absent-stack guess.
+    import world.sensorium_bridge  # noqa: F401
+    import world.spark_sensor  # noqa: F401
+    assert world["sensorium_bridge"] is True
+    assert world["spark_sensor"] is True
+    assert world["source"] == "world stack present"
 
 
 # ---------------------------------------------------------------- injector stage
@@ -237,7 +241,7 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["chain_verified"] is True
     assert record["appetite"]["spark_live"] is not None
     assert record["appetite"]["spark_live"]["step"] == 100
-    assert record["world"]["sensorium_bridge"] is False
+    assert record["world"] == O.world_stage()
     assert record["injector"] is not None
     assert record["injector"]["step"] == 6
     assert record["onyxx_sensors"] is not None
