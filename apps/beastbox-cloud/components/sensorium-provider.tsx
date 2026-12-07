@@ -5,7 +5,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {createBrowserSensorium} from '../lib/sensorium/runtime';
 import {readRetention, writeRetention} from '../lib/sensorium/sample.mjs';
-import {sharedHer54Runtime} from '../lib/companion/unified-physics.mjs';
+import {hasSensorObservation, sharedHer54Runtime} from '../lib/companion/unified-physics.mjs';
 
 type Runtime = ReturnType<typeof createBrowserSensorium>;
 
@@ -40,6 +40,7 @@ export default function SensoriumProvider({enabled}: {enabled: boolean}) {
       post: postSample,
       onLine: setLine,
       onSample: (sample, localVoiceFeatures) => {
+        if (!hasSensorObservation(sample, localVoiceFeatures)) return;
         const receipt = sharedHer54Runtime.advance('sensorium', sample, localVoiceFeatures);
         setPhysics({tick: receipt.tick, rms12: receipt.rms12, rms42: receipt.rms42, resparkId: receipt.seed.resparkId});
       },
