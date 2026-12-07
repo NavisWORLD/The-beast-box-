@@ -40,8 +40,9 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
  }
  function status(){
   const route=prefs.route,info=ROUTE_INFO[route],model=route==='local-ollama'?prefs.ollamaModel:route==='hf-byok'?prefs.hfModel:info.model;
-  $('talk-source').textContent=`Teacher: ${TEACHER_LABEL[route]||info.label}`;
-  $('talk-source').title=`Advanced · Brain: ${info.label} · ${model}`;
+  const physics=verified?.physics;
+  $('talk-source').textContent=`Teacher: ${TEACHER_LABEL[route]||info.label}`+(physics?` · HER54 ${physics.tick} · RMS12 ${physics.rms12.toFixed(4)} · RMS42 ${physics.rms42.toFixed(4)}`:'');
+  $('talk-source').title=`Advanced · Brain: ${info.label} · ${model}`+(physics?` · Browser physics ${physics.schema}, 12D + 42D`:'');
   $('talk-reply').textContent=pending?'Asking the selected model…':offline?'Model offline · no reply received':rechargeDisplay?`Synapse recharging · your spark landed${rechargeTick?` (spark ${rechargeTick})`:''} · held messages send themselves`:verified?`Reply · came from the real model ${time(verified.at)}`:'Not connected yet · each model reply is checked';
   $('talk-brain-bar').dataset.tone=pending?'busy':offline?'offline':rechargeDisplay?'recharging':verified?'verified':'ready';
   dialog.dataset.talkState=pending?'thinking':offline?'offline':rechargeDisplay?'recharging':verified?'replied':'idle';dialog.dataset.talkRoute=route;
@@ -225,7 +226,7 @@ export function createSparkChatPopup({getBeast,getAvatar,onVerified,onPattern}){
     ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:$('talk-hf-key').value.trim(),model:prefs.hfModel,spendConfirmed:$('talk-hf-spend').checked}};
    // Non-RAWRPHOS brains are TEACHERS: RAWRPHOS still writes the Beast's own reply.
    // Cory (2026-10-16): chat is ALWAYS the Beast's own RAWRPHOS voice; teachers only make background lessons.
-   const [teacherResult,result]=await Promise.all([item.teacherResult!==undefined?Promise.resolve(item.teacherResult):isTeacherRoute(prefs.route)?talkToBeast({...ask,route:prefs.route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos'})]);
+   const [teacherResult,result]=await Promise.all([item.teacherResult!==undefined?Promise.resolve(item.teacherResult):isTeacherRoute(prefs.route)?talkToBeast({...ask,route:prefs.route,physicsEnabled:false}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos'})]);
    if(pending!==controller||persona.key!==forKey)return 'failed';
    if(item.teacherResult===undefined)item.teacherResult=teacherResult;
    const teacher=teacherResult&&teacherResult.ok?{label:ROUTE_INFO[teacherResult.route]?.label||teacherResult.label,route:teacherResult.route}:null;
