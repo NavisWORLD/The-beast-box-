@@ -117,12 +117,11 @@ def _is_num(v) -> bool:
 def world_stage() -> dict:
     """Check which world pieces are present on this branch.
 
-    The world tick (world/sensorium_bridge.py, PR #1050) and the Spark
-    module (world/spark_sensor.py, PR #1084) live on other branches and
-    are not here. Presence is checked by import, nothing is executed.
-    The loop's compute_condition54 already uses the real bridge when it
-    exists and the identical local fallback until then, so this stage
-    only records what computed the numbers.
+    The world tick (world/sensorium_bridge.py) and Spark module
+    (world/spark_sensor.py) are optional imports. Presence is checked by
+    import, nothing is executed. The loop's compute_condition54 uses the
+    real bridge when available and its local fallback otherwise, so this
+    stage only records which modules are available in this checkout.
     """
     try:
         import world.sensorium_bridge as _wb  # noqa: F401
