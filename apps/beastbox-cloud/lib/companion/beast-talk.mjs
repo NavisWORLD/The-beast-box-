@@ -13,6 +13,7 @@ import { ownerChatBody, interpretModelResult, RAWRPHOS_PUBLIC_PIN } from "./brai
 import { mintExchangeId, mouthReceipt, ownerTalkReceipt } from "../zeref/lived-exchange.mjs";
 import { fitMessage } from "../library/text.mjs";
 import { MAX_TYPED_CHARS, BRAIN, readBudgetNote } from "../library/limits.mjs";
+import { attachPhysicsToTurn } from "./unified-physics.mjs";
 
 export const TALK_ROUTES = Object.freeze(["guest-rawrphos", "shared-ollama", "local-ollama", "hf-byok", "connected-brain-bay"]);
 export const DEFAULT_ROUTE = "guest-rawrphos";
