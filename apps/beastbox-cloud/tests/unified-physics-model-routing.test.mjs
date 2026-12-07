@@ -81,3 +81,17 @@ test("failed model turns do not advance HER54", async () => {
   assert.equal(result.ok, false);
   assert.equal(runtime.snapshot().tick, 0);
 });
+
+test("teacher-only model calls do not double-advance the Beast exchange physics", async () => {
+  const runtime = createHer54Runtime();
+  const result = await talkToBeast({
+    route: "connected-brain-bay",
+    text: "one keeper turn",
+    physicsRuntime: runtime,
+    physicsEnabled: false,
+    fetchImpl: brainBayFetch(),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.physics, undefined);
+  assert.equal(runtime.snapshot().tick, 0);
+});
