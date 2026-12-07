@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   HER54_DIM,
   HER54_SCHEMA,
+  RECORDED_IBM_SEED,
+  deriveRecordedIbmInitialState,
   attachPhysicsToTurn,
   createHer54Runtime,
   sparkStepScalar,
@@ -56,4 +58,64 @@ test("only successful model turns advance the shared physics runtime", () => {
   const success = attachPhysicsToTurn({ ok: true, reply: "hello" }, "hello", runtime);
   assert.equal(success.physics.tick, 1);
   assert.equal(runtime.snapshot().tick, 1);
+});
+
+
+test("default HER54 initial state is derived from the recorded IBM Marrakesh run", () => {
+  const state = deriveRecordedIbmInitialState();
+  const runtime = createHer54Runtime();
+  assert.equal(state.length, HER54_DIM);
+  assert.deepEqual(runtime.snapshot().state, state);
+  assert.equal(RECORDED_IBM_SEED.sourceClass, "RECORDED_IBM_HARDWARE");
+  assert.equal(RECORDED_IBM_SEED.backend, "ibm_marrakesh");
+  assert.equal(RECORDED_IBM_SEED.jobId, "db4l2uclf4us73c2td10");
+  assert.equal(RECORDED_IBM_SEED.totalShots, 8192);
+  assert.deepEqual(RECORDED_IBM_SEED.pubs.map(pub => pub.pubIndex), [1, 0]);
+  assert.ok(state.every(value => Number.isFinite(value) && Math.abs(value) <= 1));
+});
+
+test("consented derived voice, face, and measured channels drive the shared 54D state", () => {
+  const sample = {
+    channels: {
+      brightness: {label: "MEASURED", value: 0.7},
+      hue: {label: "MEASURED", value: 180},
+      frame_motion: {label: "MEASURED", value: 0.2},
+      device_motion: {label: "MEASURED", value: 0.1},
+      sound: {label: "MEASURED", value: 0.35},
+      pulse_bpm: {label: "MEASURED", value: 72, source: "fingertip_ppg"},
+    },
+    face: {
+      face: {present: true, scale: 0.25, x: -0.1, y: 0.2, blink: 0.3},
+      pulse: {bpm: 77, sqi: 0.5},
+      heartbeat_label: "ESTIMATE",
+    },
+  };
+  const sensed = createHer54Runtime().advance("same workload", sample, {pitchHz: 220});
+  const textOnly = createHer54Runtime().advance("same workload");
+  assert.notDeepEqual(sensed.state, textOnly.state);
+  assert.equal(sensed.sensor.rawMediaUsed, false);
+  assert.ok(sensed.sensor.sources.includes("sound"));
+  assert.ok(sensed.sensor.sources.includes("voice.pitch_hz"));
+  assert.ok(sensed.sensor.sources.includes("face.present"));
+  assert.ok(sensed.sensor.sources.includes("face.scale"));
+  assert.ok(sensed.sensor.sources.includes("pulse_bpm"));
+  assert.ok(!sensed.sensor.sources.includes("face.pulse"));
+});
+
+test("estimated camera pulse and absent channels are not treated as measured sensor input", () => {
+  const sample = {
+    channels: {
+      brightness: {label: "ABSENT", value: null},
+      hue: {label: "ABSENT", value: null},
+      frame_motion: {label: "ABSENT", value: null},
+      device_motion: {label: "ABSENT", value: null},
+      sound: {label: "ABSENT", value: null},
+      pulse_bpm: {label: "ABSENT", value: null},
+    },
+    face: {face: null, pulse: {bpm: 72, sqi: 0.6}, heartbeat_label: "ESTIMATE"},
+  };
+  const withEstimateOnly = createHer54Runtime().advance("same workload", sample);
+  const withoutSensors = createHer54Runtime().advance("same workload");
+  assert.deepEqual(withEstimateOnly.state, withoutSensors.state);
+  assert.equal(withEstimateOnly.sensor.featureCount, 0);
 });
