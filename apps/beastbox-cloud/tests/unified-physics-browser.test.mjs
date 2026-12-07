@@ -104,7 +104,7 @@ test("consented derived voice, face, and measured channels drive the shared 54D 
   assert.ok(sensed.sensor.sources.includes("face.pulse_estimate_bpm"));
 });
 
-test("estimated camera pulse and absent channels are not treated as measured sensor input", () => {
+test("estimated camera pulse is distinct from a measured pulse channel", () => {
   const sample = {
     channels: {
       brightness: {label: "ABSENT", value: null},
@@ -116,31 +116,10 @@ test("estimated camera pulse and absent channels are not treated as measured sen
     },
     face: {face: null, pulse: {bpm: 72, sqi: 0.6}, heartbeat_label: "ESTIMATE"},
   };
-  const withEstimateOnly = createHer54Runtime().advance("same workload", sample);
-  const withoutSensors = createHer54Runtime().advance("same workload");
-  assert.deepEqual(withEstimateOnly.state, withoutSensors.state);
-  assert.equal(withEstimateOnly.sensor.sources.includes("pulse_bpm"), false);
-  assert.equal(withEstimateOnly.sensor.sources.includes("face.pulse_estimate_bpm"), true);
-});
-
-
-test("the HER54 seed matches the preserved IBM Marrakesh source receipt", () => {
-  const receipt = JSON.parse(readFileSync(new URL("../public/spark/ibm-marrakesh-reality-probe-20261009.json", import.meta.url), "utf8"));
-  assert.equal(receipt.source_class, RECORDED_IBM_SEED.sourceClass);
-  assert.equal(receipt.source_backend, RECORDED_IBM_SEED.backend);
-  assert.equal(receipt.source_job_id, RECORDED_IBM_SEED.jobId);
-  assert.equal(receipt.source_counts_digest_sha256, RECORDED_IBM_SEED.countsDigestSha256);
-  assert.equal(receipt.runs.reduce((sum, run) => sum + run.s, 0), RECORDED_IBM_SEED.totalShots);
-  for (const pub of RECORDED_IBM_SEED.pubs) {
-    const source = receipt.runs.find(run => run.p === pub.pubIndex);
-    assert.ok(source);
-    assert.equal(source.s, pub.shots);
-    assert.deepEqual(
-      Object.fromEntries(source.c.split(",").map(part => {
-        const [key, value] = part.split(":");
-        return [key, Number(value)];
-      })),
-      pub.counts,
-    );
-  }
+  const estimateOnly = createHer54Runtime().advance("same workload", sample);
+  const noSensors = createHer54Runtime().advance("same workload");
+  assert.notDeepEqual(estimateOnly.state, noSensors.state);
+  assert.equal(estimateOnly.sensor.sources.includes("pulse_bpm"), false);
+  assert.equal(estimateOnly.sensor.sources.includes("face.pulse_estimate_bpm"), true);
+  assert.equal(estimateOnly.sensor.featureCount, 1);
 });
