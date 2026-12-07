@@ -6,8 +6,9 @@
  * input to this deterministic 54-coordinate recurrence regardless of
  * which provider returned the reply.
  *
- * The default initial condition is derived from recorded IBM Marrakesh
- * Bell XX and Bell ZZ measurement counts. The QPU run is historical.
+ * The default initial condition is derived from the archived Origin Heart
+ * waveform packet and the ORIGINAL PUB of a recorded IBM Fez matched run.
+ * The QPU run is historical; the three controls remain reserved for replay.
  * All recurrence steps after ingestion are classical browser computation.
  *
  * State layout is X54 = X12 || X42. The sparse symmetric coupling is
@@ -135,6 +136,7 @@ export function deriveRecordedIbmInitialState() {
   return features.map(value => clamp(value));
 }
 
+/** @param {any} sample @param {{pitchHz?: number|null}|null} voiceFeatures */
 function observationFeatures(sample, voiceFeatures) {
   const values = [];
   const sources = [];
@@ -187,6 +189,7 @@ function observationFeatures(sample, voiceFeatures) {
   return {values, sources};
 }
 
+/** @param {any} sample @param {{pitchHz?: number|null}|null} [voiceFeatures] */
 export function hasSensorObservation(sample, voiceFeatures = null) {
   return observationFeatures(sample, voiceFeatures).values.length > 0;
 }
@@ -239,11 +242,12 @@ export function createHer54Runtime(options = {}) {
   if (Math.abs(driveAmplitude) > 1) throw new RangeError("driveAmplitude must be within [-1, 1]");
   if (Math.abs(sensorAmplitude) > 1) throw new RangeError("sensorAmplitude must be within [-1, 1]");
   let state = validateState(options.initialState ?? deriveRecordedIbmInitialState());
-  let seed = options.initialState === undefined ? RECORDED_IBM_SEED : Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
+  let seed = options.initialState === undefined ? RECORDED_IBM_SEED : Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', resparkId: null, mapping: 'caller-supplied'});
   let tick = 0;
 
   return Object.freeze({
     schema: HER54_SCHEMA,
+    /** @param {string} userText @param {any} [sample] @param {{pitchHz?: number|null}|null} [voiceFeatures] */
     advance(userText, sample = null, voiceFeatures = null) {
       const textDrive = driveVector(userText).map(value => value * driveAmplitude);
       const observed = observationFeatures(sample, voiceFeatures);
@@ -295,7 +299,7 @@ export function createHer54Runtime(options = {}) {
         seed = RECORDED_IBM_SEED;
       } else {
         state = validateState(nextState);
-        seed = Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
+        seed = Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', resparkId: null, mapping: 'caller-supplied'});
       }
       tick = 0;
       return this.snapshot();
