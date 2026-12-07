@@ -371,7 +371,7 @@ async function talkToBeastWithProvider(input) {
  */
 export async function talkToBeast(input) {
   const result = await talkToBeastWithProvider(input);
-  return attachPhysicsToTurn(result, clean(input?.text, MAX_MESSAGE));
+  return attachPhysicsToTurn(result, clean(input?.text, MAX_MESSAGE), input?.physicsRuntime);
 }
 
 /** Per-Beast chat log. The window key stays MAX_LOG for the prompt and the panel.
