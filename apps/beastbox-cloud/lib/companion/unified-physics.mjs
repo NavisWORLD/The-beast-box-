@@ -183,6 +183,7 @@ export function createHer54Runtime(options = {}) {
   if (Math.abs(driveAmplitude) > 1) throw new RangeError("driveAmplitude must be within [-1, 1]");
   if (Math.abs(sensorAmplitude) > 1) throw new RangeError("sensorAmplitude must be within [-1, 1]");
   let state = validateState(options.initialState ?? deriveRecordedIbmInitialState());
+  let seed = options.initialState === undefined ? RECORDED_IBM_SEED : Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
   let tick = 0;
 
   return Object.freeze({
@@ -210,7 +211,7 @@ export function createHer54Runtime(options = {}) {
         dimensions: Object.freeze({core: HER12_DIM, expansion: HER42_DIM, total: HER54_DIM}),
         gain,
         coupling,
-        seed: RECORDED_IBM_SEED,
+        seed,
         inputFingerprint: hash32(String(userText ?? "").normalize("NFKC").slice(0, 8192)).toString(16).padStart(8, "0"),
         sensor: Object.freeze({
           featureCount: observed.values.length,
@@ -228,12 +229,18 @@ export function createHer54Runtime(options = {}) {
       return Object.freeze({
         schema: HER54_SCHEMA,
         tick,
-        seed: RECORDED_IBM_SEED,
+        seed,
         state: Object.freeze(state.slice()),
       });
     },
-    reset(nextState = deriveRecordedIbmInitialState()) {
-      state = validateState(nextState);
+    reset(nextState) {
+      if (nextState === undefined) {
+        state = deriveRecordedIbmInitialState();
+        seed = RECORDED_IBM_SEED;
+      } else {
+        state = validateState(nextState);
+        seed = Object.freeze({sourceClass: 'CUSTOM_INITIAL_STATE', mapping: 'caller-supplied'});
+      }
       tick = 0;
       return this.snapshot();
     },
