@@ -5,6 +5,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {createBrowserSensorium} from '../lib/sensorium/runtime';
 import {readRetention, writeRetention} from '../lib/sensorium/sample.mjs';
+import {sharedHer54Runtime} from '../lib/companion/unified-physics.mjs';
 
 type Runtime = ReturnType<typeof createBrowserSensorium>;
 
@@ -24,6 +25,7 @@ async function postSample(body: unknown) {
 export default function SensoriumProvider({enabled}: {enabled: boolean}) {
   const [running, setRunning] = useState(false);
   const [line, setLine] = useState('Senses on');
+  const [physics, setPhysics] = useState<{tick: number; rms12: number; rms42: number} | null>(null);
   const runtimeRef = useRef<Runtime | null>(null);
 
   useEffect(() => () => { void runtimeRef.current?.stop(false); }, []);
@@ -33,7 +35,15 @@ export default function SensoriumProvider({enabled}: {enabled: boolean}) {
 
   async function start(lease: 'ambient' | 'fingertip') {
     writeRetention(window.localStorage, {accepted: true, epoch: Math.max(1, readRetention(window.localStorage).epoch || 1), at: Date.now()});
-    const next = createBrowserSensorium({enabled: true, post: postSample, onLine: setLine});
+    const next = createBrowserSensorium({
+      enabled: true,
+      post: postSample,
+      onLine: setLine,
+      onSample: (sample, localVoiceFeatures) => {
+        const receipt = sharedHer54Runtime.advance('sensorium', sample, localVoiceFeatures);
+        setPhysics({tick: receipt.tick, rms12: receipt.rms12, rms42: receipt.rms42});
+      },
+    });
     runtimeRef.current = next;
     const ok = await next.start(lease);
     if (!ok) runtimeRef.current = null;
@@ -51,6 +61,7 @@ export default function SensoriumProvider({enabled}: {enabled: boolean}) {
     {running ? <>
       <p data-sensorium-indicator style={{margin: 0}}>Senses on</p>
       <p style={{margin: '4px 0 8px', opacity: .8}}>{line}</p>
+      {physics ? <p data-her54-sensorium style={{margin: '4px 0 8px', opacity: .8}}>HER54 tick {physics.tick} · RMS12 {physics.rms12.toFixed(4)} · RMS42 {physics.rms42.toFixed(4)}</p> : null}
       <button type="button" data-sensorium-stop onClick={() => void stop()} style={{minHeight: 44}}>Stop senses</button>
     </> : <>
       <p style={{margin: '0 0 6px'}}>Keep derived sense numbers</p>
