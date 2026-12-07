@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 72427,
+ "disk_free_mb": 72167,
  "last_batch": {
   "grad_norm": 4.482366561889648,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 10.301206588745117, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-funny-001\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 2, \"zeref-lessons-005\": 3, \"zeref-lessons-006\": 1, \"zeref-world-001\": 1}, \"step\": 319}",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.482366561889648, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 3, \"zeref-reviewed-dialogue\": 1, \"zeref-warm-001\": 1, \"zeref-world-001\": 2}, \"step\": 320}",
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 320, \"train_loss\": 2.537583351135254, \"anchor_drift\": 0.10165975987911224, \"grad_norm\": 4.482366561889648}"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.361545, -0.29268, 0.27208, -0.255816, 0.386685, -0.353668, 0.251",
+  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.3756223526597022, \"best_in_cycle_step\": 32}, \"chat_a_nll\": 3.3756223526597022, \"elapsed_s\": 2595.3, \"index\": 3, \"lr\": 5e-05, \"lr_min_fraction\": 0.5, \"seed\": 109448102297517, \"skipped_batches\": 19}",
+  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.364699028134346, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
  ],
- "log_bytes": 558157,
- "mem_available_mb": 9586,
+ "log_bytes": 560094,
+ "mem_available_mb": 14563,
  "run_id": "47781106355",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5123,
- "ts": 1796645847.7682261
+ "trainer_rss_mb": null,
+ "ts": 1796645856.3239477
 }
