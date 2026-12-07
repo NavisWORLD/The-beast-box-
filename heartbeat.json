@@ -1,28 +1,29 @@
 {
  "disk_free_mb": 83879,
  "last_batch": {
-  "grad_norm": 5.3277764320373535,
+  "grad_norm": 5.3303704261779785,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 3,
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
-   "zeref-lessons-003": 1,
+   "talk006-alien-authored": 1,
+   "zeref-dad-voice-001": 1,
    "zeref-lessons-004": 2,
+   "zeref-lessons-005": 1,
    "zeref-lessons-006": 4,
-   "zeref-reviewed-dialogue": 1,
    "zeref-world-001": 1
   },
-  "step": 256
+  "step": 263
  },
  "last_lines": [
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 256, \"train_loss\": 2.7574880123138428, \"anchor_drift\": 0.0696982592344284, \"grad_norm\": 5.3277764320373535}",
-  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 256, \"chat_nll\": 3.3944947761297226}",
-  "ZEREF_006_INCYCLE_CHAT={\"step\": 256, \"chat_nll\": 3.4109890383481978, \"lr\": 9.427830541685493e-06}"
+  "ZEREF_006_BATCH={\"grad_norm\": 4.864186763763428, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 3, \"zeref-lyri",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.830498218536377, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 6}, \"step\": 262}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.3303704261779785, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-world-001\": 1}, \"step\": 263}"
  ],
- "log_bytes": 82143,
- "mem_available_mb": 9521,
+ "log_bytes": 84163,
+ "mem_available_mb": 9813,
  "run_id": "47781106355",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5294,
- "ts": 1796634838.6982663
+ "trainer_rss_mb": 5000,
+ "ts": 1796634901.215198
 }
