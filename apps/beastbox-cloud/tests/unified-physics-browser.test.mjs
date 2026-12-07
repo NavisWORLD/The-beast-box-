@@ -68,6 +68,7 @@ test("default HER54 initial state is derived from the recorded IBM Marrakesh run
   assert.equal(state.length, HER54_DIM);
   assert.deepEqual(runtime.snapshot().state, state);
   assert.equal(RECORDED_IBM_SEED.sourceClass, "RECORDED_IBM_HARDWARE");
+  assert.equal(RECORDED_IBM_SEED.resparkId, "her54-respark-db4l2uclf4us73c2td10-v1");
   assert.equal(RECORDED_IBM_SEED.backend, "ibm_marrakesh");
   assert.equal(RECORDED_IBM_SEED.jobId, "db4l2uclf4us73c2td10");
   assert.equal(RECORDED_IBM_SEED.totalShots, 8192);
