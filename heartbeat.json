@@ -1,28 +1,30 @@
 {
- "disk_free_mb": 70889,
+ "disk_free_mb": 70629,
  "last_batch": {
-  "grad_norm": 6.967966079711914,
+  "grad_norm": 4.842165946960449,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 4,
    "pretrain": 2,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-005": 3,
+   "zeref-dad-voice-001": 1,
+   "zeref-identity-001": 1,
+   "zeref-knowledge-002": 2,
+   "zeref-lessons-003": 1,
+   "zeref-lessons-004": 2,
+   "zeref-lessons-005": 1,
    "zeref-lessons-006": 3,
-   "zeref-reviewed-dialogue": 1,
-   "zeref-world-001": 3
+   "zeref-reviewed-dialogue": 1
   },
-  "step": 314
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.18795108795166, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1, \"zeref-reviewed-dialogue\": 1, \"zeref-world-001\": 2}, \"step\": 312}",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.658628940582275, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 3, \"zeref-lessons-006\": 3, \"zeref-qa-001\": 1, \"zeref-warm-002\": 1, \"zeref-world-001\": 2}, \"step\": 313}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.967966079711914, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-005\": 3, \"zeref-lessons-006\": 3, \"zeref-reviewed-dialogue\": 1, \"zeref-world-001\": 3}, \"step\": 314}"
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 320, \"train_loss\": 2.293065309524536, \"anchor_drift\": 0.10199964791536331, \"grad_norm\": 4.842165946960449}",
+  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 320, \"chat_nll\": 3.4050118213891984}",
+  "ZEREF_006_INCYCLE_CHAT={\"step\": 320, \"chat_nll\": 3.4424225717782972, \"lr\": 2.4001349349138816e-05}"
  ],
- "log_bytes": 431026,
- "mem_available_mb": 9839,
+ "log_bytes": 433044,
+ "mem_available_mb": 9860,
  "run_id": "48133754276",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5213,
- "ts": 1796766587.6447287
+ "trainer_rss_mb": 5169,
+ "ts": 1796766649.7180295
 }
