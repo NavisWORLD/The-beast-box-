@@ -1,17 +1,17 @@
 {
- "at": "2026-12-08T20:20:25Z",
- "at_epoch": 1796761225.5,
+ "at": "2026-12-08T20:23:06Z",
+ "at_epoch": 1796761386.7,
  "beast_id": "bb-deada969",
- "consecutive_failures": 40099,
+ "consecutive_failures": 40100,
  "continues_from": {
   "counts_sha256": "4bb92eef477cd0e9c6463be13f20a4a0b35269f3bfbd3a2b1e144998c99ad1ab",
-  "hash": "155f349b3440446d991bc5ad07a52d2d7542fae73a5a79ac942f8800d569b5de",
+  "hash": "b9bb870a03e20a45f32782b322e2a9c49769b2062e976bc37bb7daeff4c089df",
   "seed": null,
-  "tick": 64401
+  "tick": 64402
  },
  "counts": null,
  "counts_sha256": null,
- "hash": "b9bb870a03e20a45f32782b322e2a9c49769b2062e976bc37bb7daeff4c089df",
+ "hash": "b47ec42dd0cb5630d3ac10668db5b016ad197f5215385a4f4f1ee47c708d5805",
  "interval_target_s": 60,
  "job_id": null,
  "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
@@ -31,13 +31,13 @@
   "tick": 24303
  },
  "last_ok_at_epoch": 1794282605.5266216,
- "late": false,
- "late_by_s": 0.0,
+ "late": true,
+ "late_by_s": 71.2,
  "schema": "zeref-spark-latest/v1",
  "shots": null,
  "simulated": true,
- "since_previous_s": 59.8,
+ "since_previous_s": 161.2,
  "status": "failed",
  "target": "rigetti.sim.qvm",
- "tick": 64402
+ "tick": 64403
 }
