@@ -98,7 +98,7 @@ jobs:
           mkdir -p build
           python models/rawrphos/scripts/install_pinned_14k.py --destination build/verified-rawrphos-14k | tee build/original-native-checkpoint.json
       - name: Download ONLY the actual native optical/action results from this preceding capture run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: actual-lumenwisp-native-pixels-actions-${{ github.run_id }}
           path: build/rawrphos-observed-game-001/inputs

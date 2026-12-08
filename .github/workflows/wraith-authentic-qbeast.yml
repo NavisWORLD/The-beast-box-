@@ -18,14 +18,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - name: Download original Wraith real IBM hardware source (16,384 shots)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: wraith-original-media-real-ibm-38022442093
           run-id: 38022442093
           github-token: ${{ github.token }}
           path: .
       - name: Download original Azure simulator continuation (512 recorded cloud shots)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: wraith-azure-real-simulator-38022572501
           run-id: 38022572501

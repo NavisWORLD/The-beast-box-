@@ -128,7 +128,7 @@ jobs:
           mkdir -p build
           python models/rawrphos/scripts/install_pinned_14k.py --destination build/verified-rawrphos-14k | tee build/zeref-004-parent-checkpoint.json
       - name: Download ONLY new Zeref frame and native ACK evidence, never the earlier Lumenwisp observations
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: actual-zeref-native-frames-${{ github.run_id }}
           path: build/rawrphos-zeref-observed-game-004/inputs

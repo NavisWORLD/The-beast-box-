@@ -69,7 +69,7 @@ jobs:
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "latest successful export run: $RUN_ID"
       - name: Download the export receipt artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zeref-browser-brain-export-${{ steps.export_run.outputs.run_id }}
           run-id: ${{ steps.export_run.outputs.run_id }}

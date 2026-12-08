@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Download ORIGINAL successful new music-conditioned IBM QPU receipt (never replay old dragon)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: real-song-12d-ibm-new-beast-38009590963
           run-id: 38009590963

@@ -17,14 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - name: Fetch genuine newly measured 16384-shot IBM counts AND original source pixel commitment
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: lumenwisp-generation-two-real-ibm-38025788890
           run-id: 38025788890
           github-token: ${{ github.token }}
           path: .
       - name: Fetch genuinely submitted unique Azure QVM result from the NEW IBM job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: lumenwisp-generation-two-real-azure-38025920199
           run-id: 38025920199
