@@ -270,7 +270,9 @@ def main(argv=None) -> int:
     onnx_probe_inputs = {"ids": probe_ids, "pk": np.zeros((L, 1, H, 0, Dh), np.float32),
                          "pv": np.zeros((L, 1, H, 0, Dh), np.float32), "ps": np.zeros((L, 1, 0, W), np.float32),
                          "fast": np.zeros((1, n, n), np.float32), "condition54": probe_condition54}
-    onnx_probe = sess.run(None, onnx_probe_inputs)[0][:, -1, :]
+    onnx_probe = sess.run(None, onnx_probe_inputs)[0]
+    if onnx_probe.shape != torch_probe.shape:
+        raise RuntimeError(f"condition54 ONNX/PyTorch logit shape mismatch: onnx={onnx_probe.shape}, torch={torch_probe.shape}")
     conditioned_logit_delta = float(np.max(np.abs(torch_probe - m(torch.from_numpy(probe_ids))["logits"][:, -1, :].detach().cpu().numpy())))
     conditioned_onnx_max_abs_diff = float(np.max(np.abs(torch_probe - onnx_probe)))
     if not np.isfinite(conditioned_logit_delta) or conditioned_logit_delta <= 0:
