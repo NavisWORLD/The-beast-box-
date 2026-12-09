@@ -374,8 +374,10 @@ def select_latest_study_event(path, last_id=None) -> dict | None:
         if event.get("status") != "studied" or not isinstance(event.get("taught_row"), dict):
             continue
         try:
-            _loop.validate_study_event(event)
+            validated = _loop.validate_study_event(event)
         except Exception:
+            continue
+        if validated is None:
             continue
         event_id = event.get("id")
         if not isinstance(event_id, str) or not event_id:
