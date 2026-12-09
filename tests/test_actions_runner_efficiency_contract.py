@@ -37,6 +37,8 @@ def test_finisher_v2_replaces_obsolete_runs_for_the_same_pull_request():
 
 def test_product_ci_uses_blacksmith_ubuntu_2404_for_linux_jobs():
     workflow = (ROOT / ".github/workflows/product-ci.yml").read_text(encoding="utf-8")
+    lines = workflow.splitlines()
     for job in ("quality", "package-smoke", "cosmic-browser"):
-        block = workflow.split(f"  {job}:\\n", 1)[1].split("\\n  ", 1)[0]
-        assert "runs-on: blacksmith-4vcpu-ubuntu-2404" in block
+        start = lines.index(f"  {job}:")
+        block = lines[start + 1:start + 6]
+        assert any(line.strip() == "runs-on: blacksmith-4vcpu-ubuntu-2404" for line in block)
