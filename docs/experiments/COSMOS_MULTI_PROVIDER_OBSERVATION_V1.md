@@ -31,7 +31,7 @@ The package is isolated under `beastbox/quantum_providers/` and is not imported 
 Run:
 
 ```bash
-python -m unittest tests.test_cosmos_quantum_provider_observation -v
+python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
 ```
 
 A successful test run proves only the offline normalization and receipt integrity contract. Provider transport and live end-to-end tests remain separate gates.
