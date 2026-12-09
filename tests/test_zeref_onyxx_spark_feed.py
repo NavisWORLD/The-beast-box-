@@ -77,6 +77,16 @@ def test_onyxx_passes_fresh_rigetti_54d_into_existing_spark_bridge(monkeypatch):
 
 
 
+def test_resolve_rejects_latest_last_good_provenance_mismatch(monkeypatch):
+    latest = _latest()
+    latest["last_ok"]["job_id"] = "different-job"
+    monkeypatch.setattr(O, "_fetch_spark_latest", lambda: latest)
+    live, receipt = O.resolve_rigetti_spark_live(now=1030.0)
+    assert live is None
+    assert receipt["state"] == "invalid"
+    assert "job_id" in receipt["reason"]
+
+
 def test_resolve_rejects_count_hash_mismatch_and_local_sim_target(monkeypatch):
     bad_hash = _latest()
     bad_hash["last_ok"]["counts_sha256"] = "0" * 64
