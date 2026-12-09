@@ -28,6 +28,8 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "conditioned_logit_delta <= 0" in SRC
     assert "onnx_probe = sess.run(None, onnx_probe_inputs)[0]" in SRC
     assert "onnx_probe.shape != torch_probe.shape" in SRC
+    assert "logits.ndim != 2" in SRC
+    assert "return logits.astype(np.float32)" in SRC
     assert '"path": "cond54_direct"' in SRC
     assert "condition54_weight_receipt" in SRC
     assert "direct_weight_std" in SRC
