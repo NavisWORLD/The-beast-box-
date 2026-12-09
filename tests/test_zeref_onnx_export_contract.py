@@ -27,6 +27,11 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert 'kwargs["condition54"] = condition54' in SRC
     assert "conditioned_logit_delta <= 0" in SRC
     assert '"path": "cond54_direct"' in SRC
+    assert "condition54_weight_receipt" in SRC
+    assert "direct_weight_std" in SRC
+    assert "direct_weight_spectral_norm" in SRC
+    assert "trained_steps" in SRC
+    assert "1e-4 <= dispersion <= 2.0" in SRC
 
 
 def test_recorded_manifest_provenance():
