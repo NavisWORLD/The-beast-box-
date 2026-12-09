@@ -20,14 +20,14 @@ jobs:
         with:
           node-version: '22'
       - name: Download exact brand-new 5 × 16,384 physical IBM measurements
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: five-media-real-ibm-38029814847
           run-id: 38029814847
           github-token: ${{ github.token }}
           path: .
       - name: Download exact 5 × 512 actually completed separate Azure Rigetti QVM measurements
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: five-new-azure-real-simulator-38030239709
           run-id: 38030239709

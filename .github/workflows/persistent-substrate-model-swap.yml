@@ -103,7 +103,7 @@ jobs:
           print(f'MODEL_B_RESOLVED={repo}@{info.sha}')
           PY
       - name: Download preserved Model A source artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ env.MODEL_A_SOURCE_ARTIFACT }}
           path: .persistent-substrate/model-a-source

@@ -39,14 +39,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - name: Fetch actual fresh IBM job and full recorded creature state
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: third-final-new-real-ibm-dragon-38005372001
           run-id: 38005372001
           github-token: ${{ github.token }}
           path: .
       - name: Fetch actual fresh Azure Rigetti QVM cloud result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: magmascale-live-azure-qvm-38005563477
           run-id: 38005563477

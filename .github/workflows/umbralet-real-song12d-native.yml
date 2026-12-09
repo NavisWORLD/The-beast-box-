@@ -39,14 +39,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - name: Fetch actual fresh IBM job and full recorded creature state
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: real-song-12d-ibm-new-beast-38009590963
           run-id: 38009590963
           github-token: ${{ github.token }}
           path: .
       - name: Fetch actual fresh Azure Rigetti QVM cloud result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: real-song12d-new-azure-qvm-38009805252
           run-id: 38009805252

@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Download ONLY verified authentic physical photo-conditioned IBM evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: mr-bone-pig-original-photo-real-ibm-38013370393
           run-id: 38013370393

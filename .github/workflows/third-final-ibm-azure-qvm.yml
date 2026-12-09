@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Retrieve exact NEW physical IBM provider artifact, not prior dragon
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: third-final-new-real-ibm-dragon-38005372001
           run-id: 38005372001

@@ -41,14 +41,14 @@ jobs:
         with:
           node-version: '22'
       - name: Retrieve exactly the original physical IBM artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: second-final-real-ibm-dragon-38001957043
           run-id: 38001957043
           github-token: ${{ github.token }}
           path: .
       - name: Retrieve exactly the original Azure QVM artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: pistonwyrm-live-azure-qvm-38002300373
           run-id: 38002300373

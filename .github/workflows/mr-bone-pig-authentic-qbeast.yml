@@ -20,14 +20,14 @@ jobs:
         with:
           node-version: '22'
       - name: Retrieve exact authentic original-photo conditioned IBM QPU receipt
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: mr-bone-pig-original-photo-real-ibm-38013370393
           run-id: 38013370393
           github-token: ${{ github.token }}
           path: .
       - name: Retrieve exact authentic photo-derived live Azure Rigetti simulator counts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: mr-bone-pig-photo-live-azure-qvm-38013525896
           run-id: 38013525896

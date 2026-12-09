@@ -42,14 +42,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - name: Reuse actual Pistonwyrm physical IBM receipt, genome, sprite and exact session
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: second-final-real-ibm-dragon-38001957043
           run-id: 38001957043
           github-token: ${{ github.token }}
           path: .
       - name: Read original fresh Azure Rigetti QVM simulator result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: pistonwyrm-live-azure-qvm-38002300373
           run-id: 38002300373
