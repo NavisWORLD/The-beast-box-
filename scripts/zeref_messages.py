@@ -41,6 +41,16 @@ from zeref_v11_seeds import V11  # the recorded heart seed v11 hash (constant on
 
 def sha(t): return hashlib.sha256(t.encode()).hexdigest()
 
+def retry_after_seconds(error):
+    """Return only a bounded numeric Retry-After value; never persist raw headers."""
+    headers = getattr(error, "headers", None)
+    raw = headers.get("Retry-After") if headers is not None and hasattr(headers, "get") else None
+    if not isinstance(raw, str) or not raw.isdigit():
+        return None
+    value = int(raw)
+    return value if 0 <= value <= 86400 else None
+
+
 def get_json(url):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="GET"), timeout=40) as r:
@@ -67,8 +77,12 @@ def ask(kind, prompt, seed):
         with urllib.request.urlopen(req, timeout=60) as r: d = json.loads(r.read(20000))
     except urllib.error.HTTPError as e:
         # Preserve the HTTP status for diagnosis, never response bodies or headers.
-        return {**rec, "status": "UNAVAILABLE", "error": "HTTPError",
-                "http_status": int(e.code), "text": None}
+        retry_after = retry_after_seconds(e)
+        result = {**rec, "status": "UNAVAILABLE", "error": "HTTPError",
+                  "http_status": int(e.code), "text": None, "response_body_recorded": False}
+        if retry_after is not None:
+            result["retry_after_seconds"] = retry_after
+        return result
     except urllib.error.URLError as e:
         # Record only the reason class. The reason text can contain private details.
         return {**rec, "status": "UNAVAILABLE", "error": "URLError",
