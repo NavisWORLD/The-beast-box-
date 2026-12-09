@@ -428,6 +428,9 @@ def resolve_rigetti_spark_live(now=None, max_age_seconds: float = 90.0):
     good = latest.get("last_ok")
     if not isinstance(good, dict) or good.get("tick") != latest.get("tick"):
         return None, {"state": "invalid", "reason": "latest tick has no matching successful result"}
+    for key in ("at_epoch", "job_id", "shots", "counts", "counts_sha256"):
+        if good.get(key) != latest.get(key):
+            return None, {"state": "invalid", "reason": "latest and last_ok provenance mismatch: " + key}
     counts = good.get("counts")
     if (not isinstance(counts, dict)
             or not isinstance(good.get("counts_sha256"), str)
