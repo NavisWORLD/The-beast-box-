@@ -35,6 +35,11 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "direct_weight_std" in SRC
     assert "direct_weight_spectral_norm" in SRC
     assert "trained_steps" in SRC
+    assert '"cond_in.weight" in group' in SRC
+    assert '"optimizer_group_param_names"' in SRC
+    assert '"cycle_optimizer_updates"' in SRC
+    assert '"kept_training_steps_total"' in SRC
+    assert '"direct_optimizer_provenance": "passed"' in SRC
     assert "1e-4 <= dispersion <= 2.0" in SRC
     assert "condition54_step_receipts" in SRC
     assert '"prefill_seq_gt_1"' in SRC
