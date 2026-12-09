@@ -22,7 +22,7 @@ miss and leaves the public feed untouched. Prompts are deterministic
 samples the replies itself. Messages are his speech, not training data:
 nothing here feeds any lesson mix.
 """
-import hashlib, json, re, sys, time, urllib.request
+import hashlib, json, re, socket, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,8 +65,25 @@ def ask(kind, prompt, seed):
                                      headers={"Content-Type": "application/json", "Origin": SITE,
                                               "User-Agent": UA["User-Agent"]})
         with urllib.request.urlopen(req, timeout=60) as r: d = json.loads(r.read(20000))
+    except urllib.error.HTTPError as e:
+        # Preserve only the numeric status and a bounded class. Never log the
+        # response body, headers, authorization data, or exception message.
+        return {**rec, "status": "UNAVAILABLE", "error": "HTTPError",
+                "error_class": "http_error", "http_status": int(e.code), "text": None}
+    except (TimeoutError, socket.timeout) as e:
+        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__,
+                "error_class": "timeout", "text": None}
+    except urllib.error.URLError as e:
+        reason = e.reason
+        category = "timeout" if isinstance(reason, (TimeoutError, socket.timeout)) else "connection_error"
+        return {**rec, "status": "UNAVAILABLE", "error": "URLError",
+                "error_class": category, "text": None}
+    except OSError as e:
+        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__,
+                "error_class": "connection_error", "text": None}
     except Exception as e:  # noqa: BLE001
-        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__, "text": None}
+        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__,
+                "error_class": "request_error", "text": None}
     if d.get("is_public_pin") is not False or not str(d.get("tag", "")).startswith("zeref-growing-") \
             or not isinstance(d.get("reply"), str):
         return {**rec, "status": "UNVERIFIED", "text": None}
