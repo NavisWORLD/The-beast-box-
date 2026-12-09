@@ -112,6 +112,17 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
     trained_steps = metadata.get("training_steps")
     if type(trained_steps) is not int or trained_steps <= 0:
         raise RuntimeError("Checkpoint metadata does not prove positive training_steps")
+    optimizer_groups = metadata.get("optimizer_group_param_names")
+    if (not isinstance(optimizer_groups, list)
+            or not any(isinstance(group, list) and "cond_in.weight" in group
+                       for group in optimizer_groups)):
+        raise RuntimeError("Checkpoint metadata does not prove cond_in.weight was included in an optimizer group")
+    cycle_updates = metadata.get("cycle_optimizer_updates")
+    if type(cycle_updates) is not int or cycle_updates <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive cycle optimizer updates")
+    kept_steps = metadata.get("kept_training_steps_total")
+    if type(kept_steps) is not int or kept_steps <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive kept training steps")
     if not np.isfinite(l2) or l2 <= 0:
         raise RuntimeError("condition54 direct weights have zero or invalid Frobenius norm")
     if not np.isfinite(dispersion) or not 1e-4 <= dispersion <= 2.0:
@@ -120,6 +131,10 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
         raise RuntimeError("condition54 direct weights have zero or invalid spectral norm")
     return {
         "trained_steps": trained_steps,
+        "direct_optimizer_member": "cond_in.weight",
+        "direct_cycle_optimizer_updates": cycle_updates,
+        "direct_kept_training_steps_total": kept_steps,
+        "direct_optimizer_provenance": "passed",
         "direct_weight_l2": l2,
         "direct_weight_std": dispersion,
         "direct_weight_spectral_norm": spectral,
