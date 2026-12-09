@@ -5,6 +5,9 @@ on:
       - 'beastbox/quantum_providers/**'
       - 'tests/test_cosmos_quantum_provider_observation.py'
       - 'tests/test_cosmos_zeref_provider_bridge.py'
+      - 'tests/test_cosmos_provider_roundtrip.py'
+      - 'beastbox/quantum_providers/roundtrip.py'
+      - 'docs/experiments/COSMOS_MULTI_PROVIDER_ROUNDTRIP_V1.md'
       - 'docs/experiments/COSMOS_MULTI_PROVIDER_OBSERVATION_V1.md'
       - '.github/workflows/cosmos-quantum-observation-contract.yml'
 permissions:
@@ -24,3 +27,4 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
           python -m unittest discover -s tests -p 'test_cosmos_zeref_provider_bridge.py' -v
+          python -m unittest discover -s tests -p 'test_cosmos_provider_roundtrip.py' -v
