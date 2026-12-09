@@ -384,6 +384,83 @@ def select_latest_study_event(path, last_id=None) -> dict | None:
     return None
 
 
+# ---------------------------------------------------------------- routed Spark feed
+
+def _fetch_spark_latest():
+    """Fetch the public latest pointer from the data-only zeref-spark branch."""
+    from beastbox.spark_feed import fetch_latest
+    return fetch_latest()
+
+
+def resolve_rigetti_spark_live(now=None, max_age_seconds: float = 90.0):
+    """Resolve a fresh successful Azure Rigetti QVM tick into a routed 54D vector.
+
+    The source remains SIMULATED, never a QPU. Failed, stale, or local-sim
+    ticks are not promoted into this feed. The route's historical tick time
+    is used only after the explicit wall-clock freshness gate passes.
+    """
+    from beastbox.spark_feed import tick_condition54, age_seconds
+
+    now = __import__("time").time() if now is None else float(now)
+    latest = _fetch_spark_latest()
+    if not isinstance(latest, dict):
+        return None, {"state": "missing", "reason": "no public Spark latest receipt"}
+    if latest.get("beast_id") != GENESIS_ID or latest.get("simulated") is not True:
+        return None, {"state": "invalid", "reason": "Spark identity or simulation label mismatch"}
+    if latest.get("target") != "rigetti.sim.qvm":
+        return None, {"state": "invalid", "reason": "unexpected Spark target"}
+    age = age_seconds(latest, now=now)
+    if latest.get("status") != "ok":
+        return None, {
+            "state": "failed",
+            "tick": latest.get("tick"),
+            "age_seconds": age,
+            "consecutive_failures": latest.get("consecutive_failures"),
+            "label": latest.get("label"),
+        }
+    if age is None or age < 0 or age > float(max_age_seconds):
+        return None, {"state": "stale", "tick": latest.get("tick"),
+                      "age_seconds": age, "max_age_seconds": float(max_age_seconds)}
+    good = latest.get("last_ok")
+    if not isinstance(good, dict) or good.get("tick") != latest.get("tick"):
+        return None, {"state": "invalid", "reason": "latest tick has no matching successful result"}
+    row = {
+        "tick": latest["tick"],
+        "at_epoch": good.get("at_epoch"),
+        "growth_source": {
+            "target": latest["target"],
+            "job_id": good.get("job_id"),
+            "shots": good.get("shots"),
+            "counts": good.get("counts"),
+        },
+    }
+    try:
+        routed = tick_condition54(row)
+        vector = [float(value) for value in routed["cond54"]]
+    except Exception as exc:
+        return None, {"state": "invalid", "reason": type(exc).__name__}
+    if len(vector) != 54 or any(not _is_num(value) or not -1.0 <= float(value) <= 1.0
+                                for value in vector):
+        return None, {"state": "invalid", "reason": "routed condition54 is not 54 bounded values"}
+    provenance = {
+        "schema": "zeref-onyxx-rigetti-spark-feed/v1",
+        "state": "fresh",
+        "source_class": "simulator",
+        "simulated": True,
+        "label": latest.get("label"),
+        "target": latest.get("target"),
+        "tick": int(latest["tick"]),
+        "job_id": good.get("job_id"),
+        "shots": good.get("shots"),
+        "counts_sha256": good.get("counts_sha256"),
+        "age_seconds": age,
+        "routing_receipt_sha256": routed.get("receipt_sha256"),
+        "routing_tally": routed.get("tally"),
+        "dimensions": 54,
+    }
+    return {"t": int(latest["tick"]), "N": vector}, provenance
+
+
 # ---------------------------------------------------------------- the cycle
 
 def initial_state() -> dict:
@@ -417,6 +494,11 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     sensors = read_onyxx_sensors(sensors_path)
     overrides = sensor_field_overrides(sensors)
     injector = read_injector_receipt(injector_path, last_step)
+    spark_live_provenance = None
+    if spark_live is True:
+        spark_live, spark_live_provenance = resolve_rigetti_spark_live()
+    elif spark_live is not None and spark_live is not False:
+        spark_live_provenance = {"state": "provided", "source_class": "caller"}
     study_event_id = (study_event.get("id") if isinstance(study_event, dict)
                       and isinstance(study_event.get("id"), str) else None)
     if study_event_id and study_event_id == onyxx.get("study_event_last_id"):
@@ -444,6 +526,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
         "study_event_id": study_event_id if record.get("mode") == "study" else None,
+        "spark_live_provenance": spark_live_provenance,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,
