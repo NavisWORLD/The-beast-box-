@@ -72,6 +72,8 @@ def test_onyxx_passes_fresh_rigetti_54d_into_existing_spark_bridge(monkeypatch):
     assert record["spark_live_provenance"]["state"] == "fresh"
     assert record["spark_live_provenance"]["source_class"] == "simulator"
     assert new_state["spark_state"]["step"] == 17
+    assert 0.0 <= record["appetite"]["spark_live"]["condition54_max_abs"] <= 1.0
+    assert record["appetite"]["spark_live"]["condition54_rms"] >= 0.0
 
 
 
