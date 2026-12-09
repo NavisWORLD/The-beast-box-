@@ -34,6 +34,19 @@ class QuantumProviderObservationTests(unittest.TestCase):
         self.assertEqual(receipt["provider"]["source_class"], "hardware")
         self.assertTrue(verify_observation(receipt)["valid"])
 
+    def test_all_twelve_channels_depend_only_on_observed_counts(self):
+        receipt = build_observation(**self.args)
+        changed_provenance = build_observation(**dict(
+            self.args,
+            provider="pasqal",
+            backend="pasqal.simulator",
+            native_job_id="different-job",
+            circuit_sha256="c" * 64,
+        ))
+        self.assertEqual(receipt["vector12"], changed_provenance["vector12"])
+        self.assertEqual(len(receipt["vector12"]), 12)
+        self.assertTrue(all(-1.0 <= value <= 1.0 for value in receipt["vector12"]))
+
     def test_counts_must_sum_to_shots(self):
         args = dict(self.args, counts={"00": 98, "11": 1})
         with self.assertRaisesRegex(ValueError, "sum exactly"):
