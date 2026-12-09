@@ -1,0 +1,47 @@
+name: Azure Blob live connectivity proof
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_cloud_blob_probe.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/azure-blob.mjs'
+      - '.github/workflows/azure-blob-live-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-blob-live-proof
+  cancel-in-progress: false
+
+jobs:
+  isolated-blob-roundtrip:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify runtime
+        run: node --version
+
+      - name: Run isolated Azure Blob create, read, hash verify and conditional delete
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+          BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
+        run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
+
+      - name: Preserve sanitized verification receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-blob-live-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/zeref-cloud-verification/receipt.json
+          retention-days: 14
+          if-no-files-found: warn
