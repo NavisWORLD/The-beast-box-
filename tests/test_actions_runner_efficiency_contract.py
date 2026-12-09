@@ -33,3 +33,10 @@ def test_finisher_v2_replaces_obsolete_runs_for_the_same_pull_request():
     workflow = (ROOT / ".github/workflows/finisher-versioned-v2.yml").read_text(encoding="utf-8")
     assert "group: finisher-v2-${{ github.event.pull_request.number || github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
+
+
+def test_product_ci_uses_blacksmith_ubuntu_2404_for_linux_jobs():
+    workflow = (ROOT / ".github/workflows/product-ci.yml").read_text(encoding="utf-8")
+    for job in ("quality", "package-smoke", "cosmic-browser"):
+        block = workflow.split(f"  {job}:\\n", 1)[1].split("\\n  ", 1)[0]
+        assert "runs-on: blacksmith-4vcpu-ubuntu-2404" in block
