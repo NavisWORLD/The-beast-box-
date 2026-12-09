@@ -45,9 +45,10 @@ null and the rest of the cycle proceeds. The core loop is the only part
 that fails closed: a bad study event or a broken chain still fails the
 cycle and writes nothing, exactly as the loop itself defines.
 
-No network in this module. No timestamps in the cycle record, so
-identical inputs give identical records. No training, no pin writes,
-no merges, no promotion. Zero em dashes.
+No provider job submission. The optional --spark-live path performs one
+read-only fetch of the public Spark latest receipt; otherwise no network.
+No timestamps in the cycle record, so identical inputs give identical
+records. No training, no pin writes, no merges, no promotion. Zero em dashes.
 """
 from __future__ import annotations
 
@@ -57,6 +58,7 @@ import hashlib
 import json
 import math
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -401,7 +403,7 @@ def resolve_rigetti_spark_live(now=None, max_age_seconds: float = 90.0):
     """
     from beastbox.spark_feed import tick_condition54, age_seconds
 
-    now = __import__("time").time() if now is None else float(now)
+    now = time.time() if now is None else float(now)
     latest = _fetch_spark_latest()
     if not isinstance(latest, dict):
         return None, {"state": "missing", "reason": "no public Spark latest receipt"}
