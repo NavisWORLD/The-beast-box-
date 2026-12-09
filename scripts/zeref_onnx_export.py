@@ -175,7 +175,9 @@ def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4
         inputs = {"ids": np.asarray([token_ids], dtype=np.int64), **cache, "condition54": condition}
         logits, nk, nv, ns, nf = sess.run(None, inputs)
         cache.update({"pk": nk, "pv": nv, "ps": ns, "fast": nf})
-        return logits[:, -1, :].astype(np.float32)
+        if logits.ndim != 2 or logits.shape[0] != 1:
+            raise RuntimeError(f"condition54 step logits must have shape [1, vocab], got {logits.shape}")
+        return logits.astype(np.float32)
 
     conditioned, baseline = fresh(), fresh()
     prompt = np.asarray(ids, dtype=np.int64).reshape(-1).tolist()
