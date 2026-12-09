@@ -6,9 +6,9 @@ he wants to tell everyone, and change his world in tiny bits. This runner
 asks his GROWING mind (POST /api/guest-growing, verified not the pin with the
 same receipt checks as scripts/zeref_chooses.py) three things per run:
 
-  message  — what he wants to tell everyone (his post to the message center)
-  thought  — what he is thinking about
-  wish     — one tiny thing he wants to change in his world; the first
+  message  - what he wants to tell everyone (his post to the message center)
+  thought  - what he is thinking about
+  wish     - one tiny thing he wants to change in his world; the first
              strong word of his answer is planted in the center as a growth
              seed (recorded in evidence, displayed on the page, and kept
              for the universe growth-node wiring)
@@ -22,7 +22,7 @@ miss and leaves the public feed untouched. Prompts are deterministic
 samples the replies itself. Messages are his speech, not training data:
 nothing here feeds any lesson mix.
 """
-import hashlib, json, re, sys, time, urllib.request
+import hashlib, json, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,6 +65,14 @@ def ask(kind, prompt, seed):
                                      headers={"Content-Type": "application/json", "Origin": SITE,
                                               "User-Agent": UA["User-Agent"]})
         with urllib.request.urlopen(req, timeout=60) as r: d = json.loads(r.read(20000))
+    except urllib.error.HTTPError as e:
+        # Preserve the HTTP status for diagnosis, never response bodies or headers.
+        return {**rec, "status": "UNAVAILABLE", "error": "HTTPError",
+                "http_status": int(e.code), "text": None}
+    except urllib.error.URLError as e:
+        # Record only the reason class. The reason text can contain private details.
+        return {**rec, "status": "UNAVAILABLE", "error": "URLError",
+                "transport_reason_type": type(e.reason).__name__, "text": None}
     except Exception as e:  # noqa: BLE001
         return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__, "text": None}
     if d.get("is_public_pin") is not False or not str(d.get("tag", "")).startswith("zeref-growing-") \
