@@ -85,7 +85,7 @@ const receipt = {
 let databaseMayExist = false;
 let itemMayExist = false;
 try {
-  const db = await request('POST', 'dbs', 'dbs', '', { id: dbId, throughput: 400 });
+  const db = await request('POST', 'dbs', 'dbs', '', { id: dbId }, { 'x-ms-offer-throughput': '400' });
   databaseMayExist = true;
   receipt.database_created = true;
   const collLink = 'dbs/' + dbId;
