@@ -65,6 +65,7 @@ def test_resolve_rejects_stale_or_failed_rigetti_ticks(monkeypatch):
 
 def test_onyxx_passes_fresh_rigetti_54d_into_existing_spark_bridge(monkeypatch):
     monkeypatch.setattr(O, "_fetch_spark_latest", lambda: _latest(at=1000.0))
+    monkeypatch.setattr(O.time, "time", lambda: 1030.0)
     state = O.initial_state()
     record, new_state = O.run_onyxx_cycle(state, spark_live=True)
     assert record["appetite"]["spark_live"] is not None
