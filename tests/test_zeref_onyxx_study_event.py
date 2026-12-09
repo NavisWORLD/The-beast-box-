@@ -62,3 +62,21 @@ def test_onyxx_consumes_each_study_event_once_then_returns_to_heartbeat(tmp_path
     assert second["mode"] == "heartbeat"
     assert second["study_event_id"] is None
     assert state["onyxx"]["study_event_last_id"] == "study-001"
+
+
+
+def test_selector_skips_legacy_empty_stage_when_validator_classifies_it_as_none(tmp_path, monkeypatch):
+    empty = dict(STUDIED)
+    empty["id"] = "study-empty"
+    empty["taught_row"] = dict(STUDIED["taught_row"], assistant="")
+    ledger = tmp_path / "self-study.jsonl"
+    ledger.write_text(json.dumps(empty) + "\n" + json.dumps(STUDIED) + "\n")
+    original = O._loop.validate_study_event
+
+    def classify_empty(event):
+        if not str((event.get("taught_row") or {}).get("assistant") or "").strip():
+            return None
+        return original(event)
+
+    monkeypatch.setattr(O._loop, "validate_study_event", classify_empty)
+    assert O.select_latest_study_event(ledger) == STUDIED
