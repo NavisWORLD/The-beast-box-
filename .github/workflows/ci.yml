@@ -175,6 +175,8 @@ jobs:
           assert all(len(item.get("c54_hash", "")) == 64 for item in receipts)
           assert all(math.isfinite(item.get("max_logit_shift", float("nan"))) for item in receipts)
           assert cond.get("step_receipt_mode", "").startswith("fixed nonzero probe")
+          assert cond.get("per_token_dynamic") is True
+          assert "before every decode step" in cond.get("state_update_contract", "")
           assert math.isfinite(cond.get("nonzero_input_logit_max_abs_delta", float("nan"))) and cond["nonzero_input_logit_max_abs_delta"] > 0
           diff = cond.get("onnx_vs_torch_nonzero_input_max_abs_diff")
           assert math.isfinite(diff) and diff <= 1e-4
