@@ -99,3 +99,11 @@ def test_resolve_rejects_count_hash_mismatch_and_local_sim_target(monkeypatch):
     monkeypatch.setattr(O, "_fetch_spark_latest", lambda: local)
     live, receipt = O.resolve_rigetti_spark_live(now=1030.0)
     assert live is None and receipt["state"] == "invalid"
+
+
+def test_onyxx_workflow_runs_after_relevant_main_changes_on_blacksmith():
+    workflow = (ROOT / ".github/workflows/zeref-onyxx-layer.yml").read_text(encoding="utf-8")
+    assert 'branches: [main]' in workflow
+    assert '"scripts/zeref_onyxx_layer.py"' in workflow
+    assert '"beastbox/spark_feed.py"' in workflow
+    assert "runs-on: blacksmith-4vcpu-ubuntu-2404" in workflow
