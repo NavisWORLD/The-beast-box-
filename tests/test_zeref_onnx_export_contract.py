@@ -32,6 +32,10 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "direct_weight_spectral_norm" in SRC
     assert "trained_steps" in SRC
     assert "1e-4 <= dispersion <= 2.0" in SRC
+    assert "condition54_step_receipts" in SRC
+    assert '"prefill_seq_gt_1"' in SRC
+    assert 'f"decode_step_{step}"' in SRC
+    assert '"c54_hash"' in SRC and '"max_logit_shift"' in SRC
 
 
 def test_recorded_manifest_provenance():
