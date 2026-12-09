@@ -159,6 +159,49 @@ def apply_rules(logits: np.ndarray, gen: list[int]) -> np.ndarray:
     return lg
 
 
+def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4):
+    """Compare conditioned and zero-state ONNX passes at prefill and each decode step."""
+    L, H, Dh, W, n = (dims[k] for k in ("n_layers", "n_heads", "head_dim", "state_width", "hebbian_dim"))
+    condition54 = np.asarray(condition54, dtype=np.float32).reshape(1, 54)
+    zero = np.zeros((1, 54), dtype=np.float32)
+    state_hash = sha256_bytes(condition54.tobytes())
+
+    def fresh():
+        key = np.zeros((L, 1, H, 0, Dh), np.float32)
+        return {"pk": key, "pv": key.copy(), "ps": np.zeros((L, 1, 0, W), np.float32),
+                "fast": np.zeros((1, n, n), np.float32)}
+
+    def feed(cache, token_ids, condition):
+        inputs = {"ids": np.asarray([token_ids], dtype=np.int64), **cache, "condition54": condition}
+        logits, nk, nv, ns, nf = sess.run(None, inputs)
+        cache.update({"pk": nk, "pv": nv, "ps": ns, "fast": nf})
+        return logits[:, -1, :].astype(np.float32)
+
+    conditioned, baseline = fresh(), fresh()
+    prompt = np.asarray(ids, dtype=np.int64).reshape(-1).tolist()
+    cond_logits = feed(conditioned, prompt, condition54)
+    base_logits = feed(baseline, prompt, zero)
+    receipts = []
+
+    def record(stage, c_logits, z_logits):
+        shift = float(np.max(np.abs(c_logits - z_logits)))
+        if not np.isfinite(shift):
+            raise RuntimeError("condition54 per-step logit shift is non-finite")
+        receipts.append({"stage": stage, "c54_hash": state_hash, "max_logit_shift": shift})
+
+    record("prefill_seq_gt_1", cond_logits, base_logits)
+    generated = []
+    for step in range(1, max_decode + 1):
+        token = int(np.argmax(apply_rules(cond_logits[0], generated)))
+        generated.append(token)
+        if token == eos_id:
+            break
+        cond_logits = feed(conditioned, [token], condition54)
+        base_logits = feed(baseline, [token], zero)
+        record(f"decode_step_{step}", cond_logits, base_logits)
+    return receipts
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", required=True, help="extracted accepted-checkpoint dir of the PINNED release")
@@ -284,6 +327,8 @@ def main(argv=None) -> int:
                          **condition54_weights,
                          "nonzero_input_logit_max_abs_delta": conditioned_logit_delta,
                          "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
+                         "step_receipts": condition54_step_receipts(sess, dims, probe_ids[0], probe_condition54, tok.eos_id),
+                         "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
                          "unobserved_channels": "zero-filled by browser adapter"},
         "decoding": {"mode": "greedy (temperature 0, argmax)", "max_new_tokens": gl.MAX_OUTPUT_TOKENS,
                      "repetition_penalty": Engine.REPETITION_PENALTY, "no_repeat_ngram": Engine.NO_REPEAT_NGRAM,
