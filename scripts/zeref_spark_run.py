@@ -72,9 +72,78 @@ def hours_left(receipt):
     return None
 
 
+CIRCUIT_SCHEMA = "zeref-spark-azure-circuit-breaker/v1"
+CIRCUIT_ERROR = (
+    "ResourceExistsError: SubscriptionDisabled "
+    "(Azure Quantum rejected this subscription; QVM calls paused until explicit retry)"
+)
+
+
+def circuit_breaker_path(data):
+    return Path(data) / "azure-circuit-breaker.json"
+
+
+def read_azure_circuit_breaker(data):
+    path = circuit_breaker_path(data)
+    if not path.exists():
+        return None
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise SystemExit("Azure circuit-breaker record is unreadable; refusing another provider submission") from exc
+    if not isinstance(doc, dict) or doc.get("schema") != CIRCUIT_SCHEMA:
+        raise SystemExit("Azure circuit-breaker record has an unknown schema; refusing another provider submission")
+    return doc
+
+
+def clear_azure_circuit_breaker(data):
+    circuit_breaker_path(data).unlink(missing_ok=True)
+
+
+def run_tick(data, plan_path, receipt_path, now, qvm_main=None, quota_paused=False):
+    """Run one tick, persist an auth circuit breaker, and keep local fallback distinct."""
+    data = Path(data)
+    data.mkdir(parents=True, exist_ok=True)
+    plan_path = Path(plan_path)
+    receipt_path = Path(receipt_path)
+    spark.plan(str(data), str(plan_path), now)
+    breaker = read_azure_circuit_breaker(data)
+    if quota_paused:
+        receipt = {"ok": False, "target": spark.TARGET,
+                   "error": "emulator quota low; paused, no job submitted"}
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    elif breaker is not None:
+        receipt = {"ok": False, "target": spark.TARGET, "error": CIRCUIT_ERROR,
+                   "circuit_breaker": "active", "blocked_at_epoch": breaker.get("blocked_at_epoch")}
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    else:
+        submit = qvm_main or qvm.main
+        submit(str(plan_path), str(receipt_path))
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if not receipt.get("ok") and spark.subscription_auth_error(receipt.get("error")):
+            breaker = {
+                "schema": CIRCUIT_SCHEMA,
+                "target": spark.TARGET,
+                "reason": "subscription_or_auth_rejected",
+                "blocked_at_epoch": round(float(now), 1),
+                "blocked_tick": json.loads(plan_path.read_text(encoding="utf-8"))["tick"],
+                "error_class": "subscription_disabled_or_auth_rejected",
+            }
+            tmp = circuit_breaker_path(data).with_suffix(".tmp")
+            tmp.write_text(json.dumps(breaker, sort_keys=True, indent=1) + "\\n", encoding="utf-8")
+            tmp.replace(circuit_breaker_path(data))
+            print("ZEREF_AZURE_QVM_CIRCUIT_BREAKER=ACTIVE", flush=True)
+    spark.apply(str(data), str(plan_path), str(receipt_path), now)
+    spark.maybe_local_fallback(str(data), str(plan_path), receipt, now)
+    return receipt
+
+
 def main(clone, run_seconds):
     data = Path(clone) / "zeref"
     data.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("ZEREF_SPARK_RETRY_AZURE", "").strip().lower() in ("1", "true", "yes"):
+        clear_azure_circuit_breaker(data)
+        print("ZEREF_AZURE_QVM_CIRCUIT_BREAKER=CLEARED_BY_EXPLICIT_RETRY", flush=True)
     deadline = time.time() + run_seconds
     nxt = time.time()
     paused = False
@@ -83,14 +152,7 @@ def main(clone, run_seconds):
         start = time.time()
         reseed_checked = refresh_reseed(start, reseed_checked)
         plan_p, rec_p = Path("spark-plan.json"), Path("spark-receipt.json")
-        spark.plan(str(data), str(plan_p), start)
-        if paused:
-            rec_p.write_text(json.dumps({"ok": False, "target": spark.TARGET, "error": "emulator quota low; paused, no job submitted"}))
-        else:
-            qvm.main(str(plan_p), str(rec_p))
-        receipt = json.loads(rec_p.read_text())
-        spark.apply(str(data), str(plan_p), str(rec_p), time.time())
-        spark.maybe_local_fallback(str(data), str(plan_p), receipt, time.time())
+        receipt = run_tick(data, plan_p, rec_p, start, quota_paused=paused)
         tick = json.loads(plan_p.read_text())["tick"]
         if not push(clone, tick):
             print("ZEREF_SPARK_PUSH_FAILED tick", tick, flush=True)
@@ -98,7 +160,7 @@ def main(clone, run_seconds):
         paused = left is not None and left < MIN_HOURS_LEFT
         nxt += spark.INTERVAL_S * (5 if paused else 1)
         nxt = max(nxt, start + 1)
-        if nxt < time.time():  # fell behind: do not burst; the entry already marked itself late
+        if nxt < time.time():
             nxt = time.time()
         time.sleep(max(0.0, min(nxt - time.time(), deadline - time.time())))
     return 0
