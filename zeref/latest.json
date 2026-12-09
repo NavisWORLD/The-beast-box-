@@ -1,43 +1,44 @@
 {
- "at": "2026-12-09T06:02:59Z",
- "at_epoch": 1796796179.6,
+ "at": "2026-12-09T08:57:02Z",
+ "at_epoch": 1796806622.0,
  "beast_id": "bb-deada969",
- "consecutive_failures": 40680,
+ "consecutive_failures": 0,
  "continues_from": {
   "counts_sha256": "4bb92eef477cd0e9c6463be13f20a4a0b35269f3bfbd3a2b1e144998c99ad1ab",
-  "hash": "7aee2643ebd651d23fbfe3a4e4fe2b101fd76ef59831eed141fdfece761f9102",
+  "hash": "de5f849adfcb0930c5031388c7906613c225820277f8818716c54008d87f53dc",
   "seed": null,
-  "tick": 64982
+  "tick": 64983
  },
- "counts": null,
- "counts_sha256": null,
- "hash": "de5f849adfcb0930c5031388c7906613c225820277f8818716c54008d87f53dc",
+ "counts": {
+  "000": 241,
+  "001": 1,
+  "011": 14
+ },
+ "counts_sha256": "eeac6a213a2fd188a7510d4de118a37c9612dad294a5da76910bd2ac11085a6c",
+ "hash": "b95dfc4c6d3b382e571ae28024de4ef3ff8f1f94922d3ebc26ae1318394ff5f1",
  "interval_target_s": 60,
- "job_id": null,
+ "job_id": "a69af226-f39d-11f1-8000-7c1e52a0f2ef",
  "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
  "last_ok": {
-  "at_epoch": 1794282605.5,
+  "at_epoch": 1796806622.0,
   "counts": {
-   "000": 182,
-   "001": 30,
-   "011": 7,
-   "100": 1,
-   "110": 3,
-   "111": 33
+   "000": 241,
+   "001": 1,
+   "011": 14
   },
-  "counts_sha256": "4bb92eef477cd0e9c6463be13f20a4a0b35269f3bfbd3a2b1e144998c99ad1ab",
-  "job_id": "0853fb54-dca9-11f1-8000-6045bd354566",
+  "counts_sha256": "eeac6a213a2fd188a7510d4de118a37c9612dad294a5da76910bd2ac11085a6c",
+  "job_id": "a69af226-f39d-11f1-8000-7c1e52a0f2ef",
   "shots": 256,
-  "tick": 24303
+  "tick": 64984
  },
- "last_ok_at_epoch": 1794282605.5266216,
- "late": false,
- "late_by_s": 0.0,
+ "last_ok_at_epoch": 1796806622.0038862,
+ "late": true,
+ "late_by_s": 10352.4,
  "schema": "zeref-spark-latest/v1",
- "shots": null,
+ "shots": 256,
  "simulated": true,
- "since_previous_s": 59.7,
- "status": "failed",
+ "since_previous_s": 10442.4,
+ "status": "ok",
  "target": "rigetti.sim.qvm",
- "tick": 64983
+ "tick": 64984
 }
