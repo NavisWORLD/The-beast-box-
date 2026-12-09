@@ -146,7 +146,7 @@ jobs:
           ACTUAL=$(sha256sum build/condition54/pinned-checkpoint.tar.gz | cut -d' ' -f1)
           [ "$ACTUAL" = "$EXPECTED" ] || { echo "checkpoint release SHA mismatch"; exit 1; }
           tar -xzf build/condition54/pinned-checkpoint.tar.gz -C build/condition54
-          test -f build/condition54/accepted-checkpoint/config.json
+          test -f build/condition54/accepted-checkpoint/tokenizer/tokenizer.json
       - name: Export and prove the condition54 graph
         run: |
           set -Eeuo pipefail
