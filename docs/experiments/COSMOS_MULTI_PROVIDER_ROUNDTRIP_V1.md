@@ -31,3 +31,9 @@ The roundtrip does not authenticate with provider accounts, call provider SDKs, 
 - Pasqal Cloud uses `pasqal-cloud` and Pulser for neutral-atom workflows: https://docs.pasqal.com/cloud/quick-start/
 - Quantinuum Nexus uses the `qnexus` Python client and TKET workflows: https://docs.quantinuum.com/nexus/
 - Rigetti QCS uses the Quil SDK, including pyQuil, quilc, and QVM: https://docs.rigetti.com/
+
+## Finish-line gates 4 and 5
+
+Gate 4 validates the execution target before the offline roundtrip starts. Only the exact `local-deterministic-simulator` target is accepted. Azure, paid provider, cloud, and QPU target strings are rejected. Every resulting receipt explicitly reports `gate4_paid_and_azure_blocked: true` and `live_cloud_qpu_claimed: false`.
+
+Gate 5 maps each bounded coordinate of the current 54D state to `theta = asin(x)` and reconstructs it with `sin(theta)`. Every stage records the theta hash and L2 reconstruction residual, and the contract requires residual below `1e-12`. This is a numerical encoding and inversion test only. It does not execute physical single-qubit rotations or claim a quantum circuit ran.
