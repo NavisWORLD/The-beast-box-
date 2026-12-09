@@ -60,6 +60,8 @@ def append_experimental_turn(
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} must be non-empty text")
     target = Path(path)
+    if target.is_symlink():
+        raise ValueError("experimental ledger cannot be a symlink")
     if target.name == "zeref_session_context_v1":
         raise ValueError("experimental ledger path cannot name the canonical session store")
     rows = _read_verified(target)
