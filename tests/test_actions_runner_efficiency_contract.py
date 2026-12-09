@@ -42,3 +42,21 @@ def test_product_ci_uses_blacksmith_ubuntu_2404_for_linux_jobs():
         start = lines.index(f"  {job}:")
         block = lines[start + 1:start + 6]
         assert any(line.strip() == "runs-on: blacksmith-4vcpu-ubuntu-2404" for line in block)
+
+
+def test_ci_linux_jobs_use_blacksmith_ubuntu_2404():
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    for job in ("quality", "test", "package-smoke"):
+        start = workflow.splitlines().index(f"  {job}:")
+        block = workflow.splitlines()[start + 1:start + 6]
+        assert any(line.strip() == "runs-on: blacksmith-4vcpu-ubuntu-2404" for line in block)
+
+
+def test_finisher_linux_jobs_use_blacksmith_and_windows_stays_hosted():
+    workflow = (ROOT / ".github/workflows/finisher-versioned-v2.yml").read_text(encoding="utf-8")
+    for job in ("historical-pristine", "secure-v2-regressions", "synthetic-retention-10000"):
+        start = workflow.splitlines().index(f"  {job}:")
+        block = workflow.splitlines()[start + 1:start + 6]
+        assert any(line.strip() == "runs-on: blacksmith-4vcpu-ubuntu-2404" for line in block)
+    assert "runs-on: windows-latest" in workflow
+    assert "'blacksmith-4vcpu-ubuntu-2404' || matrix.os" in workflow
