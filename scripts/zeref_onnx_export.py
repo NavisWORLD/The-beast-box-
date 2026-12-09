@@ -329,6 +329,8 @@ def main(argv=None) -> int:
                          "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
                          "step_receipts": condition54_step_receipts(sess, dims, probe_ids[0], probe_condition54, tok.eos_id),
                          "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
+                         "per_token_dynamic": True,
+                         "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",
                          "unobserved_channels": "zero-filled by browser adapter"},
         "decoding": {"mode": "greedy (temperature 0, argmax)", "max_new_tokens": gl.MAX_OUTPUT_TOKENS,
                      "repetition_penalty": Engine.REPETITION_PENALTY, "no_repeat_ngram": Engine.NO_REPEAT_NGRAM,
