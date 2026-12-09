@@ -35,7 +35,7 @@ if (keyBytes.length < 32) throw new Error('COSMOS_KEY_INVALID');
 
 function authHeader(verb, resourceType, resourceLink, date) {
   const text = verb.toLowerCase() + '\n' + resourceType.toLowerCase() + '\n' +
-    resourceLink + '\n' + date.toLowerCase() + '\\n\\n';
+    resourceLink + '\n' + date.toLowerCase() + '\n\n';
   const signature = createHmac('sha256', keyBytes).update(text, 'utf8').digest('base64');
   return encodeURIComponent('type=master&ver=1.0&sig=' + signature);
 }
