@@ -25,7 +25,7 @@ def test_historical_workflows_fetch_only_the_pinned_git_anchors():
 
 def test_product_ci_does_not_duplicate_every_feature_branch_push():
     workflow = (ROOT / ".github/workflows/product-ci.yml").read_text(encoding="utf-8")
-    assert '      - main\n      - quantum-beast-starter-productization-001' in workflow
+    assert 'branches: ["main", "quantum-beast-starter-productization-001"]' in workflow
     assert "      - '**'" not in workflow
 
 
