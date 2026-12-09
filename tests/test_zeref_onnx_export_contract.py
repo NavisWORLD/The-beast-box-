@@ -36,6 +36,8 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert '"prefill_seq_gt_1"' in SRC
     assert 'f"decode_step_{step}"' in SRC
     assert '"c54_hash"' in SRC and '"max_logit_shift"' in SRC
+    assert '"per_token_dynamic": True' in SRC
+    assert "state_update_contract" in SRC
 
 
 def test_recorded_manifest_provenance():
