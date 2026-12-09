@@ -1,0 +1,66 @@
+name: Azure Functions host-key preflight
+run-name: Beast Function App host-key connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-azurefunctions-hostkey-preflight
+  cancel-in-progress: false
+
+jobs:
+  probe-oauth-callback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check required secret without printing it
+        env:
+          AZURE_FUNCTIONS_HOST_KEY: ${{ secrets.azurefunctions }}
+        run: |
+          if [ -z "$AZURE_FUNCTIONS_HOST_KEY" ]; then
+            echo "::error::Repository or organization secret 'azurefunctions' is not available to this workflow."
+            exit 1
+          fi
+          echo "Host key secret is present. Value remains masked."
+
+      - name: Probe the Beast OAuth callback route
+        env:
+          AZURE_FUNCTIONS_HOST_KEY: ${{ secrets.azurefunctions }}
+        run: |
+          set +e
+          status=$(curl --silent --show-error --max-time 20 \
+            --output /dev/null --write-out '%{http_code}' \
+            --header "x-functions-key: $AZURE_FUNCTIONS_HOST_KEY" \
+            "https://beast-fbcpdmd5c5g9cxds.eastus2-01.azurewebsites.net/api/oauth-callback?probe=1")
+          result=$?
+          set -e
+
+          if [ "$result" -ne 0 ]; then
+            echo "::error::Could not reach the Azure Functions endpoint. curl_exit=$result"
+            exit 1
+          fi
+
+          echo "HTTP status: $status"
+          case "$status" in
+            2??)
+              echo "PASS: callback route responded successfully."
+              ;;
+            400)
+              echo "PASS: callback route exists and rejected the intentionally incomplete OAuth probe."
+              ;;
+            401|403)
+              echo "::error::Azure Functions rejected the supplied host key."
+              exit 1
+              ;;
+            404)
+              echo "::error::The callback route was not found. Create the oauth-callback HTTP trigger and confirm its route."
+              exit 1
+              ;;
+            *)
+              echo "::error::Unexpected response from the callback route."
+              exit 1
+              ;;
+          esac
