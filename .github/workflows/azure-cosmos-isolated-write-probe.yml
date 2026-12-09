@@ -4,6 +4,7 @@ run-name: Cosmos DB isolated create-read-delete verification
 on:
   push:
     branches:
+      - main
       - ops/azure-cosmos-isolated-write-probe-2026-12-09
     paths:
       - "scripts/azure_cosmos_isolated_probe.mjs"
