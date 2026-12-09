@@ -72,3 +72,18 @@ def test_onyxx_passes_fresh_rigetti_54d_into_existing_spark_bridge(monkeypatch):
     assert record["spark_live_provenance"]["state"] == "fresh"
     assert record["spark_live_provenance"]["source_class"] == "simulator"
     assert new_state["spark_state"]["step"] == 17
+
+
+
+def test_resolve_rejects_count_hash_mismatch_and_local_sim_target(monkeypatch):
+    bad_hash = _latest()
+    bad_hash["last_ok"]["counts_sha256"] = "0" * 64
+    monkeypatch.setattr(O, "_fetch_spark_latest", lambda: bad_hash)
+    live, receipt = O.resolve_rigetti_spark_live(now=1030.0)
+    assert live is None and receipt["state"] == "invalid"
+
+    local = _latest()
+    local["target"] = "local-sim"
+    monkeypatch.setattr(O, "_fetch_spark_latest", lambda: local)
+    live, receipt = O.resolve_rigetti_spark_live(now=1030.0)
+    assert live is None and receipt["state"] == "invalid"
