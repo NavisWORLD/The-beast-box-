@@ -23,6 +23,10 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "CHUNK = 45 * 1024 * 1024" in SRC
     assert "return 0 if ok == len(GREEDY_CASES) else 1" in SRC
     assert "REPETITION_PENALTY" in SRC and "NO_REPEAT_NGRAM" in SRC
+    assert 'input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]' in SRC
+    assert 'kwargs["condition54"] = condition54' in SRC
+    assert "conditioned_logit_delta <= 0" in SRC
+    assert '"path": "cond54_direct"' in SRC
 
 
 def test_recorded_manifest_provenance():
