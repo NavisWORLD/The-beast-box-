@@ -105,6 +105,47 @@ def test_validate_study_event_rejects_bad_license_and_missing_parts():
         A.validate_study_event("not an object")
 
 
+def test_legacy_ledger_entry_without_narration_is_an_empty_study_stage():
+    legacy = {
+        "schema": "zeref-self-study-ledger/v1",
+        "question": "What is the fort?",
+        "search_query": "fort",
+        "topic": "fort",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+        "license": "CC-BY-SA-4.0",
+        "taught_row": {"user": "What is the fort?", "assistant": ""},
+        "status": "studied",
+    }
+    assert A.validate_study_event(legacy) is None
+
+
+def test_legacy_empty_study_stage_records_heartbeat_without_learning():
+    state = A.initial_state()
+    before_weights = json.dumps(state["weights"], sort_keys=True)
+    legacy = {
+        "schema": "zeref-self-study-ledger/v1",
+        "question": "What is the fort?",
+        "search_query": "fort",
+        "topic": "fort",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+        "license": "CC-BY-SA-4.0",
+        "taught_row": {"user": "What is the fort?", "assistant": ""},
+        "status": "studied",
+    }
+    record, new_state = A.run_cycle(
+        state, study_event=legacy, pin={"training_steps": 50544})
+    assert record["mode"] == "heartbeat"
+    assert record["study"] is None
+    assert record["hebb_rule"] is None
+    assert record["chain_verified"] is True
+    assert new_state["tick"] == 1
+    assert len(new_state["ledger"]) == 1
+    assert json.dumps(new_state["weights"], sort_keys=True) == before_weights
+    assert json.dumps(state, sort_keys=True) != json.dumps(new_state, sort_keys=True)
+
+
 def test_hebbian_step_matches_the_repo_rule():
     from beastbox.lived_hebb import initial_weights, recorded_transition
     state = [0.0] * 12
