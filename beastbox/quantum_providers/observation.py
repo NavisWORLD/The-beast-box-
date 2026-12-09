@@ -55,7 +55,12 @@ def _probabilities(counts: Mapping[str, Any], shots: int) -> dict[str, float]:
     return {state: clean.get(state, 0) / shots for state in BASIS}
 
 
-def _vector12(probabilities: Mapping[str, float], metadata: Mapping[str, str]) -> list[float]:
+def _vector12(probabilities: Mapping[str, float]) -> list[float]:
+    """Map the observed four-outcome distribution to 12 bounded statistics.
+
+    The final four channels are moments of the ordered computational-basis
+    outcome index. They are measurement-derived, not provider/provenance hashes.
+    """
     p00, p01, p10, p11 = (probabilities[key] for key in BASIS)
     vector = [
         2.0 * p00 - 1.0,
@@ -67,17 +72,11 @@ def _vector12(probabilities: Mapping[str, float], metadata: Mapping[str, str]) -
         (p00 + p11) - (p01 + p10),
         1.0 - 2.0 * sum(p * p for p in (p00, p01, p10, p11)),
     ]
-    material = {
-        "transform": TRANSFORM,
-        "provider": metadata["provider"],
-        "backend": metadata["backend"],
-        "circuit_sha256": metadata["circuit_sha256"],
-        "probabilities": dict(probabilities),
-    }
-    digest = hashlib.sha256(_canonical_json(material).encode("utf-8")).digest()
-    for index in range(4):
-        raw = int.from_bytes(digest[index * 2:index * 2 + 2], "big")
-        vector.append(2.0 * (raw / 65535.0) - 1.0)
+    outcomes = (-1.0, -1.0 / 3.0, 1.0 / 3.0, 1.0)
+    moments = [sum(probabilities[state] * (outcomes[i] ** order)
+                   for i, state in enumerate(BASIS)) for order in (1, 2, 3, 4)]
+    vector.extend((moments[0], 2.0 * moments[1] - 1.0,
+                   moments[2], 2.0 * moments[3] - 1.0))
     return [max(-1.0, min(1.0, float(value))) for value in vector]
 
 
@@ -110,7 +109,7 @@ def build_observation(
     }
     probabilities = _probabilities(counts, shots)
     clean_counts = {state: int(counts[state]) for state in BASIS if state in counts}
-    vector = _vector12(probabilities, metadata)
+    vector = _vector12(probabilities)
     payload = {
         "schema": SCHEMA,
         "transform": TRANSFORM,
@@ -165,7 +164,7 @@ def verify_observation(receipt: Mapping[str, Any]) -> dict[str, Any]:
     probabilities = _probabilities(receipt["counts"], shots)
     if probabilities != receipt["probabilities"]:
         raise ValueError("probabilities do not match observed counts")
-    expected_vector = _vector12(probabilities, provider)
+    expected_vector = _vector12(probabilities)
     vector = receipt["vector12"]
     if not isinstance(vector, list) or len(vector) != 12:
         raise ValueError("vector12 must contain exactly 12 values")
