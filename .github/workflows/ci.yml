@@ -169,6 +169,12 @@ jobs:
           assert math.isfinite(cond.get("direct_weight_spectral_norm", float("nan"))) and cond["direct_weight_spectral_norm"] > 0
           assert type(cond.get("trained_steps")) is int and cond["trained_steps"] > 0
           assert cond.get("weight_gate") == "passed"
+          receipts = cond.get("step_receipts") or []
+          assert receipts and receipts[0].get("stage") == "prefill_seq_gt_1"
+          assert any(item.get("stage", "").startswith("decode_step_") for item in receipts)
+          assert all(len(item.get("c54_hash", "")) == 64 for item in receipts)
+          assert all(math.isfinite(item.get("max_logit_shift", float("nan"))) for item in receipts)
+          assert cond.get("step_receipt_mode", "").startswith("fixed nonzero probe")
           assert math.isfinite(cond.get("nonzero_input_logit_max_abs_delta", float("nan"))) and cond["nonzero_input_logit_max_abs_delta"] > 0
           diff = cond.get("onnx_vs_torch_nonzero_input_max_abs_diff")
           assert math.isfinite(diff) and diff <= 1e-4
