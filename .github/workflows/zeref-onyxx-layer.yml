@@ -48,6 +48,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
+            scripts/zeref_onyxx_study_event.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_spark_live_bridge.py
             beastbox
@@ -81,8 +82,12 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
-          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl > build/onyxx/self-study-ledger.jsonl
+          python3 scripts/zeref_onyxx_study_event.py \
+            --ledger build/onyxx/self-study-ledger.jsonl \
+            --state onyxx-data/zeref/onyxx-state.json \
+            --out build/onyxx/study-event.json
+          echo "selected study event bytes: $(wc -c < build/onyxx/study-event.json 2>/dev/null || echo 0)"
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail

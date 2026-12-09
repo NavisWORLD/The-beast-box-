@@ -1,0 +1,60 @@
+import json
+from pathlib import Path
+
+import zeref_onyxx_layer as O
+
+
+STUDIED = {
+    "schema": "zeref-self-study-ledger/v1",
+    "id": "study-001",
+    "status": "studied",
+    "question": "What is the napping?",
+    "search_query": "napping",
+    "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+    "source_url": "https://en.wikipedia.org/wiki/Nap",
+    "license": "CC-BY-SA-4.0",
+    "taught_row": {
+        "user": "What is the napping?",
+        "assistant": "Napping is a short period of sleep.",
+        "label": "TAUGHT",
+        "license": "CC-BY-SA-4.0",
+    },
+    "topic": "napping",
+    "confusion_before": 0.7,
+}
+
+
+def test_select_latest_valid_event_skips_failed_tail_and_never_invents(tmp_path):
+    ledger = tmp_path / "self-study.jsonl"
+    failed = {
+        "schema": "zeref-self-study-ledger/v1",
+        "id": "failed-002",
+        "status": "search_failed:no_open_abstract",
+        "question": "What is 307350000?",
+        "license": "none",
+        "taught_row": None,
+        "search_query": "307350000",
+    }
+    ledger.write_text(json.dumps(STUDIED) + "\n" + json.dumps(failed) + "\n")
+    assert O.select_latest_study_event(ledger) == STUDIED
+    assert O.select_latest_study_event(ledger, last_id="study-001") is None
+
+
+def test_select_latest_valid_event_skips_invalid_rows_and_returns_none_without_a_lesson(tmp_path):
+    ledger = tmp_path / "self-study.jsonl"
+    failed = {"id": "failed", "status": "narration_failed", "taught_row": None}
+    ledger.write_text(json.dumps(failed) + "\n")
+    assert O.select_latest_study_event(ledger) is None
+    assert O.select_latest_study_event(tmp_path / "missing.jsonl") is None
+
+
+def test_onyxx_consumes_each_study_event_once_then_returns_to_heartbeat(tmp_path):
+    state = O.initial_state()
+    first, state = O.run_onyxx_cycle(state, study_event=STUDIED)
+    assert first["mode"] == "study"
+    assert first["study_event_id"] == "study-001"
+    assert state["onyxx"]["study_event_last_id"] == "study-001"
+    second, state = O.run_onyxx_cycle(state, study_event=STUDIED)
+    assert second["mode"] == "heartbeat"
+    assert second["study_event_id"] is None
+    assert state["onyxx"]["study_event_last_id"] == "study-001"

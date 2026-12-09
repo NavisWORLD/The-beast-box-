@@ -348,13 +348,48 @@ def sensor_field_overrides(sensors: dict | None) -> dict:
     return overrides
 
 
+# ---------------------------------------------------------------- study event selection
+
+def select_latest_study_event(path, last_id=None) -> dict | None:
+    """Select the newest valid, not-yet-consumed self-study ledger event.
+
+    Failed searches and narration failures are skipped. If the newest valid
+    event was already consumed, return None rather than replaying an older row.
+    No text is synthesized and the source ledger is never modified.
+    """
+    try:
+        lines = [line for line in Path(path).read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+    except Exception:
+        return None
+    for line in reversed(lines):
+        try:
+            event = json.loads(line)
+        except Exception:
+            continue
+        if not isinstance(event, dict):
+            continue
+        try:
+            _loop.validate_study_event(event)
+        except Exception:
+            continue
+        event_id = event.get("id")
+        if not isinstance(event_id, str) or not event_id:
+            continue
+        if event_id == last_id:
+            return None
+        return event
+    return None
+
+
 # ---------------------------------------------------------------- the cycle
 
 def initial_state() -> dict:
     """The til at rest, with the onyxx connection state attached."""
     state = _loop.initial_state()
     state["onyxx"] = {"injector_last_step": -1,
-                      "sensor_summary_hash": None}
+                      "sensor_summary_hash": None,
+                      "study_event_last_id": None}
     return state
 
 
@@ -380,11 +415,18 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     sensors = read_onyxx_sensors(sensors_path)
     overrides = sensor_field_overrides(sensors)
     injector = read_injector_receipt(injector_path, last_step)
+    study_event_id = (study_event.get("id") if isinstance(study_event, dict)
+                      and isinstance(study_event.get("id"), str) else None)
+    if study_event_id and study_event_id == onyxx.get("study_event_last_id"):
+        study_event = None
+        study_event_id = None
 
     record, loop_state = _loop.run_cycle(
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    if record.get("mode") == "study" and study_event_id:
+        onyxx["study_event_last_id"] = study_event_id
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
     if sensors is not None:
@@ -399,6 +441,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "study_event_id": study_event_id if record.get("mode") == "study" else None,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,
