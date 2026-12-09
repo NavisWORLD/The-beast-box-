@@ -59,7 +59,7 @@ jobs:
           const verb = 'get';
           const resourceType = 'dbs';
           const resourceLink = '';
-          const payload = verb + '\\n' + resourceType + '\\n' + resourceLink + '\\n' + date.toLowerCase() + '\\n\\n';
+          const payload = verb + '\n' + resourceType + '\n' + resourceLink + '\n' + date.toLowerCase() + '\n\n';
           const signature = createHmac('sha256', Buffer.from(key, 'base64'))
             .update(payload, 'utf8')
             .digest('base64');
