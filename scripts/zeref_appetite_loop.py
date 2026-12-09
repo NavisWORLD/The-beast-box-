@@ -276,17 +276,25 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
     }
 
 
-def validate_study_event(event: dict) -> dict:
-    """Validate a study event under the bank rules, or raise.
+def validate_study_event(event: dict) -> dict | None:
+    """Validate a study event, or classify an empty legacy ledger row.
 
-    Requires a question, a narration in original words, a source, and a
-    license in the accepted set. A flat event and a self-study ledger entry
-    are both accepted.
+    A legacy self-study ledger row without narrated TAUGHT content is an
+    empty study stage, not a malformed learning event. It returns None so
+    the caller records a heartbeat and performs no Hebbian update. Flat
+    caller-supplied events remain strict and fail closed when incomplete.
     """
     if not isinstance(event, dict):
         raise ValueError("study event must be an object")
-    if isinstance(event.get("taught_row"), dict) or "search_query" in event:
+    is_ledger_entry = (
+        isinstance(event.get("taught_row"), dict)
+        or event.get("schema") == "zeref-self-study-ledger/v1"
+        or "search_query" in event
+    )
+    if is_ledger_entry:
         event = study_event_from_ledger_entry(event)
+        if not str(event.get("narration") or "").strip():
+            return None
     question = str(event.get("question") or "").strip()
     narration = str(event.get("narration") or "").strip()
     source = str(event.get("source") or "").strip()
@@ -477,10 +485,12 @@ def run_cycle(state: dict, study_event: dict | None = None,
     event = None
     if study_event is not None:
         event = validate_study_event(study_event)
-        mode = "study"
-        confusion = event.get("confusion")
-        if isinstance(confusion, (int, float)):
-            memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
+        if event is not None:
+            mode = "study"
+            confusion = event.get("confusion")
+            if isinstance(confusion, (int, float)):
+                memory["confusion_residual"] = min(
+                    1.0, max(0.0, float(confusion)))
 
     # Stage 3: differential loops. Ambient fields come from the closed-form
     # clock (period 24 ticks), so the loop runs with no world yet; real node
