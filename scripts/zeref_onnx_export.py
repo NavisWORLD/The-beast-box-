@@ -97,6 +97,36 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def condition54_weight_receipt(model, checkpoint: Path) -> dict:
+    """Reject a declared but untrained or numerically degenerate direct condition path."""
+    cfg = model.config
+    if not cfg.cond54 or not cfg.cond54_direct:
+        raise RuntimeError("Checkpoint must enable both cond54 and cond54_direct")
+    weight = model.cond_in.weight.detach().float()
+    if not bool(torch.isfinite(weight).all()):
+        raise RuntimeError("condition54 direct weights contain non-finite values")
+    l2 = float(torch.linalg.vector_norm(weight).item())
+    dispersion = float(weight.std(unbiased=False).item())
+    spectral = float(torch.linalg.matrix_norm(weight, ord=2).item())
+    metadata = json.loads((checkpoint / "metadata.json").read_text(encoding="utf-8"))
+    trained_steps = metadata.get("training_steps")
+    if type(trained_steps) is not int or trained_steps <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive training_steps")
+    if not np.isfinite(l2) or l2 <= 0:
+        raise RuntimeError("condition54 direct weights have zero or invalid Frobenius norm")
+    if not np.isfinite(dispersion) or not 1e-4 <= dispersion <= 2.0:
+        raise RuntimeError(f"condition54 weight dispersion outside [1e-4, 2.0]: {dispersion}")
+    if not np.isfinite(spectral) or spectral <= 0:
+        raise RuntimeError("condition54 direct weights have zero or invalid spectral norm")
+    return {
+        "trained_steps": trained_steps,
+        "direct_weight_l2": l2,
+        "direct_weight_std": dispersion,
+        "direct_weight_spectral_norm": spectral,
+        "weight_gate": "passed",
+    }
+
+
 class Step(torch.nn.Module):
     def __init__(self, model):
         super().__init__(); self.m = model; self.L = model.config.n_layers
@@ -144,11 +174,7 @@ def main(argv=None) -> int:
         c = m(torch.tensor([[1, 5, 9]]), use_cache=True)["past_key_values"]
         ex = (torch.tensor([[7, 8, 9, 10]]), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
               torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
-        if not cfg.cond54 or not cfg.cond54_direct:
-            raise RuntimeError("Pinned checkpoint must have trained cond54_direct enabled before browser injection")
-        direct_weight_l2 = float(torch.linalg.vector_norm(m.cond_in.weight.detach()).item())
-        if not np.isfinite(direct_weight_l2) or direct_weight_l2 <= 0:
-            raise RuntimeError("Pinned checkpoint cond_in weights are zero; refusing an inert condition54 export")
+        condition54_weights = condition54_weight_receipt(m, Path(a.checkpoint))
         ex = (*ex, torch.zeros((1, 54), dtype=torch.float32))
         original = rawrphos_model.HebbianFastWeights.forward
         rawrphos_model.HebbianFastWeights.forward = _hebbian_forward_for_export
@@ -255,7 +281,7 @@ def main(argv=None) -> int:
                       "metadata_sha256": tok.sha256, "type": "byte-level BPE", "special_ids": [0, 1, 2, 3]},
         "dims": dims,
         "conditioning": {"input": "condition54", "dimensions": 54, "path": "cond54_direct",
-                         "direct_weight_l2": direct_weight_l2,
+                         **condition54_weights,
                          "nonzero_input_logit_max_abs_delta": conditioned_logit_delta,
                          "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
                          "unobserved_channels": "zero-filled by browser adapter"},
