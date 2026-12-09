@@ -21,7 +21,8 @@ const payload = {
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const safeError = error => ({
   status: Number.isInteger(error?.status) ? error.status : null,
-  code: /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code || '') ? error.code : null
+  code: /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code || '') ? error.code : null,
+  operation: typeof error?.operation === 'string' ? error.operation : null
 });
 
 if (approval !== expectedApproval) throw new Error('ISOLATED_PROBE_APPROVAL_MISSING');
@@ -60,6 +61,7 @@ async function request(method, path, resourceType, resourceLink, body, extraHead
     const error = new Error('COSMOS_HTTP_' + response.status);
     error.status = response.status;
     error.code = data.code;
+    error.operation = method.toUpperCase() + ' ' + resourceType;
     throw error;
   }
   return { data, headers: response.headers };
