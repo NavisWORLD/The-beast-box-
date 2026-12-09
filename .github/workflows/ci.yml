@@ -138,7 +138,7 @@ jobs:
           print(f"release={tag}")
           print(f"expected_sha256={expected}")
           Path("build/condition54/release-url.txt").write_text(url + "\n")
-          Path("build/condition54/expected-sha256.txt").write_text(expected + "\\n")
+          Path("build/condition54/expected-sha256.txt").write_text(expected + "\n")
           PY
           URL=$(cat build/condition54/release-url.txt)
           curl -fSL --retry 3 --max-time 1800 -o build/condition54/pinned-checkpoint.tar.gz "$URL"
