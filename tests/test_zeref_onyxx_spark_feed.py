@@ -25,6 +25,12 @@ def _latest(status="ok", at=1000.0, tick=17):
         "simulated": True,
         "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
         "target": "rigetti.sim.qvm",
+        "job_id": "qvm-job-17",
+        "shots": 256,
+        "counts": COUNTS,
+        "counts_sha256": hashlib.sha256(
+            json.dumps(COUNTS, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
         "consecutive_failures": 0 if status == "ok" else 4,
         "last_ok": {
             "tick": tick,
