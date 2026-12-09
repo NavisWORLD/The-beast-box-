@@ -137,7 +137,7 @@ jobs:
           url = f"https://github.com/NavisWORLD/The-beast-box-/releases/download/{tag}/{tag}.tar.gz"
           print(f"release={tag}")
           print(f"expected_sha256={expected}")
-          Path("build/condition54/release-url.txt").write_text(url + "\\n")
+          Path("build/condition54/release-url.txt").write_text(url + "\n")
           Path("build/condition54/expected-sha256.txt").write_text(expected + "\\n")
           PY
           URL=$(cat build/condition54/release-url.txt)
