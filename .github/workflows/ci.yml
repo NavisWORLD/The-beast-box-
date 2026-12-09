@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
         run: python scripts/productization_receipt.py --head-sha "$GITHUB_SHA"
 
   test:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
       - run: pytest
 
   package-smoke:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +106,7 @@ jobs:
   # This is intentionally isolated from the scheduled publisher workflow.
   condition54-export:
     if: github.event_name == 'pull_request' && github.head_ref == 'zeref/browser-condition54-onnx'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: read
