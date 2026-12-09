@@ -34,8 +34,8 @@ const keyBytes = Buffer.from(key, 'base64');
 if (keyBytes.length < 32) throw new Error('COSMOS_KEY_INVALID');
 
 function authHeader(verb, resourceType, resourceLink, date) {
-  const text = verb.toLowerCase() + '\\n' + resourceType.toLowerCase() + '\\n' +
-    resourceLink + '\\n' + date.toLowerCase() + '\\n\\n';
+  const text = verb.toLowerCase() + '\n' + resourceType.toLowerCase() + '\n' +
+    resourceLink + '\n' + date.toLowerCase() + '\\n\\n';
   const signature = createHmac('sha256', keyBytes).update(text, 'utf8').digest('base64');
   return encodeURIComponent('type=master&ver=1.0&sig=' + signature);
 }
@@ -87,7 +87,7 @@ let itemMayExist = false;
 try {
   const db = await request('POST', 'dbs', 'dbs', '', { id: dbId, throughput: 400 });
   databaseMayExist = true;
-  receipt.database_created = db.headers.get('x-ms-resource-quota') !== null || true;
+  receipt.database_created = true;
   const collLink = 'dbs/' + dbId;
   await request('POST', 'dbs/' + dbId + '/colls', 'colls', collLink, {
     id: containerId,
@@ -106,7 +106,8 @@ try {
     'docs', docsLink + '/docs/' + payload.id, undefined, {
       'x-ms-documentdb-partitionkey': JSON.stringify([partitionValue])
     });
-  receipt.readback_matches = digest(read.data) === digest(payload);
+  const actual = Object.fromEntries(Object.keys(payload).map(key => [key, read.data[key]]));
+  receipt.readback_matches = digest(actual) === digest(payload);
   if (!receipt.readback_matches) throw new Error('COSMOS_READBACK_MISMATCH');
   await request('DELETE', 'dbs/' + dbId + '/colls/' + containerId + '/docs/' + payload.id,
     'docs', docsLink + '/docs/' + payload.id, undefined, {
