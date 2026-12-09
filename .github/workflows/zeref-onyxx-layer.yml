@@ -26,6 +26,15 @@
 name: Zeref onyxx layer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/zeref-onyxx-layer.yml"
+      - "scripts/zeref_onyxx_layer.py"
+      - "scripts/zeref_onyxx_study_event.py"
+      - "scripts/zeref_appetite_loop.py"
+      - "scripts/zeref_spark_live_bridge.py"
+      - "beastbox/spark_feed.py"
   schedule:
     # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
     - cron: '47 14,16,18,20,22,0 * * *'
@@ -41,7 +50,7 @@ concurrency:
 
 jobs:
   cycle:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
