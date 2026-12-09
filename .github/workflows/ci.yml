@@ -165,6 +165,10 @@ jobs:
           assert cond.get("dimensions") == 54
           assert cond.get("path") == "cond54_direct"
           assert math.isfinite(cond.get("direct_weight_l2", float("nan"))) and cond["direct_weight_l2"] > 0
+          assert math.isfinite(cond.get("direct_weight_std", float("nan"))) and 1e-4 <= cond["direct_weight_std"] <= 2.0
+          assert math.isfinite(cond.get("direct_weight_spectral_norm", float("nan"))) and cond["direct_weight_spectral_norm"] > 0
+          assert type(cond.get("trained_steps")) is int and cond["trained_steps"] > 0
+          assert cond.get("weight_gate") == "passed"
           assert math.isfinite(cond.get("nonzero_input_logit_max_abs_delta", float("nan"))) and cond["nonzero_input_logit_max_abs_delta"] > 0
           diff = cond.get("onnx_vs_torch_nonzero_input_max_abs_diff")
           assert math.isfinite(diff) and diff <= 1e-4
