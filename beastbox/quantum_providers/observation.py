@@ -151,6 +151,14 @@ def verify_observation(receipt: Mapping[str, Any]) -> dict[str, Any]:
         "provider", "source_class", "backend", "native_job_id", "circuit_sha256"
     }:
         raise ValueError("invalid provider metadata")
+    if provider.get("provider") not in PROVIDERS:
+        raise ValueError("invalid provider identity")
+    if provider.get("source_class") not in SOURCE_CLASSES:
+        raise ValueError("invalid source class")
+    _label(provider.get("backend"), "backend")
+    _label(provider.get("native_job_id"), "native_job_id")
+    if not isinstance(provider.get("circuit_sha256"), str) or _SHA256.fullmatch(provider["circuit_sha256"]) is None:
+        raise ValueError("invalid circuit_sha256")
     shots = receipt["shots"]
     if isinstance(shots, bool) or not isinstance(shots, int) or not 1 <= shots <= 1_000_000:
         raise ValueError("invalid shots")
