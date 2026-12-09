@@ -26,13 +26,13 @@ class FakeResponse:
 
 class GrowingDoorDiagnosticsTests(unittest.TestCase):
     def test_http_errors_keep_status_without_body_or_headers(self):
-        for status in (429, 502, 503):
+        for status in (404, 429, 502, 503):
             with self.subTest(status=status):
                 error = HTTPError(
                     zeref_messages.GROWING_DOOR,
                     status,
                     "Unavailable",
-                    hdrs=None,
+                    hdrs={"Retry-After": "30"} if status == 429 else {"Retry-After": "private"},
                     fp=io.BytesIO(b"private response body"),
                 )
                 with patch.object(zeref_messages.urllib.request, "urlopen", side_effect=error):
@@ -43,6 +43,22 @@ class GrowingDoorDiagnosticsTests(unittest.TestCase):
                 self.assertIsNone(result["text"])
                 self.assertNotIn("response_body", result)
                 self.assertNotIn("headers", result)
+                self.assertFalse(result["response_body_recorded"])
+                if status == 429:
+                    self.assertEqual(result["retry_after_seconds"], 30)
+                else:
+                    self.assertNotIn("retry_after_seconds", result)
+
+    def test_retry_after_is_bounded_and_raw_header_is_never_persisted(self):
+        for raw in ("999999", "private", "30 seconds"):
+            error = HTTPError(
+                zeref_messages.GROWING_DOOR, 429, "Busy",
+                hdrs={"Retry-After": raw}, fp=io.BytesIO(b"private body"),
+            )
+            with patch.object(zeref_messages.urllib.request, "urlopen", side_effect=error):
+                result = zeref_messages.ask("wish", "test prompt", "seed123")
+            self.assertNotIn("retry_after_seconds", result)
+            self.assertNotIn(raw, json.dumps(result))
 
     def test_transport_error_records_only_reason_type(self):
         error = URLError(TimeoutError("private transport detail"))
