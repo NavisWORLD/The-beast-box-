@@ -1,0 +1,23 @@
+name: COSMOS Quantum Observation Contract
+on:
+  pull_request:
+    paths:
+      - 'beastbox/quantum_providers/**'
+      - 'tests/test_cosmos_quantum_provider_observation.py'
+      - 'docs/experiments/COSMOS_MULTI_PROVIDER_OBSERVATION_V1.md'
+      - '.github/workflows/cosmos-quantum-observation-contract.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run offline normalization tests
+        run: python -m unittest tests.test_cosmos_quantum_provider_observation -v
