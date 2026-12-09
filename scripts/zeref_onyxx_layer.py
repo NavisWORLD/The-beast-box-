@@ -45,9 +45,10 @@ null and the rest of the cycle proceeds. The core loop is the only part
 that fails closed: a bad study event or a broken chain still fails the
 cycle and writes nothing, exactly as the loop itself defines.
 
-No network in this module. No timestamps in the cycle record, so
-identical inputs give identical records. No training, no pin writes,
-no merges, no promotion. Zero em dashes.
+No provider job submission. The optional --spark-live path performs one
+read-only fetch of the public Spark latest receipt; otherwise no network.
+No timestamps in the cycle record, so identical inputs give identical
+records. No training, no pin writes, no merges, no promotion. Zero em dashes.
 """
 from __future__ import annotations
 
@@ -57,6 +58,7 @@ import hashlib
 import json
 import math
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -348,13 +350,144 @@ def sensor_field_overrides(sensors: dict | None) -> dict:
     return overrides
 
 
+# ---------------------------------------------------------------- study event selection
+
+def select_latest_study_event(path, last_id=None) -> dict | None:
+    """Select the newest valid, not-yet-consumed self-study ledger event.
+
+    Failed searches and narration failures are skipped. If the newest valid
+    event was already consumed, return None rather than replaying an older row.
+    No text is synthesized and the source ledger is never modified.
+    """
+    try:
+        lines = [line for line in Path(path).read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+    except Exception:
+        return None
+    for line in reversed(lines):
+        try:
+            event = json.loads(line)
+        except Exception:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("status") != "studied" or not isinstance(event.get("taught_row"), dict):
+            continue
+        try:
+            validated = _loop.validate_study_event(event)
+        except Exception:
+            continue
+        if validated is None:
+            continue
+        event_id = event.get("id")
+        if not isinstance(event_id, str) or not event_id:
+            continue
+        if event_id == last_id:
+            return None
+        return event
+    return None
+
+
+# ---------------------------------------------------------------- routed Spark feed
+
+def _fetch_spark_latest():
+    """Fetch the public latest pointer from the data-only zeref-spark branch."""
+    from beastbox.spark_feed import fetch_latest
+    return fetch_latest()
+
+
+def resolve_rigetti_spark_live(now=None, max_age_seconds: float = 90.0):
+    """Resolve a fresh successful Azure Rigetti QVM tick into a routed 54D vector.
+
+    The source remains SIMULATED, never a QPU. Failed, stale, or local-sim
+    ticks are not promoted into this feed. The route's historical tick time
+    is used only after the explicit wall-clock freshness gate passes.
+    """
+    from beastbox.spark_feed import tick_condition54, age_seconds
+
+    now = time.time() if now is None else float(now)
+    latest = _fetch_spark_latest()
+    if not isinstance(latest, dict):
+        return None, {"state": "missing", "reason": "no public Spark latest receipt"}
+    if latest.get("beast_id") != GENESIS_ID or latest.get("simulated") is not True:
+        return None, {"state": "invalid", "reason": "Spark identity or simulation label mismatch"}
+    if latest.get("target") != "rigetti.sim.qvm":
+        return None, {"state": "invalid", "reason": "unexpected Spark target"}
+    age = age_seconds(latest, now=now)
+    if latest.get("status") != "ok":
+        return None, {
+            "state": "failed",
+            "tick": latest.get("tick"),
+            "age_seconds": age,
+            "consecutive_failures": latest.get("consecutive_failures"),
+            "label": latest.get("label"),
+        }
+    if age is None or age < 0 or age > float(max_age_seconds):
+        return None, {"state": "stale", "tick": latest.get("tick"),
+                      "age_seconds": age, "max_age_seconds": float(max_age_seconds)}
+    good = latest.get("last_ok")
+    if not isinstance(good, dict) or good.get("tick") != latest.get("tick"):
+        return None, {"state": "invalid", "reason": "latest tick has no matching successful result"}
+    for key in ("at_epoch", "job_id", "shots", "counts", "counts_sha256"):
+        if good.get(key) != latest.get(key):
+            return None, {"state": "invalid", "reason": "latest and last_ok provenance mismatch: " + key}
+    counts = good.get("counts")
+    if (not isinstance(counts, dict)
+            or not isinstance(good.get("counts_sha256"), str)
+            or hashlib.sha256(json.dumps(counts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            != good.get("counts_sha256")):
+        return None, {"state": "invalid", "reason": "successful count hash mismatch"}
+    if (isinstance(good.get("shots"), bool) or not isinstance(good.get("shots"), int)
+            or sum(value for value in counts.values() if isinstance(value, int) and not isinstance(value, bool))
+            != good.get("shots")
+            or any(isinstance(value, bool) or not isinstance(value, int) or value < 0
+                   for value in counts.values())):
+        return None, {"state": "invalid", "reason": "successful counts do not match shot count"}
+    row = {
+        "tick": latest["tick"],
+        "at_epoch": good.get("at_epoch"),
+        "growth_source": {
+            "target": latest["target"],
+            "job_id": good.get("job_id"),
+            "shots": good.get("shots"),
+            "counts": good.get("counts"),
+        },
+    }
+    try:
+        routed = tick_condition54(row)
+        vector = [float(value) for value in routed["cond54"]]
+    except Exception as exc:
+        return None, {"state": "invalid", "reason": type(exc).__name__}
+    if len(vector) != 54 or any(not _is_num(value) or not -1.0 <= float(value) <= 1.0
+                                for value in vector):
+        return None, {"state": "invalid", "reason": "routed condition54 is not 54 bounded values"}
+    provenance = {
+        "schema": "zeref-onyxx-rigetti-spark-feed/v1",
+        "state": "fresh",
+        "source_class": "simulator",
+        "simulated": True,
+        "label": latest.get("label"),
+        "target": latest.get("target"),
+        "tick": int(latest["tick"]),
+        "job_id": good.get("job_id"),
+        "shots": good.get("shots"),
+        "counts_sha256": good.get("counts_sha256"),
+        "age_seconds": age,
+        "routing_receipt_sha256": routed.get("receipt_sha256"),
+        "routing_tally": routed.get("tally"),
+        "dimensions": 54,
+    }
+    return {"t": int(latest["tick"]), "N": vector}, provenance
+
+
 # ---------------------------------------------------------------- the cycle
 
 def initial_state() -> dict:
     """The til at rest, with the onyxx connection state attached."""
     state = _loop.initial_state()
     state["onyxx"] = {"injector_last_step": -1,
-                      "sensor_summary_hash": None}
+                      "sensor_summary_hash": None,
+                      "study_event_last_id": None}
     return state
 
 
@@ -380,11 +513,23 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     sensors = read_onyxx_sensors(sensors_path)
     overrides = sensor_field_overrides(sensors)
     injector = read_injector_receipt(injector_path, last_step)
+    spark_live_provenance = None
+    if spark_live is True:
+        spark_live, spark_live_provenance = resolve_rigetti_spark_live()
+    elif spark_live is not None and spark_live is not False:
+        spark_live_provenance = {"state": "provided", "source_class": "caller"}
+    study_event_id = (study_event.get("id") if isinstance(study_event, dict)
+                      and isinstance(study_event.get("id"), str) else None)
+    if study_event_id and study_event_id == onyxx.get("study_event_last_id"):
+        study_event = None
+        study_event_id = None
 
     record, loop_state = _loop.run_cycle(
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    if record.get("mode") == "study" and study_event_id:
+        onyxx["study_event_last_id"] = study_event_id
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
     if sensors is not None:
@@ -399,6 +544,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "study_event_id": study_event_id if record.get("mode") == "study" else None,
+        "spark_live_provenance": spark_live_provenance,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,

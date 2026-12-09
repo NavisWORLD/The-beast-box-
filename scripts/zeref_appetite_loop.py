@@ -520,6 +520,8 @@ def run_cycle(state: dict, study_event: dict | None = None,
         if live is not None:
             condition54, spark_live_block, n_next = \
                 _spark_bridge.apply_spark_boost(condition54, live)
+            spark_live_block["condition54_max_abs"] = max(abs(float(x)) for x in condition54)
+            spark_live_block["condition54_rms"] = _rms(condition54)
             state12 = list(condition54[:12])
             rms_12d = _rms(condition54[:12])
             rms_42d = _rms(condition54[12:])

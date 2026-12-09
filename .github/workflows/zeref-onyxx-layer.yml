@@ -17,15 +17,24 @@
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
 # merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
+# present. The public zeref-spark latest receipt is fetched read-only
+# and routed through the existing 54D Spark bridge when fresh and verified.
+# Local brain-injector receipts and browser sensor summaries remain
+# runner-local; absent explicit files, those stages honestly record null.
 # Nothing here touches main, R_pin, the Talk thread, the heldout
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref onyxx layer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/zeref-onyxx-layer.yml"
+      - "scripts/zeref_onyxx_layer.py"
+      - "scripts/zeref_onyxx_study_event.py"
+      - "scripts/zeref_appetite_loop.py"
+      - "scripts/zeref_spark_live_bridge.py"
+      - "beastbox/spark_feed.py"
   schedule:
     # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
     - cron: '47 14,16,18,20,22,0 * * *'
@@ -41,13 +50,14 @@ concurrency:
 
 jobs:
   cycle:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
+            scripts/zeref_onyxx_study_event.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_spark_live_bridge.py
             beastbox
@@ -81,8 +91,12 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
-          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl > build/onyxx/self-study-ledger.jsonl
+          python3 scripts/zeref_onyxx_study_event.py \
+            --ledger build/onyxx/self-study-ledger.jsonl \
+            --state onyxx-data/zeref/onyxx-state.json \
+            --out build/onyxx/study-event.json
+          echo "selected study event bytes: $(wc -c < build/onyxx/study-event.json 2>/dev/null || echo 0)"
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail
