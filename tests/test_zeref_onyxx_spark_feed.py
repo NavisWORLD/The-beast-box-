@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -31,7 +32,9 @@ def _latest(status="ok", at=1000.0, tick=17):
             "job_id": "qvm-job-17",
             "shots": 256,
             "counts": COUNTS,
-            "counts_sha256": "a" * 64,
+            "counts_sha256": hashlib.sha256(
+                json.dumps(COUNTS, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest(),
         },
     }
 
