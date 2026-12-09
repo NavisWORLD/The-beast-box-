@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - ".github/workflows/azure-cosmos-readonly-preflight.yml"
+      - "docs/verification/azure-cosmos-readonly-preflight-trigger.txt"
 
 permissions:
   contents: read
