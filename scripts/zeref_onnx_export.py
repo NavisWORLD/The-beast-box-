@@ -100,12 +100,16 @@ def sha256_bytes(b: bytes) -> str:
 class Step(torch.nn.Module):
     def __init__(self, model):
         super().__init__(); self.m = model; self.L = model.config.n_layers
+        self.has_condition54 = bool(model.config.cond54)
 
-    def forward(self, ids, pk, pv, ps, fast):
+    def forward(self, ids, pk, pv, ps, fast, condition54=None):
         mask = torch.ones((1, pk.shape[3]), dtype=torch.bool)
         past = [{"key": pk[i], "value": pv[i], "state": ps[i], "key_mask": mask} for i in range(self.L)]
         past[-1]["hebbian_fast"] = fast
-        out = self.m(ids, past_key_values=past, use_cache=True)
+        kwargs = {"past_key_values": past, "use_cache": True}
+        if self.has_condition54:
+            kwargs["condition54"] = condition54
+        out = self.m(ids, **kwargs)
         c = out["past_key_values"]
         return (out["logits"][:, -1].float(), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
                 torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
@@ -140,13 +144,21 @@ def main(argv=None) -> int:
         c = m(torch.tensor([[1, 5, 9]]), use_cache=True)["past_key_values"]
         ex = (torch.tensor([[7, 8, 9, 10]]), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
               torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
+        if not cfg.cond54 or not cfg.cond54_direct:
+            raise RuntimeError("Pinned checkpoint must have trained cond54_direct enabled before browser injection")
+        direct_weight_l2 = float(torch.linalg.vector_norm(m.cond_in.weight.detach()).item())
+        if not np.isfinite(direct_weight_l2) or direct_weight_l2 <= 0:
+            raise RuntimeError("Pinned checkpoint cond_in weights are zero; refusing an inert condition54 export")
+        ex = (*ex, torch.zeros((1, 54), dtype=torch.float32))
         original = rawrphos_model.HebbianFastWeights.forward
         rawrphos_model.HebbianFastWeights.forward = _hebbian_forward_for_export
         try:
-            torch.onnx.export(Step(m).eval(), ex, str(onnx_path), input_names=["ids", "pk", "pv", "ps", "fast"],
+            input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]
+            dynamic_axes = {"ids": {1: "T"}, "pk": {3: "S"}, "pv": {3: "S"}, "ps": {2: "S"},
+                            "nk": {3: "S1"}, "nv": {3: "S1"}, "ns": {2: "S1"}}
+            torch.onnx.export(Step(m).eval(), ex, str(onnx_path), input_names=input_names,
                           output_names=["logits", "nk", "nv", "ns", "nfast"],
-                          dynamic_axes={"ids": {1: "T"}, "pk": {3: "S"}, "pv": {3: "S"}, "ps": {2: "S"}, "nk": {3: "S1"}, "nv": {3: "S1"}, "ns": {2: "S1"}},
-                          opset_version=17, dynamo=False)
+                          dynamic_axes=dynamic_axes, opset_version=17, dynamo=False)
         finally:
             rawrphos_model.HebbianFastWeights.forward = original
     # Fold the trace's shape/constant chains (16.6k -> ~9k nodes). Without this, ONNX Runtime
@@ -165,10 +177,15 @@ def main(argv=None) -> int:
     sess = ort.InferenceSession(str(onnx_path), so, providers=["CPUExecutionProvider"])
     L, H, Dh, W, n = dims["n_layers"], dims["n_heads"], dims["head_dim"], dims["state_width"], dims["hebbian_dim"]
 
-    def ort_greedy(ids):
+    zero_condition54 = np.zeros((1, 54), np.float32)
+
+    def ort_greedy(ids, condition54=zero_condition54):
         k = np.zeros((L, 1, H, 0, Dh), np.float32); v = k.copy(); st = np.zeros((L, 1, 0, W), np.float32)
         f = np.zeros((1, n, n), np.float32); gen = []
-        feed = lambda t: sess.run(None, {"ids": np.array([t], np.int64), "pk": k, "pv": v, "ps": st, "fast": f})
+        def feed(t):
+            inputs = {"ids": np.array([t], np.int64), "pk": k, "pv": v, "ps": st, "fast": f,
+                      "condition54": condition54}
+            return sess.run(None, inputs)
         lo, k, v, st, f = feed(list(ids))  # whole-prompt prefill, as the server
         for _ in range(gl.MAX_OUTPUT_TOKENS):
             t = int(np.argmax(apply_rules(lo[0], gen))); gen.append(t)
@@ -176,6 +193,21 @@ def main(argv=None) -> int:
                 break
             lo, k, v, st, f = feed([t])
         return gen
+
+    # Prove that a nonzero 54D input reaches the exported graph and matches PyTorch.
+    probe_condition54 = np.linspace(-0.5, 0.5, 54, dtype=np.float32)[None, :]
+    probe_ids = np.array([tok.encode("condition54 browser injection probe", add_bos=True)], dtype=np.int64)
+    torch_probe = m(torch.from_numpy(probe_ids), condition54=torch.from_numpy(probe_condition54))["logits"][:, -1, :].detach().cpu().numpy()
+    onnx_probe_inputs = {"ids": probe_ids, "pk": np.zeros((L, 1, H, 0, Dh), np.float32),
+                         "pv": np.zeros((L, 1, H, 0, Dh), np.float32), "ps": np.zeros((L, 1, 0, W), np.float32),
+                         "fast": np.zeros((1, n, n), np.float32), "condition54": probe_condition54}
+    onnx_probe = sess.run(None, onnx_probe_inputs)[0][:, -1, :]
+    conditioned_logit_delta = float(np.max(np.abs(torch_probe - m(torch.from_numpy(probe_ids))["logits"][:, -1, :].detach().cpu().numpy())))
+    conditioned_onnx_max_abs_diff = float(np.max(np.abs(torch_probe - onnx_probe)))
+    if not np.isfinite(conditioned_logit_delta) or conditioned_logit_delta <= 0:
+        raise RuntimeError("Nonzero condition54 did not change pinned model logits")
+    if not np.isfinite(conditioned_onnx_max_abs_diff) or conditioned_onnx_max_abs_diff > 1e-4:
+        raise RuntimeError(f"condition54 ONNX/PyTorch parity failed: max_abs_diff={conditioned_onnx_max_abs_diff}")
 
     greedy, ok = [], 0
     for hist, text in GREEDY_CASES:
@@ -222,6 +254,11 @@ def main(argv=None) -> int:
         "tokenizer": {"file": "tokenizer.json", "sha256": sha256_bytes(tok_src.read_bytes()),
                       "metadata_sha256": tok.sha256, "type": "byte-level BPE", "special_ids": [0, 1, 2, 3]},
         "dims": dims,
+        "conditioning": {"input": "condition54", "dimensions": 54, "path": "cond54_direct",
+                         "direct_weight_l2": direct_weight_l2,
+                         "nonzero_input_logit_max_abs_delta": conditioned_logit_delta,
+                         "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
+                         "unobserved_channels": "zero-filled by browser adapter"},
         "decoding": {"mode": "greedy (temperature 0, argmax)", "max_new_tokens": gl.MAX_OUTPUT_TOKENS,
                      "repetition_penalty": Engine.REPETITION_PENALTY, "no_repeat_ngram": Engine.NO_REPEAT_NGRAM,
                      "stop": "eos_id", "prefill": "whole prompt in one call (S=0), then one token per call", "prompt": "guest_hebbian.assemble_messages({}, history, text) then "
