@@ -63,7 +63,8 @@ def apply_observation_to_zeref(
         "claim_boundary": {
             "canonical_zeref_loop_modified": False,
             "her54_equations_modified": False,
-            "hardware_execution_proven": verified["provider"]["source_class"] == "hardware",
+            "hardware_source_class_declared": verified["provider"]["source_class"] == "hardware",
+            "hardware_execution_independently_verified": False,
             "cross_provider_learning_proven": False,
             "quantum_advantage_proven": False,
         },
