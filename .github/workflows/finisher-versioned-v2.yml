@@ -13,14 +13,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: finisher-v2-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   historical-pristine:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only the reviewed Git anchors
+        run: git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -52,7 +59,7 @@ jobs:
           if-no-files-found: warn
 
   secure-v2-regressions:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -61,7 +68,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only the reviewed Git anchors
+        run: git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -77,7 +87,7 @@ jobs:
             tests/test_zeref_dad_son_memory.py
 
   synthetic-retention-10000:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -99,7 +109,7 @@ jobs:
 
   remote-authority-contract:
     name: HTTPS independent-process contract (${{ matrix.os }} / Python ${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'blacksmith-4vcpu-ubuntu-2404' || matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -123,7 +133,10 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only the reviewed Git anchors
+        run: git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
