@@ -30,3 +30,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
           python -m unittest discover -s tests -p 'test_cosmos_zeref_provider_bridge.py' -v
           python -m unittest discover -s tests -p 'test_cosmos_provider_roundtrip.py' -v
+          python -m unittest discover -s tests -p 'test_zeref_experimental_memory.py' -v
