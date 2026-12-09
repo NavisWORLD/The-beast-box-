@@ -4,6 +4,7 @@ on:
     paths:
       - 'beastbox/quantum_providers/**'
       - 'tests/test_cosmos_quantum_provider_observation.py'
+      - 'tests/test_cosmos_zeref_provider_bridge.py'
       - 'docs/experiments/COSMOS_MULTI_PROVIDER_OBSERVATION_V1.md'
       - '.github/workflows/cosmos-quantum-observation-contract.yml'
 permissions:
@@ -19,5 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run offline normalization tests
-        run: python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
+      - name: Run offline normalization and Zeref bridge tests
+        run: |
+          python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
+          python -m unittest discover -s tests -p 'test_cosmos_zeref_provider_bridge.py' -v
