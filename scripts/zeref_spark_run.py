@@ -130,7 +130,7 @@ def run_tick(data, plan_path, receipt_path, now, qvm_main=None, quota_paused=Fal
                 "error_class": "subscription_disabled_or_auth_rejected",
             }
             tmp = circuit_breaker_path(data).with_suffix(".tmp")
-            tmp.write_text(json.dumps(breaker, sort_keys=True, indent=1) + "\\n", encoding="utf-8")
+            tmp.write_text(json.dumps(breaker, sort_keys=True, indent=1) + "\n", encoding="utf-8")
             tmp.replace(circuit_breaker_path(data))
             print("ZEREF_AZURE_QVM_CIRCUIT_BREAKER=ACTIVE", flush=True)
     spark.apply(str(data), str(plan_path), str(receipt_path), now)
