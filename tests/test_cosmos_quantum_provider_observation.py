@@ -35,7 +35,7 @@ class QuantumProviderObservationTests(unittest.TestCase):
         self.assertTrue(verify_observation(receipt)["valid"])
 
     def test_counts_must_sum_to_shots(self):
-        args = dict(self.args, counts={"00": 99, "11": 1})
+        args = dict(self.args, counts={"00": 98, "11": 1})
         with self.assertRaisesRegex(ValueError, "sum exactly"):
             build_observation(**args)
 
