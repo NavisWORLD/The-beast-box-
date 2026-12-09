@@ -1,0 +1,73 @@
+name: Azure Functions master-key smoke test
+run-name: Beast Azure Functions read-only master-key check
+
+on:
+  push:
+    branches:
+      - ops/azurefunctions-hostkey-preflight
+    paths:
+      - .github/workflows/azurefunctions-masterkey-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-azurefunctions-masterkey-smoke
+  cancel-in-progress: false
+
+jobs:
+  read-only-runtime-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm secret is available without exposing it
+        env:
+          AZURE_FUNCTIONS_MASTER_KEY: ${{ secrets.azurefunctions }}
+        run: |
+          if [ -z "$AZURE_FUNCTIONS_MASTER_KEY" ]; then
+            echo "::error::Secret 'azurefunctions' is unavailable to this workflow."
+            exit 1
+          fi
+          echo "Credential is present. Value will not be printed."
+
+      - name: Check Functions runtime admin status
+        env:
+          AZURE_FUNCTIONS_MASTER_KEY: ${{ secrets.azurefunctions }}
+        run: |
+          status=$(curl --silent --show-error --max-time 20 \
+            --output /dev/null --write-out '%{http_code}' \
+            --header "x-functions-key: $AZURE_FUNCTIONS_MASTER_KEY" \
+            "https://beast-fbcpdmd5c5g9cxds.eastus2-01.azurewebsites.net/admin/host/status")
+          echo "Admin status endpoint HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Master-key runtime status check did not return HTTP 200."
+            exit 1
+          fi
+          echo "PASS: master key authenticated to the read-only runtime status endpoint."
+
+      - name: Check OAuth callback route without completing OAuth
+        env:
+          AZURE_FUNCTIONS_MASTER_KEY: ${{ secrets.azurefunctions }}
+        run: |
+          status=$(curl --silent --show-error --max-time 20 \
+            --output /dev/null --write-out '%{http_code}' \
+            --header "x-functions-key: $AZURE_FUNCTIONS_MASTER_KEY" \
+            "https://beast-fbcpdmd5c5g9cxds.eastus2-01.azurewebsites.net/api/oauth-callback?probe=1")
+          echo "OAuth callback probe HTTP status: $status"
+          case "$status" in
+            2??|400)
+              echo "PASS: callback route exists and responded to the incomplete probe."
+              ;;
+            404)
+              echo "::error::OAuth callback route is not deployed."
+              exit 1
+              ;;
+            401|403)
+              echo "::error::Callback endpoint rejected the credential."
+              exit 1
+              ;;
+            *)
+              echo "::error::Unexpected callback response."
+              exit 1
+              ;;
+          esac
