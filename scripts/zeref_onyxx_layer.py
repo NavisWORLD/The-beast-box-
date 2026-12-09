@@ -424,6 +424,18 @@ def resolve_rigetti_spark_live(now=None, max_age_seconds: float = 90.0):
     good = latest.get("last_ok")
     if not isinstance(good, dict) or good.get("tick") != latest.get("tick"):
         return None, {"state": "invalid", "reason": "latest tick has no matching successful result"}
+    counts = good.get("counts")
+    if (not isinstance(counts, dict)
+            or not isinstance(good.get("counts_sha256"), str)
+            or hashlib.sha256(json.dumps(counts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            != good.get("counts_sha256")):
+        return None, {"state": "invalid", "reason": "successful count hash mismatch"}
+    if (isinstance(good.get("shots"), bool) or not isinstance(good.get("shots"), int)
+            or sum(value for value in counts.values() if isinstance(value, int) and not isinstance(value, bool))
+            != good.get("shots")
+            or any(isinstance(value, bool) or not isinstance(value, int) or value < 0
+                   for value in counts.values())):
+        return None, {"state": "invalid", "reason": "successful counts do not match shot count"}
     row = {
         "tick": latest["tick"],
         "at_epoch": good.get("at_epoch"),
