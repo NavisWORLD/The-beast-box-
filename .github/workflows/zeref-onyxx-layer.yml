@@ -17,10 +17,10 @@
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
 # merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
+# present. The public zeref-spark latest receipt is fetched read-only
+# and routed through the existing 54D Spark bridge when fresh and verified.
+# Local brain-injector receipts and browser sensor summaries remain
+# runner-local; absent explicit files, those stages honestly record null.
 # Nothing here touches main, R_pin, the Talk thread, the heldout
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref onyxx layer
