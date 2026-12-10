@@ -1,5 +1,5 @@
-name: Beast secondary Azure Blob inventory (read-only)
-run-name: Secondary Blob account inventory
+name: Beast secondary Azure Storage inventory (read-only)
+run-name: Secondary Azure Storage inventory
 
 on:
   workflow_dispatch:
@@ -11,18 +11,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: beast-secondary-blob-inventory
+  group: beast-secondary-storage-inventory
   cancel-in-progress: false
 
 jobs:
   inventory:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Enumerate secondary Blob account containers without modifying data
+      - name: Enumerate secondary account services without modifying data
         env:
           AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_KEY }}
@@ -30,55 +30,115 @@ jobs:
           AZURE_STORAGE_BLOB_ENDPOINT: https://cosmosq95dn3zbxi.blob.core.windows.net
         run: |
           set -Eeuo pipefail
-          npm install --no-save --no-audit --no-fund @azure/storage-blob
+          npm install --no-save --no-audit --no-fund @azure/storage-blob @azure/storage-queue @azure/storage-file-share @azure/data-tables @azure/core-auth
           node --input-type=module <<'NODE'
-          import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-blob';
+          import { BlobServiceClient, StorageSharedKeyCredential as BlobKey } from '@azure/storage-blob';
+          import { QueueServiceClient, StorageSharedKeyCredential as QueueKey } from '@azure/storage-queue';
+          import { ShareServiceClient, StorageSharedKeyCredential as ShareKey } from '@azure/storage-file-share';
+          import { TableServiceClient } from '@azure/data-tables';
+          import { AzureNamedKeyCredential } from '@azure/core-auth';
 
           const account = String(process.env.AZURE_STORAGE_ACCOUNT_NAME || '').trim().toLowerCase();
-          const endpoint = String(process.env.AZURE_STORAGE_BLOB_ENDPOINT || '').trim();
+          const blobEndpoint = String(process.env.AZURE_STORAGE_BLOB_ENDPOINT || '').trim();
           const key = String(process.env.AZURE_STORAGE_ACCOUNT_KEY || '').trim();
           const sas = String(process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
-          if (!/^[a-z0-9]{3,24}$/.test(account) || endpoint !== 'https://cosmosq95dn3zbxi.blob.core.windows.net') {
-            throw new Error('Secondary Blob account identity or endpoint is invalid.');
+          if (!/^[a-z0-9]{3,24}$/.test(account) || blobEndpoint !== 'https://cosmosq95dn3zbxi.blob.core.windows.net') {
+            throw new Error('Secondary Storage account identity or Blob endpoint is invalid.');
           }
 
-          let service;
+          const endpoints = {
+            blob: blobEndpoint,
+            queue: `https://${account}.queue.core.windows.net`,
+            file: `https://${account}.file.core.windows.net`,
+            table: `https://${account}.table.core.windows.net`
+          };
+          let clients;
           let credentialMode;
           if (key) {
-            service = new BlobServiceClient(endpoint, new StorageSharedKeyCredential(account, key));
+            clients = {
+              blob: new BlobServiceClient(endpoints.blob, new BlobKey(account, key)),
+              queue: new QueueServiceClient(endpoints.queue, new QueueKey(account, key)),
+              file: new ShareServiceClient(endpoints.file, new ShareKey(account, key)),
+              table: new TableServiceClient(endpoints.table, new AzureNamedKeyCredential(account, key))
+            };
             credentialMode = 'account-key';
           } else if (sas) {
             const params = new URLSearchParams(sas);
             const services = params.get('ss') || '';
             const resourceTypes = params.get('srt') || '';
             const permissions = params.get('sp') || '';
-            if (!services.includes('b') || !resourceTypes.includes('s') || !permissions.includes('l')) {
-              throw new Error('SAS is not account-scoped for Blob container listing. A container-scoped SAS cannot enumerate all containers.');
+            if (!['b','f','q','t'].every(s => services.includes(s)) ||
+                !resourceTypes.includes('s') || !permissions.includes('l')) {
+              throw new Error('Account SAS must include Blob, File, Queue, and Table service listing permissions.');
             }
-            service = new BlobServiceClient(endpoint + '?' + sas);
+            clients = {
+              blob: new BlobServiceClient(endpoints.blob + '?' + sas),
+              queue: new QueueServiceClient(endpoints.queue + '?' + sas),
+              file: new ShareServiceClient(endpoints.file + '?' + sas),
+              table: new TableServiceClient(endpoints.table + '?' + sas)
+            };
             credentialMode = 'account-sas';
           } else {
             throw new Error('Missing secondary account key or account-level SAS secret.');
           }
 
-          let count = 0;
-          const sample = [];
-          for await (const container of service.listContainers()) {
-            count += 1;
-            if (sample.length < 25) sample.push(container.name);
+          async function inventory(iterable, limit = 25) {
+            let count = 0;
+            const sample = [];
+            for await (const item of iterable) {
+              count += 1;
+              if (sample.length < limit) sample.push(item.name);
+            }
+            return { count, sample };
           }
-          console.log(JSON.stringify({
-            schema: 'beastbox-secondary-blob-inventory/v1',
+
+          const [blobs, queues, shares, tables] = await Promise.all([
+            inventory(clients.blob.listContainers()),
+            inventory(clients.queue.listQueues()),
+            inventory(clients.file.listShares()),
+            inventory(clients.table.listTables())
+          ]);
+          const report = {
+            schema: 'beastbox-secondary-storage-inventory/v1',
             status: 'PASSED',
             account,
-            endpoint_host: new URL(endpoint).hostname,
+            endpoints,
             credential_mode: credentialMode,
-            containers_discovered: count,
-            sample_container_names: sample,
-            sample_limit: 25,
-            object_listing: 'NOT_PERFORMED',
+            inventories: {
+              blob_containers: blobs,
+              queues: queues,
+              file_shares: shares,
+              tables: tables
+            },
+            sample_limit_per_service: 25,
+            blob_objects: 'NOT_ENUMERATED',
+            queue_messages: 'NOT_READ',
+            file_contents: 'NOT_READ',
+            table_entities: 'NOT_READ',
             writes: 0,
             deletes: 0,
-            note: 'Read-only account-level container inventory. No objects or jobs were read or modified.'
+            note: 'Read-only service-level inventory. No blobs, queue messages, file contents, or table entities were read or modified.'
+          };
+          await (await import('node:fs/promises')).writeFile('secondary-storage-inventory.json', JSON.stringify(report, null, 2) + '\n');
+          console.log(JSON.stringify({
+            schema: report.schema,
+            status: report.status,
+            account,
+            credential_mode: credentialMode,
+            counts: {
+              blob_containers: blobs.count,
+              queues: queues.count,
+              file_shares: shares.count,
+              tables: tables.count
+            },
+            writes: 0,
+            deletes: 0
           }));
           NODE
+      - name: Upload sanitized inventory report
+        uses: actions/upload-artifact@v4
+        with:
+          name: secondary-storage-inventory
+          path: secondary-storage-inventory.json
+          if-no-files-found: error
+          retention-days: 14
