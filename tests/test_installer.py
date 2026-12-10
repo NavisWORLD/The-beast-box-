@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from beastbox import installer
+from beastbox import doctor, installer
 
 
 def test_prepare_install_creates_missing_paths_without_overwriting_config(tmp_path, monkeypatch):
@@ -44,3 +44,36 @@ def test_prepare_install_reports_failed_diagnostics(tmp_path, monkeypatch):
     result = installer.prepare_install(tmp_path / "beastbox.json")
 
     assert result["status"] == "needs_attention"
+
+
+def test_doctor_accepts_empty_first_run_directories(tmp_path, monkeypatch):
+    from beastbox import optional_resources, sealed_storage
+
+    root = tmp_path / ".beastbox"
+    (root / "evidence").mkdir(parents=True)
+    (root / "proposals").mkdir()
+    monkeypatch.setattr(doctor, "package_integrity", lambda: {"status": "UNAVAILABLE"})
+    monkeypatch.setattr(optional_resources, "resource_status", lambda: {})
+    monkeypatch.setattr(sealed_storage, "encryption_status", lambda **kwargs: {"status": "not-configured"})
+
+    result = doctor.run_doctor(data_dir=root)
+
+    assert result["recovery"] == {"status": "COLD_START"}
+    assert result["ok"] is True
+
+
+def test_doctor_still_rejects_existing_unverified_user_data(tmp_path, monkeypatch):
+    from beastbox import optional_resources, sealed_storage
+
+    root = tmp_path / ".beastbox"
+    (root / "evidence").mkdir(parents=True)
+    (root / "proposals").mkdir()
+    (root / "evidence" / "prior-record.json").write_text("preserve", encoding="utf-8")
+    monkeypatch.setattr(doctor, "package_integrity", lambda: {"status": "UNAVAILABLE"})
+    monkeypatch.setattr(optional_resources, "resource_status", lambda: {})
+    monkeypatch.setattr(sealed_storage, "encryption_status", lambda **kwargs: {"status": "not-configured"})
+
+    result = doctor.run_doctor(data_dir=root)
+
+    assert result["recovery"]["status"] == "FAILED"
+    assert result["ok"] is False
