@@ -1,4 +1,4 @@
-export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string};
+export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string;accountSas?:boolean};
 export function storageConfig(env?:Record<string,string|undefined>):StorageConfig|null;
 export function ensureContainer(cfg:StorageConfig):Promise<boolean>;
 export function getBlob(cfg:StorageConfig,name:string):Promise<{text:string;etag:string|null}|null>;
