@@ -124,10 +124,11 @@ jobs:
               const i = part.indexOf('=');
               return [part.slice(0, i).trim(), part.slice(i + 1).trim()];
             }));
-            const account = parts.AccountName || null;
+            let endpointAccount = null;
+            try { endpointAccount = new URL(parts.BlobEndpoint || '').hostname.split('.')[0] || null; } catch {}
+            const account = parts.AccountName || endpointAccount || null;
             const row = {name:'primary-connection-string',account,operation:'listContainers',status:'FAILED'};
             try {
-              if (!account) throw new Error('CONNECTION_STRING_ACCOUNT_MISSING');
               const client = BlobServiceClient.fromConnectionString(cs);
               const names = [];
               for await (const item of client.listContainers({maxPageSize:100})) {
@@ -140,7 +141,14 @@ jobs:
             } catch(e) {
               row.http_status=Number.isInteger(e.statusCode)?e.statusCode:null;
               row.azure_code=/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code||'')?e.code:null;
-              if (e.message==='CONNECTION_STRING_ACCOUNT_MISSING') row.reason=e.message;
+              row.reason = e.name === 'RestError' ? 'AZURE_REQUEST_FAILED' : 'CONNECTION_STRING_CLIENT_REJECTED';
+              row.connection_string_fields = {
+                account_name: Boolean(parts.AccountName),
+                blob_endpoint: Boolean(parts.BlobEndpoint),
+                account_key: Boolean(parts.AccountKey),
+                shared_access_signature: Boolean(parts.SharedAccessSignature),
+                endpoint_suffix: Boolean(parts.EndpointSuffix)
+              };
             }
             report.storage.push(row);
           } else report.storage.push({name:'primary-connection-string',status:'NOT_CONFIGURED'});
