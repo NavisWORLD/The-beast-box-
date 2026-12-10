@@ -102,7 +102,7 @@ export function storagePeerConfig(peer,env=process.env){
   }catch{}
  }
  const cfg=storageConfig(isolated);
- if(!cfg||cfg.account!==spec.account)return null;
+ if(!cfg||cfg.account!==spec.account||cfg.container!=='beastbox')return null;
  return {...cfg,peer};
 }
 
