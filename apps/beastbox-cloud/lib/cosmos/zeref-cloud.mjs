@@ -11,8 +11,11 @@ const J=v=>JSON.stringify(v,null,1);
 async function createOnly(cfg,name,value){if(await getBlob(cfg,name))return false;await putBlob(cfg,name,J(value),{ifNoneMatch:'*'}).catch(()=>null);return true;}
 export async function storeLesson(cfg,record){
  const date=String(record.received_at||new Date().toISOString()).slice(0,10);
- return createOnly(cfg,`${ZEREF_DIR}/lessons/${date}/${record.id}.json`,{...record,beast_id:ZEREF_RAWRPHOS_ID,
-  kind:'APPROVED_TEACHER_LESSON',teacher_is_not_zeref_voice:true});
+ const path=`${ZEREF_DIR}/lessons/${date}/${record.id}.json`;
+ if(await getBlob(cfg,path))return false;
+ await putBlob(cfg,path,J({...record,beast_id:ZEREF_RAWRPHOS_ID,
+  kind:'APPROVED_TEACHER_LESSON',teacher_is_not_zeref_voice:true}),{ifNoneMatch:'*'});
+ return true;
 }
 export async function syncZerefCloud(cfg,{pin,releases}){
  await ensureContainer(cfg);
