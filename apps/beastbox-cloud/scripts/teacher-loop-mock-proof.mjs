@@ -17,7 +17,7 @@ globalThis.fetch=async(input,options={})=>{
   return new Response(JSON.stringify({message:{content:'The Moon reflects sunlight. It does not make its own light.'}}),{status:200,headers:{'content-type':'application/json'}});
  }
  if(url.hostname==='storage.test'){
-  const name=decodeURIComponent(url.pathname.replace(/^\\/beastbox\\//,''));
+  const name=decodeURIComponent(url.pathname.slice('/beastbox/'.length));
   if(options.method==='GET'){
    const item=blobs.get(name);
    return item?new Response(item.body,{status:200,headers:{etag:item.etag}}):new Response('',{status:404});
@@ -78,5 +78,5 @@ const receipt={
  note:'Proves teacher routing, response screening, approved-pair persistence, and Zeref lesson-store code path. Does not claim live provider or Azure connectivity.'
 };
 mkdirSync('build/teacher-loop-proof',{recursive:true});
-writeFileSync('build/teacher-loop-proof/receipt.json',JSON.stringify(receipt,null,2)+'\\n');
+writeFileSync('build/teacher-loop-proof/receipt.json',JSON.stringify(receipt,null,2));
 originalLog(JSON.stringify(receipt));
