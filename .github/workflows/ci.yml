@@ -101,3 +101,116 @@ jobs:
           cosmic.cypher-cli --help
           cosmic-cypher --help
           cypher --help
+
+  # PR #1102: run the actual pinned-checkpoint export as a read-only validation.
+  # This is intentionally isolated from the scheduled publisher workflow.
+  condition54-export:
+    if: github.event_name == 'pull_request' && github.head_ref == 'zeref/browser-condition54-onnx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU export runtime
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          pip install -e . -e ./models/rawrphos
+          pip install onnx onnxruntime onnxslim pytest
+      - name: Download and verify the exact pinned checkpoint release
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/condition54
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          pin = json.loads(Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json").read_text())
+          tag = pin["promotion"]["release_tag"]
+          expected = pin["promotion"]["release_asset_sha256"]
+          url = f"https://github.com/NavisWORLD/The-beast-box-/releases/download/{tag}/{tag}.tar.gz"
+          print(f"release={tag}")
+          print(f"expected_sha256={expected}")
+          Path("build/condition54/release-url.txt").write_text(url + "\n")
+          Path("build/condition54/expected-sha256.txt").write_text(expected + "\n")
+          PY
+          URL=$(cat build/condition54/release-url.txt)
+          curl -fSL --retry 3 --max-time 1800 -o build/condition54/pinned-checkpoint.tar.gz "$URL"
+          EXPECTED=$(cat build/condition54/expected-sha256.txt)
+          ACTUAL=$(sha256sum build/condition54/pinned-checkpoint.tar.gz | cut -d' ' -f1)
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "checkpoint release SHA mismatch"; exit 1; }
+          tar -xzf build/condition54/pinned-checkpoint.tar.gz -C build/condition54
+          test -f build/condition54/accepted-checkpoint/tokenizer/tokenizer.json
+      - name: Export and prove the condition54 graph
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_onnx_export.py \
+            --checkpoint build/condition54/accepted-checkpoint \
+            --out build/condition54/export | tee build/condition54/export.log
+          python - <<'PY'
+          import hashlib, json, math
+          from pathlib import Path
+          import numpy as np
+          import onnxruntime as ort
+          root = Path("build/condition54/export")
+          man = json.loads((root / "manifest.json").read_text())
+          cond = man.get("conditioning") or {}
+          assert cond.get("input") == "condition54"
+          assert cond.get("dimensions") == 54
+          assert cond.get("path") == "cond54_direct"
+          assert math.isfinite(cond.get("direct_weight_l2", float("nan"))) and cond["direct_weight_l2"] > 0
+          assert math.isfinite(cond.get("direct_weight_std", float("nan"))) and 1e-4 <= cond["direct_weight_std"] <= 2.0
+          assert math.isfinite(cond.get("direct_weight_spectral_norm", float("nan"))) and cond["direct_weight_spectral_norm"] > 0
+          assert type(cond.get("trained_steps")) is int and cond["trained_steps"] > 0
+          assert cond.get("weight_gate") == "passed"
+          receipts = cond.get("step_receipts") or []
+          assert receipts and receipts[0].get("stage") == "prefill_seq_gt_1"
+          assert any(item.get("stage", "").startswith("decode_step_") for item in receipts)
+          assert all(len(item.get("c54_hash", "")) == 64 for item in receipts)
+          assert all(math.isfinite(item.get("max_logit_shift", float("nan"))) for item in receipts)
+          assert cond.get("step_receipt_mode", "").startswith("fixed nonzero probe")
+          assert cond.get("per_token_dynamic") is True
+          assert "before every decode step" in cond.get("state_update_contract", "")
+          assert math.isfinite(cond.get("nonzero_input_logit_max_abs_delta", float("nan"))) and cond["nonzero_input_logit_max_abs_delta"] > 0
+          diff = cond.get("onnx_vs_torch_nonzero_input_max_abs_diff")
+          assert math.isfinite(diff) and diff <= 1e-4
+          assert man["parity"]["onnxruntime_python_vs_torch_greedy"] == "9/9"
+          parts = [root / chunk["file"] for chunk in man["onnx"]["chunks"]]
+          for part, meta in zip(parts, man["onnx"]["chunks"]):
+              data = part.read_bytes()
+              assert len(data) == meta["bytes"]
+              assert hashlib.sha256(data).hexdigest() == meta["sha256"]
+          graph = b"".join(part.read_bytes() for part in parts)
+          assert len(graph) == man["onnx"]["bytes"]
+          assert hashlib.sha256(graph).hexdigest() == man["onnx"]["sha256"]
+          graph_path = Path("build/condition54/verified.onnx")
+          graph_path.write_bytes(graph)
+          session = ort.InferenceSession(str(graph_path), providers=["CPUExecutionProvider"])
+          inputs = {item.name: item.shape for item in session.get_inputs()}
+          assert "condition54" in inputs, inputs
+          assert inputs["condition54"] == [1, 54], inputs["condition54"]
+          print(json.dumps({
+              "training_steps": man["provenance"]["training_steps"],
+              "checkpoint_sha256": man["provenance"]["checkpoint_sha256"],
+              "onnx_sha256": man["onnx"]["sha256"],
+              "condition54_shape": inputs["condition54"],
+              "direct_weight_l2": cond["direct_weight_l2"],
+              "nonzero_input_logit_delta": cond["nonzero_input_logit_max_abs_delta"],
+              "onnx_torch_max_abs_diff": diff,
+              "greedy_parity": man["parity"]["onnxruntime_python_vs_torch_greedy"],
+          }, sort_keys=True))
+          PY
+      - name: Preserve read-only export receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-condition54-export-validation
+          path: build/condition54/
+          if-no-files-found: ignore
+          retention-days: 30

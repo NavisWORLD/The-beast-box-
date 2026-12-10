@@ -99,7 +99,7 @@ jobs:
 
   remote-authority-contract:
     name: HTTPS independent-process contract (${{ matrix.os }} / Python ${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-latest' || matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
