@@ -17,7 +17,7 @@ export function storageConfig(env=process.env){
  if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
  const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'azurequantumb0ab').trim();
  const explicitKey=String(env.AZURE_STORAGE_ACCOUNT_KEY||'').trim();
- const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\\/$/,'');
+ const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\/$/,'');
  if(explicitKey){
   if(!/^[a-z0-9]{3,24}$/.test(explicitAccount)||!/^[A-Za-z0-9+/]+={0,2}$/.test(explicitKey)||Buffer.from(explicitKey,'base64').length<32)return null;
   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
@@ -29,12 +29,12 @@ export function storageConfig(env=process.env){
  if(cs){
   const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
   if(!kv.AccountName||!kv.AccountKey)return null;
-  const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\\/$/,'');
+  const endpoint=(kv.BlobEndpoint||\`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}\`).replace(/\/$/,'');
   let parsed;try{parsed=new URL(endpoint);}catch{return null;}
   if(parsed.protocol!=='https:'||parsed.search||parsed.hash)return null;
   return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin+'/'+container,container};
  }
- const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\\?/,'');
+ const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\?/,'');
  if(accountSas){
   if(!/^[a-z0-9]{3,24}$/.test(explicitAccount))return null;
   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
