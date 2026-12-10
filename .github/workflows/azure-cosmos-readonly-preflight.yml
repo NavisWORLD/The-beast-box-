@@ -32,7 +32,7 @@ jobs:
           npm install --no-save --no-audit --no-fund @azure/cosmos
           node --input-type=module <<'NODE'
           import { CosmosClient } from '@azure/cosmos';
-          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\\/$/, '');
+          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\/$/, '');
           const key = String(process.env.AZURE_COSMOS_KEY || '').trim().replace(/^AccountKey=/i, '').trim();
           let host = '';
           try {
