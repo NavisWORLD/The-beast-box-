@@ -1,0 +1,84 @@
+name: Zeref one-shot teacher architecture review
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Teacher model (free-tier model only)"
+        required: true
+        default: "gemini-2.5-flash-lite"
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: zeref-teacher-review
+  cancel-in-progress: false
+
+jobs:
+  teacher-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ZEREF_TEACHER_MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run exactly one teacher analysis
+        run: python scripts/zeref_teacher_architecture_review.py
+      - name: Publish review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-teacher-review-${{ github.run_id }}
+          path: build/zeref-teacher-review.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Open a traceable review issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("build/zeref-teacher-review.json").read_text())
+          review=report["review"]
+          priority=review["top_priority"]
+          body=[
+            "## One-shot teacher architecture review",
+            "",
+            f"**Model:** {report['model']}",
+            f"**Provider:** {report['provider']}",
+            "**Scope:** public repository excerpts only. One response. No files edited by the teacher.",
+            "",
+            "### Summary",
+            review["summary"],
+            "",
+            "### Highest-priority recommendation",
+            f"**{priority.get('title','Unspecified')}**",
+            priority.get("rationale",""),
+            "",
+            "#### Smallest safe change",
+            priority.get("smallest_safe_change",""),
+            "",
+            "#### Acceptance tests",
+            *[f"- {x}" for x in priority.get("acceptance_tests",[])],
+            "",
+            "### Implemented strengths",
+            *[f"- {x}" for x in review.get("implemented_strengths",[])],
+            "",
+            "### Gaps",
+          ]
+          for gap in review.get("gaps",[]):
+            body += [f"- **{gap.get('gap','Gap')}**: {gap.get('evidence','')} Risk: {gap.get('risk','')} Verification: {gap.get('verification','')}"]
+          body += ["","### Zeref learning note",review.get("learning_note",""),"","### Confidence",review.get("confidence","unspecified"),"","### Limitations",*[f"- {x}" for x in review.get("limitations",[])],"","This is teacher input, not verified truth. No model weights, pinned memory, live pin, production files, or deployment were changed. A maintainer must validate each recommendation and implement it through a tested pull request."]
+          Path("build/teacher-issue.md").write_text("\n".join(body),encoding="utf-8")
+          PY
+          gh issue create --repo "${{ github.repository }}" --title "Zeref teacher review: architecture improvement proposal" --body-file build/teacher-issue.md
