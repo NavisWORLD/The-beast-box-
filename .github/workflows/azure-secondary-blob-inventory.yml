@@ -158,10 +158,10 @@ jobs:
           let cosmosDb;
           try {
             const u = new URL(cosmosEndpoint);
-            if (u.protocol !== 'https:' || u.hostname !== 'cosmosq95dn3zbxi.documents.azure.com') throw new Error();
-            cosmosDb = { account: 'cosmosq95dn3zbxi', endpoint_host: u.hostname, service: 'Azure Cosmos DB SQL API' };
+            if (u.protocol !== 'https:' || !u.hostname.endsWith('.documents.azure.com')) throw new Error();
+            cosmosDb = { endpoint_host: u.hostname, service: 'Azure Cosmos DB SQL API' };
           } catch {
-            throw new Error('NAVI_COSMOS_ENDPOINT must identify the separate Cosmos DB SQL endpoint cosmosq95dn3zbxi.documents.azure.com');
+            throw new Error('NAVI_COSMOS_ENDPOINT must identify the configured HTTPS Cosmos DB SQL API endpoint');
           }
 
           const report = {
