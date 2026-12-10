@@ -29,7 +29,7 @@ export function storageConfig(env=process.env){
  if(cs){
   const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
   if(!kv.AccountName||!kv.AccountKey)return null;
-  const endpoint=(kv.BlobEndpoint||\`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}\`).replace(/\/$/,'');
+  const endpoint=(kv.BlobEndpoint||(String(kv.DefaultEndpointsProtocol||'https')+'://'+kv.AccountName+'.blob.'+(kv.EndpointSuffix||'core.windows.net'))).replace(/\/$/,'');
   let parsed;try{parsed=new URL(endpoint);}catch{return null;}
   if(parsed.protocol!=='https:'||parsed.search||parsed.hash)return null;
   return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin+'/'+container,container};
