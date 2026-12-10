@@ -54,3 +54,5 @@ for(let i=0;i<cap;i++){
  if(ok){stored++;used[taught]=(used[taught]||0)+1;try{if(await storeLesson(cfg,record))stats.lessons_stored++;else stats.lesson_duplicates++;}catch{stats.lesson_store_failures++;}}
 }
 console.log(JSON.stringify({stored,cap,models_used:used,...stats}));
+if(stats.lesson_store_failures>0||stats.lessons_stored+stats.lesson_duplicates<stored)process.exitCode=1;
+if(stats.attempted>0&&stats.lessons_stored===0&&stats.lesson_duplicates===0)process.exitCode=1;
