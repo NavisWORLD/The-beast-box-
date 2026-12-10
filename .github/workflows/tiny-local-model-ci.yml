@@ -13,10 +13,10 @@ permissions:
 
 jobs:
   pinned-gguf-and-continuity:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: Build real CPU model image with pinned immutable artifact
         run: >-
           docker build -f apps/beastbox-cloud/bridge/deploy/Dockerfile.tiny

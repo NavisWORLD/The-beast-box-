@@ -28,13 +28,13 @@ jobs:
     # re-upload both-real-dragons-native-azure-42496118592 is screenshots, video,
     # and a derived proof, not the source artifact.
     if: ${{ false }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/beastbox-cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4

@@ -25,13 +25,13 @@ jobs:
     # umbralet-real-game-birth-42496118615 is browser evidence plus a derived
     # proof, not the source artifact.
     if: ${{ false }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/beastbox-cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4

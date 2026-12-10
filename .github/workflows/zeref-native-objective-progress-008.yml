@@ -17,14 +17,14 @@ concurrency:
 jobs:
   real-native-comparative-rollouts:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/zeref-native-objective-observer-008-20261011' }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 115
     env:
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
       TOKENIZERS_PARALLELISM: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
@@ -75,7 +75,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           repository: NavisWORLD/Cosmic-synapse-the-living-universe-sim-engine-
           ref: main

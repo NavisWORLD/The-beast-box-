@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   trial:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 240
     env:
       GH_TOKEN: ${{ github.token }}
@@ -25,7 +25,7 @@ jobs:
       NAVISWORLD_NATIVE_TRAINING_CYCLE: ${{ github.run_id }}
       TOKENIZERS_PARALLELISM: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
@@ -49,7 +49,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           repository: NavisWORLD/Cosmic-synapse-the-living-universe-sim-engine-
           ref: main

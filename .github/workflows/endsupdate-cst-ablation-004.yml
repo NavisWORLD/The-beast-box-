@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   synthetic-held-out-ablation:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +24,7 @@ jobs:
       run:
         working-directory: Endsupdate
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
           persist-credentials: false

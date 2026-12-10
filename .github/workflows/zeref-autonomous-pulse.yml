@@ -45,9 +45,9 @@ concurrency:
 
 jobs:
   pulse:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         # Default checkout: the branch this workflow ran from.
       - uses: actions/setup-python@v5
         with:

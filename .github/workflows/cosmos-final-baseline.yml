@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   baseline:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
       TALK4_SHA256: 9944d1d6e69e50f7b4a026a06719a3093a34607bc416ad788c2c658e67b6f55f
@@ -27,7 +27,7 @@ jobs:
       SELECTED_WORLD_ARTIFACT: zeref-talk006-full-clean-final-33118621824
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
 

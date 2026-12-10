@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   reconstruct:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
       HF_REPO: phera-ra/QC67_cosmo
@@ -25,7 +25,7 @@ jobs:
       TRAINER: architecture/cosmos_spark_cst.py
       TRAINER_SHA256: 955805d45f7b407ef5cc9b6efe178d9a5f63df5b32eaf539d9aedcbb2967f1dc
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
 

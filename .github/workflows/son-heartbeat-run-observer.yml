@@ -9,7 +9,7 @@ on:
 
 jobs:
   observe:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       actions: read
       contents: write
@@ -17,7 +17,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TARGET_HEAD_SHA: d26fb6054c17bd73b851c103adfb67aef409fc94
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: Query hardware workflow runs
         run: |
           mkdir -p _observer

@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   keepalive:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 345
     steps:
       - name: Queue the next run now (it waits in the concurrency group until this one ends)

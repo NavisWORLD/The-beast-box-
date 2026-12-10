@@ -27,10 +27,10 @@ jobs:
   ingest:
     # Owner only: the push (or dispatch) must come from NavisWORLD; each pushed commit is re-checked below.
     if: github.actor == 'NavisWORLD'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {fetch-depth: 0}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}

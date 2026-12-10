@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   publish-recovered-release:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_TAG: v0.3.2
@@ -21,7 +21,7 @@ jobs:
       SOURCE_RUN: '33271225028'
       FAILED_DRAFT_RELEASE_ID: '379081880'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
 

@@ -23,10 +23,10 @@ env:
 
 jobs:
   release-gate:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -166,9 +166,9 @@ jobs:
   observe:
     if: always()
     needs: release-gate
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           ref: networked-cage-run-001
           fetch-depth: 1

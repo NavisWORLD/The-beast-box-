@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   cpu-trained-pairs:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -31,7 +31,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
       HF_HUB_OFFLINE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -58,10 +58,10 @@ jobs:
 
   preregistered-combined-report:
     needs: [cpu-trained-pairs]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5

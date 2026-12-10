@@ -7,10 +7,10 @@ permissions:
   contents: read
 jobs:
   public-game:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -23,7 +23,7 @@ jobs:
           npm test
           npm run typecheck
           npm run build
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           repository: NavisWORLD/Cosmic-synapse-the-living-universe-sim-engine-
           ref: e823f5fb01efabc7b2ecae2b0d85940db44714f7

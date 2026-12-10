@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   native-archived-qvm-isolated:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 24
     env:
       OMP_NUM_THREADS: "2"
@@ -25,7 +25,7 @@ jobs:
       TRANSFORMERS_OFFLINE: "1"
       AZURE_QUANTUM_QVM_OPT_IN: "no"
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5

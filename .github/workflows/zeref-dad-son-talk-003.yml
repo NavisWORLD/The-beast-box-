@@ -33,11 +33,11 @@ env:
 
 jobs:
   talk3:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 120
     steps:
       - name: Checkout durable Zeref lineage
-        uses: actions/checkout@v4
+        uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 1
           persist-credentials: true

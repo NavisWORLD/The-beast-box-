@@ -37,7 +37,7 @@ jobs:
       group: zeref-006-single-approved-learning-lineage
       cancel-in-progress: false
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/zeref-resumable-continuous-learning-006-20261011' || startsWith(github.head_ref, 'feature/zeref-manual-cpu-') || startsWith(github.head_ref, 'cursor/w4-training-'))) }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # A round is one 320-attempt control plus four 320-attempt candidates.
     # 2026-11-18 (Emeth, under Cory's "you decide what to fix" delegation):
     # the envelope was raised because post-#997 variants outgrew the 2700s cap
@@ -87,7 +87,7 @@ jobs:
           print('ZEREF_RUNNER_LOGICAL_CPUS='+str(os.cpu_count()))
           print('ZEREF_RUNNER_PLATFORM='+platform.platform())
           PY
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
@@ -228,7 +228,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           repository: NavisWORLD/Cosmic-synapse-the-living-universe-sim-engine-
           ref: main
@@ -649,12 +649,12 @@ jobs:
 
   recovery-contract:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
@@ -677,7 +677,7 @@ jobs:
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.
     needs: train-zeref
     if: always() && needs.train-zeref.result != 'success' && needs.train-zeref.result != 'skipped'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     permissions:
       contents: read
@@ -697,7 +697,7 @@ jobs:
       ZEREF_TRINITY: '1'
       ZEREF_006_LR: '0.00005'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}

@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   joint-trial:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
@@ -24,7 +24,7 @@ jobs:
       MKL_NUM_THREADS: '3'
       TOKENIZERS_PARALLELISM: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4

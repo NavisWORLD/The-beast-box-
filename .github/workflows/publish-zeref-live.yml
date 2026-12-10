@@ -10,10 +10,10 @@ permissions:
 
 jobs:
   receipt:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: Set source commit for PR runs
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

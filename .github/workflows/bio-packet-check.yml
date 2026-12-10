@@ -21,14 +21,14 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     outputs:
       valid: ${{ steps.chk.outputs.valid }}
       sha12: ${{ steps.chk.outputs.sha12 }}
       packet_json: ${{ steps.chk.outputs.packet_json }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -48,7 +48,7 @@ jobs:
     # Manual, typed-confirm only. Never runs on a plain check. Uses the repo token to start the existing workflow, which keeps its own 20 s cap / 60 s reserve guard.
     needs: check
     if: needs.check.outputs.valid == 'yes' && inputs.dispatch_ibm == 'YES_RUN_REAL_IBM_NOW'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
       actions: write

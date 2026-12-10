@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   real-original-native-A-public-B-native-A:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 35
     env:
       OMP_NUM_THREADS: "2"
@@ -27,7 +27,7 @@ jobs:
       HF_HUB_DISABLE_TELEMETRY: "1"
       PIP_NO_INPUT: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify-release:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     env:
       GH_TOKEN: ${{ github.token }}
       TARGET_SHA: 6499b6b392ce7ff786c3cee570cac2c67a44b06f

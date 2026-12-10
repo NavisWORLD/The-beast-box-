@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   isolated-math:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
@@ -19,7 +19,7 @@ jobs:
       run:
         working-directory: Endsupdate
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -45,7 +45,7 @@ jobs:
           if-no-files-found: error
 
   copied-runtime:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +55,7 @@ jobs:
         working-directory: Endsupdate
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -92,7 +92,7 @@ jobs:
           cosmic.cypher-cli --help
 
   candidate-wheel:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +101,7 @@ jobs:
       run:
         working-directory: Endsupdate
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}

@@ -46,9 +46,9 @@ jobs:
     uses: ./.github/workflows/story-demo.yml
 
   security-audit:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -57,9 +57,9 @@ jobs:
 
   python-package:
     needs: [security-audit, verified-product]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -78,13 +78,13 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: blacksmith-4vcpu-ubuntu-2604
             artifact: cosmic-cypher-rust-linux
             binary: rust/target/release/cosmic-cypher-rs
-          - os: windows-latest
+          - os: blacksmith-4vcpu-windows-2025
             artifact: cosmic-cypher-rust-windows
             binary: rust/target/release/cosmic-cypher-rs.exe
-          - os: macos-latest
+          - os: blacksmith-6vcpu-macos-26
             artifact: cosmic-cypher-rust-macos
             binary: rust/target/release/cosmic-cypher-rs
     runs-on: ${{ matrix.os }}
@@ -116,13 +116,13 @@ jobs:
       - canonical-ci
       - configuration-contract
       - web-runtime
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: write
     outputs:
       release_tag: ${{ steps.release-meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8

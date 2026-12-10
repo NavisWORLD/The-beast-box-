@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   same-beast:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # The full-history checkout (fetch-depth: 0) alone has been taking 12-14 min on busy runners,
     # which cancelled real passes at 20 min; the test steps themselves take ~7 min.
     timeout-minutes: 60
@@ -24,7 +24,7 @@ jobs:
       run:
         working-directory: apps/beastbox-cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
           persist-credentials: false

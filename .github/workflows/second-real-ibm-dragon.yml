@@ -9,10 +9,10 @@ permissions:
   contents: read
 jobs:
   genesis-and-conversation:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -35,13 +35,13 @@ jobs:
           retention-days: 30
           if-no-files-found: error
   real-native-v11-cartridge:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 35
     defaults:
       run:
         working-directory: apps/beastbox-cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4

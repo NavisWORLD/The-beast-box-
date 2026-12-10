@@ -16,14 +16,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   grow:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}

@@ -12,13 +12,13 @@ permissions:
   contents: read
 jobs:
   sensor-identity-and-model-privacy:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/beastbox-cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

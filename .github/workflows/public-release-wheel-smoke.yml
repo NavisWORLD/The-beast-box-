@@ -22,12 +22,12 @@ permissions:
 
 jobs:
   scope:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
       reason: ${{ steps.decide.outputs.reason }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: Run the package smoke only for a package release
         id: decide
         env:
@@ -55,7 +55,7 @@ jobs:
   public-wheel:
     needs: scope
     if: needs.scope.outputs.decision == 'run'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 20
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name || 'v0.7.0' }}

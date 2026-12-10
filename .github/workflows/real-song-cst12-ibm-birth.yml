@@ -14,10 +14,10 @@ concurrency:
 jobs:
   fresh-real-song-qpu-birth:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/audio-cst12-prehardware-ibm-fourth-genesis-20261009' }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5

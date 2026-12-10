@@ -23,14 +23,14 @@ concurrency:
 jobs:
   python:
     name: Python ${{ matrix.python }} (gadget + patched Muse SDK)
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         python: ['3.9', '3.12']
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -57,10 +57,10 @@ jobs:
 
   node:
     name: Browser bridge client end to end
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -74,10 +74,10 @@ jobs:
 
   installer:
     name: install.sh (ShellCheck and dry run)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: ShellCheck
         run: shellcheck integrations/muse-gadget/install.sh
       - name: Dry run (downloads and patches the pinned SDK; changes nothing)

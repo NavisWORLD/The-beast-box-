@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   readonly-auth-check:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     steps:
       - name: Verify Cosmos DB endpoint authentication without writes

@@ -13,10 +13,10 @@ concurrency:
 jobs:
   five-authentic-cloud-simulators:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/five-media-azure-qbeast-followup-20261010' }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5

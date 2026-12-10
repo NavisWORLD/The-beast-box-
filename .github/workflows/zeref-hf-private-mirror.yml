@@ -16,14 +16,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   mirror:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       HF_REPO: phera-ra/rawrphos-native-12k
       HF_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
       - name: Skip cleanly when no HF write token is configured
         id: gate
         run: |
