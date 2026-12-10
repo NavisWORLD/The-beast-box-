@@ -6,7 +6,7 @@
  *   AZURE_STORAGE_CONNECTION_STRING  "DefaultEndpointsProtocol=https;AccountName=..;AccountKey=..;EndpointSuffix=core.windows.net"
  *     or
  *   AZURE_STORAGE_CONTAINER_SAS_URL  "https://<account>.blob.core.windows.net/<container>?sv=..&sig=.." (read/write/list/create)
- *   AZURE_STORAGE_CONTAINER          container name for the connection-string form (default "beast-cosmos")
+ *   AZURE_STORAGE_CONTAINER          container name for the connection-string form (default "beastbox")
  */
 import {createHmac} from 'node:crypto';
 
@@ -40,7 +40,7 @@ export function storageConfig(env=process.env){
   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
   let parsed;try{parsed=new URL(endpoint);}catch{return null;}
   if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return null;
-  return {mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container};
+  return {mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true};
  }
  const sasUrl=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
  if(sasUrl){
@@ -92,7 +92,7 @@ async function fail(res,what){
 }
 
 export async function ensureContainer(cfg){
- if(cfg.mode==='sas')return true;
+ if(cfg.mode==='sas'&&!cfg.accountSas)return true;
  const res=await call(cfg,'PUT','',{query:'restype=container'});
  if(res.ok||res.status===409)return true;
  throw await fail(res,'create container');
