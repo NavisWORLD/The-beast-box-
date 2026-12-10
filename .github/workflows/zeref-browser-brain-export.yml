@@ -218,6 +218,17 @@ jobs:
           TAG=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['release_tag'])")
           BRANCH="zeref/browser-brain-export-$STEPS"
           git fetch origin "$BRANCH" 2>/dev/null || true
+          if git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+            TIP=$(git rev-parse "origin/$BRANCH")
+            BEHIND=$(gh api "repos/${{ github.repository }}/compare/$TIP...main" --jq '.behind_by')
+            if [ "$BEHIND" = "0" ]; then
+              echo "remote $BRANCH ($TIP) is fully merged into main; recreating it from main"
+              git push -q origin --delete "$BRANCH"
+            else
+              echo "remote $BRANCH has unmerged work and no open PR; refusing to overwrite (human review needed)"
+              exit 1
+            fi
+          fi
           git checkout -B "$BRANCH"
           git commit -q -m "zeref browser brain: re-export from pin step $STEPS ($TAG)"
           for i in 1 2 3; do git push -q origin "$BRANCH" && break; sleep 5; git pull -q --rebase origin "$BRANCH" || true; done
