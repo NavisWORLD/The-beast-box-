@@ -8,7 +8,11 @@ import {ensureContainer,getBlob,putBlob,listBlobs} from './azure-blob.mjs';
 export const ZEREF_RAWRPHOS_ID='bb-deada969';
 export const ZEREF_DIR=`beasts/${ZEREF_RAWRPHOS_ID}`;
 const J=v=>JSON.stringify(v,null,1);
-async function createOnly(cfg,name,value){if(await getBlob(cfg,name))return false;await putBlob(cfg,name,J(value),{ifNoneMatch:'*'}).catch(()=>null);return true;}
+async function createOnly(cfg,name,value){
+ if(await getBlob(cfg,name))return false;
+ try{await putBlob(cfg,name,J(value),{ifNoneMatch:'*'});return true;}
+ catch(e){if(e?.status===409||e?.status===412)return false;throw e;}
+}
 export async function storeLesson(cfg,record){
  const date=String(record.received_at||new Date().toISOString()).slice(0,10);
  const path=`${ZEREF_DIR}/lessons/${date}/${record.id}.json`;
