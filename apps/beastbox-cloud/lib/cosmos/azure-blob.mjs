@@ -2,7 +2,12 @@
  * Minimal Azure Blob Storage client (REST, SharedKey or container SAS) for the
  * per-beast cosmos folders. Server/CI only: never import from client code.
  *
- * Configuration (env, never logged):
+ * Configuration (env, never logged), in priority order:
+ *   AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_ACCOUNT_KEY
+ *   AZURE_STORAGE_CONNECTION_STRING
+ *   AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_SAS_TOKEN
+ *   AZURE_STORAGE_CONTAINER_SAS_URL
+ *   AZURE_STORAGE_CONTAINER selects the container (default beastbox).
  *   AZURE_STORAGE_CONNECTION_STRING  "DefaultEndpointsProtocol=https;AccountName=..;AccountKey=..;EndpointSuffix=core.windows.net"
  *     or
  *   AZURE_STORAGE_CONTAINER_SAS_URL  "https://<account>.blob.core.windows.net/<container>?sv=..&sig=.." (read/write/list/create)
