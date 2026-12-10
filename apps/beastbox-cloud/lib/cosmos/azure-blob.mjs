@@ -52,7 +52,7 @@ export function storageConfig(env=process.env){
   try{
    const u=new URL(sasUrl);
    if(u.protocol!=='https:'||!u.search||u.username||u.password||u.hash)return null;
-   return {mode:'sas',account:u.hostname.split('.')[0],containerUrl:u.origin+u.pathname.replace(/\\/$/,''),sas:u.search.slice(1),container:u.pathname.split('/').filter(Boolean).at(-1)||''};
+    return {mode:'sas',account:u.hostname.split('.')[0],containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1),container:u.pathname.split('/').filter(Boolean).at(-1)||''};
   }catch{return null;}
  }
  return null;
