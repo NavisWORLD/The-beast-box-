@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 1751,
- "xp": 21145,
+ "tick": 1752,
+ "xp": 21157,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 15,
-  "signal": 92,
+  "signal": 95,
   "memory": 100,
   "resonance": 85
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1677,
+  "Rift Gate": 1678,
   "Lattice Arch": 729,
-  "Echo Prism": 1805,
+  "Echo Prism": 1806,
   "Tidewell": 802,
   "Quartz Choir": 573,
-  "Violet Shard": 1302,
+  "Violet Shard": 1304,
   "Selene Pool": 185
  },
- "last_tick_at": "2026-12-10T00:52:58.667Z",
- "last_entry_hash": "f1bf4d1635a8e03321bf5dc5d4ac85db017fc322a2d45cf13c9844a6d64da563",
- "universe_growth": 629,
+ "last_tick_at": "2026-12-10T02:21:41.186Z",
+ "last_entry_hash": "a362bea99e360f33248caa2e7bb6739ac0c1c82979eec5653060a95c52515c95",
+ "universe_growth": 630,
  "combos_total": 470,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 24205,
+  "moves_succeeded": 24218,
   "moves_blocked": 1269,
   "blocked_rate": 0.05,
-  "favorite_spot": "Rift Gate",
-  "favorite_value": 0.685,
+  "favorite_spot": "Echo Prism",
+  "favorite_value": 0.69,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.068,
-   "play": 0.9694
+   "play": 0.9931
   },
-  "decisions": 14471,
+  "decisions": 14476,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 1752,
+   "at": "2026-12-10T02:21:41.186Z",
+   "hour_local": 20,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 15,
+    "signal": 95,
+    "memory": 100,
+    "resonance": 85
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Violet Shard",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 470,
+   "xp_gain": 12,
+   "xp": 21157,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "99ff57d6-f42f-11f1-8000-7ced8dd2286c",
+    "job_name": "zeref-diary-tick-1752-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 2,
+     "101": 16,
+     "001": 3,
+     "010": 216,
+     "011": 19
+    },
+    "counts_sha256": "4e69f5003bc29cd21b4701610550a43b28d5692d897802e7d72f4a01ea3c325f",
+    "circuit_params": {
+     "energy": 0.471239,
+     "signal": 2.890265,
+     "resonance": 2.670354
+    },
+    "quil_sha256": "60db2bc65d2559785acd603e050a6df874735f9392b072e751e871b649cdf5b8"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 13,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 1,
+     "visit": 4
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.068,
+     "play": 0.9931
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 630,
+   "thought": {
+    "text": "Slow blinks. Soft stars. Spent most of the tick at Violet Shard. The simulator sparks fizzed odd and restless. The pocket feels smaller than it used to.",
+    "by": "deterministic-template"
+   },
+   "prev_hash": "f1bf4d1635a8e03321bf5dc5d4ac85db017fc322a2d45cf13c9844a6d64da563",
+   "hash": "a362bea99e360f33248caa2e7bb6739ac0c1c82979eec5653060a95c52515c95"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1056,98 +1144,8 @@
    },
    "prev_hash": "b6120103c8f53dd87090128022e21f735bbb79c87bc418cd999cf47de53abee3",
    "hash": "00dab72c5141ff504ef6e1f7bd8be546f18f4655ae3cd81ec0fa52e6ed8c3998"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 1740,
-   "at": "2026-12-09T16:38:34.281Z",
-   "hour_local": 10,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 65,
-    "signal": 79,
-    "memory": 100,
-    "resonance": 91
-   },
-   "bond": 100,
-   "mood": "exploring",
-   "place": "Rift Gate",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 469,
-   "xp_gain": 13,
-   "xp": 21003,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "264c3aee-f3de-11f1-8000-7ced8d086a18",
-    "job_name": "zeref-diary-tick-1740-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 5,
-     "101": 181,
-     "110": 16,
-     "001": 9,
-     "010": 43,
-     "011": 2
-    },
-    "counts_sha256": "99314908bc38f419b772feee5d1683520c1e9edf09607f36098f9401f1edd975",
-    "circuit_params": {
-     "energy": 2.167699,
-     "signal": 2.54469,
-     "resonance": 2.890265
-    },
-    "quil_sha256": "7bfa4d1735309ca7c254c8551bfa644b7abc4968221279ca74b6ab19027f6244"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 14,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 1,
-     "visit": 6
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Rift Gate",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.9955,
-     "rest": 0.05,
-     "play": 0.9709
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 618,
-   "thought": {
-    "text": "Paws on the grid, nose to the stars. Spent most of the tick at Rift Gate. The simulator sparks lined up even and calm. The pocket feels smaller than it used to.",
-    "by": "deterministic-template"
-   },
-   "prev_hash": "52bf86c3c9b0443b750e1d4c3439804e037901a35f47a84fc7abffbde4acac92",
-   "hash": "b6120103c8f53dd87090128022e21f735bbb79c87bc418cd999cf47de53abee3"
   }
  ],
- "generated_at": "2026-12-10T00:52:58.667Z",
+ "generated_at": "2026-12-10T02:21:41.186Z",
  "thought_source_note": "rawrphos-http-402"
 }
