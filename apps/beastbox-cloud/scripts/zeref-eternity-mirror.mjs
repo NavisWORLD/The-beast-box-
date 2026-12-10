@@ -28,7 +28,7 @@ await ensureContainer(cfg);
 const state=JSON.parse(readFileSync(`${dir}/state.json`,'utf8'));
 const lines=readFileSync(`${dir}/diary.jsonl`,'utf8').split('\n').filter(Boolean);
 const identity=state.identity;
-if(identity?.id!=='bb-deada969')throw new Error('Canonical Zeref identity check failed.');
+if(identity?.beast_id!=='bb-deada969')throw new Error('Canonical Zeref identity check failed.');
 let created=0,alreadyPresent=0;
 async function putImmutable(name,value){
   const body=JSON.stringify(value)+'\n';
