@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+/**
+ * Additive, append-only second-account mirror for the Zeref Eternity Loop.
+ * Writes canonical Zeref diary events and checkpoints to a dedicated Blob container.
+ * It never lists, overwrites, or deletes existing production objects.
+ */
+import {createHash} from 'node:crypto';
+import {existsSync,readFileSync} from 'node:fs';
+import {storageConfig,ensureContainer,putBlob} from '../lib/cosmos/azure-blob.mjs';
+
+const dir=process.argv[2];
+if(!dir)throw new Error('Usage: zeref-eternity-mirror.mjs <diary-dir>');
+const account='cosmosq95dn3zbxi';
+const container=String(process.env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER||'beastbox-eternity').trim();
+const cfg=storageConfig({
+  AZURE_STORAGE_ACCOUNT_NAME:account,
+  AZURE_STORAGE_ACCOUNT_KEY:process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY||'',
+  AZURE_STORAGE_SAS_TOKEN:process.env.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN||'',
+  AZURE_STORAGE_CONTAINER_SAS_URL:process.env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_URL||'',
+  AZURE_STORAGE_CONTAINER:container,
+  AZURE_STORAGE_BLOB_ENDPOINT:`https://${account}.blob.core.windows.net`
+});
+if(!cfg)throw new Error('Secondary Blob credentials are not configured or invalid.');
+if(cfg.account!==account)throw new Error('Secondary Blob account identity mismatch.');
+if(cfg.container!==container)throw new Error('Secondary Blob container mismatch.');
+await ensureContainer(cfg);
+
+const state=JSON.parse(readFileSync(`${dir}/state.json`,'utf8'));
+const lines=readFileSync(`${dir}/diary.jsonl`,'utf8').split('\n').filter(Boolean);
+const identity=state.identity;
+if(identity?.id!=='bb-deada969')throw new Error('Canonical Zeref identity check failed.');
+let created=0,alreadyPresent=0;
+async function putImmutable(name,value){
+  const body=JSON.stringify(value)+'\n';
+  try{
+    await putBlob(cfg,name,body,{ifNoneMatch:'*'});
+    created+=1;
+  }catch(error){
+    if(error?.status===409||error?.status===412){alreadyPresent+=1;return;}
+    throw error;
+  }
+}
+for(const line of lines){
+  const entry=JSON.parse(line);
+  if(entry.beast_id && entry.beast_id!=='bb-deada969')continue;
+  if(!Number.isSafeInteger(entry.tick)||typeof entry.hash!=='string'||!entry.hash)continue;
+  const payload={schema:'beastbox-eternity-event/v1',identity:'bb-deada969',tick:entry.tick,hash:entry.hash,entry};
+  const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  await putImmutable(`zeref/events/${String(entry.tick).padStart(12,'0')}-${digest}.json`,payload);
+}
+const checkpoint={schema:'beastbox-eternity-checkpoint/v1',identity:'bb-deada969',tick:state.tick,head_hash:state.last_entry_hash||null,state};
+const checkpointHash=createHash('sha256').update(JSON.stringify(checkpoint)).digest('hex');
+await putImmutable(`zeref/checkpoints/${String(state.tick).padStart(12,'0')}-${checkpointHash}.json`,checkpoint);
+console.log('ZEREF_ETERNITY_MIRROR '+JSON.stringify({
+  status:'PASSED',
+  account,
+  container,
+  identity:'bb-deada969',
+  diary_events_seen:lines.length,
+  created,
+  already_present:alreadyPresent,
+  writes:created,
+  deletes:0,
+  mode:'append-only-create-only'
+}));
