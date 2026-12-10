@@ -17,11 +17,10 @@
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
 # merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
-# Nothing here touches main, R_pin, the Talk thread, the heldout
+# present. The live Spark feed and injector receipts do not exist on a GitHub runner,
+# so those stages honestly record null here. The browser sensor summary is
+# fetched from the owner bridge only when a fresh, consented sample exists;
+# missing credentials, revoked consent, or stale samples record null.
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref onyxx layer
 
@@ -113,7 +112,7 @@ jobs:
           if set(summary) - allowed or summary.get("schema") != "beastbox-onyxx-sensors-v1":
               print("ONYXX_SENSOR_INGRESS=INVALID_SUMMARY")
               raise SystemExit(0)
-          Path("build/onyxx/sensors.json").write_text(json.dumps(summary, separators=(",", ":")) + "\\n")
+          Path("build/onyxx/sensors.json").write_text(json.dumps(summary, separators=(",", ":")))
           print("ONYXX_SENSOR_INGRESS=FRESH sequence=%s age_ms=%s" % (source.get("sequence"), source.get("age_ms")))
           PY
       - name: Run one onyxx cycle (fail-closed)
