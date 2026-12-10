@@ -28,8 +28,8 @@ jobs:
           node-version: "22"
       - name: Verify Cosmos DB read access without exposing credentials
         env:
-          AZURE_COSMOS_ENDPOINT: ${{ secrets.AZURE_COSMOS_ENDPOINT }}
-          AZURE_COSMOS_KEY: ${{ secrets.AZURE_COSMOS_KEY }}
+          AZURE_COSMOS_ENDPOINT: \${{ secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: \${{ secrets.AZURE_COSMOS_KEY }}
         run: |
           node --input-type=module <<'NODE'
           import { createHmac } from 'node:crypto';
@@ -48,7 +48,7 @@ jobs:
             process.exit(1);
           }
           const date = new Date().toUTCString();
-          const payload = 'get\\ndbs\\n\\n' + date.toLowerCase() + '\\n\\n';
+          const payload = 'get\ndbs\n\n' + date.toLowerCase() + '\n\n';
           const sig = createHmac('sha256', Buffer.from(key, 'base64')).update(payload, 'utf8').digest('base64');
           const authorization = encodeURIComponent('type=master&ver=1.0&sig=' + sig);
           const url = new URL('dbs', base.toString().endsWith('/') ? base : new URL(base.toString() + '/'));
@@ -63,12 +63,12 @@ jobs:
           NODE
       - name: Verify Azure Blob container access with read-only properties request
         env:
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
-          AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
+          AZURE_STORAGE_CONNECTION_STRING: \${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: \${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: \${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
         run: |
           set -Eeuo pipefail
-          if [ -z "${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ]; then
+          if [ -z "\${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "\${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ]; then
             echo '{"service":"blob","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
             exit 1
           fi
