@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 68995,
+ "disk_free_mb": 69267,
  "last_batch": {
   "grad_norm": 4.654041767120361,
   "sources": {
@@ -18,14 +18,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"a10e95fa89b83046dd5d8d2fe5cf9e3d568bc321da11c9e3e1922e248393b1c4\", \"drop\": 0.5, \"first_tick\": 65436, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 66036, \"pairing\": \"by training-step time, not by meaning (no owner sens",
-  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 288, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 3936, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a",
-  "ZEREF_IDENTITY_PROBE={\"parent\": {\"identity_hits\": 2, \"control_hits\": 0, \"hebbian\": true}, \"candidate\": {\"identity_hits\": 2, \"control_hits\": 0, \"hebbian\": true}}"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": false, \"cycle\": 104, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"candidate\": \"8109d8d1cc3eb35013c92fd6ab648019704f0464f7947bf63ecb95794b1",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 5, \"B\": 6, \"DOWN\": 13, \"LEFT\": 17, \"RIGHT\": 7, \"UP\": 8}, \"unique_before_frame_summaries\": 24, \"unique_after_frame_summaries\": 22, \"different_before_after_summaries",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": false, \"optimizer_steps_completed\": 320, \"checkpoint_preserved\": false}"
  ],
- "log_bytes": 453613,
- "mem_available_mb": 13749,
+ "log_bytes": 455620,
+ "mem_available_mb": 14811,
  "run_id": "48463350221",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1271,
- "ts": 1796889802.9748526
+ "trainer_rss_mb": null,
+ "ts": 1796889809.5849957
 }
