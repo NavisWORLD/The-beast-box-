@@ -174,13 +174,20 @@ jobs:
               row.azure_code=/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code||'')?e.code:null;
             }
             report.storage.push(row);
+            await probeContainer(
+              'primary-account-sas-container-scope',
+              primary,
+              `https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${primarySas}`
+            );
           } else report.storage.push({name:'primary-account-sas',status:'NOT_CONFIGURED'});
 
           const primaryContainerSas=String(process.env.PRIMARY_CONTAINER_SAS_URL||'').trim();
           if(primaryContainerSas) {
-            let account='unknown';
-            try { account=new URL(primaryContainerSas).hostname.split('.')[0]; } catch {}
-            await probeContainer('primary-container-sas-url',account,primaryContainerSas);
+            let account=primary;
+            let candidate=primaryContainerSas;
+            try { account=new URL(candidate).hostname.split('.')[0]; }
+            catch { candidate=`https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${candidate.replace(/^\\?/,'')}`; }
+            await probeContainer('primary-container-sas-url',account,candidate);
           } else report.storage.push({name:'primary-container-sas-url',status:'NOT_CONFIGURED'});
 
           const secondary=String(process.env.SECONDARY_ACCOUNT||'').trim().toLowerCase();
@@ -200,18 +207,25 @@ jobs:
               new AzureSASCredential(secondarySas)
             );
             await probeAccount('secondary-account-sas',secondary,client);
+            await probeContainer(
+              'secondary-account-sas-container-scope',
+              secondary,
+              `https://${secondary}.blob.core.windows.net/${process.env.SECONDARY_CONTAINER}?${secondarySas}`
+            );
           } else report.storage.push({name:'secondary-account-sas',account:secondary,status:'NOT_CONFIGURED'});
 
           const secondaryUrl=String(process.env.SECONDARY_SAS_URL||'').trim();
           if(secondaryUrl) {
-            let account='unknown';
-            try { account=new URL(secondaryUrl).hostname.split('.')[0]; } catch {}
+            let account=secondary;
+            let candidate=secondaryUrl;
+            try { account=new URL(candidate).hostname.split('.')[0]; }
+            catch { candidate=`https://${secondary}.blob.core.windows.net/${process.env.SECONDARY_CONTAINER}?${candidate.replace(/^\\?/,'')}`; }
             try {
-              const u=new URL(secondaryUrl);
+              const u=new URL(candidate);
               if(u.pathname==='/' || u.pathname==='') {
-                await probeAccount('secondary-sas-url',account,new BlobServiceClient(secondaryUrl));
+                await probeAccount('secondary-sas-url',account,new BlobServiceClient(candidate));
               } else {
-                await probeContainer('secondary-sas-url',account,secondaryUrl);
+                await probeContainer('secondary-sas-url',account,candidate);
               }
             } catch(e) {
               report.storage.push({name:'secondary-sas-url',account,status:'INVALID_URL'});
