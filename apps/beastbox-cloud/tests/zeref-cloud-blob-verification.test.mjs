@@ -80,10 +80,23 @@ test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes'
   }
 });
 
-test('wrong SAS URL shape produces actionable, credential-free diagnostics with no network traffic',async()=>{
+test('account-root SAS URL is routed to the configured container',async()=>{
+ const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
+ const accountRoot=good.replace('/beastbox?', '/?');
+ const storage=blobService();
+ const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:accountRoot})});
+ assert.equal(receipt.status,'PASSED');
+ assert.equal(receipt.readback.sha256_matches,true);
+ assert.equal(receipt.cleanup.confirmed_absent,true);
+ assert.equal(storage.blobs.size,0);
+ assert.ok(storage.requests.length>0);
+ assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox/')));
+ assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
+test('wrong SAS URL shapes produce actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
-  [good.replace('/beastbox?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
   [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
   [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
  ];
