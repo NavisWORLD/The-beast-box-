@@ -36,7 +36,11 @@ async function putImmutable(name,value){
     await putBlob(cfg,name,body,{ifNoneMatch:'*'});
     created+=1;
   }catch(error){
-    if(error?.status===409||error?.status===412){\n      const existing=await getBlob(cfg,name);\n      if(!existing||existing.text!==body)throw new Error('Existing immutable event differs from expected payload: '+name);\n      alreadyPresent+=1;existingVerified+=1;return;\n    }
+    if(error?.status===409||error?.status===412){
+      const existing=await getBlob(cfg,name);
+      if(!existing||existing.text!==body)throw new Error('Existing immutable event differs from expected payload: '+name);
+      alreadyPresent+=1;existingVerified+=1;return;
+    }
     throw error;
   }
 }
