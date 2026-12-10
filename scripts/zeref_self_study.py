@@ -265,25 +265,64 @@ class SearchError(Exception):
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """One DuckDuckGo instant-answer fetch. Wikipedia abstracts only (CC
-    BY-SA): any other source, or no abstract, is a failed search, not a
-    weaker row. No key, no other provider."""
-    url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
+    """Fetch a Wikipedia abstract, preferring DuckDuckGo and falling back to
+    Wikipedia's own search and REST summary APIs. No other content provider.
+    Only a canonical en.wikipedia.org page is eligible for a TAUGHT row."""
+    open_fn = opener or urllib.request.urlopen
+    headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational companion)"}
+
+    def get_json(url: str) -> dict:
+        req = urllib.request.Request(url, headers=headers)
+        with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
+            value = json.loads(resp.read().decode("utf-8", errors="replace"))
+        if not isinstance(value, dict):
+            raise ValueError("invalid_json_object")
+        return value
+
+    ddg_url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
-    open_fn = opener or urllib.request.urlopen
     try:
-        with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
-            body = json.loads(resp.read().decode("utf-8", errors="replace"))
+        body = get_json(ddg_url)
+        abstract = (body.get("AbstractText") or "").strip()
+        source = (body.get("AbstractSource") or "").strip()
+        link = (body.get("AbstractURL") or "").strip()
+        if abstract and "wikipedia" in source.lower() and link:
+            parsed = urllib.parse.urlparse(link)
+            if parsed.scheme == "https" and parsed.hostname == "en.wikipedia.org":
+                return {"abstract": abstract, "url": link, "source": source,
+                        "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        pass
+
+    # DuckDuckGo Instant Answer often returns no abstract for ordinary topics.
+    # Search Wikipedia itself, then retrieve that page's short summary.
+    search_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
+        {"action": "query", "list": "search", "srsearch": query,
+         "format": "json", "utf8": "1", "srlimit": "1"}
+    )
+    try:
+        search = get_json(search_url)
+        results = search.get("query", {}).get("search", [])
+        if not isinstance(results, list) or not results or not isinstance(results[0], dict):
+            raise SearchError("wikipedia_no_result")
+        title = str(results[0].get("title") or "").strip()
+        if not title:
+            raise SearchError("wikipedia_empty_title")
+        summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
+        summary = get_json(summary_url)
+        abstract = str(summary.get("extract") or "").strip()
+        page = str((summary.get("content_urls") or {}).get("desktop", {}).get("page") or "").strip()
+        page_url = urllib.parse.urlparse(page)
+        if (not abstract or summary.get("type") == "disambiguation"
+                or page_url.scheme != "https" or page_url.hostname != "en.wikipedia.org"):
+            raise SearchError("wikipedia_no_open_summary")
+        return {"abstract": abstract, "url": page, "source": "Wikipedia",
+                "license": "CC-BY-SA-4.0"}
+    except SearchError:
+        raise
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-        raise SearchError("duckduckgo_unreachable:" + type(exc).__name__) from exc
-    abstract = (body.get("AbstractText") or "").strip()
-    source = (body.get("AbstractSource") or "").strip()
-    link = (body.get("AbstractURL") or "").strip()
-    if not abstract or "wikipedia" not in source.lower() or not link:
-        raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+        raise SearchError("wikipedia_fallback_unavailable:" + type(exc).__name__) from exc
 
 
 # ---------------------------------------------------------------- narration
