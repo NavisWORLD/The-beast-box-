@@ -70,3 +70,29 @@ test('invalid account key and container names fail closed',()=>{
  assert.equal(storageConfig({AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_ACCOUNT_NAME:'bad_name'}),null);
  assert.equal(storageConfig({AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_ACCOUNT_NAME:'beastcosmos',AZURE_STORAGE_CONTAINER:'BadContainer'}),null);
 });
+
+test('peer configs are explicit and never borrow the other peer credentials',()=>{
+ const env={
+  AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/?sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&sig=left',
+  AZURE_STORAGE_ACCOUNT_KEY:key,
+  AZUREQUANTUMB0AB_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=2023-11-03&sr=c&sp=rlwd&sig=right'
+ };
+ const left=storagePeerConfig('beastcosmos',env);
+ const right=storagePeerConfig('azurequantumb0ab',env);
+ assert.equal(left.account,'beastcosmos');
+ assert.equal(left.container,'beastbox');
+ assert.equal(left.peer,'beastcosmos');
+ assert.equal(right.account,'azurequantumb0ab');
+ assert.equal(right.container,'beastbox');
+ assert.equal(right.peer,'azurequantumb0ab');
+ assert.equal(right.sas,'sv=2023-11-03&sr=c&sp=rlwd&sig=right');
+ assert.equal(storagePeerConfig('unknown',env),null);
+});
+test('peer config rejects credentials that point at the opposite account',()=>{
+ assert.equal(storagePeerConfig('beastcosmos',{
+  BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=1&sig=wrong'
+ }),null);
+ assert.equal(storagePeerConfig('azurequantumb0ab',{
+  AZUREQUANTUMB0AB_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=1&sig=wrong'
+ }),null);
+});
