@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 75497,
+ "disk_free_mb": 75225,
  "last_batch": {
   "grad_norm": 4.800755500793457,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_INCYCLE_CHAT={\"step\": 320, \"chat_nll\": 3.429276857972145, \"lr\": 5.0010842984151205e-06}",
-  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 311, \"attempted_updates\": 320, \"candidate\": 0, \"checkpoint\": \"recovery/candidate-0-000320\", \"checkpoint_sha256\": \"a6bf44443084d2558498f39790d1d9204e8735b1f062a88eaf3bba38d0b89468\", \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8",
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.361602, -0.292745, 0.272679, -0.256016, 0.38636, -0.353482, 0.25"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.361602, -0.292745, 0.272679, -0.256016, 0.38636, -0.353482, 0.25",
+  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.386944966614246, \"best_in_cycle_step\": 32}, \"chat_a_nll\": 3.386944966614246, \"elapsed_s\": 3409.6, \"index\": 0, \"lr\": 5e-05, \"lr_min_fraction\": 0.1, \"seed\": 520855872163934593, \"skipped_batches\": 9}",
+  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.386944966614246, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
  ],
- "log_bytes": 214775,
- "mem_available_mb": 9346,
+ "log_bytes": 215205,
+ "mem_available_mb": 14778,
  "run_id": "48463350221",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5660,
- "ts": 1796882510.5605805
+ "trainer_rss_mb": null,
+ "ts": 1796882519.0842412
 }
