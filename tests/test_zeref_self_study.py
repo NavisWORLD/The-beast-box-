@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sys
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
