@@ -7,7 +7,7 @@ const key = Buffer.alloc(64, 17).toString('base64');
 const env = extra => ({
   BEASTBOX_BLOB_PROBE_APPROVAL: 'YES_ISOLATED_CREATE_READ_DELETE',
   GITHUB_RUN_ID: '38123456789', GITHUB_RUN_ATTEMPT: '1',
-  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beast-cosmos?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
+  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
   ...extra,
 });
 const run = async options => {
@@ -20,7 +20,7 @@ const run = async options => {
 function blobService({uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
   const blobs = new Map(), requests = []; let writes=0, readsAfterWrite=0;
   return {blobs, requests, fetch: async (url, options) => {
-    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beast-cosmos/'.length));
+    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beastbox/'.length));
     requests.push({url:u, ...options});
     const h=Object.fromEntries(Object.entries(options.headers).map(([k,v])=>[k.toLowerCase(),v]));
     if(options.method==='GET') {
@@ -83,8 +83,8 @@ test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes'
 test('wrong SAS URL shape produces actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
-  [good.replace('/beast-cosmos?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
-  [good.replace('/beast-cosmos?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
+  [good.replace('/beastbox?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
+  [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
   [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
  ];
  for(const [url,reason] of cases){
@@ -108,7 +108,7 @@ test('isolated synthetic object is byte-verified, conditionally deleted, and rea
   const write=storage.requests.find(r=>r.method==='PUT');
   const del=storage.requests.find(r=>r.method==='DELETE');
   assert.equal(write.headers['If-None-Match'],'*');assert.equal(del.headers['If-Match'],'"owned"');
-  assert.ok(storage.requests.every(r=>r.url.pathname==='/beast-cosmos/'+receipt.object_name));
+  assert.ok(storage.requests.every(r=>r.url.pathname==='/beastbox/'+receipt.object_name));
   assert.ok(storage.requests.every(r=>r.redirect==='error'));
   assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
