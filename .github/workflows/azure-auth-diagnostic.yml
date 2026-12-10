@@ -55,6 +55,7 @@ jobs:
           npm install --no-save --no-audit --no-fund @azure/storage-blob @azure/core-auth
           node --input-type=module <<'NODE'
           import { createHmac } from 'node:crypto';
+          import { writeFileSync } from 'node:fs';
           import { BlobServiceClient, StorageSharedKeyCredential, ContainerClient } from '@azure/storage-blob';
           import { AzureSASCredential } from '@azure/core-auth';
 
@@ -234,6 +235,8 @@ jobs:
             }
           }
 
+          const serialized=JSON.stringify(report,null,2)+'\n';
+          writeFileSync('azure-diagnostic.json',serialized,{mode:0o600});
           console.log('AZURE_DIAGNOSTIC='+JSON.stringify(report));
           if(report.cosmos?.status!=='PASSED' && !report.storage.some(x=>x.status==='PASSED')) process.exitCode=1;
           NODE
