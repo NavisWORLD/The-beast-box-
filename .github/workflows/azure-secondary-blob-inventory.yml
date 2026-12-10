@@ -42,7 +42,7 @@ jobs:
           const account = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi').trim().toLowerCase();
           const blobEndpoint = `https://${account}.blob.core.windows.net`;
           const key = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY || '').trim();
-          const sas = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN || '').trim().replace(/^\\?/, '');
+          const sas = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
           if (account !== 'cosmosq95dn3zbxi' || !/^[a-z0-9]{3,24}$/.test(account)) {
             throw new Error('Configured secondary Azure Storage account identity is invalid.');
           }
