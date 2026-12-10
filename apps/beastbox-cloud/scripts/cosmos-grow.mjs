@@ -16,6 +16,10 @@ import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 const [cmd,a,b]=process.argv.slice(2);
 const cfg=storageConfig();
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));
+if(cfg){
+ const target=new URL(cfg.containerUrl);
+ console.log('COSMOS_STORAGE_TARGET '+JSON.stringify({mode:cfg.mode,account:cfg.account||target.hostname.split('.')[0],container:cfg.container||target.pathname.split('/').filter(Boolean).at(-1)||null}));
+}
 if(!cfg){
  if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
  console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); per-beast growth skipped.');
