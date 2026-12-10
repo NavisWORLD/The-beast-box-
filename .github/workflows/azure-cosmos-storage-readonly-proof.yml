@@ -40,7 +40,7 @@ jobs:
           npm install --no-save --no-audit --no-fund @azure/cosmos
           node --input-type=module <<'NODE'
           import { CosmosClient } from '@azure/cosmos';
-          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\\/$/, '');
+          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\/$/, '');
           const key = String(process.env.AZURE_COSMOS_KEY || '').trim().replace(/^AccountKey=/i, '').trim();
           let host = '';
           try {
@@ -72,7 +72,7 @@ jobs:
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
           AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
-          AZURE_STORAGE_ACCOUNT_NAME: ${{ vars.AZURE_STORAGE_ACCOUNT_NAME || 'azurequantumb0ab' }}
+          AZURE_STORAGE_ACCOUNT_NAME: ${{ vars.AZURE_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
         run: |
           set -Eeuo pipefail
