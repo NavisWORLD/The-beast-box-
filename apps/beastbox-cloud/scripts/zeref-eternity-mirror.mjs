@@ -5,8 +5,8 @@
  * It never lists, overwrites, or deletes existing production objects.
  */
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync} from 'node:fs';
-import {storageConfig,ensureContainer,putBlob} from '../lib/cosmos/azure-blob.mjs';
+import {readFileSync} from 'node:fs';
+import {storageConfig,ensureContainer,putBlob,getBlob} from '../lib/cosmos/azure-blob.mjs';
 
 const dir=process.argv[2];
 if(!dir)throw new Error('Usage: zeref-eternity-mirror.mjs <diary-dir>');
@@ -29,14 +29,14 @@ const state=JSON.parse(readFileSync(`${dir}/state.json`,'utf8'));
 const lines=readFileSync(`${dir}/diary.jsonl`,'utf8').split('\n').filter(Boolean);
 const identity=state.identity;
 if(identity?.beast_id!=='bb-deada969')throw new Error('Canonical Zeref identity check failed.');
-let created=0,alreadyPresent=0;
+let created=0,alreadyPresent=0,existingVerified=0;
 async function putImmutable(name,value){
   const body=JSON.stringify(value)+'\n';
   try{
     await putBlob(cfg,name,body,{ifNoneMatch:'*'});
     created+=1;
   }catch(error){
-    if(error?.status===409||error?.status===412){alreadyPresent+=1;return;}
+    if(error?.status===409||error?.status===412){\n      const existing=await getBlob(cfg,name);\n      if(!existing||existing.text!==body)throw new Error('Existing immutable event differs from expected payload: '+name);\n      alreadyPresent+=1;existingVerified+=1;return;\n    }
     throw error;
   }
 }
