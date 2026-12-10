@@ -51,8 +51,12 @@ export function storageConfig(env=process.env){
  if(sasUrl){
   try{
    const u=new URL(sasUrl);
-   if(u.protocol!=='https:'||!u.search||u.username||u.password||u.hash)return null;
-    return {mode:'sas',account:u.hostname.split('.')[0],containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1),container:u.pathname.split('/').filter(Boolean).at(-1)||''};
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.blob.core.windows.net')||!u.search||u.username||u.password||u.hash)return null;
+   const segments=u.pathname.split('/').filter(Boolean);
+   if(segments.length>1)return null;
+   const sasContainer=segments[0]||container;
+   if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(sasContainer))return null;
+   return {mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas:segments.length===0};
   }catch{return null;}
  }
  return null;
