@@ -20,7 +20,7 @@ const VERSION='2021-08-06';
 export function storageConfig(env=process.env){
  const container=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
  if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
- const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'beastcosmos').trim();
+ const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'azurequantumb0ab').trim();
  const explicitKey=String(env.AZURE_STORAGE_ACCOUNT_KEY||'').trim();
  const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\/$/,'');
  if(explicitKey){
