@@ -29,7 +29,7 @@ let names=[],tagsStatus='not_attempted';
 try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});tagsStatus=String(r.status);const j=await r.json().catch(()=>null);if(r.ok)names=(j?.models||[]).map(m=>clean(m?.name||m?.model,80)).filter(Boolean);}catch{tagsStatus='network_error';}
 console.log('teacher models available:',names.length||'(fallback only)','tags_status:',tagsStatus);
 const day=new Date().toISOString().slice(0,10);let stored=0;const used={};
-const stats={attempted:0,chat_http_failures:{},chat_network_failures:0,empty_responses:0,no_teacher_reply:0,screen_rejected:0,storage_failures:{},lesson_store_failures:0,lessons_stored:0};
+const stats={attempted:0,chat_http_failures:{},chat_network_failures:0,empty_responses:0,no_teacher_reply:0,screen_rejected:0,storage_failures:{},lesson_store_failures:0,lesson_duplicates:0,lessons_stored:0};
 const bump=(obj,key)=>{obj[key]=(obj[key]||0)+1;};
 for(let i=0;i<cap;i++){
  stats.attempted++;
@@ -51,6 +51,6 @@ for(let i=0;i<cap;i++){
  let ok=null;
  try{ok=await putBlob(cfg,`teacher-distill/approved/${day}/${id}.json`,JSON.stringify(record),{ifNoneMatch:'*'});}
  catch(e){bump(stats.storage_failures,String(e?.status||e?.code||'unknown'));continue;}
- if(ok){stored++;used[taught]=(used[taught]||0)+1;try{if(await storeLesson(cfg,record))stats.lessons_stored++;}catch{stats.lesson_store_failures++;}}
+ if(ok){stored++;used[taught]=(used[taught]||0)+1;try{if(await storeLesson(cfg,record))stats.lessons_stored++;else stats.lesson_duplicates++;}catch{stats.lesson_store_failures++;}}
 }
 console.log(JSON.stringify({stored,cap,models_used:used,...stats}));
