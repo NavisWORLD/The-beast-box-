@@ -57,9 +57,9 @@ async function rawrphosThought(entry){
   const d=await res.json();
   const pin=direct?JSON.parse(readFileSync(new URL('../lib/rawrphos-public-pin.json',import.meta.url),'utf8')):null;
   const valid=direct
-   ?d?.schema==='beastbox-guest-local-v1'&&d?.model==='rawrphos-native'&&d?.step===pin.training_steps&&d?.checkpoint_sha256===pin.checkpoint_sha256
+   ?d?.schema==='beastbox-guest-local-v1'&&d?.model==='rawrphos-native'&&d?.step===pin.training_steps&&d?.checkpoint_sha256===pin.checkpoint_sha256&&d?.memory_used===false&&d?.owner_tools_used===false&&d?.provider_key_shared===false
    :d?.provider==='rawrphos-local';
-  const reply=String(d?.reply||'').replace(/\\s+/g,' ').trim().slice(0,160);
+  const reply=String(d?.reply||'').replace(/\s+/g,' ').trim().slice(0,160);
   if(!valid||!reply||!Number.isFinite(d?.step))return {thought:null,note:'rawrphos-unverified'};
   return {thought:{text:reply,by:`rawrphos-native:step-${d.step} (raw model output, unedited)`},note:direct?'rawrphos-bridge-ok':'rawrphos-ok'};
  }catch{return {thought:null,note:direct?'rawrphos-bridge-error':'rawrphos-error'};}
