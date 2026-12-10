@@ -86,7 +86,7 @@ jobs:
           const containerName = process.env.AZURE_STORAGE_CONTAINER || 'beastbox';
           const accountName = process.env.AZURE_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi';
           const fullSasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
-          const sasToken = (process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\\?/, '');
+          const sasToken = (process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
           const sasUrl = fullSasUrl || (sasToken ? `https://${accountName}.blob.core.windows.net/${containerName}?${sasToken}` : '');
           try {
             const client = sasUrl
