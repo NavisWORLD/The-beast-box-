@@ -1,0 +1,92 @@
+name: Beast Azure Cosmos and Storage read-only proof
+run-name: Beast Cosmos and Blob authentication preflight
+
+on:
+  push:
+    branches:
+      - ops/azure-cosmos-storage-readonly-proof
+    paths:
+      - .github/workflows/azure-cosmos-storage-readonly-proof.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-azure-cosmos-storage-readonly-proof
+  cancel-in-progress: false
+
+jobs:
+  readonly-services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Cosmos DB read access without exposing credentials
+        env:
+          AZURE_COSMOS_ENDPOINT: ${{ secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: ${{ secrets.AZURE_COSMOS_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHmac } from 'node:crypto';
+          const endpoint = process.env.AZURE_COSMOS_ENDPOINT || '';
+          const key = process.env.AZURE_COSMOS_KEY || '';
+          if (!endpoint || !key) {
+            console.log(JSON.stringify({service:'cosmos',status:'BLOCKED_MISSING_SECRET',endpoint_present:!!endpoint,key_present:!!key,writes:0}));
+            process.exit(1);
+          }
+          let base;
+          try {
+            base = new URL(endpoint);
+            if (base.protocol !== 'https:' || !base.hostname.endsWith('.documents.azure.com')) throw new Error();
+          } catch {
+            console.log(JSON.stringify({service:'cosmos',status:'BLOCKED_INVALID_ENDPOINT',writes:0}));
+            process.exit(1);
+          }
+          const date = new Date().toUTCString();
+          const payload = 'get\\ndbs\\n\\n' + date.toLowerCase() + '\\n\\n';
+          const sig = createHmac('sha256', Buffer.from(key, 'base64')).update(payload, 'utf8').digest('base64');
+          const authorization = encodeURIComponent('type=master&ver=1.0&sig=' + sig);
+          const url = new URL('dbs', base.toString().endsWith('/') ? base : new URL(base.toString() + '/'));
+          try {
+            const response = await fetch(url, {headers:{authorization,'x-ms-date':date,'x-ms-version':'2018-12-31',accept:'application/json'},signal:AbortSignal.timeout(20000)});
+            console.log(JSON.stringify({service:'cosmos',status:response.ok?'PASSED':'FAILED',http_status:response.status,endpoint_host:base.hostname,operation:'GET /dbs',writes:0,deletes:0}));
+            if (!response.ok) process.exit(1);
+          } catch (error) {
+            console.log(JSON.stringify({service:'cosmos',status:'FAILED',reason:error?.name==='TimeoutError'?'REQUEST_TIMEOUT':'NETWORK_OR_REQUEST_ERROR',writes:0,deletes:0}));
+            process.exit(1);
+          }
+          NODE
+      - name: Verify Azure Blob container access with read-only properties request
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ]; then
+            echo '{"service":"blob","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
+            exit 1
+          fi
+          npm install --no-save --no-audit --no-fund @azure/storage-blob
+          node --input-type=module <<'NODE'
+          import { BlobServiceClient, ContainerClient } from '@azure/storage-blob';
+          const connection = process.env.AZURE_STORAGE_CONNECTION_STRING || '';
+          const sasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
+          const containerName = process.env.AZURE_STORAGE_CONTAINER || 'beastbox';
+          try {
+            const client = sasUrl
+              ? new ContainerClient(sasUrl)
+              : BlobServiceClient.fromConnectionString(connection).getContainerClient(containerName);
+            const props = await client.getProperties();
+            console.log(JSON.stringify({service:'blob',status:'PASSED',container_exists:true,etag_present:!!props.etag,operation:'Get Container Properties (HEAD)',writes:0,deletes:0}));
+          } catch (error) {
+            const status = Number(error?.statusCode) || null;
+            console.log(JSON.stringify({service:'blob',status:'FAILED',http_status:status,reason:status===403?'AUTH_OR_CONTAINER_PERMISSION_REJECTED':status===404?'CONTAINER_NOT_FOUND':'REQUEST_FAILED',writes:0,deletes:0}));
+            process.exit(1);
+          }
+          NODE
