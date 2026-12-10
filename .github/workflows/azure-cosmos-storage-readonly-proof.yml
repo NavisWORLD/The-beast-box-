@@ -70,10 +70,12 @@ jobs:
         env:
           AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_ACCOUNT_NAME: ${{ vars.AZURE_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
         run: |
           set -Eeuo pipefail
-          if [ -z "${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ]; then
+          if [ -z "${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ] && [ -z "${AZURE_STORAGE_SAS_TOKEN:-}" ]; then
             echo '{"service":"blob","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
             exit 1
           fi
@@ -81,8 +83,11 @@ jobs:
           node --input-type=module <<'NODE'
           import { BlobServiceClient, ContainerClient } from '@azure/storage-blob';
           const connection = process.env.AZURE_STORAGE_CONNECTION_STRING || '';
-          const sasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
           const containerName = process.env.AZURE_STORAGE_CONTAINER || 'beastbox';
+          const accountName = process.env.AZURE_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi';
+          const fullSasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
+          const sasToken = (process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\\?/, '');
+          const sasUrl = fullSasUrl || (sasToken ? `https://${accountName}.blob.core.windows.net/${containerName}?${sasToken}` : '');
           try {
             const client = sasUrl
               ? new ContainerClient(sasUrl)
