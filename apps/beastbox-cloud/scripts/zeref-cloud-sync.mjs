@@ -15,15 +15,20 @@ const result=await syncZerefCloud(cfg,{pin,releases});
 // Approved shared lessons (owner auto-approved or reviewed) also join Zeref's own folder.
 const OK=new Set(['OWNER_AUTO_APPROVED','APPROVED','SHARED_TEACHER_AUTO']);
 const approved=[];
+const lessonSync={approved_candidates:0,stored:0,already_present:0,write_failures:0,invalid_records:0};
 for(const n of (await listBlobs(cfg,'teacher-distill/approved/',{max:2000})).sort().slice(-1500)){
- const b=await getBlob(cfg,n).catch(()=>null);if(!b)continue;
- try{const r=JSON.parse(b.text);if(OK.has(r.review_status)){approved.push(r);await storeLesson(cfg,r);}}catch{}
+ const b=await getBlob(cfg,n);if(!b)continue;
+ let r;try{r=JSON.parse(b.text);}catch{lessonSync.invalid_records++;continue;}
+ if(!OK.has(r.review_status))continue;
+ lessonSync.approved_candidates++;
+ try{if(await storeLesson(cfg,r))lessonSync.stored++;else lessonSync.already_present++;approved.push(r);}
+ catch{lessonSync.write_failures++;}
 }
-// Fix 002: Zeref's own lessons/ folder is read too (create-only lessons; deduped by id).
+// Zeref's own lessons folder is read too; only verified approved records enter the training export.
 const seenIds=new Set(approved.map(r=>r.id));
 for(const n of (await listBlobs(cfg,ZEREF_DIR+'/lessons/',{max:3000})).sort().slice(-1500)){
- const b=await getBlob(cfg,n).catch(()=>null);if(!b)continue;
- try{const r=JSON.parse(b.text);if(OK.has(r.review_status)&&!seenIds.has(r.id)){seenIds.add(r.id);approved.push(r);}}catch{}
+ const b=await getBlob(cfg,n);if(!b)continue;
+ try{const r=JSON.parse(b.text);if(OK.has(r.review_status)&&!seenIds.has(r.id)){seenIds.add(r.id);approved.push(r);}}catch{lessonSync.invalid_records++;}
 }
 const pending=(await listBlobs(cfg,'teacher-distill/pending/',{max:5000})).length;
 const i=process.argv.indexOf('--pairs-out');
@@ -42,5 +47,6 @@ if(j>0){const ex=[];
  console.log('ZEREF_EXPERIENCE_EXPORT='+JSON.stringify({diary_ticks:ex.filter(r=>r.kind==='diary').length,training_cycles:ex.filter(r=>r.kind==='training-cycle').length}));}
 const files=[];
 for(const n of (await listBlobs(cfg,ZEREF_DIR+'/',{max:3000})).sort()){const b=await getBlob(cfg,n).catch(()=>null);files.push({name:n,bytes:b?Buffer.byteLength(b.text):null});}
-console.log('ZEREF_CLOUD_SYNC='+JSON.stringify({...result,approved_lessons:approved.length,pending_review:pending}));
+console.log('ZEREF_CLOUD_SYNC='+JSON.stringify({...result,approved_lessons:approved.length,pending_review:pending,teacher_lesson_sync:lessonSync}));
 console.log('ZEREF_CLOUD_FOLDER='+JSON.stringify(files));
+if(lessonSync.write_failures>0)process.exitCode=1;
