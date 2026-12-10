@@ -8,6 +8,12 @@ on:
       - .github/workflows/azure-secondary-blob-inventory.yml
       - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
       - apps/beastbox-cloud/scripts/zeref-eternity-mirror.mjs
+  push:
+    branches: [fix/azure-storage-account-routing]
+    paths:
+      - .github/workflows/azure-secondary-blob-inventory.yml
+      - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
+      - apps/beastbox-cloud/scripts/zeref-eternity-mirror.mjs
 
 permissions:
   contents: read
