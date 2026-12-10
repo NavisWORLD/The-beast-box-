@@ -55,8 +55,9 @@ async function rawrphosThought(entry){
   const res=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(20000),headers,body:JSON.stringify(body)});
   if(!res.ok)return {thought:null,note:(direct?'rawrphos-bridge-http-':'rawrphos-http-')+res.status};
   const d=await res.json();
+  const pin=direct?JSON.parse(readFileSync(new URL('../lib/rawrphos-public-pin.json',import.meta.url),'utf8')):null;
   const valid=direct
-   ?d?.schema==='beastbox-guest-local-v1'&&d?.model==='rawrphos-native'&&typeof d?.checkpoint_sha256==='string'&&/^[0-9a-f]{64}$/.test(d.checkpoint_sha256)
+   ?d?.schema==='beastbox-guest-local-v1'&&d?.model==='rawrphos-native'&&d?.step===pin.training_steps&&d?.checkpoint_sha256===pin.checkpoint_sha256
    :d?.provider==='rawrphos-local';
   const reply=String(d?.reply||'').replace(/\\s+/g,' ').trim().slice(0,160);
   if(!valid||!reply||!Number.isFinite(d?.step))return {thought:null,note:'rawrphos-unverified'};
