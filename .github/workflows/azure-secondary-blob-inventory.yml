@@ -37,6 +37,7 @@ jobs:
           PRIMARY_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
           SECONDARY_STORAGE_ACCOUNT_NAME: ${{ vars.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           SECONDARY_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
+          SECONDARY_STORAGE_SAS_URL: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_URL_blobendpoint }}
           SECONDARY_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
           COSMOS_DB_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
         run: |
@@ -136,10 +137,20 @@ jobs:
             process.env.PRIMARY_STORAGE_SAS_TOKEN,
             'azurequantumb0ab'
           );
+          function secondarySasToken() {
+            const rawUrl = String(process.env.SECONDARY_STORAGE_SAS_URL || '').trim();
+            if (!rawUrl) return process.env.SECONDARY_STORAGE_SAS_TOKEN;
+            const url = new URL(rawUrl);
+            if (url.protocol !== 'https:' || url.hostname !== 'cosmosq95dn3zbxi.blob.core.windows.net' || url.pathname !== '/' || !url.search) {
+              throw new Error('COSMOSQ95DN3ZBXI_STORAGE_SAS_URL_blobendpoint must be the account-level HTTPS Blob endpoint with its SAS query string');
+            }
+            return url.search.slice(1);
+          }
+
           const secondary = await inspect(
             String(process.env.SECONDARY_STORAGE_ACCOUNT_NAME || '').trim().toLowerCase(),
             String(process.env.SECONDARY_STORAGE_ACCOUNT_KEY || '').trim(),
-            process.env.SECONDARY_STORAGE_SAS_TOKEN,
+            secondarySasToken(),
             'cosmosq95dn3zbxi'
           );
 
