@@ -48,7 +48,7 @@ jobs:
           let base;
           try {
             base = new URL(endpoint);
-            if (base.protocol !== 'https:' || base.hostname !== 'cosmosq95dn3zbxi.documents.azure.com') {
+            if (base.protocol !== 'https:' || !base.hostname.endsWith('.documents.azure.com')) {
               throw new Error('Unexpected Cosmos DB endpoint host');
             }
           } catch {
