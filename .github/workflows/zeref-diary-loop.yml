@@ -94,6 +94,8 @@ jobs:
           ZEREF_DIARY_MODEL: ${{ vars.ZEREF_DIARY_MODEL }}
           ZEREF_DIARY_MODEL_BILLING_APPROVED: ${{ vars.ZEREF_DIARY_MODEL_BILLING_APPROVED }}
           HF_TOKEN: ${{ vars.ZEREF_DIARY_MODEL_BILLING_APPROVED == 'yes' && secrets.HFTOKEN || '' }}
+          BEASTBOX_CLOUD_BRIDGE_URL: ${{ secrets.BEASTBOX_CLOUD_BRIDGE_URL }}
+          BEASTBOX_CLOUD_BRIDGE_TOKEN: ${{ secrets.BEASTBOX_CLOUD_BRIDGE_TOKEN }}
           CARE: ${{ github.event.inputs.care || '0' }}
         run: |
           set -Eeuo pipefail
