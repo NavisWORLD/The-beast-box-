@@ -126,7 +126,6 @@ jobs:
           node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref diary/zeref
       - name: Append canonical Zeref events to the Eternity Loop storage account
         if: always()
-        continue-on-error: true
         env:
           COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
           COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
