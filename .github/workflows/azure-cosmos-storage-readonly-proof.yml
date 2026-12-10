@@ -72,7 +72,7 @@ jobs:
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
           AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
-          AZURE_STORAGE_ACCOUNT_NAME: beastcosmos
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
         run: |
           set -Eeuo pipefail
@@ -85,8 +85,8 @@ jobs:
           import { BlobServiceClient, ContainerClient, StorageSharedKeyCredential } from '@azure/storage-blob';
           const connection = process.env.AZURE_STORAGE_CONNECTION_STRING || '';
           const accountKey = (process.env.AZURE_STORAGE_ACCOUNT_KEY || '').trim();
-          const accountName = (process.env.AZURE_STORAGE_ACCOUNT_NAME || 'beastcosmos').trim();
-          const containerName = 'beastbox';
+          const accountName = (process.env.AZURE_STORAGE_ACCOUNT_NAME || 'azurequantumb0ab').trim();
+          const containerName = (process.env.AZURE_STORAGE_CONTAINER || 'beastbox').trim();
           const fullSasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
           const sasToken = (process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
           let serviceClient = null;
