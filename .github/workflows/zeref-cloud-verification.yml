@@ -9,6 +9,12 @@ on:
       - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
       - apps/beastbox-cloud/tests/zeref-cloud-blob-verification.test.mjs
       - .github/workflows/zeref-cloud-verification.yml
+  pull_request:
+    paths:
+      - scripts/zeref_cloud_blob_probe.mjs
+      - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
+      - apps/beastbox-cloud/tests/zeref-cloud-blob-verification.test.mjs
+      - .github/workflows/zeref-cloud-verification.yml
 
 permissions:
   contents: read
