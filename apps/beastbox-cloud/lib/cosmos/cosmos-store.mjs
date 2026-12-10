@@ -65,6 +65,7 @@ async function loadBeast(cfg,id){
 
 /** Round-robin batch: returns plans for up to `batch` registered beasts (Zeref is handled by its own repo diary). */
 export async function planBatch(cfg,{batch=DEFAULT_BATCH,skip=[]}={}){
+ await ensureContainer(cfg);
  const ids=(await listRegistered(cfg)).filter(id=>!skip.includes(id));
  if(!ids.length)return {cursor:0,plans:[],skipped:[]};
  const cur=await getBlob(cfg,'cosmos/cursor.json');
@@ -80,6 +81,7 @@ export async function planBatch(cfg,{batch=DEFAULT_BATCH,skip=[]}={}){
 
 /** Apply one tick per planned beast with its simulator receipt (or the real failure). */
 export async function applyBatch(cfg,plan,receipts,{now=new Date().toISOString()}={}){
+ await ensureContainer(cfg);
  const byName=new Map((receipts||[]).map(r=>[r.job_name||r.plan_job_name,r]));
  const done=[];
  for(const pl of plan.plans){
