@@ -46,7 +46,9 @@ function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
 
 export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const receipt={schema:'zeref-isolated-blob-verification/v1',status:'BLOCKED',at:now.toISOString(),
-  credentials:{AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
+  credentials:{AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
+   AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
+   AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
    AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL)},
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
