@@ -62,6 +62,50 @@ export function storageConfig(env=process.env){
  return null;
 }
 
+
+/**
+ * Resolve one explicitly named peer without borrowing credentials from the other.
+ * The two peer configs are independent. A missing or mismatched credential fails closed.
+ * beastcosmos may use the existing AZURE_STORAGE_CONTAINER_SAS_URL only when its
+ * hostname explicitly identifies beastcosmos. azurequantumb0ab uses only its
+ * dedicated AZUREQUANTUMB0AB_STORAGE_* variables.
+ */
+export function storagePeerConfig(peer,env=process.env){
+ const specs={
+  beastcosmos:{
+   account:'beastcosmos',
+   prefix:'BEASTCOSMOS_STORAGE_',
+   legacyUrl:'AZURE_STORAGE_CONTAINER_SAS_URL'
+  },
+  azurequantumb0ab:{
+   account:'azurequantumb0ab',
+   prefix:'AZUREQUANTUMB0AB_STORAGE_'
+  }
+ };
+ const spec=specs[String(peer||'').trim()];
+ if(!spec)return null;
+ const p=spec.prefix;
+ const isolated={
+  AZURE_STORAGE_ACCOUNT_NAME:spec.account,
+  AZURE_STORAGE_ACCOUNT_KEY:env[p+'ACCOUNT_KEY'],
+  AZURE_STORAGE_CONNECTION_STRING:env[p+'CONNECTION_STRING'],
+  AZURE_STORAGE_SAS_TOKEN:env[p+'SAS_TOKEN'],
+  AZURE_STORAGE_CONTAINER_SAS_URL:env[p+'CONTAINER_SAS_URL'],
+  AZURE_STORAGE_BLOB_ENDPOINT:env[p+'BLOB_ENDPOINT'],
+  AZURE_STORAGE_CONTAINER:env[p+'CONTAINER']||'beastbox'
+ };
+ if(spec.legacyUrl&&!isolated.AZURE_STORAGE_CONTAINER_SAS_URL){
+  const legacy=String(env[spec.legacyUrl]||'').trim();
+  try{
+   const u=new URL(legacy);
+   if(u.hostname==='beastcosmos.blob.core.windows.net')isolated.AZURE_STORAGE_CONTAINER_SAS_URL=legacy;
+  }catch{}
+ }
+ const cfg=storageConfig(isolated);
+ if(!cfg||cfg.account!==spec.account)return null;
+ return {...cfg,peer};
+}
+
 function sign(cfg,method,url,headers){
  const u=new URL(url);
  const h=Object.fromEntries(Object.entries(headers).map(([k,v])=>[k.toLowerCase(),String(v)]));
