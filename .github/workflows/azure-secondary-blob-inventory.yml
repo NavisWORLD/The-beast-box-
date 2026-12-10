@@ -1,0 +1,84 @@
+name: Beast secondary Azure Blob inventory (read-only)
+run-name: Secondary Blob account inventory
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/azure-secondary-blob-inventory.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-secondary-blob-inventory
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enumerate secondary Blob account containers without modifying data
+        env:
+          AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3bxi' }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_BLOB_ENDPOINT: https://cosmosq95dn3bxi.blob.core.windows.net
+        run: |
+          set -Eeuo pipefail
+          npm install --no-save --no-audit --no-fund @azure/storage-blob
+          node --input-type=module <<'NODE'
+          import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-blob';
+
+          const account = String(process.env.AZURE_STORAGE_ACCOUNT_NAME || '').trim().toLowerCase();
+          const endpoint = String(process.env.AZURE_STORAGE_BLOB_ENDPOINT || '').trim();
+          const key = String(process.env.AZURE_STORAGE_ACCOUNT_KEY || '').trim();
+          const sas = String(process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
+          if (!/^[a-z0-9]{3,24}$/.test(account) || endpoint !== 'https://cosmosq95dn3bxi.blob.core.windows.net') {
+            throw new Error('Secondary Blob account identity or endpoint is invalid.');
+          }
+
+          let service;
+          let credentialMode;
+          if (key) {
+            service = new BlobServiceClient(endpoint, new StorageSharedKeyCredential(account, key));
+            credentialMode = 'account-key';
+          } else if (sas) {
+            const params = new URLSearchParams(sas);
+            const services = params.get('ss') || '';
+            const resourceTypes = params.get('srt') || '';
+            const permissions = params.get('sp') || '';
+            if (!services.includes('b') || !resourceTypes.includes('s') || !permissions.includes('l')) {
+              throw new Error('SAS is not account-scoped for Blob container listing. A container-scoped SAS cannot enumerate all containers.');
+            }
+            service = new BlobServiceClient(endpoint + '?' + sas);
+            credentialMode = 'account-sas';
+          } else {
+            throw new Error('Missing secondary account key or account-level SAS secret.');
+          }
+
+          let count = 0;
+          const sample = [];
+          for await (const container of service.listContainers()) {
+            count += 1;
+            if (sample.length < 25) sample.push(container.name);
+          }
+          console.log(JSON.stringify({
+            schema: 'beastbox-secondary-blob-inventory/v1',
+            status: 'PASSED',
+            account,
+            endpoint_host: new URL(endpoint).hostname,
+            credential_mode: credentialMode,
+            containers_discovered: count,
+            sample_container_names: sample,
+            sample_limit: 25,
+            object_listing: 'NOT_PERFORMED',
+            writes: 0,
+            deletes: 0,
+            note: 'Read-only account-level container inventory. No objects or jobs were read or modified.'
+          }));
+          NODE
