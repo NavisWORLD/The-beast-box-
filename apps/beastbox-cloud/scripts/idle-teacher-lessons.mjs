@@ -32,7 +32,8 @@ const day=new Date().toISOString().slice(0,10);let stored=0;const used={};
 const stats={attempted:0,chat_http_failures:{},chat_network_failures:0,empty_responses:0,no_teacher_reply:0,screen_rejected:0,storage_failures:{},lesson_store_failures:0,lessons_stored:0};
 const bump=(obj,key)=>{obj[key]=(obj[key]||0)+1;};
 for(let i=0;i<cap;i++){
- stats.attempted++;\n const prompt=clean(GRID[(slot*cap+i)%GRID.length],MAX_PROMPT);
+ stats.attempted++;
+ const prompt=clean(GRID[(slot*cap+i)%GRID.length],MAX_PROMPT);
  const plan=pickTeachers(prompt,names,{preferred:process.env.BEASTBOX_SHARED_OLLAMA_MODELS||'',fallback:'gpt-oss:20b'});
  let reply='',taught='';const tried=[];
  for(const m of plan.order.slice(0,3)){tried.push(m);
@@ -41,7 +42,8 @@ for(let i=0;i<cap;i++){
    const t=clean(j?.message?.content,MAX_REPLY);if(t){reply=t;taught=m;break;}stats.empty_responses++;
   }catch{stats.chat_network_failures++;}
  }
- if(!reply){stats.no_teacher_reply++;continue;}\n if(!screenText(reply).ok){stats.screen_rejected++;continue;}
+ if(!reply){stats.no_teacher_reply++;continue;}
+ if(!screenText(reply).ok){stats.screen_rejected++;continue;}
  const id=randomUUID();
  const record={schema:'beastbox-teacher-pair-contribution-v1',id,prompt,teacher_reply:reply,provider:'shared-ollama',model:taught,
   teacher_route:{kind:plan.kind,explored:plan.explored,tried},role:'TEACHER_NOT_BEAST_VOICE',review_status:'SHARED_TEACHER_AUTO',
