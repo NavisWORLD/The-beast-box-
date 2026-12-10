@@ -24,9 +24,9 @@ jobs:
           node-version: "22"
       - name: Enumerate secondary account services without modifying data
         env:
-          AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
-          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_KEY }}
-          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
           AZURE_STORAGE_BLOB_ENDPOINT: https://cosmosq95dn3zbxi.blob.core.windows.net
         run: |
           set -Eeuo pipefail
