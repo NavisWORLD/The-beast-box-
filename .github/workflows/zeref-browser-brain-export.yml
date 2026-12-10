@@ -96,13 +96,13 @@ jobs:
                     or browser_conditioning_missing)
           if needed:
               import subprocess
-              branch = f"zeref/browser-brain-export-{pin['training_steps']}"
+              prefix = f"zeref/browser-brain-export-{pin['training_steps']}-"
               result = subprocess.run(
                   ["gh", "pr", "list", "--repo", os.environ["GITHUB_REPOSITORY"],
-                   "--head", f"{os.environ['GITHUB_REPOSITORY_OWNER']}:{branch}",
-                   "--state", "open", "--json", "number", "--jq", "length"],
+                   "--state", "open", "--json", "headRefName"],
                   check=True, capture_output=True, text=True)
-              if int(result.stdout.strip() or "0") > 0:
+              open_heads = [p["headRefName"] for p in json.loads(result.stdout)]
+              if any(head.startswith(prefix) for head in open_heads):
                   print(f"export PR already open for step {pin['training_steps']}; waiting for its checks and review")
                   needed = False
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -216,12 +216,11 @@ jobs:
           [ -n "$(git status --porcelain)" ] || { echo "nothing changed; refusing empty commit"; exit 1; }
           STEPS=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['training_steps'])")
           TAG=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['release_tag'])")
-          BRANCH="zeref/browser-brain-export-$STEPS"
-          git fetch origin "$BRANCH" 2>/dev/null || true
-          git checkout -B "$BRANCH"
+          BRANCH="zeref/browser-brain-export-$STEPS-${GITHUB_RUN_ID}"
+          git checkout -b "$BRANCH"
           git commit -q -m "zeref browser brain: re-export from pin step $STEPS ($TAG)"
-          for i in 1 2 3; do git push -q origin "$BRANCH" && break; sleep 5; git pull -q --rebase origin "$BRANCH" || true; done
-          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "$BRANCH" | cut -f1)" ] || { echo "push failed after retries"; exit 1; }
+          git push -q origin "HEAD:refs/heads/$BRANCH"
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" ] || { echo "push verification failed"; exit 1; }
           if [ "$(gh pr list --head "$BRANCH" --json number --jq 'length')" = "0" ]; then
             gh pr create --base main --head "$BRANCH" \
               --title "Zeref browser brain: re-export from pin step $STEPS" \
