@@ -1,5 +1,5 @@
-name: Azure Storage account inventory (read-only)
-run-name: Azure Storage account inventory
+name: Azure dual Storage account inventory (read-only)
+run-name: Azure dual Storage account inventory
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: beast-azure-storage-inventory
+  group: beast-azure-dual-storage-inventory
   cancel-in-progress: false
 
 jobs:
@@ -24,11 +24,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Enumerate configured Blob Storage account services without modifying data
+      - name: Inventory both independent Azure Storage accounts without modifying data
         env:
-          COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME: ${{ vars.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
-          COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
-          COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
+          PRIMARY_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          PRIMARY_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          PRIMARY_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          SECONDARY_STORAGE_ACCOUNT_NAME: ${{ vars.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
+          SECONDARY_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
+          SECONDARY_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
+          COSMOS_DB_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
         run: |
           set -Eeuo pipefail
           npm install --no-save --no-audit --no-fund @azure/storage-blob @azure/storage-queue @azure/storage-file-share @azure/data-tables @azure/core-auth
@@ -39,48 +43,45 @@ jobs:
           import { TableServiceClient } from '@azure/data-tables';
           import { AzureNamedKeyCredential, AzureSASCredential } from '@azure/core-auth';
 
-          const account = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi').trim().toLowerCase();
-          const blobEndpoint = `https://${account}.blob.core.windows.net`;
-          const key = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY || '').trim();
-          const sas = String(process.env.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
-          if (account !== 'cosmosq95dn3zbxi' || !/^[a-z0-9]{3,24}$/.test(account)) {
-            throw new Error('Configured secondary Azure Storage account identity is invalid.');
-          }
-
-          const endpoints = {
-            blob: blobEndpoint,
-            queue: `https://${account}.queue.core.windows.net`,
-            file: `https://${account}.file.core.windows.net`,
-            table: `https://${account}.table.core.windows.net`
-          };
-          let clients;
-          let credentialMode;
-          if (key) {
-            clients = {
-              blob: new BlobServiceClient(endpoints.blob, new BlobKey(account, key)),
-              queue: new QueueServiceClient(endpoints.queue, new QueueKey(account, key)),
-              file: new ShareServiceClient(endpoints.file, new ShareKey(account, key)),
-              table: new TableServiceClient(endpoints.table, new AzureNamedKeyCredential(account, key))
+          function serviceClients(account, key, rawSas) {
+            const endpoints = {
+              blob: `https://${account}.blob.core.windows.net`,
+              queue: `https://${account}.queue.core.windows.net`,
+              file: `https://${account}.file.core.windows.net`,
+              table: `https://${account}.table.core.windows.net`
             };
-            credentialMode = 'account-key';
-          } else if (sas) {
+            const sas = String(rawSas || '').trim().replace(/^\?/, '');
+            if (key) {
+              return {
+                endpoints,
+                mode: 'account-key',
+                clients: {
+                  blob: new BlobServiceClient(endpoints.blob, new BlobKey(account, key)),
+                  queue: new QueueServiceClient(endpoints.queue, new QueueKey(account, key)),
+                  file: new ShareServiceClient(endpoints.file, new ShareKey(account, key)),
+                  table: new TableServiceClient(endpoints.table, new AzureNamedKeyCredential(account, key))
+                }
+              };
+            }
+            if (!sas) throw new Error(`No account key or account SAS configured for ${account}`);
             const p = new URLSearchParams(sas);
             const services = String(p.get('ss') || '');
             const resourceTypes = String(p.get('srt') || '');
             const permissions = String(p.get('sp') || '');
             if (!['b','f','q','t'].every(x => services.includes(x)) || !resourceTypes.includes('s') || !permissions.includes('l')) {
-              throw new Error('Secondary account SAS must grant list access for Blob, File, Queue, and Table services.');
+              throw new Error(`Account SAS for ${account} must grant list access for Blob, File, Queue, and Table services`);
             }
             const credential = new AzureSASCredential(sas);
-            clients = {
-              blob: new BlobServiceClient(endpoints.blob, credential),
-              queue: new QueueServiceClient(endpoints.queue, credential),
-              file: new ShareServiceClient(endpoints.file, credential),
-              table: new TableServiceClient(endpoints.table, credential)
+            return {
+              endpoints,
+              mode: 'account-sas',
+              clients: {
+                blob: new BlobServiceClient(endpoints.blob, credential),
+                queue: new QueueServiceClient(endpoints.queue, credential),
+                file: new ShareServiceClient(endpoints.file, credential),
+                table: new TableServiceClient(endpoints.table, credential)
+              }
             };
-            credentialMode = 'account-sas';
-          } else {
-            throw new Error('Missing secondary account key or account SAS secret.');
           }
 
           async function inventory(iterable, limit = 25) {
@@ -93,53 +94,86 @@ jobs:
             return { count, sample };
           }
 
-          const [blobs, queues, shares, tables] = await Promise.all([
-            inventory(clients.blob.listContainers()),
-            inventory(clients.queue.listQueues()),
-            inventory(clients.file.listShares()),
-            inventory(clients.table.listTables())
-          ]);
+          async function inspect(account, key, sas, expected) {
+            if (account !== expected || !/^[a-z0-9]{3,24}$/.test(account)) {
+              throw new Error(`Storage account identity mismatch: expected ${expected}`);
+            }
+            const { endpoints, clients, mode } = serviceClients(account, key, sas);
+            const [blobs, queues, shares, tables] = await Promise.all([
+              inventory(clients.blob.listContainers()),
+              inventory(clients.queue.listQueues()),
+              inventory(clients.file.listShares()),
+              inventory(clients.table.listTables())
+            ]);
+            return {
+              account,
+              endpoints,
+              credential_mode: mode,
+              counts: {
+                blob_containers: blobs.count,
+                queues: queues.count,
+                file_shares: shares.count,
+                tables: tables.count
+              },
+              samples: {
+                blob_containers: blobs.sample,
+                queues: queues.sample,
+                file_shares: shares.sample,
+                tables: tables.sample
+              }
+            };
+          }
+
+          const primary = await inspect(
+            String(process.env.PRIMARY_STORAGE_ACCOUNT_NAME || '').trim().toLowerCase(),
+            String(process.env.PRIMARY_STORAGE_ACCOUNT_KEY || '').trim(),
+            process.env.PRIMARY_STORAGE_SAS_TOKEN,
+            'azurequantumb0ab'
+          );
+          const secondary = await inspect(
+            String(process.env.SECONDARY_STORAGE_ACCOUNT_NAME || '').trim().toLowerCase(),
+            String(process.env.SECONDARY_STORAGE_ACCOUNT_KEY || '').trim(),
+            process.env.SECONDARY_STORAGE_SAS_TOKEN,
+            'cosmosq95dn3zbxi'
+          );
+
+          const cosmosEndpoint = String(process.env.COSMOS_DB_ENDPOINT || '').trim();
+          let cosmosDb;
+          try {
+            const u = new URL(cosmosEndpoint);
+            if (u.protocol !== 'https:' || u.hostname !== 'cosmosq95dn3zbxi.documents.azure.com') throw new Error();
+            cosmosDb = { account: 'cosmosq95dn3zbxi', endpoint_host: u.hostname, service: 'Azure Cosmos DB SQL API' };
+          } catch {
+            throw new Error('NAVI_COSMOS_ENDPOINT must identify the separate Cosmos DB SQL endpoint cosmosq95dn3zbxi.documents.azure.com');
+          }
+
           const report = {
-            schema: 'beastbox-secondary-azure-storage-inventory/v1',
+            schema: 'beastbox-dual-storage-and-cosmos-inventory/v1',
             status: 'PASSED',
-            account,
-            endpoints,
-            credential_mode: credentialMode,
-            inventories: {
-              blob_containers: blobs,
-              queues: queues,
-              file_shares: shares,
-              tables: tables
+            resources: {
+              primary_storage: primary,
+              secondary_storage: secondary,
+              cosmos_db: cosmosDb
             },
             sample_limit_per_service: 25,
-            blob_objects: 'NOT_ENUMERATED',
-            queue_messages: 'NOT_READ',
-            file_contents: 'NOT_READ',
-            table_entities: 'NOT_READ',
+            contents_read: false,
             writes: 0,
             deletes: 0,
-            note: 'Read-only inventory of the secondary account cosmosq95dn3zbxi. No blobs, queue messages, file contents, or table entities were read or modified.'
+            note: 'The two Storage accounts are inventoried independently. Cosmos DB is recorded as a separate service endpoint. No blobs, queue messages, file contents, table entities, or Cosmos documents were read or modified.'
           };
-          await (await import('node:fs/promises')).writeFile('azure-storage-account-inventory.json', JSON.stringify(report, null, 2) + '\n');
+          await (await import('node:fs/promises')).writeFile('azure-dual-storage-inventory.json', JSON.stringify(report, null, 2) + '\n');
           console.log(JSON.stringify({
             schema: report.schema,
             status: report.status,
-            account,
-            credential_mode: credentialMode,
-            counts: {
-              blob_containers: blobs.count,
-              queues: queues.count,
-              file_shares: shares.count,
-              tables: tables.count
-            },
+            resources: Object.fromEntries(Object.entries(report.resources).map(([name, value]) => [name, value.counts || { endpoint_host: value.endpoint_host }])),
             writes: 0,
             deletes: 0
           }));
           NODE
-      - name: Upload sanitized inventory report
+      - name: Upload sanitized dual-account inventory
         uses: actions/upload-artifact@v4
         with:
-          name: azure-storage-account-inventory
-          path: azure-storage-account-inventory.json
+          name: azure-dual-storage-inventory
+          path: azure-dual-storage-inventory.json
           if-no-files-found: error
           retention-days: 14
