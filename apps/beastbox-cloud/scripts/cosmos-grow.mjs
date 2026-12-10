@@ -4,7 +4,7 @@
  *   node scripts/cosmos-grow.mjs plan <plan.json>                 round-robin batch of opted-in beasts
  *   node scripts/cosmos-grow.mjs apply <plan.json> <receipts.json> one tick per planned beast
  *   node scripts/cosmos-grow.mjs mirror-zeref <diary-dir>          copy Zeref's repo diary into beasts/<zeref>/
- * Storage comes from AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL (never printed).
+ * Storage prefers account key, then connection string, account SAS, or container SAS URL. Values are never printed.
  * Without it every command exits 0 with "storage not configured".
  */
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
