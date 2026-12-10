@@ -63,6 +63,7 @@ console.log('ZEREF_ETERNITY_MIRROR '+JSON.stringify({
   diary_events_seen:lines.length,
   created,
   already_present:alreadyPresent,
+  existing_verified:existingVerified,
   writes:created,
   deletes:0,
   mode:'append-only-create-only'
