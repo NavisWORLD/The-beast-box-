@@ -1,31 +1,28 @@
 {
  "disk_free_mb": 78476,
  "last_batch": {
-  "grad_norm": 6.991922855377197,
+  "grad_norm": 5.5375542640686035,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 4,
    "pretrain": 2,
-   "talk006-alien-authored": 1,
-   "zeref-dad-voice-001": 1,
-   "zeref-experience:game": 1,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 1,
-   "zeref-lessons-006": 2,
-   "zeref-warm-001": 1,
-   "zeref-world-001": 3
+   "teacher-distill:shared-ollama": 1,
+   "zeref-knowledge-002": 2,
+   "zeref-lessons-005": 2,
+   "zeref-lessons-006": 1,
+   "zeref-voice-guide-001": 1,
+   "zeref-world-001": 5
   },
-  "step": 220
+  "step": 224
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 4.586372375488281, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-experience:diary\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 4, \"zeref-lyrics-001\": 1, \"zeref-talk-001\": 1, \"zeref-world-001\": 4}, \"step\": 218}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.529001712799072, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 4, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-world-001\": 2}, \"step\": 219}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.991922855377197, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-experience:game\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 2, \"zeref-warm-001\": 1, \"zeref"
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 224, \"train_loss\": 2.963014841079712, \"anchor_drift\": 0.08074532449245453, \"grad_norm\": 5.5375542640686035}",
+  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 224, \"chat_nll\": 3.4166164028644563}",
+  "ZEREF_006_INCYCLE_CHAT={\"step\": 224, \"chat_nll\": 3.420038155913353, \"lr\": 1.4454172667153446e-05}"
  ],
- "log_bytes": 71570,
- "mem_available_mb": 9544,
+ "log_bytes": 72999,
+ "mem_available_mb": 9552,
  "run_id": "48463350221",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5503,
- "ts": 1796877934.0077386
+ "trainer_rss_mb": 5505,
+ "ts": 1796877996.410057
 }
