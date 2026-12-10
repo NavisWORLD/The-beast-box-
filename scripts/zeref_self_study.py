@@ -264,26 +264,70 @@ class SearchError(Exception):
     pass
 
 
+def _wikipedia_search_abstract(query: str, open_fn) -> dict:
+    """Use Wikipedia's public MediaWiki search API when DuckDuckGo has no abstract."""
+    url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": query,
+        "gsrnamespace": "0",
+        "gsrlimit": "3",
+        "prop": "extracts|info",
+        "exintro": "1",
+        "explaintext": "1",
+        "inprop": "url",
+        "format": "json",
+        "formatversion": "2",
+    })
+    req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0 (open educational companion)"})
+    with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
+        body = json.loads(resp.read().decode("utf-8", errors="replace"))
+    pages = ((body.get("query") or {}).get("pages") or [])
+    if isinstance(pages, dict):
+        pages = list(pages.values())
+    for page in pages:
+        abstract = (page.get("extract") or "").strip()
+        link = (page.get("fullurl") or "").strip()
+        if (abstract and link.startswith("https://en.wikipedia.org/wiki/")
+                and not _SECRET.search(abstract)):
+            return {
+                "abstract": abstract,
+                "url": link,
+                "source": "Wikipedia",
+                "license": "CC-BY-SA-4.0",
+            }
+    raise SearchError("no_open_abstract")
+
+
 def fetch_abstract(query: str, opener=None) -> dict:
-    """One DuckDuckGo instant-answer fetch. Wikipedia abstracts only (CC
-    BY-SA): any other source, or no abstract, is a failed search, not a
-    weaker row. No key, no other provider."""
+    """Prefer DuckDuckGo, then use Wikipedia's public search API directly.
+
+    Both paths accept only Wikipedia abstracts under CC BY-SA. No key,
+    external teacher, or unlicensed source is admitted into a taught row.
+    """
+    open_fn = opener or urllib.request.urlopen
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
     req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
-    open_fn = opener or urllib.request.urlopen
+    ddg_error = None
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
+        abstract = (body.get("AbstractText") or "").strip()
+        source = (body.get("AbstractSource") or "").strip()
+        link = (body.get("AbstractURL") or "").strip()
+        if abstract and "wikipedia" in source.lower() and link.startswith("https://en.wikipedia.org/wiki/"):
+            return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+        ddg_error = "no_open_abstract"
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-        raise SearchError("duckduckgo_unreachable:" + type(exc).__name__) from exc
-    abstract = (body.get("AbstractText") or "").strip()
-    source = (body.get("AbstractSource") or "").strip()
-    link = (body.get("AbstractURL") or "").strip()
-    if not abstract or "wikipedia" not in source.lower() or not link:
-        raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+        ddg_error = "duckduckgo_unreachable:" + type(exc).__name__
+    try:
+        return _wikipedia_search_abstract(query, open_fn)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError, SearchError) as exc:
+        if isinstance(exc, SearchError):
+            raise
+        raise SearchError("wikipedia_fallback_unavailable:" + type(exc).__name__) from exc
 
 
 # ---------------------------------------------------------------- narration
