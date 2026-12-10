@@ -19,7 +19,7 @@ function safeError(error){
   azure_code:/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code||'')?error.code:null};
 }
 
-function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
+function validateConfiguration(cfg,now,expectedContainer='beastbox'){
  if(!cfg)return 'STORAGE_CONFIGURATION_INVALID';
  let url;try{url=new URL(cfg.containerUrl);}catch{return 'STORAGE_CONFIGURATION_INVALID';}
  // Precise but credential-free diagnostics: NEVER echo a URL, path, SAS field or account name.
@@ -58,7 +58,7 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
- const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim());
+ const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
  if(invalid)return block(invalid);
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
