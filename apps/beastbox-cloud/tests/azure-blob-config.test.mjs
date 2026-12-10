@@ -36,6 +36,7 @@ test('account SAS token targets the configured account and container',()=>{
  });
  assert.equal(cfg.mode,'sas');
  assert.equal(cfg.account,'azurequantumb0ab');
+ assert.equal(cfg.accountSas,true);
  assert.equal(cfg.containerUrl,'https://azurequantumb0ab.blob.core.windows.net/beastbox');
  assert.equal(cfg.sas,'sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&sig=redacted');
 });
