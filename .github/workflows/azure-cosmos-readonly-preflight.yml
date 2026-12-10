@@ -3,6 +3,9 @@ run-name: Cosmos DB read-only authentication check
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/azure-cosmos-readonly-preflight.yml"
   push:
     paths:
       - "docs/verification/azure-cosmos-readonly-preflight-trigger.txt"
