@@ -24,10 +24,10 @@ jobs:
           node-version: "22"
       - name: Enumerate secondary Blob account containers without modifying data
         env:
-          AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3bxi' }}
+          AZURE_STORAGE_ACCOUNT_NAME: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3BXI_STORAGE_SAS_TOKEN }}
-          AZURE_STORAGE_BLOB_ENDPOINT: https://cosmosq95dn3bxi.blob.core.windows.net
+          AZURE_STORAGE_BLOB_ENDPOINT: https://cosmosq95dn3zbxi.blob.core.windows.net
         run: |
           set -Eeuo pipefail
           npm install --no-save --no-audit --no-fund @azure/storage-blob
@@ -38,7 +38,7 @@ jobs:
           const endpoint = String(process.env.AZURE_STORAGE_BLOB_ENDPOINT || '').trim();
           const key = String(process.env.AZURE_STORAGE_ACCOUNT_KEY || '').trim();
           const sas = String(process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
-          if (!/^[a-z0-9]{3,24}$/.test(account) || endpoint !== 'https://cosmosq95dn3bxi.blob.core.windows.net') {
+          if (!/^[a-z0-9]{3,24}$/.test(account) || endpoint !== 'https://cosmosq95dn3zbxi.blob.core.windows.net') {
             throw new Error('Secondary Blob account identity or endpoint is invalid.');
           }
 
