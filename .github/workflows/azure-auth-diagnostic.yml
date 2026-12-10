@@ -186,8 +186,17 @@ jobs:
             let account=primary;
             let candidate=primaryContainerSas;
             try { account=new URL(candidate).hostname.split('.')[0]; }
-            catch { candidate=`https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${candidate.replace(/^\\?/,'')}`; }
-            await probeContainer('primary-container-sas-url',account,candidate);
+            catch { candidate=`https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${primaryContainerSas.replace(/^\\?/,'')}`; }
+            try {
+              const u=new URL(candidate);
+              if(u.pathname==='/' || u.pathname==='') {
+                await probeAccount('primary-container-sas-url',account,new BlobServiceClient(candidate));
+              } else {
+                await probeContainer('primary-container-sas-url',account,candidate);
+              }
+            } catch(e) {
+              report.storage.push({name:'primary-container-sas-url',account,status:'INVALID_URL'});
+            }
           } else report.storage.push({name:'primary-container-sas-url',status:'NOT_CONFIGURED'});
 
           const secondary=String(process.env.SECONDARY_ACCOUNT||'').trim().toLowerCase();
@@ -260,7 +269,7 @@ jobs:
           const serialized=JSON.stringify(report,null,2)+'\n';
           writeFileSync('azure-diagnostic.json',serialized,{mode:0o600});
           console.log('AZURE_DIAGNOSTIC='+JSON.stringify(report));
-          if(report.cosmos?.status!=='PASSED' && !report.storage.some(x=>x.status==='PASSED')) process.exitCode=1;
+          if(!report.storage.some(x=>x.status==='PASSED')) process.exitCode=1;
           NODE
       - name: Upload sanitized diagnostic receipt
         if: always()
