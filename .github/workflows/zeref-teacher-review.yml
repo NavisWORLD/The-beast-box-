@@ -1,6 +1,10 @@
 name: Zeref one-shot teacher architecture review
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/zeref-teacher-review.yml"
+      - "scripts/zeref_teacher_architecture_review.py"
   workflow_dispatch:
     inputs:
       model:
@@ -18,7 +22,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile teacher client without calling any provider
+        run: python -m py_compile scripts/zeref_teacher_architecture_review.py
+
   teacher-review:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
