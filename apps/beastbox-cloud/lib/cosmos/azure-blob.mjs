@@ -13,18 +13,44 @@ import {createHmac} from 'node:crypto';
 const VERSION='2021-08-06';
 
 export function storageConfig(env=process.env){
- const sas=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
- if(sas){
-  try{const u=new URL(sas);if(!u.search)return null;return {mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}catch{return null;}
+ const container=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
+ if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
+ const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'azurequantumb0ab').trim();
+ const explicitKey=String(env.AZURE_STORAGE_ACCOUNT_KEY||'').trim();
+ const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\\/$/,'');
+ if(explicitKey){
+  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount)||!/^[A-Za-z0-9+/]+={0,2}$/.test(explicitKey)||Buffer.from(explicitKey,'base64').length<32)return null;
+  const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return null;
+  return {mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container};
  }
  const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
- if(!cs)return null;
- const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
- if(!kv.AccountName||!kv.AccountKey)return null;
- const container=String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim();
- if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
- const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
- return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+ if(cs){
+  const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
+  if(!kv.AccountName||!kv.AccountKey)return null;
+  const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\\/$/,'');
+  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash)return null;
+  return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin+'/'+container,container};
+ }
+ const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\\?/,'');
+ if(accountSas){
+  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount))return null;
+  const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return null;
+  return {mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container};
+ }
+ const sasUrl=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ if(sasUrl){
+  try{
+   const u=new URL(sasUrl);
+   if(u.protocol!=='https:'||!u.search||u.username||u.password||u.hash)return null;
+   return {mode:'sas',account:u.hostname.split('.')[0],containerUrl:u.origin+u.pathname.replace(/\\/$/,''),sas:u.search.slice(1),container:u.pathname.split('/').filter(Boolean).at(-1)||''};
+  }catch{return null;}
+ }
+ return null;
 }
 
 function sign(cfg,method,url,headers){
