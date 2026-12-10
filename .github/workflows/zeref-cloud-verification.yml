@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zeref-isolated-cloud-verification-${{ github.ref }}
+  group: zeref-isolated-cloud-verification-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
