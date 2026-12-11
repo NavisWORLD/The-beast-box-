@@ -47,7 +47,16 @@ jobs:
           AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_CONTAINER: beastbox
           BEASTBOX_BLOB_PROBE_PEER: azurequantumb0ab
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN }}
         run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
+      - name: Probe the isolated Eternity mirror container with its own scoped SAS
+        env:
+          BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN }}
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER: beastbox-eternity
+          AZURE_STORAGE_CONTAINER: beastbox-eternity
+          BEASTBOX_BLOB_PROBE_PEER: cosmosq95dn3zbxi
+        run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/eternity-receipt.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
