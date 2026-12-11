@@ -17,10 +17,10 @@ const run = async options => {
 
 // External storage is represented at its HTTP boundary. No cloud account or
 // credentials are used by these tests; the actual client constructs requests.
-function blobService({uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
+function blobService({container='beastbox',uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
   const blobs = new Map(), requests = []; let writes=0, readsAfterWrite=0;
   return {blobs, requests, fetch: async (url, options) => {
-    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beastbox/'.length));
+    const u=new URL(url), name=decodeURIComponent(u.pathname.slice(('/'+container+'/').length));
     requests.push({url:u, ...options});
     const h=Object.fromEntries(Object.entries(options.headers).map(([k,v])=>[k.toLowerCase(),v]));
     if(options.method==='GET') {
@@ -124,6 +124,27 @@ test('wrong SAS URL shapes produce actionable, credential-free diagnostics with 
   assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
   assert.ok(!JSON.stringify(receipt).includes('https://'));
  }
+});
+
+test('Cosmos Eternity peer uses only its own scoped SAS and exact container',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rcwd&se=2099-01-01T00%3A00%3A00Z&sig=private-cosmos-test-signature'
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.peer,'cosmosq95dn3zbxi');
+  assert.equal(receipt.readback.sha256_matches,true);
+  assert.equal(receipt.cleanup.confirmed_absent,true);
+  assert.equal(receipt.credentials.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(storage.requests.length>0);
+  assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox-eternity/')));
+  assert.ok(!JSON.stringify(receipt).includes('private-cosmos-test-signature'));
 });
 
 test('isolated synthetic object is byte-verified, conditionally deleted, and read back absent',async()=>{
