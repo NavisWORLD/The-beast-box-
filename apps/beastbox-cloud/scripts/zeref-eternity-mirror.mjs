@@ -7,6 +7,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {verifyChain} from '../lib/zeref/zeref-diary.mjs';
+import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 import {storagePeerConfig,ensureContainer,putBlob,getBlob} from '../lib/cosmos/azure-blob.mjs';
 
 const dir=process.argv[2];
@@ -35,13 +36,15 @@ const entries=lines.map((line,index)=>{
   catch{throw new Error('Diary JSON is invalid at line '+(index+1)+'.');}
 });
 const identity=state.identity;
-if(identity?.beast_id!=='bb-deada969')throw new Error('Canonical Zeref identity check failed.');
+if(identity?.beast_id!==ZEREF_PROFILE.id)throw new Error('Canonical Zeref diary identity check failed.');
+const diaryIdentity=identity.beast_id;
+const modelIdentity='bb-deada969';
 const chain=verifyChain(entries,identity);
 if(!chain.ok)throw new Error('Diary chain invalid at tick '+chain.tick+': '+chain.reason);
 if(!Number.isSafeInteger(state.tick)||state.tick!==chain.tick)throw new Error('state.json tick does not match the verified diary head.');
 if((state.last_entry_hash??null)!==(chain.head??null))throw new Error('state.json hash does not match the verified diary head.');
 for(const entry of entries){
-  if(entry.beast_id!=='bb-deada969')throw new Error('Non-canonical diary identity found at tick '+entry.tick+'.');
+  if(entry.beast_id!==diaryIdentity)throw new Error('Diary identity mismatch at tick '+entry.tick+'.');
   if(!Number.isSafeInteger(entry.tick)||typeof entry.hash!=='string'||!entry.hash)throw new Error('Invalid diary event at tick '+entry.tick+'.');
 }
 
@@ -62,18 +65,19 @@ async function putImmutable(name,value){
   }
 }
 for(const entry of entries){
-  const payload={schema:'beastbox-eternity-event/v1',identity:'bb-deada969',tick:entry.tick,hash:entry.hash,entry};
+  const payload={schema:'beastbox-eternity-event/v1',identity:diaryIdentity,diary_identity:diaryIdentity,model_identity:modelIdentity,tick:entry.tick,hash:entry.hash,entry};
   const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
   await putImmutable(`zeref/events/${String(entry.tick).padStart(12,'0')}-${digest}.json`,payload);
 }
-const checkpoint={schema:'beastbox-eternity-checkpoint/v1',identity:'bb-deada969',tick:state.tick,head_hash:state.last_entry_hash||null,state};
+const checkpoint={schema:'beastbox-eternity-checkpoint/v1',identity:diaryIdentity,diary_identity:diaryIdentity,model_identity:modelIdentity,tick:state.tick,head_hash:state.last_entry_hash||null,state};
 const checkpointHash=createHash('sha256').update(JSON.stringify(checkpoint)).digest('hex');
 await putImmutable(`zeref/checkpoints/${String(state.tick).padStart(12,'0')}-${checkpointHash}.json`,checkpoint);
 console.log('ZEREF_ETERNITY_MIRROR '+JSON.stringify({
   status:'PASSED',
   account,
   container,
-  identity:'bb-deada969',
+  diary_identity:diaryIdentity,
+  model_identity:modelIdentity,
   diary_events_seen:entries.length,
   verified_chain_tick:chain.tick,
   verified_head_hash:chain.head,
