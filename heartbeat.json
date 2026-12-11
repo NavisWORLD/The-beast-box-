@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69444,
+ "disk_free_mb": 69172,
  "last_batch": {
   "grad_norm": 6.71710729598999,
   "sources": {
@@ -17,14 +17,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.08066463470459, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 2, \"zeref-world-001\": 2}, \"step\": 319}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.71710729598999, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 3, \"zeref-world-001\": 1}, \"step\": 3",
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 320, \"train_loss\": 2.9835116863250732, \"anchor_drift\": 0.09975354373455048, \"grad_norm\": 6.71710729598999}"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.379567, -0.289576, 0.276318, -0.256147, 0.399731, -0.367096, 0.2",
+  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.3844871869683266, \"best_in_cycle_step\": 320}, \"chat_a_nll\": 3.3844871869683266, \"elapsed_s\": 4116.8, \"index\": 2, \"lr\": 8e-05, \"lr_min_fraction\": 0.3, \"seed\": 100506748785516, \"skipped_batches\": 35}",
+  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.3844871869683266, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
  ],
- "log_bytes": 434702,
- "mem_available_mb": 9668,
+ "log_bytes": 436649,
+ "mem_available_mb": 14780,
  "run_id": "48812607367",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5357,
- "ts": 1797019493.7892556
+ "trainer_rss_mb": null,
+ "ts": 1797019520.310153
 }
