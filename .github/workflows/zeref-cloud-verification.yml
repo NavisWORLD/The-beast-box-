@@ -61,6 +61,6 @@ jobs:
         if: always()
         with:
           name: zeref-cloud-verification-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/zeref-cloud-verification/receipt.json
+          path: build/zeref-cloud-verification/*.json
           if-no-files-found: error
           retention-days: 7
