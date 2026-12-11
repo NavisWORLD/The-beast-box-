@@ -20,7 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch only the pinned historical Git anchor
+        run: git fetch --no-tags --depth=1 origin b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -61,7 +63,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch only the pinned historical Git anchor
+        run: git fetch --no-tags --depth=1 origin b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -123,7 +127,9 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch only the pinned historical Git anchor
+        run: git fetch --no-tags --depth=1 origin b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
