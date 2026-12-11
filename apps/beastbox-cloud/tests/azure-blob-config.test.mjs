@@ -112,6 +112,17 @@ test('container-scoped SAS token is isolated to the configured Cosmos peer and c
  assert.equal(cfg.sas,'sv=2023-11-03&sr=c&sp=rlcw&sig=redacted');
 });
 
+test('Cosmos Eternity peer preserves account-level SAS scope markers without changing its pinned target',()=>{
+ const cfg=storagePeerConfig('cosmosq95dn3zbxi',{
+  COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&sig=redacted',
+  COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+ });
+ assert.equal(cfg.account,'cosmosq95dn3zbxi');
+ assert.equal(cfg.container,'beastbox-eternity');
+ assert.equal(cfg.accountSas,true);
+ assert.equal(cfg.sas,'sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&sig=redacted');
+});
+
 test('Cosmos peer never borrows a primary peer credential when its own token is absent',()=>{
  const cfg=storagePeerConfig('cosmosq95dn3zbxi',{
   AZURE_STORAGE_ACCOUNT_KEY:key,
