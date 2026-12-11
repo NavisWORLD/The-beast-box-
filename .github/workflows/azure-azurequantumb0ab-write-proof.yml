@@ -42,10 +42,8 @@ jobs:
 
       - name: Run peer-A only create, read, hash verify and conditional delete
         env:
-          AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY: ${{ secrets.AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
           AZURE_STORAGE_CONTAINER: beastbox
           BEASTBOX_BLOB_PROBE_PEER: azurequantumb0ab
           BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
