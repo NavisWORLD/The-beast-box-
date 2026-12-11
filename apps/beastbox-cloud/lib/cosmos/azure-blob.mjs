@@ -176,6 +176,16 @@ export function resolveStorage(env=process.env){
    candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
   }
  }
+ const containerSas=String(env.AZURE_STORAGE_CONTAINER_SAS_TOKEN||'').trim().replace(/^\?/,'');
+ if(containerSas){
+  if(!ACCOUNT_NAME_RE.test(explicitAccount))invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
+  else{
+   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+   let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
+   if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
+   else candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:false});
+  }
+ }
  const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\?/,'');
  if(accountSas){
   if(!ACCOUNT_NAME_RE.test(explicitAccount)){
@@ -298,6 +308,7 @@ export function storagePeerConfig(peer,env=process.env){
   AZURE_STORAGE_ACCOUNT_KEY:env[p+'ACCOUNT_KEY'],
   AZURE_STORAGE_CONNECTION_STRING:env[p+'CONNECTION_STRING'],
   AZURE_STORAGE_SAS_TOKEN:env[p+'SAS_TOKEN'],
+  AZURE_STORAGE_CONTAINER_SAS_TOKEN:env[p+'CONTAINER_SAS_TOKEN'],
   AZURE_STORAGE_CONTAINER_SAS_URL:env[p+'CONTAINER_SAS_URL'],
   AZURE_STORAGE_BLOB_ENDPOINT:env[p+'BLOB_ENDPOINT'],
   AZURE_STORAGE_CONTAINER:env[p+'CONTAINER']||spec.container
