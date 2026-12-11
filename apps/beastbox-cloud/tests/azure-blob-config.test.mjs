@@ -96,3 +96,26 @@ test('peer config rejects credentials that point at the opposite account',()=>{
   AZUREQUANTUMB0AB_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=1&sig=wrong'
  }),null);
 });
+
+
+test('container-scoped SAS token is isolated to the configured Cosmos peer and container',()=>{
+ const cfg=storagePeerConfig('cosmosq95dn3zbxi',{
+  COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rlcw&sig=redacted',
+  COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+  AZURE_STORAGE_ACCOUNT_KEY:key,
+  AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=1&sig=wrong-peer'
+ });
+ assert.equal(cfg.account,'cosmosq95dn3zbxi');
+ assert.equal(cfg.container,'beastbox-eternity');
+ assert.equal(cfg.peer,'cosmosq95dn3zbxi');
+ assert.equal(cfg.accountSas,false);
+ assert.equal(cfg.sas,'sv=2023-11-03&sr=c&sp=rlcw&sig=redacted');
+});
+
+test('Cosmos peer never borrows a primary peer credential when its own token is absent',()=>{
+ const cfg=storagePeerConfig('cosmosq95dn3zbxi',{
+  AZURE_STORAGE_ACCOUNT_KEY:key,
+  AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=1&sig=wrong-peer'
+ });
+ assert.equal(cfg,null);
+});
