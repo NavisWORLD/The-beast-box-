@@ -9,7 +9,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {storageConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
+import {storageConfig,storageConfigDiagnostics,primaryStorageConfig,storagePeerConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
 
 const APPROVAL='YES_ISOLATED_CREATE_READ_DELETE';
 const hash=text=>createHash('sha256').update(text).digest('hex');
@@ -17,6 +17,15 @@ const present=value=>!!String(value||'').trim();
 function safeError(error){
  return {http_status:Number.isInteger(error?.status)?error.status:null,
   azure_code:/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code||'')?error.code:null};
+}
+
+// Invalid-credential records are credential-free by construction (slot,
+// kind, error code, structural shape booleans only). Strip anything else
+// before the record reaches a receipt.
+function sanitizeInvalid(record){
+ const clean={slot:String(record?.slot||''),kind:String(record?.kind||''),errorCode:String(record?.errorCode||'')};
+ if(record?.shape&&typeof record.shape==='object')clean.shape={...record.shape};
+ return clean;
 }
 
 function validateConfiguration(cfg,now,expectedContainer='beastbox'){
@@ -54,7 +63,9 @@ function validateConfiguration(cfg,now,expectedContainer='beastbox'){
 }
 
 export async function runBlobVerification({env=process.env,now=new Date()}={}){
+ const peer=String(env.BEASTBOX_BLOB_PROBE_PEER||'').trim()||null;
  const receipt={schema:'zeref-isolated-blob-verification/v1',status:'BLOCKED',at:now.toISOString(),
+  peer,invalid_credentials:[],
   credentials:{AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
    AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
    AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
@@ -67,7 +78,35 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
- const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
+ // Peer-scoped resolution (BEASTBOX_BLOB_PROBE_PEER): 'azurequantumb0ab'
+ // resolves only the pinned peer-A chain via primaryStorageConfig, so a
+ // peer-B credential can never serve a peer-A proof; 'beastcosmos' resolves
+ // only peer B via storagePeerConfig. Unset keeps the legacy first-candidate
+ // resolution. A resolver throw maps to a named BLOCKED reason with the
+ // invalid credentials attached (slot/kind/error code only, never values).
+ let cfg=null;
+ try{
+  if(peer==='azurequantumb0ab'){
+   cfg=primaryStorageConfig(env);
+   receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
+  }else if(peer==='beastcosmos'){
+   cfg=storagePeerConfig('beastcosmos',env);
+   receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
+  }else if(peer){
+   const error=new Error('Unknown blob probe peer.');
+   error.code='STORAGE_PEER_UNKNOWN';
+   throw error;
+  }else{
+   const diagnostics=storageConfigDiagnostics(env);
+   cfg=diagnostics.candidates[0]??null;
+   receipt.invalid_credentials=diagnostics.invalid.map(sanitizeInvalid);
+  }
+ }catch(error){
+  try{receipt.invalid_credentials=storageConfigDiagnostics(env).invalid.map(sanitizeInvalid);}
+  catch{receipt.invalid_credentials=[];}
+  return block(/^[A-Z][A-Z0-9_]{0,79}$/.test(error?.code||'')?error.code:'STORAGE_RESOLUTION_FAILED');
+ }
+ const invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
  if(invalid)return block(invalid);
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;

@@ -35,14 +35,30 @@ test('storageConfigs lists candidates in precedence order and storageConfig is t
  assert.deepEqual(storageConfig(env),list[0]);
 });
 
-test('a present but invalid credential stops the candidate walk, fail-closed',()=>{
+test('an invalid credential no longer silently skips a valid same-peer credential below it',()=>{
  // Valid key, then an unparseable connection string, then a valid account SAS.
+ // Peer architecture: the invalid connection string is recorded loudly and
+ // the valid SAS token below it is still tried. The old stop-the-walk
+ // behavior silently skipped it.
  const env={...base,AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_SAS_TOKEN:accountSas};
- assert.equal(storageConfigs(env).length,1);
+ assert.equal(storageConfigs(env).length,2);
  assert.equal(storageConfigs(env)[0].mode,'key');
- // Invalid highest credential means no candidates at all, as before.
- assert.equal(storageConfigs({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_CONTAINER_SAS_URL:containerSasUrl}).length,0);
- assert.equal(storageConfig({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_CONTAINER_SAS_URL:containerSasUrl}),null);
+ assert.equal(storageConfigs(env)[1].mode,'sas');
+ assert.equal(storageConfigs(env)[1].account,'azurequantumb0ab');
+ const pinned=primaryStorageConfig(env);
+ assert.equal(pinned.mode,'key');
+ assert.equal(pinned.fallbacks.length,1);
+ assert.equal(pinned.fallbacks[0].account,'azurequantumb0ab');
+ assert.equal(pinned.invalidCredentials.length,1);
+ assert.equal(pinned.invalidCredentials[0].slot,'connectionString');
+ assert.equal(pinned.invalidCredentials[0].errorCode,'CONNECTION_STRING_UNRECOGNIZED_SHAPE');
+ // Invalid connection string plus a valid other-peer SAS URL: the URL is
+ // still a candidate for its own peer, but the primary resolver refuses it.
+ assert.equal(storageConfigs({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=2023-11-03&sr=c&sp=rlwd&sig=redacted'}).length,1);
+ assert.equal(storageConfig({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=2023-11-03&sr=c&sp=rlwd&sig=redacted'}).account,'beastcosmos');
+ assert.throws(()=>primaryStorageConfig({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string',AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=2023-11-03&sr=c&sp=rlwd&sig=redacted'}),/pinned azurequantumb0ab\/beastbox/);
+ // Invalid credential with nothing valid below it fails loudly, named.
+ assert.throws(()=>primaryStorageConfig({...base,AZURE_STORAGE_CONNECTION_STRING:'not a connection string'}),/CONNECTION_STRING_UNRECOGNIZED_SHAPE/);
 });
 
 test('connection string validation matches the key branch',()=>{

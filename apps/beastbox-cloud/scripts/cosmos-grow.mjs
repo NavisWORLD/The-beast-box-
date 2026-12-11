@@ -20,9 +20,15 @@ const [cmd,a,b]=process.argv.slice(2);
 let cfg=null;
 try{
  cfg=primaryStorageConfig();
-}catch{
- // Pinned-peer mismatch: fail loudly instead of growing into another account.
- console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned azurequantumb0ab/beastbox peer; per-beast growth skipped.');
+}catch(error){
+ // Pinned-peer mismatch or a present-but-invalid credential: fail loudly
+ // instead of growing into another account or silently skipping a
+ // configured credential. The error code names the cause, never a value.
+ if(error?.code==='STORAGE_PIN_MISMATCH'){
+  console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned azurequantumb0ab/beastbox peer; per-beast growth skipped.');
+ }else{
+  console.log('COSMOS_STORAGE_CREDENTIAL_INVALID '+String(error?.code||'UNKNOWN')+' a configured storage credential is invalid; per-beast growth skipped.');
+ }
  process.exit(1);
 }
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));

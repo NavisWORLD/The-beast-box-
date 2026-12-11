@@ -42,7 +42,6 @@ jobs:
           PRIMARY_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
           PRIMARY_ACCOUNT_SAS: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
           PRIMARY_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
-          LEGACY_ACCOUNT: beastcosmos
           SECONDARY_ACCOUNT: ${{ vars.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
           SECONDARY_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
           SECONDARY_ACCOUNT_SAS: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
@@ -106,14 +105,19 @@ jobs:
 
           const primary = process.env.PRIMARY_ACCOUNT;
           const key = String(process.env.PRIMARY_KEY || '').trim();
+          // Peer-scoped: the primary key is a peer-A credential and is only
+          // ever presented to azurequantumb0ab. Presenting it to beastcosmos
+          // was a cross-peer credential use; a pass there would be a
+          // misleading working row for the wrong peer, and the historical
+          // both-accounts 403 is already on record in the audit and repair
+          // reports. The beastcosmos SAS URL row below probes that URL
+          // against its own hostname, which is peer-B scoped by construction.
           if (key) {
-            for (const account of [...new Set([primary, process.env.LEGACY_ACCOUNT])]) {
-              const client = new BlobServiceClient(
-                `https://${account}.blob.core.windows.net`,
-                new StorageSharedKeyCredential(account, key)
-              );
-              await probeAccount('primary-key', account, client);
-            }
+            const client = new BlobServiceClient(
+              `https://${primary}.blob.core.windows.net`,
+              new StorageSharedKeyCredential(primary, key)
+            );
+            await probeAccount('primary-key', primary, client);
           } else {
             report.storage.push({name:'primary-key',status:'NOT_CONFIGURED'});
           }

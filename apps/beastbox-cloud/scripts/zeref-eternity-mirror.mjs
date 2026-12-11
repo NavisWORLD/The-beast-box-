@@ -7,20 +7,22 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {verifyChain} from '../lib/zeref/zeref-diary.mjs';
-import {storageConfig,ensureContainer,putBlob,getBlob} from '../lib/cosmos/azure-blob.mjs';
+import {storagePeerConfig,ensureContainer,putBlob,getBlob} from '../lib/cosmos/azure-blob.mjs';
 
 const dir=process.argv[2];
 if(!dir)throw new Error('Usage: zeref-eternity-mirror.mjs <diary-dir>');
 const account='cosmosq95dn3zbxi';
 const container=String(process.env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER||'beastbox-eternity').trim();
-const cfg=storageConfig({
-  AZURE_STORAGE_ACCOUNT_NAME:account,
-  AZURE_STORAGE_ACCOUNT_KEY:process.env.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY||'',
-  AZURE_STORAGE_SAS_TOKEN:process.env.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN||'',
-  AZURE_STORAGE_CONTAINER_SAS_URL:process.env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_URL||'',
-  AZURE_STORAGE_CONTAINER:container,
-  AZURE_STORAGE_BLOB_ENDPOINT:`https://${account}.blob.core.windows.net`
-});
+// Peer C only: the resolver reads the COSMOSQ95DN3ZBXI_STORAGE_* family and
+// nothing else. The old code remapped the secondary key into the shared
+// AZURE_STORAGE_ACCOUNT_KEY slot for the unpinned resolver; that mapping is
+// gone, so no secondary credential can ever be mistaken for a primary one.
+let cfg=null;
+try{
+ cfg=storagePeerConfig('cosmosq95dn3zbxi');
+}catch(error){
+ throw new Error('Secondary Blob credential invalid: '+String(error?.code||'UNKNOWN'));
+}
 if(!cfg)throw new Error('Secondary Blob credentials are not configured or invalid.');
 if(cfg.account!==account)throw new Error('Secondary Blob account identity mismatch.');
 if(cfg.container!==container)throw new Error('Secondary Blob container mismatch.');
