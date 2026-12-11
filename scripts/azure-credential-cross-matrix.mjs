@@ -39,6 +39,7 @@ const COSMOS_HOSTS=['navi.documents.azure.com','cosmosq95dn3zbxi.documents.azure
 // the workflow maps that secret into. kind selects the probe shape.
 const SLOTS=[
  {slot:'AZURE_STORAGE_ACCOUNT_KEY',env:'MATRIX_AZURE_STORAGE_ACCOUNT_KEY',kind:'key'},
+ {slot:'AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY',env:'MATRIX_AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY',kind:'key'},
  {slot:'AZURE_STORAGE_CONNECTION_STRING',env:'MATRIX_AZURE_STORAGE_CONNECTION_STRING',kind:'connection-string'},
  {slot:'AZURE_STORAGE_CONNECTION_STRING_AS_ACCOUNT_KEY',env:'MATRIX_AZURE_STORAGE_CONNECTION_STRING_AS_ACCOUNT_KEY',kind:'key'},
  {slot:'AZURE_STORAGE_SAS_TOKEN',env:'MATRIX_AZURE_STORAGE_SAS_TOKEN',kind:'sas-token'},
