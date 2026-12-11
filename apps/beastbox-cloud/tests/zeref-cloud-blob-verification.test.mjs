@@ -126,6 +126,42 @@ test('wrong SAS URL shapes produce actionable, credential-free diagnostics with 
  }
 });
 
+test('Cosmos Eternity peer accepts Blob account SAS only on its pinned container path',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-account-cosmos-test-signature'
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.peer,'cosmosq95dn3zbxi');
+  assert.equal(receipt.readback.sha256_matches,true);
+  assert.equal(receipt.cleanup.confirmed_absent,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(storage.requests.length>0);
+  assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox-eternity/')));
+  assert.ok(!JSON.stringify(receipt).includes('private-account-cosmos-test-signature'));
+});
+
+test('account SAS for a non-Blob service is refused before storage access',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=q&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-invalid-scope'
+  })});
+  assert.equal(receipt.status,'BLOCKED');
+  assert.equal(receipt.reason,'ACCOUNT_SAS_SCOPE_MISMATCH');
+  assert.equal(receipt.write.attempted,false);
+  assert.equal(storage.requests.length,0);
+});
+
 test('Cosmos Eternity peer uses only its own scoped SAS and exact container',async()=>{
   const storage=blobService({container:'beastbox-eternity'});
   const receipt=await withBlob(storage,{env:env({
