@@ -1,0 +1,52 @@
+name: Azure SAS URL write proof
+
+# Proves the working container SAS URL can create, read back (sha256), and
+# delete one disposable synthetic object, with no other credential present.
+# The probe writes only verification/zeref-cloud/<run>-<attempt>/<uuid>.json
+# under the configured container, create-only, and deletes it by etag.
+# It never touches production objects (model.json, diary, ledger, checkpoints).
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_cloud_blob_probe.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/azure-blob.mjs'
+      - '.github/workflows/azure-sas-url-write-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-sas-url-write-proof-v2
+  cancel-in-progress: false
+
+jobs:
+  sas-url-roundtrip:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify runtime
+        run: node --version
+
+      - name: Run SAS URL only create, read, hash verify and conditional delete
+        env:
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+          BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
+        run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
+
+      - name: Preserve sanitized verification receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-sas-url-write-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/zeref-cloud-verification/receipt.json
+          retention-days: 14
+          if-no-files-found: warn

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {storageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 
 const key=Buffer.alloc(32,23).toString('base64');
 

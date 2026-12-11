@@ -1,5 +1,7 @@
-export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string;accountSas?:boolean};
+export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string;accountSas?:boolean;fallbacks?:StorageConfig[]};
 export function storageConfig(env?:Record<string,string|undefined>):StorageConfig|null;
+export function storageConfigs(env?:Record<string,string|undefined>):StorageConfig[];
+export function primaryStorageConfig(env?:Record<string,string|undefined>):StorageConfig|null;
 export function storagePeerConfig(peer:'beastcosmos'|'azurequantumb0ab',env?:Record<string,string|undefined>):(StorageConfig & {peer:string})|null;
 export function ensureContainer(cfg:StorageConfig):Promise<boolean>;
 export function getBlob(cfg:StorageConfig,name:string):Promise<{text:string;etag:string|null}|null>;

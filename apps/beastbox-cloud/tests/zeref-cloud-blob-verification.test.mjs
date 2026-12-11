@@ -94,6 +94,20 @@ test('account-root SAS URL is routed to the configured container',async()=>{
  assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
 
+test('account-scoped SAS on an account-root URL is accepted for the probe lifecycle',async()=>{
+ const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
+ const accountSas=good.replace('/beastbox?', '/?').replace('sr=c','ss=b&srt=sco');
+ const storage=blobService();
+ const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:accountSas})});
+ assert.equal(receipt.status,'PASSED');
+ assert.equal(receipt.readback.sha256_matches,true);
+ assert.equal(receipt.cleanup.confirmed_absent,true);
+ assert.equal(storage.blobs.size,0);
+ assert.ok(storage.requests.length>0);
+ assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox/')));
+ assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
 test('wrong SAS URL shapes produce actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[

@@ -6,15 +6,25 @@
  *   node scripts/cosmos-grow.mjs mirror-zeref <diary-dir>          copy Zeref's repo diary into beasts/<zeref>/
  * Storage prefers account key, then connection string, account SAS, or container SAS URL. Values are never printed.
  * Without it every command exits 0 with "storage not configured".
+ * A resolved target outside the pinned azurequantumb0ab/beastbox peer exits 1,
+ * and an auth failure (401/403) on every pinned credential exits 1 as well.
+ * Other command errors still exit 0; the loop keeps Zeref's repo diary either way.
  */
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig} from '../lib/cosmos/azure-blob.mjs';
 import {applyBatch,mirrorZeref,planBatch} from '../lib/cosmos/cosmos-store.mjs';
 import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 
 const [cmd,a,b]=process.argv.slice(2);
-const cfg=storageConfig();
+let cfg=null;
+try{
+ cfg=primaryStorageConfig();
+}catch{
+ // Pinned-peer mismatch: fail loudly instead of growing into another account.
+ console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned azurequantumb0ab/beastbox peer; per-beast growth skipped.');
+ process.exit(1);
+}
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));
 if(cfg){
  const target=new URL(cfg.containerUrl);
@@ -45,5 +55,7 @@ try{
 }catch(e){
  // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
  console.log('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
+ // Auth exhaustion is loud: every pinned credential failed, so the step fails.
+ if(e&&(e.status===401||e.status===403))process.exit(1);
  process.exit(0);
 }

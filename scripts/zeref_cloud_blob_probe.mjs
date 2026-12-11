@@ -30,10 +30,19 @@ function validateConfiguration(cfg,now,expectedContainer='beastbox'){
  if(url.pathname!==`/${expectedContainer}`)return 'AZURE_CONTAINER_NAME_MISMATCH';
  if(cfg.mode==='sas'){
   const sas=new URLSearchParams(cfg.sas);
-  if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
-  if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
-  const permission=sas.get('sp')||'';
-  if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  if(cfg.accountSas){
+   // Account-root SAS URL routed to the configured container by storageConfig.
+   // Account-scoped params (ss/srt) are expected here, not a scope error.
+   // The probe lifecycle still needs read, create-or-write, and delete.
+   if(!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+   const permission=sas.get('sp')||'';
+   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  }else{
+   if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
+   if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+   const permission=sas.get('sp')||'';
+   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  }
   const expiry=Date.parse(sas.get('se')||'');
   if(!Number.isFinite(expiry)||expiry<=now.getTime())return 'SAS_EXPIRED_OR_INVALID';
   if(sas.has('st')&&(!Number.isFinite(Date.parse(sas.get('st')))||Date.parse(sas.get('st'))>now.getTime()))return 'SAS_NOT_YET_VALID';

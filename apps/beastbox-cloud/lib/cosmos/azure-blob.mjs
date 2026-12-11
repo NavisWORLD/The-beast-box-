@@ -12,54 +12,97 @@
  *     or
  *   AZURE_STORAGE_CONTAINER_SAS_URL  "https://<account>.blob.core.windows.net/<container>?sv=..&sig=.." (read/write/list/create)
  *   AZURE_STORAGE_CONTAINER          container name for the connection-string form (default "beastbox")
+ *
+ * Auth fallback (primary path only, see primaryStorageConfig): when a call
+ * returns 401/403 for the selected credential, the next pinned credential
+ * is tried once per level, in the same priority order. Non-auth failures
+ * never trigger fallback. When every candidate fails auth, the last auth
+ * error is thrown. A fallback never moves to a different account: the
+ * primary path only tries candidates for azurequantumb0ab/beastbox.
  */
 import {createHmac} from 'node:crypto';
 
 const VERSION='2021-08-06';
+const PRIMARY_ACCOUNT='azurequantumb0ab';
+const PRIMARY_CONTAINER='beastbox';
+const AUTH_STATUSES=new Set([401,403]);
 
-export function storageConfig(env=process.env){
+// Which candidate authenticated last, per config object. Lets later calls in
+// the same flow try the working credential first instead of replaying the
+// failed one on every call. Keyed by the config object, so nothing about a
+// credential is ever copied into a shared structure.
+const preferredCandidate=new WeakMap();
+
+/**
+ * All valid-shaped configs in priority order. A present but invalid
+ * credential stops the walk, fail-closed: lower credentials are never
+ * offered as candidates past it. storageConfig is the first candidate.
+ */
+export function storageConfigs(env=process.env){
  const container=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
- if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
+ if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return [];
  const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'azurequantumb0ab').trim();
  const explicitKey=String(env.AZURE_STORAGE_ACCOUNT_KEY||'').trim();
  const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\/$/,'');
+ const candidates=[];
  if(explicitKey){
-  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount)||!/^[A-Za-z0-9+/]+={0,2}$/.test(explicitKey)||Buffer.from(explicitKey,'base64').length<32)return null;
+  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount)||!/^[A-Za-z0-9+/]+={0,2}$/.test(explicitKey)||Buffer.from(explicitKey,'base64').length<32)return candidates;
   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
-  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
-  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return null;
-  return {mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container};
+  let parsed;try{parsed=new URL(endpoint);}catch{return candidates;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return candidates;
+  candidates.push({mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container});
  }
  const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
  if(cs){
   const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
-  if(!kv.AccountName||!kv.AccountKey)return null;
+  if(!kv.AccountName||!kv.AccountKey)return candidates;
+  if(!/^[a-z0-9]{3,24}$/.test(kv.AccountName)||!/^[A-Za-z0-9+/]+={0,2}$/.test(kv.AccountKey)||Buffer.from(kv.AccountKey,'base64').length<32)return candidates;
   const endpoint=(kv.BlobEndpoint||(String(kv.DefaultEndpointsProtocol||'https')+'://'+kv.AccountName+'.blob.'+(kv.EndpointSuffix||'core.windows.net'))).replace(/\/$/,'');
-  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
-  if(parsed.protocol!=='https:'||parsed.search||parsed.hash)return null;
-  return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin+'/'+container,container};
+  let parsed;try{parsed=new URL(endpoint);}catch{return candidates;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return candidates;
+  candidates.push({mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin+'/'+container,container});
  }
  const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\?/,'');
  if(accountSas){
-  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount))return null;
+  if(!/^[a-z0-9]{3,24}$/.test(explicitAccount))return candidates;
   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
-  let parsed;try{parsed=new URL(endpoint);}catch{return null;}
-  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return null;
-  return {mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true};
+  let parsed;try{parsed=new URL(endpoint);}catch{return candidates;}
+  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return candidates;
+  candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true});
  }
  const sasUrl=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
  if(sasUrl){
   try{
    const u=new URL(sasUrl);
-   if(u.protocol!=='https:'||!u.hostname.endsWith('.blob.core.windows.net')||!u.search||u.username||u.password||u.hash)return null;
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.blob.core.windows.net')||!u.search||u.username||u.password||u.hash)return candidates;
    const segments=u.pathname.split('/').filter(Boolean);
-   if(segments.length>1)return null;
+   if(segments.length>1)return candidates;
    const sasContainer=segments[0]||container;
-   if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(sasContainer))return null;
-   return {mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas:segments.length===0};
-  }catch{return null;}
+   if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(sasContainer))return candidates;
+   candidates.push({mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas:segments.length===0});
+  }catch{return candidates;}
  }
- return null;
+ return candidates;
+}
+
+export function storageConfig(env=process.env){
+ return storageConfigs(env)[0]??null;
+}
+
+/**
+ * Primary-path resolver. Returns null when no credential is configured.
+ * Throws when credentials exist but none resolves to the pinned
+ * azurequantumb0ab/beastbox peer, so the primary path can never silently
+ * switch accounts. The returned config carries the remaining pinned
+ * candidates as fallbacks for per-call auth retry (see call).
+ */
+export function primaryStorageConfig(env=process.env){
+ const candidates=storageConfigs(env);
+ if(!candidates.length)return null;
+ const pinned=candidates.filter(cfg=>cfg.account===PRIMARY_ACCOUNT&&cfg.container===PRIMARY_CONTAINER);
+ if(!pinned.length)throw new Error('Storage target is not the pinned azurequantumb0ab/beastbox peer.');
+ const [first,...rest]=pinned;
+ return {...first,fallbacks:rest};
 }
 
 
@@ -127,14 +170,44 @@ function blobUrl(cfg,name,query=''){
  return `${cfg.containerUrl}${path?'/'+path:''}${q?'?'+q:''}`;
 }
 
+// Candidates for one request, in precedence order, with the last working
+// candidate first when one is known. A config without fallbacks tries once.
+function requestCandidates(cfg){
+ const all=[cfg,...(cfg.fallbacks||[])];
+ const preferred=preferredCandidate.get(cfg);
+ if(preferred==null||preferred===0||preferred>=all.length)return all;
+ return [all[preferred],...all.filter((_,i)=>i!==preferred)];
+}
+
+// One fallback transition, logged with mode/account/container only.
+// Never a URL, path, or credential value.
+function logAuthFallback(from,to,status){
+ console.warn(`AZURE_STORAGE_AUTH_FALLBACK from mode=${from.mode} account=${from.account} container=${from.container} status=${status} to mode=${to.mode} account=${to.account} container=${to.container}`);
+}
+
 async function call(cfg,method,name,{query='',body=null,headers={},timeoutMs=15000}={}){
- const url=blobUrl(cfg,name,query);
- const h={'x-ms-version':VERSION,'x-ms-date':new Date().toUTCString(),...headers};
- if(body!=null)h['Content-Length']=String(Buffer.byteLength(body));
- else if(method==='PUT')h['Content-Length']='0';
- if(cfg.mode==='key')h.Authorization=sign(cfg,method,url,h);
- const res=await fetch(url,{method,headers:h,body:body??undefined,signal:AbortSignal.timeout(timeoutMs),cache:'no-store',redirect:'error'});
- return res;
+ const tries=requestCandidates(cfg);
+ const all=[cfg,...(cfg.fallbacks||[])];
+ for(let i=0;i<tries.length;i++){
+  const candidate=tries[i];
+  const url=blobUrl(candidate,name,query);
+  const h={'x-ms-version':VERSION,'x-ms-date':new Date().toUTCString(),...headers};
+  if(body!=null)h['Content-Length']=String(Buffer.byteLength(body));
+  else if(method==='PUT')h['Content-Length']='0';
+  if(candidate.mode==='key')h.Authorization=sign(candidate,method,url,h);
+  const res=await fetch(url,{method,headers:h,body:body??undefined,signal:AbortSignal.timeout(timeoutMs),cache:'no-store',redirect:'error'});
+  // Auth failure only: Azure rejects unauthenticated requests before any
+  // mutation, so retrying the same request with the next credential cannot
+  // double-apply. Any other status returns at once, no fallback.
+  if(AUTH_STATUSES.has(res.status)&&i<tries.length-1){
+   logAuthFallback(candidate,tries[i+1],res.status);
+   continue;
+  }
+  if(!AUTH_STATUSES.has(res.status))preferredCandidate.set(cfg,all.indexOf(candidate));
+  return res;
+ }
+ // Unreachable: tries always holds at least cfg, and the loop returns.
+ throw new Error('storage call failed: no candidate attempted');
 }
 
 /** Sanitised error text: status + Azure error code only (no URLs, no SAS). */
