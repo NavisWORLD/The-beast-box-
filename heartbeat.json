@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69170,
+ "disk_free_mb": 68898,
  "last_batch": {
   "grad_norm": 4.987701416015625,
   "sources": {
@@ -17,14 +17,14 @@
   "step": 313
  },
  "last_lines": [
-  "ZEREF_PRETRAIN_SLICE={\"rows\": 3000, \"tokens\": 604702, \"sha256\": \"22faa4f3954088267ea47c23202185e83fdde5a0efe2e45fa04bc0f322ab957c\", \"per_batch\": 2}",
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.378190722167492, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2], \"control\": \"finished\"}",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.378190722167492, \"of\": 3, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.378190722167492, \"of\": 3, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"8b7b4c03324c9328c314c0e65a0ba00e91369d1bac77eb26e5679a6cf8fa9e5b\", \"drop\": 0.5, \"first_tick\": 66575, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 67175, \"pairing\": \"by training-step time, not by meaning (no owner sens",
+  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 288, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 3936, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a"
  ],
- "log_bytes": 437746,
- "mem_available_mb": 13854,
+ "log_bytes": 438487,
+ "mem_available_mb": 13860,
  "run_id": "48668689378",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1193,
- "ts": 1796962181.2485323
+ "trainer_rss_mb": 1199,
+ "ts": 1796962242.9581985
 }
