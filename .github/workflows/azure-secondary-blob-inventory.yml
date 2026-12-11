@@ -35,7 +35,7 @@ jobs:
           set -Eeuo pipefail
           npm install --no-save --no-audit --no-fund @azure/storage-blob
           node --input-type=module <<'NODE'
-          import { BlobServiceClient, BlobContainerClient } from '@azure/storage-blob';
+          import { BlobServiceClient, ContainerClient } from '@azure/storage-blob';
           import { writeFile } from 'node:fs/promises';
 
           const account = String(process.env.STORAGE_ACCOUNT_NAME || '').trim().toLowerCase();
@@ -74,7 +74,7 @@ jobs:
           let eternityProperties;
           if (rawContainerToken) {
             const containerUrl = `https://${account}.blob.core.windows.net/beastbox-eternity?${rawContainerToken}`;
-            const container = new BlobContainerClient(containerUrl);
+            const container = new ContainerClient(containerUrl);
             const properties = await container.getProperties();
             eternityProperties = {
               accessible: true,
