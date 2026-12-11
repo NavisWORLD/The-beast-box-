@@ -1,29 +1,28 @@
 {
- "disk_free_mb": 69987,
+ "disk_free_mb": 69896,
  "last_batch": {
-  "grad_norm": 5.352829933166504,
+  "grad_norm": 6.873987674713135,
   "sources": {
    "game": 4,
    "pretrain": 2,
-   "zeref-identity-001": 1,
-   "zeref-knowledge-002": 1,
+   "zeref-lessons-003": 2,
    "zeref-lessons-004": 2,
-   "zeref-lessons-005": 1,
-   "zeref-lessons-006": 5,
-   "zeref-qa-001": 1,
+   "zeref-lessons-005": 3,
+   "zeref-lessons-006": 3,
+   "zeref-lyrics-001": 1,
    "zeref-world-001": 1
   },
-  "step": 252
+  "step": 256
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.476679801940918, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 2, \"zeref-qa-001\": 2, \"zeref-world-001\": 2}, \"step\": 250}",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.716391086578369, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 3, \"zeref-qa-001\": 1, \"zeref-world-001\": 4}, \"step\": 251}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.352829933166504, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 1, \"zeref-world-001\": 1}, \"step\": 252}"
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 256, \"train_loss\": 2.334602117538452, \"anchor_drift\": 0.12516219913959503, \"grad_norm\": 6.873987674713135}",
+  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 256, \"chat_nll\": 3.4197920036315916}",
+  "ZEREF_006_INCYCLE_CHAT={\"step\": 256, \"chat_nll\": 3.404358556866646, \"lr\": 2.9510189118541947e-05}"
  ],
- "log_bytes": 412021,
- "mem_available_mb": 9701,
+ "log_bytes": 413393,
+ "mem_available_mb": 9710,
  "run_id": "48812607367",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5357,
- "ts": 1797018621.1984284
+ "ts": 1797018683.401427
 }
