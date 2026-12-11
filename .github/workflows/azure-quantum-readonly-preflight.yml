@@ -37,8 +37,8 @@ jobs:
           persist-credentials: false
       - name: Run isolated Azure Blob create, read, hash verify and conditional delete
         env:
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_CONTAINER: beastbox
           BEASTBOX_BLOB_PROBE_PEER: azurequantumb0ab
           BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
