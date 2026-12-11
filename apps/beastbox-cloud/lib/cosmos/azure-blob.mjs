@@ -183,7 +183,15 @@ export function resolveStorage(env=process.env){
    const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
    let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
    if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
-   else candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:false});
+   else {
+    // This dedicated peer slot may hold either a container SAS (sr=c) or an
+    // account SAS (ss/srt). Preserve the actual scope so the probe can apply
+    // the matching safety checks instead of misclassifying account SAS as a
+    // malformed container token. The peer and container remain hard-pinned.
+    const scope=new URLSearchParams(containerSas);
+    const isAccountSas=scope.has('ss')||scope.has('srt');
+    candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:isAccountSas});
+   }
   }
  }
  const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\?/,'');
