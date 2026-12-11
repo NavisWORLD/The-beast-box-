@@ -69,7 +69,8 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
   credentials:{AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
    AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
    AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
-   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL)},
+   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL),
+   COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:present(env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN)},
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
   cleanup:{attempted:false,confirmed_absent:false}};
@@ -81,7 +82,8 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  // Peer-scoped resolution (BEASTBOX_BLOB_PROBE_PEER): 'azurequantumb0ab'
  // resolves only the pinned peer-A chain via primaryStorageConfig, so a
  // peer-B credential can never serve a peer-A proof; 'beastcosmos' resolves
- // only peer B via storagePeerConfig. Unset keeps the legacy first-candidate
+ // only peer B and 'cosmosq95dn3zbxi' only the Eternity mirror via storagePeerConfig.
+ // Unset keeps the legacy first-candidate
  // resolution. A resolver throw maps to a named BLOCKED reason with the
  // invalid credentials attached (slot/kind/error code only, never values).
  let cfg=null;
@@ -89,8 +91,8 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
   if(peer==='azurequantumb0ab'){
    cfg=primaryStorageConfig(env);
    receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
-  }else if(peer==='beastcosmos'){
-   cfg=storagePeerConfig('beastcosmos',env);
+  }else if(peer==='beastcosmos'||peer==='cosmosq95dn3zbxi'){
+   cfg=storagePeerConfig(peer,env);
    receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
   }else if(peer){
    const error=new Error('Unknown blob probe peer.');
