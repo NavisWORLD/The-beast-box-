@@ -93,6 +93,14 @@ def test_validate_study_event_flat_and_ledger_shapes():
     assert got["source"] == "https://en.wikipedia.org/wiki/Fortification"
 
 
+def test_latest_study_ledger_entry_skips_receipts_and_invalid_taught_rows():
+    failed = dict(LEDGER_EVENT, status="narration_failed", taught_row=None)
+    empty = dict(LEDGER_EVENT, taught_row={"label": "TAUGHT", "assistant": ""})
+    selected = A.latest_study_ledger_entry([LEDGER_EVENT, failed, empty])
+    assert selected == LEDGER_EVENT
+    assert A.latest_study_ledger_entry([failed, empty]) is None
+
+
 def test_validate_study_event_rejects_bad_license_and_missing_parts():
     bad_license = dict(EVENT, license="all-rights-reserved")
     with pytest.raises(ValueError):
