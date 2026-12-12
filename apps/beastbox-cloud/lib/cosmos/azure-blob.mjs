@@ -241,6 +241,12 @@ export function resolveStorage(env=process.env){
      const sasContainer=segments[0]||container;
      if(!CONTAINER_RE.test(sasContainer)){
       invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+     }else if(segments.length===1&&sasContainer!==container){
+      // A container SAS is signed for the container in its URL. Never
+      // silently route it to the configured container or let it write to a
+      // stale container. Account-root SAS URLs remain safely pinned to the
+      // configured container below.
+      invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','CONTAINER_SAS_TARGET_MISMATCH'));
      }else{
       const sasParams=new URLSearchParams(u.search.slice(1));
       const accountSas=sasParams.has('ss')||sasParams.has('srt');
