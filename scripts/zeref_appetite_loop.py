@@ -287,7 +287,8 @@ def latest_study_ledger_entry(entries: list[dict]) -> dict | None:
         if not isinstance(entry, dict) or entry.get("status") != "studied":
             continue
         row = entry.get("taught_row")
-        if not isinstance(row, dict) or not str(row.get("assistant") or "").strip():
+        if (not isinstance(row, dict) or row.get("label") != "TAUGHT"
+                or not str(row.get("assistant") or "").strip()):
             continue
         try:
             validate_study_event(entry)
