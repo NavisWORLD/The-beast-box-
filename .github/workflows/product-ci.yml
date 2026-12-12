@@ -3,7 +3,7 @@ name: Product CI
 on:
   workflow_call:
   push:
-    branches: ["**"]
+    branches: ["main"]
     paths: &product-paths
       - "beastbox/**"
       - "tests/**"
@@ -31,10 +31,11 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
@@ -63,7 +64,7 @@ jobs:
           if-no-files-found: warn
 
   package-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
