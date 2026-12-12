@@ -1,0 +1,33 @@
+name: COSMOS Quantum Observation Contract
+on:
+  pull_request:
+    paths:
+      - 'beastbox/quantum_providers/**'
+      - 'tests/test_cosmos_quantum_provider_observation.py'
+      - 'tests/test_cosmos_zeref_provider_bridge.py'
+      - 'tests/test_cosmos_provider_roundtrip.py'
+      - 'tests/test_zeref_experimental_memory.py'
+      - 'beastbox/quantum_providers/experimental_memory.py'
+      - 'beastbox/quantum_providers/roundtrip.py'
+      - 'docs/experiments/COSMOS_MULTI_PROVIDER_ROUNDTRIP_V1.md'
+      - 'docs/experiments/COSMOS_MULTI_PROVIDER_OBSERVATION_V1.md'
+      - '.github/workflows/cosmos-quantum-observation-contract.yml'
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run offline normalization and Zeref bridge tests
+        run: |
+          python -m unittest discover -s tests -p 'test_cosmos_quantum_provider_observation.py' -v
+          python -m unittest discover -s tests -p 'test_cosmos_zeref_provider_bridge.py' -v
+          python -m unittest discover -s tests -p 'test_cosmos_provider_roundtrip.py' -v
+          python -m unittest discover -s tests -p 'test_zeref_experimental_memory.py' -v
