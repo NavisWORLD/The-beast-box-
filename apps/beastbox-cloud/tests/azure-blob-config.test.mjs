@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {storageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
+import {storageConfig,storageConfigDiagnostics,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 
 const key=Buffer.alloc(32,23).toString('base64');
 
@@ -50,6 +50,16 @@ test('container SAS URL remains a fallback and retains its own account and conta
  assert.equal(cfg.container,'beastbox');
  assert.equal(cfg.containerUrl,'https://beastcosmos.blob.core.windows.net/beastbox');
  assert.equal(cfg.sas,'sv=2023-11-03&sr=c&sp=rlwd&sig=redacted');
+});
+
+test('container SAS URL refuses a stale container instead of silently targeting it',()=>{
+ const cfg=storageConfigDiagnostics({
+  AZURE_STORAGE_CONTAINER:'beastbox',
+  AZURE_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/old-container?sv=2023-11-03&sr=c&sp=rlwd&sig=redacted',
+ });
+ assert.equal(cfg.candidates.length,0);
+ assert.equal(cfg.invalid[0].errorCode,'CONTAINER_SAS_TARGET_MISMATCH');
+ assert.ok(!JSON.stringify(cfg).includes('redacted'));
 });
 
 test('account-root SAS URL is scoped to the explicitly configured container',()=>{
