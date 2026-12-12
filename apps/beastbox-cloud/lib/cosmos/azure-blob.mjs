@@ -223,7 +223,9 @@ export function resolveStorage(env=process.env){
      if(!CONTAINER_RE.test(sasContainer)){
       invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
      }else{
-      candidates.push({mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas:segments.length===0});
+      const sasParams=new URLSearchParams(u.search.slice(1));
+      const accountSas=sasParams.has('ss')||sasParams.has('srt');
+      candidates.push({mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
      }
     }
    }
