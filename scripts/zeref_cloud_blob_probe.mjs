@@ -49,7 +49,7 @@ function validateConfiguration(cfg,now,expectedContainer='beastbox'){
    // the exact expected container; no account discovery or cross-peer use.
    const services=sas.get('ss')||'';
    const resourceTypes=sas.get('srt')||'';
-   if(services!=='b'||!/c/.test(resourceTypes)||!/o/.test(resourceTypes)||/[^sco]/.test(resourceTypes))return 'ACCOUNT_SAS_SCOPE_MISMATCH';
+   if(!services.includes('b')||/[^bfqt]/.test(services)||!/c/.test(resourceTypes)||!/o/.test(resourceTypes)||/[^sco]/.test(resourceTypes))return 'ACCOUNT_SAS_SCOPE_MISMATCH';
    const permission=sas.get('sp')||'';
    if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
   }else{
