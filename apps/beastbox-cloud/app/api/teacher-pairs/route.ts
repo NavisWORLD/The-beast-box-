@@ -51,9 +51,14 @@ export async function POST(request:Request){
  const name=`${PREFIX}${owner?'approved':'pending'}/${date}/${id}.json`;
  try{const etag=await putBlob(cfg,name,JSON.stringify(record),{contentType:'application/json',ifNoneMatch:'*'});if(!etag)throw 0;}
  catch{return safeJson(502,{error:'Could not store the pair. It stays on your device.'});}
- // Approved (owner) lessons also join Zeref's own cloud memory folder.
- if(owner)await storeLesson(cfg,record).catch(()=>false);
- return safeJson(201,{ok:true,id,review_status:status});
+ // Approved owner lessons also join Zeref's own cloud memory folder.
+ // If the mirror fails, the approved intake remains durable and cloud sync retries it.
+ let lessonStore='NOT_APPLICABLE',responseStatus=201;
+ if(owner){
+  try{lessonStore=await storeLesson(cfg,record)?'STORED':'ALREADY_PRESENT';}
+  catch{lessonStore='RETRY_PENDING';responseStatus=202;}
+ }
+ return safeJson(responseStatus,{ok:true,id,review_status:status,lesson_store:lessonStore});
 }
 /** Approved pairs as JSONL for the training workflow. Bearer ZEREF_DISTILL_EXPORT_TOKEN only. */
 export async function GET(request:Request){

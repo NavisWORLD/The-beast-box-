@@ -25,24 +25,34 @@ const GRID=[];for(const t of TOPICS)for(const f of FORMS)GRID.push(f.replace('{t
 const slot=Math.floor(Date.now()/(30*60e3));
 const SYSTEM="You are a kind, patient TEACHER helping a young cosmic creature named Zeref learn. You are not Zeref. Answer in 1-3 short, factual, friendly sentences.";
 const pick=a=>a[Math.floor(__rs()*a.length)];
-let names=[];
-try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});const j=await r.json();names=(j?.models||[]).map(m=>clean(m?.name||m?.model,80)).filter(Boolean);}catch{}
-console.log('teacher models available:',names.length||'(fallback only)');
+let names=[],tagsStatus='not_attempted';
+try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});tagsStatus=String(r.status);const j=await r.json().catch(()=>null);if(r.ok)names=(j?.models||[]).map(m=>clean(m?.name||m?.model,80)).filter(Boolean);}catch{tagsStatus='network_error';}
+console.log('teacher models available:',names.length||'(fallback only)','tags_status:',tagsStatus);
 const day=new Date().toISOString().slice(0,10);let stored=0;const used={};
+const stats={attempted:0,chat_http_failures:{},chat_network_failures:0,empty_responses:0,no_teacher_reply:0,screen_rejected:0,storage_failures:{},lesson_store_failures:0,lesson_duplicates:0,lessons_stored:0};
+const bump=(obj,key)=>{obj[key]=(obj[key]||0)+1;};
 for(let i=0;i<cap;i++){
+ stats.attempted++;
  const prompt=clean(GRID[(slot*cap+i)%GRID.length],MAX_PROMPT);
  const plan=pickTeachers(prompt,names,{preferred:process.env.BEASTBOX_SHARED_OLLAMA_MODELS||'',fallback:'gpt-oss:20b'});
  let reply='',taught='';const tried=[];
  for(const m of plan.order.slice(0,3)){tried.push(m);
   try{const r=await fetch('https://ollama.com/api/chat',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:m,stream:false,messages:[{role:'system',content:SYSTEM},{role:'user',content:prompt}],options:{num_predict:200,temperature:0.6}}),signal:AbortSignal.timeout(45000)});
-   const j=await r.json().catch(()=>null);const t=r.ok?clean(j?.message?.content,MAX_REPLY):'';if(t){reply=t;taught=m;break;}}catch{}
+   const j=await r.json().catch(()=>null);if(!r.ok){bump(stats.chat_http_failures,String(r.status));continue;}
+   const t=clean(j?.message?.content,MAX_REPLY);if(t){reply=t;taught=m;break;}stats.empty_responses++;
+  }catch{stats.chat_network_failures++;}
  }
- if(!reply||!screenText(reply).ok)continue;
+ if(!reply){stats.no_teacher_reply++;continue;}
+ if(!screenText(reply).ok){stats.screen_rejected++;continue;}
  const id=randomUUID();
  const record={schema:'beastbox-teacher-pair-contribution-v1',id,prompt,teacher_reply:reply,provider:'shared-ollama',model:taught,
   teacher_route:{kind:plan.kind,explored:plan.explored,tried},role:'TEACHER_NOT_BEAST_VOICE',review_status:'SHARED_TEACHER_AUTO',
   source:'idle-teacher-actions',consent:'generated-no-visitor-data',privacy_filter:'secrets+pii-regex-v1',received_at:new Date().toISOString()};
- const ok=await putBlob(cfg,`teacher-distill/approved/${day}/${id}.json`,JSON.stringify(record),{ifNoneMatch:'*'}).catch(()=>null);
- if(ok){stored++;used[taught]=(used[taught]||0)+1;await storeLesson(cfg,record).catch(()=>false);}
+ let ok=null;
+ try{ok=await putBlob(cfg,`teacher-distill/approved/${day}/${id}.json`,JSON.stringify(record),{ifNoneMatch:'*'});}
+ catch(e){bump(stats.storage_failures,String(e?.status||e?.code||'unknown'));continue;}
+ if(ok){stored++;used[taught]=(used[taught]||0)+1;try{if(await storeLesson(cfg,record))stats.lessons_stored++;else stats.lesson_duplicates++;}catch{stats.lesson_store_failures++;}}
 }
-console.log(JSON.stringify({stored,cap,models_used:used}));
+console.log(JSON.stringify({stored,cap,models_used:used,...stats}));
+if(stats.lesson_store_failures>0||stats.lessons_stored+stats.lesson_duplicates<stored)process.exitCode=1;
+if(stats.attempted>0&&stats.lessons_stored===0&&stats.lesson_duplicates===0)process.exitCode=1;

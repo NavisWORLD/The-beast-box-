@@ -8,11 +8,18 @@ import {ensureContainer,getBlob,putBlob,listBlobs} from './azure-blob.mjs';
 export const ZEREF_RAWRPHOS_ID='bb-deada969';
 export const ZEREF_DIR=`beasts/${ZEREF_RAWRPHOS_ID}`;
 const J=v=>JSON.stringify(v,null,1);
-async function createOnly(cfg,name,value){if(await getBlob(cfg,name))return false;await putBlob(cfg,name,J(value),{ifNoneMatch:'*'}).catch(()=>null);return true;}
+async function createOnly(cfg,name,value){
+ if(await getBlob(cfg,name))return false;
+ try{await putBlob(cfg,name,J(value),{ifNoneMatch:'*'});return true;}
+ catch(e){if(e?.status===409||e?.status===412)return false;throw e;}
+}
 export async function storeLesson(cfg,record){
  const date=String(record.received_at||new Date().toISOString()).slice(0,10);
- return createOnly(cfg,`${ZEREF_DIR}/lessons/${date}/${record.id}.json`,{...record,beast_id:ZEREF_RAWRPHOS_ID,
-  kind:'APPROVED_TEACHER_LESSON',teacher_is_not_zeref_voice:true});
+ const path=`${ZEREF_DIR}/lessons/${date}/${record.id}.json`;
+ if(await getBlob(cfg,path))return false;
+ await putBlob(cfg,path,J({...record,beast_id:ZEREF_RAWRPHOS_ID,
+  kind:'APPROVED_TEACHER_LESSON',teacher_is_not_zeref_voice:true}),{ifNoneMatch:'*'});
+ return true;
 }
 export async function syncZerefCloud(cfg,{pin,releases}){
  await ensureContainer(cfg);
