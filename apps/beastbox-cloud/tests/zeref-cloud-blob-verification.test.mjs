@@ -134,7 +134,7 @@ test('Cosmos Eternity peer accepts Blob account SAS only on its pinned container
     AZURE_STORAGE_CONTAINER_SAS_URL:'',
     AZURE_STORAGE_ACCOUNT_KEY:'',
     COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
-    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=b&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-account-cosmos-test-signature'
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=bfqt&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-account-cosmos-test-signature'
   })});
   assert.equal(receipt.status,'PASSED');
   assert.equal(receipt.peer,'cosmosq95dn3zbxi');
