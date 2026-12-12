@@ -61,6 +61,15 @@ const preferredCandidate=new WeakMap();
 const ACCOUNT_NAME_RE=/^[a-z0-9]{3,24}$/;
 const BASE64_RE=/^[A-Za-z0-9+/]+={0,2}$/;
 const CONTAINER_RE=/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+const AZURE_BLOB_HOST_RE=/^([a-z0-9]{3,24})\.(?:privatelink\.)?blob\.(?:core\.windows\.net|core\.usgovcloudapi\.net|core\.chinacloudapi\.cn|core\.cloudapi\.de)$/i;
+
+function storageAccountFromHostname(hostname){
+ return AZURE_BLOB_HOST_RE.exec(String(hostname).replace(/\.$/,''))?.[1].toLowerCase()??null;
+}
+
+function endpointMatchesAccount(url,account){
+ return !url.port&&storageAccountFromHostname(url.hostname)===String(account).toLowerCase();
+}
 
 /**
  * Structural shape of a connection-string value. Returns ONLY booleans,
@@ -114,6 +123,7 @@ function parseConnectionString(value){
  const endpoint=(kv.BlobEndpoint||(String(kv.DefaultEndpointsProtocol||'https')+'://'+kv.AccountName+'.blob.'+(kv.EndpointSuffix||'core.windows.net'))).replace(/\/$/,'');
  let parsed;try{parsed=new URL(endpoint);}catch{return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ENDPOINT'};}
  if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ENDPOINT'};
+ if(!endpointMatchesAccount(parsed,kv.AccountName))return {ok:false,errorCode:'STORAGE_ENDPOINT_ACCOUNT_MISMATCH'};
  if(kv.AccountKey){
   if(!BASE64_RE.test(kv.AccountKey)||Buffer.from(kv.AccountKey,'base64').length<32)return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ACCOUNT_KEY'};
   const out={ok:true,kind:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin};
@@ -157,6 +167,8 @@ export function resolveStorage(env=process.env){
    let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
    if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password){
     invalid.push(invalidRecord('accountKey','invalid-account-key','ACCOUNT_KEY_INVALID_SHAPE'));
+   }else if(!endpointMatchesAccount(parsed,explicitAccount)){
+    invalid.push(invalidRecord('accountKey','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
    }else{
     candidates.push({mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container});
    }
@@ -183,6 +195,7 @@ export function resolveStorage(env=process.env){
    const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
    let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
    if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
+   else if(!endpointMatchesAccount(parsed,explicitAccount))invalid.push(invalidRecord('containerSasToken','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
    else {
     // This dedicated peer slot may hold either a container SAS (sr=c) or an
     // account SAS (ss/srt). Preserve the actual scope so the probe can apply
@@ -203,6 +216,8 @@ export function resolveStorage(env=process.env){
    let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
    if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password){
     invalid.push(invalidRecord('accountSas','invalid-account-sas','ACCOUNT_SAS_INVALID_SHAPE'));
+   }else if(!endpointMatchesAccount(parsed,explicitAccount)){
+    invalid.push(invalidRecord('accountSas','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
    }else{
     candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true});
    }
@@ -212,20 +227,25 @@ export function resolveStorage(env=process.env){
  if(sasUrl){
   try{
    const u=new URL(sasUrl);
-   if(u.protocol!=='https:'||!u.hostname.endsWith('.blob.core.windows.net')||!u.search||u.username||u.password||u.hash){
+   if(u.protocol!=='https:'||!u.search||u.username||u.password||u.hash){
     invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
    }else{
-    const segments=u.pathname.split('/').filter(Boolean);
-    if(segments.length>1){
+    const sasAccount=storageAccountFromHostname(u.hostname);
+    if(!sasAccount||u.port){
      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
     }else{
+     const segments=u.pathname.split('/').filter(Boolean);
+     if(segments.length>1){
+      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+     }else{
      const sasContainer=segments[0]||container;
      if(!CONTAINER_RE.test(sasContainer)){
       invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
      }else{
       const sasParams=new URLSearchParams(u.search.slice(1));
       const accountSas=sasParams.has('ss')||sasParams.has('srt');
-      candidates.push({mode:'sas',account:u.hostname.slice(0,-'.blob.core.windows.net'.length),containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
+      candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
+      }
      }
     }
    }

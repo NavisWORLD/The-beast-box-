@@ -12,6 +12,7 @@ const peerBSasAccountRoot='https://beastcosmos.blob.core.windows.net/?sv=2023-11
 const peerASasUrl='https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=2023-11-03&sr=c&sp=rlwd&sig=redacted';
 const base={AZURE_STORAGE_ACCOUNT_NAME:'azurequantumb0ab',AZURE_STORAGE_CONTAINER:'beastbox'};
 const authFail=(status,code)=>new Response(`<?xml version="1.0"?><Error><Code>${code}</Code><Message>test only</Message></Error>`,{status,headers:{'x-ms-error-code':code}});
+const endpointMismatch='STORAGE_ENDPOINT_ACCOUNT_MISMATCH';
 
 // Mocked fetch only. No real Azure calls, no secrets, no credential values.
 function mockFetch(handler){
@@ -40,6 +41,75 @@ function thrownCode(fn){
  catch(error){return error.code||null;}
  return null;
 }
+
+test('azurequantumb0ab credentials reject a beastcosmos BlobEndpoint without leaking values',()=>{
+ const warn=captureWarn();
+ try{
+  const env={...base,AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_BLOB_ENDPOINT:'https://beastcosmos.blob.core.windows.net'};
+  assert.equal(thrownCode(()=>primaryStorageConfig(env)),endpointMismatch);
+  assert.equal(storageConfigs(env).length,0);
+  assert.equal(warn.warnings.length,2);
+  assert.ok(warn.warnings.every(message=>message.includes(endpointMismatch)));
+  assert.ok(warn.warnings.every(message=>!message.includes('beastcosmos')&&!message.includes(key)));
+ }finally{warn.restore();}
+});
+
+test('beastcosmos credentials reject an azurequantumb0ab BlobEndpoint',()=>{
+ const warn=captureWarn();
+ try{
+  assert.equal(thrownCode(()=>storagePeerConfig('beastcosmos',{
+   BEASTCOSMOS_STORAGE_ACCOUNT_KEY:key,
+   BEASTCOSMOS_STORAGE_BLOB_ENDPOINT:'https://azurequantumb0ab.blob.core.windows.net'
+  })),endpointMismatch);
+ }finally{warn.restore();}
+});
+
+test('a connection string rejects a BlobEndpoint that disagrees with AccountName',()=>{
+ const connectionString=`DefaultEndpointsProtocol=https;AccountName=azurequantumb0ab;AccountKey=${key};BlobEndpoint=https://beastcosmos.blob.core.windows.net`;
+ assert.equal(thrownCode(()=>primaryStorageConfig({...base,AZURE_STORAGE_CONNECTION_STRING:connectionString})),endpointMismatch);
+});
+
+test('account and container SAS tokens reject mismatched configured endpoints',()=>{
+ for(const env of [
+  {...base,AZURE_STORAGE_SAS_TOKEN:accountSas},
+  {...base,AZURE_STORAGE_CONTAINER_SAS_TOKEN:accountSas}
+ ]){
+  assert.equal(thrownCode(()=>primaryStorageConfig({...env,AZURE_STORAGE_BLOB_ENDPOINT:'https://beastcosmos.blob.core.windows.net'})),endpointMismatch);
+ }
+});
+
+test('peer-specific custom endpoint mismatch cannot become a cross-account fallback',()=>{
+ const warn=captureWarn();
+ try{
+  const cfgEnv={
+   AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY:key,
+   AZUREQUANTUMB0AB_STORAGE_BLOB_ENDPOINT:'https://beastcosmos.blob.core.windows.net',
+   AZUREQUANTUMB0AB_STORAGE_SAS_TOKEN:accountSas
+  };
+  assert.equal(thrownCode(()=>storagePeerConfig('azurequantumb0ab',cfgEnv)),endpointMismatch);
+  assert.equal(thrownCode(()=>storagePeerConfig('cosmosq95dn3zbxi',{
+   COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY:key,
+   COSMOSQ95DN3ZBXI_STORAGE_BLOB_ENDPOINT:'https://azurequantumb0ab.blob.core.windows.net'
+  })),endpointMismatch);
+  assert.equal(thrownCode(()=>primaryStorageConfig({
+   ...base,
+   AZURE_STORAGE_ACCOUNT_KEY:key,
+   AZURE_STORAGE_BLOB_ENDPOINT:'https://beastcosmos.blob.core.windows.net',
+   AZURE_STORAGE_CONTAINER_SAS_URL:peerBSasUrl
+  })),'STORAGE_PIN_MISMATCH');
+ }finally{warn.restore();}
+});
+
+test('a correctly matched explicit endpoint and account-bound private endpoint remain valid',()=>{
+ for(const endpoint of [
+  'https://azurequantumb0ab.blob.core.windows.net',
+  'https://azurequantumb0ab.privatelink.blob.core.windows.net'
+ ]){
+  const cfg=primaryStorageConfig({...base,AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_BLOB_ENDPOINT:endpoint});
+  assert.equal(cfg.account,'azurequantumb0ab');
+  assert.equal(cfg.containerUrl,`${endpoint}/beastbox`);
+ }
+});
 
 // Peer A fallback never tries a peer B credential.
 test('peer-A fallback never tries a peer-B credential',async()=>{
