@@ -11,8 +11,8 @@
 #
 # State persists on the data-only branch zeref-appetite-loop: the til
 # (zeref/appetite-state.json) and the hash-chained cycle ledger
-# (zeref/appetite-cycles.jsonl). The study event comes from the latest
-# self-study ledger entry (branch zeref-self-study,
+# (zeref/appetite-cycles.jsonl). The study event comes from the newest complete TAUGHT entry
+# in the self-study ledger (branch zeref-self-study,
 # zeref/self-study-ledger.jsonl); if none is available the cycle runs in
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
@@ -75,8 +75,25 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/appetite
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/appetite/study-event.json
-          echo "study event bytes: $(wc -c < build/appetite/study-event.json)"
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl > build/appetite/self-study-ledger.jsonl
+          python3 - <<'PY' > build/appetite/study-event.json
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts")
+          import zeref_appetite_loop as appetite
+
+          ledger = [
+              json.loads(line)
+              for line in Path("build/appetite/self-study-ledger.jsonl").read_text().splitlines()
+              if line.strip()
+          ]
+          event = appetite.latest_verified_study_ledger_entry(ledger)
+          if event is not None:
+              print(json.dumps(event, sort_keys=True))
+          PY
+          echo "selected taught event bytes: $(wc -c < build/appetite/study-event.json)"
       - name: Run one appetite cycle (fail-closed)
         run: |
           set -Eeuo pipefail

@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import zeref_appetite_loop as A  # noqa: E402
+import zeref_self_study as S  # noqa: E402
 
 EVENT = {
     "question": "What is the fort?",
@@ -33,7 +35,7 @@ LEDGER_EVENT = {
     "source_url": "https://en.wikipedia.org/wiki/Fortification",
     "source": "DuckDuckGo instant answer (Wikipedia abstract)",
     "license": "CC-BY-SA-4.0",
-    "taught_row": {"user": "What is the fort?",
+    "taught_row": {"user": "What is the fort?", "label": "TAUGHT",
                    "assistant": "A fort is a strong place that keeps people safe."},
     "confusion_before": 0.35,
     "status": "studied",
@@ -91,6 +93,57 @@ def test_validate_study_event_flat_and_ledger_shapes():
     assert got["question"] == "What is the fort?"
     assert got["narration"] == "A fort is a strong place that keeps people safe."
     assert got["source"] == "https://en.wikipedia.org/wiki/Fortification"
+
+
+def test_latest_study_ledger_entry_skips_receipts_and_invalid_taught_rows():
+    failed = dict(LEDGER_EVENT, status="narration_failed", taught_row=None)
+    empty = dict(LEDGER_EVENT, taught_row={"label": "TAUGHT", "assistant": ""})
+    unlabeled = dict(LEDGER_EVENT, taught_row={"assistant": "A fort is a strong place."})
+    malformed = [None, [], {}, dict(LEDGER_EVENT, license="invalid")]
+    newer = dict(
+        LEDGER_EVENT,
+        question="Why were forts built?",
+        taught_row={"label": "TAUGHT", "assistant": "Forts protected people and supplies."},
+    )
+    selected = A.latest_study_ledger_entry(
+        [LEDGER_EVENT, failed, empty, unlabeled, *malformed, newer]
+    )
+    assert selected == newer
+    assert A.latest_study_ledger_entry([]) is None
+    assert A.latest_study_ledger_entry([failed, empty, unlabeled, *malformed]) is None
+
+
+def test_latest_verified_study_ledger_entry_preserves_chain_and_rejects_tampering():
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    picked = {
+        "question": "What is the fort?",
+        "search_query": "fort",
+        "topic": "fort",
+        "confusion": 0.2,
+        "signals": ["fragment"],
+    }
+    source = {
+        "url": "https://en.wikipedia.org/wiki/Fortification",
+        "license": "CC-BY-SA-4.0",
+    }
+    taught_row = {
+        "user": picked["question"],
+        "label": "TAUGHT",
+        "assistant": "Forts protected people and supplies.",
+    }
+    taught = S.build_entry([], now, picked, source, taught_row, "studied")
+    receipt = S.build_entry(
+        [taught], now, picked, source, None, "narration_failed"
+    )
+
+    assert A.latest_verified_study_ledger_entry([taught, receipt]) == taught
+    assert A.latest_verified_study_ledger_entry([]) is None
+    with pytest.raises(ValueError, match="hash chain broken"):
+        A.latest_verified_study_ledger_entry(
+            [dict(taught, question="tampered"), receipt]
+        )
+    with pytest.raises(ValueError, match="malformed entry"):
+        A.latest_verified_study_ledger_entry([None])
 
 
 def test_validate_study_event_rejects_bad_license_and_missing_parts():

@@ -276,6 +276,42 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
     }
 
 
+def latest_study_ledger_entry(entries: list[dict]) -> dict | None:
+    """Return the newest complete TAUGHT event, skipping receipt-only rows.
+
+    Self-study appends failed/no-confusion receipts to the same hash-chained
+    ledger. Those are valid history, but they are not learning events and
+    must never be handed to the appetite consumer.
+    """
+    for entry in reversed(entries):
+        if not isinstance(entry, dict) or entry.get("status") != "studied":
+            continue
+        row = entry.get("taught_row")
+        if (not isinstance(row, dict) or row.get("label") != "TAUGHT"
+                or not str(row.get("assistant") or "").strip()):
+            continue
+        try:
+            validate_study_event(entry)
+        except (TypeError, ValueError):
+            continue
+        return entry
+    return None
+
+
+def latest_verified_study_ledger_entry(entries: list[dict]) -> dict | None:
+    """Select a narrated event only from an intact append-only ledger."""
+    if any(not isinstance(entry, dict) for entry in entries):
+        raise ValueError("self-study ledger contains a malformed entry")
+    from zeref_self_study import verify_ledger
+
+    valid, broken_at = verify_ledger(entries)
+    if not valid:
+        raise ValueError(
+            "self-study ledger hash chain broken at entry %d" % broken_at
+        )
+    return latest_study_ledger_entry(entries)
+
+
 def validate_study_event(event: dict) -> dict:
     """Validate a study event under the bank rules, or raise.
 
