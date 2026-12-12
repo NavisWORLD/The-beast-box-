@@ -11,8 +11,8 @@
 #
 # State persists on the data-only branch zeref-onyxx-layer: the til
 # (zeref/onyxx-state.json) and the hash-chained cycle ledger
-# (zeref/onyxx-cycles.jsonl). The study event comes from the latest
-# self-study ledger entry (branch zeref-self-study,
+# (zeref/onyxx-cycles.jsonl). The study event comes from the newest complete TAUGHT entry
+# in the self-study ledger (branch zeref-self-study,
 # zeref/self-study-ledger.jsonl); if none is available the cycle runs in
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
