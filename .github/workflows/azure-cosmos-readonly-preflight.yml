@@ -19,88 +19,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify Cosmos DB endpoint authentication without writes
+      - name: Verify Cosmos DB read access with official SDK, no writes
         env:
-          AZURE_COSMOS_ENDPOINT: ${{ secrets.AZURE_COSMOS_ENDPOINT }}
-          AZURE_COSMOS_KEY: ${{ secrets.AZURE_COSMOS_KEY }}
+          AZURE_COSMOS_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: ${{ secrets.NAVI_COSMOS_KEY || secrets.AZURE_COSMOS_KEY }}
         run: |
+          set -Eeuo pipefail
+          if [ -z "${AZURE_COSMOS_ENDPOINT:-}" ] || [ -z "${AZURE_COSMOS_KEY:-}" ]; then
+            echo '{"schema":"beastbox-azure-cosmos-readonly-preflight-v2","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
+            exit 1
+          fi
+          npm install --no-save --no-audit --no-fund @azure/cosmos
           node --input-type=module <<'NODE'
-          import { createHmac } from 'node:crypto';
-
-          const endpoint = process.env.AZURE_COSMOS_ENDPOINT;
-          const key = process.env.AZURE_COSMOS_KEY;
-          if (!endpoint || !key) {
-            console.error(JSON.stringify({
-              schema: 'beastbox-azure-cosmos-readonly-preflight-v1',
-              status: 'BLOCKED_MISSING_SECRET',
-              endpoint_present: Boolean(endpoint),
-              key_present: Boolean(key),
-              writes: 0
-            }));
-            process.exit(1);
-          }
-
-          let base;
+          import { CosmosClient } from '@azure/cosmos';
+          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\/$/, '');
+          const key = String(process.env.AZURE_COSMOS_KEY || '').trim().replace(/^AccountKey=/i, '').trim();
+          let host = '';
           try {
-            base = new URL(endpoint);
-            if (base.protocol !== 'https:' || !base.hostname.endsWith('.documents.azure.com')) {
-              throw new Error('Unexpected Cosmos DB endpoint host');
-            }
+            const parsed = new URL(endpoint);
+            host = parsed.hostname;
+            if (parsed.protocol !== 'https:' || !host.endsWith('.documents.azure.com')) throw new Error();
           } catch {
-            console.error(JSON.stringify({
-              schema: 'beastbox-azure-cosmos-readonly-preflight-v1',
-              status: 'BLOCKED_INVALID_ENDPOINT',
-              writes: 0
-            }));
+            console.log(JSON.stringify({schema:'beastbox-azure-cosmos-readonly-preflight-v2',status:'BLOCKED_INVALID_ENDPOINT',writes:0,deletes:0}));
             process.exit(1);
           }
-
-          const date = new Date().toUTCString();
-          const verb = 'get';
-          const resourceType = 'dbs';
-          const resourceLink = '';
-          const payload = verb + '\n' + resourceType + '\n' + resourceLink + '\n' + date.toLowerCase() + '\n\n';
-          const signature = createHmac('sha256', Buffer.from(key, 'base64'))
-            .update(payload, 'utf8')
-            .digest('base64');
-          const authorization = encodeURIComponent('type=master&ver=1.0&sig=' + signature);
-          const url = new URL('dbs', base.toString().endsWith('/') ? base : new URL(base.toString() + '/'));
-
           try {
-            const response = await fetch(url, {
-              method: 'GET',
-              headers: {
-                authorization,
-                'x-ms-date': date,
-                'x-ms-version': '2018-12-31',
-                accept: 'application/json'
-              },
-              signal: AbortSignal.timeout(20000)
-            });
-            const body = await response.json().catch(() => ({}));
-            const result = {
-              schema: 'beastbox-azure-cosmos-readonly-preflight-v1',
-              status: response.ok ? 'PASSED' : 'FAILED',
-              http_status: response.status,
-              endpoint_host: base.hostname,
-              databases_visible: Number.isInteger(body._count) ? body._count : null,
-              operation: 'GET /dbs',
-              writes: 0,
-              deletes: 0
-            };
-            console.log(JSON.stringify(result));
-            if (!response.ok) {
-              console.error('Cosmos DB returned an unsuccessful read-only response. Check endpoint, key, firewall, and account readiness.');
-              process.exit(1);
-            }
+            const client = new CosmosClient({endpoint,key});
+            const { resources = [] } = await client.databases.readAll().fetchAll();
+            console.log(JSON.stringify({schema:'beastbox-azure-cosmos-readonly-preflight-v2',status:'PASSED',endpoint_host:host,databases_visible:resources.length,operation:'SDK databases.readAll',writes:0,deletes:0}));
           } catch (error) {
-            console.error(JSON.stringify({
-              schema: 'beastbox-azure-cosmos-readonly-preflight-v1',
-              status: 'FAILED',
-              reason: error?.name === 'TimeoutError' ? 'REQUEST_TIMEOUT' : 'NETWORK_OR_REQUEST_ERROR',
-              writes: 0,
-              deletes: 0
-            }));
+            const status = Number(error?.code || error?.statusCode) || null;
+            const code = String(error?.body?.code || error?.codeName || '').slice(0,80);
+            console.log(JSON.stringify({schema:'beastbox-azure-cosmos-readonly-preflight-v2',status:'FAILED',http_status:status,azure_error_code:code||null,endpoint_host:host,operation:'SDK databases.readAll',writes:0,deletes:0}));
             process.exit(1);
           }
           NODE

@@ -1,0 +1,136 @@
+name: Beast Azure Cosmos and Storage read-only proof
+run-name: Beast Cosmos and Blob authentication preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ops/azure-cosmos-storage-readonly-proof
+    paths:
+      - .github/workflows/azure-cosmos-storage-readonly-proof.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-azure-cosmos-storage-readonly-proof
+  cancel-in-progress: false
+
+jobs:
+  readonly-services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Discover existing Cosmos databases and containers, read-only
+        env:
+          AZURE_COSMOS_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: ${{ secrets.NAVI_COSMOS_KEY || secrets.AZURE_COSMOS_KEY }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "${AZURE_COSMOS_ENDPOINT:-}" ] || [ -z "${AZURE_COSMOS_KEY:-}" ]; then
+            echo '{"schema":"beastbox-cosmos-discovery/v1","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
+            exit 1
+          fi
+          npm install --no-save --no-audit --no-fund @azure/cosmos
+          node --input-type=module <<'NODE'
+          import { CosmosClient } from '@azure/cosmos';
+          const endpoint = String(process.env.AZURE_COSMOS_ENDPOINT || '').trim().replace(/\/$/, '');
+          const key = String(process.env.AZURE_COSMOS_KEY || '').trim().replace(/^AccountKey=/i, '').trim();
+          let host = '';
+          try {
+            const parsed = new URL(endpoint);
+            host = parsed.hostname;
+            if (parsed.protocol !== 'https:' || !host.endsWith('.documents.azure.com')) throw new Error();
+          } catch {
+            console.log(JSON.stringify({schema:'beastbox-cosmos-discovery/v1',status:'BLOCKED_INVALID_ENDPOINT',writes:0,deletes:0}));
+            process.exit(1);
+          }
+          try {
+            const client = new CosmosClient({endpoint,key});
+            const { resources = [] } = await client.databases.readAll().fetchAll();
+            const discovered = await Promise.all(resources.map(async database => {
+              const result = await client.database(database.id).containers.readAll().fetchAll();
+              return {database:database.id,containers:(result.resources||[]).map(container=>container.id)};
+            }));
+            console.log(JSON.stringify({schema:'beastbox-cosmos-discovery/v1',status:'PASSED',endpoint_host:host,databases:discovered,operation:'SDK list databases and containers',writes:0,deletes:0}));
+          } catch (error) {
+            const status = Number(error?.code || error?.statusCode) || null;
+            const code = String(error?.body?.code || error?.codeName || '').slice(0,80);
+            console.log(JSON.stringify({schema:'beastbox-cosmos-discovery/v1',status:'FAILED',http_status:status,azure_error_code:code||null,endpoint_host:host,operation:'SDK list databases and containers',writes:0,deletes:0}));
+            process.exit(1);
+          }
+          NODE
+      - name: Enumerate Azure Blob containers and verify target container, read-only
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_CONTAINER: ${{ vars.AZURE_STORAGE_CONTAINER || 'beastbox' }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "${AZURE_STORAGE_ACCOUNT_KEY:-}" ] && [ -z "${AZURE_STORAGE_CONNECTION_STRING:-}" ] && [ -z "${AZURE_STORAGE_CONTAINER_SAS_URL:-}" ] && [ -z "${AZURE_STORAGE_SAS_TOKEN:-}" ]; then
+            echo '{"service":"blob","status":"BLOCKED_MISSING_SECRET","writes":0,"deletes":0}'
+            exit 1
+          fi
+          npm install --no-save --no-audit --no-fund @azure/storage-blob
+          node --input-type=module <<'NODE'
+          import { BlobServiceClient, ContainerClient, StorageSharedKeyCredential } from '@azure/storage-blob';
+          const connection = process.env.AZURE_STORAGE_CONNECTION_STRING || '';
+          const accountKey = (process.env.AZURE_STORAGE_ACCOUNT_KEY || '').trim();
+          const accountName = (process.env.AZURE_STORAGE_ACCOUNT_NAME || 'azurequantumb0ab').trim();
+          const containerName = (process.env.AZURE_STORAGE_CONTAINER || 'beastbox').trim();
+          const fullSasUrl = process.env.AZURE_STORAGE_CONTAINER_SAS_URL || '';
+          const sasToken = (process.env.AZURE_STORAGE_SAS_TOKEN || '').trim().replace(/^\?/, '');
+          let serviceClient = null;
+          if (accountKey) {
+            const credential = new StorageSharedKeyCredential(accountName, accountKey);
+            serviceClient = new BlobServiceClient(`https://${accountName}.blob.core.windows.net`, credential);
+          } else if (connection) {
+            serviceClient = BlobServiceClient.fromConnectionString(connection);
+          } else if (sasToken && sasToken.includes('ss=') && sasToken.includes('srt=')) {
+            const accountUrl = `https://${accountName}.blob.core.windows.net?${sasToken}`;
+            serviceClient = new BlobServiceClient(accountUrl);
+          }
+          try {
+            if (serviceClient) {
+              const containers = [];
+              for await (const item of serviceClient.listContainers()) {
+                containers.push(item.name);
+              }
+              const target = serviceClient.getContainerClient(containerName);
+              const props = await target.getProperties();
+              console.log(JSON.stringify({
+                service:'blob',
+                status:'PASSED',
+                operation:'List Containers + Get Container Properties',
+                account:accountName,
+                container_count:containers.length,
+                containers,
+                target_container:containerName,
+                target_container_exists:true,
+                etag_present:!!props.etag,
+                writes:0,
+                deletes:0
+              }));
+            } else {
+              const sasUrl = fullSasUrl || (sasToken ? `https://${accountName}.blob.core.windows.net/${containerName}?${sasToken}` : '');
+              if (!sasUrl) throw new Error('No supported read credential configured');
+              const client = new ContainerClient(sasUrl);
+              const props = await client.getProperties();
+              console.log(JSON.stringify({service:'blob',status:'PASSED_TARGETED_CONTAINER_ONLY',operation:'Get Container Properties (HEAD)',container_exists:true,etag_present:!!props.etag,container_listing:'NOT_TESTED_ACCOUNT_LEVEL_CREDENTIAL_REQUIRED',writes:0,deletes:0}));
+            }
+          } catch (error) {
+            const status = Number(error?.statusCode) || null;
+            const code = String(error?.code || error?.details?.errorCode || '').slice(0,80);
+            console.log(JSON.stringify({service:'blob',status:'FAILED',http_status:status,azure_error_code:code||null,reason:status===403?'AUTH_OR_LIST_PERMISSION_REJECTED':status===404?'CONTAINER_NOT_FOUND':'REQUEST_FAILED',writes:0,deletes:0}));
+            process.exit(1);
+          }
+          NODE
