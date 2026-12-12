@@ -11,10 +11,11 @@ import ZerefSprite3D from './zeref-sprite-3d';
 import {useCompanion} from './companion-provider';
 import {MOONWRAITH_DISPLAY_ID,SAVED_ZEREF_ID} from '../lib/creature-dimensional.mjs';
 import {useBeastSession} from './beast-session';
+import {SCENE_CAPTION} from './beast-talk-scene-caption';
 import styles from './beast-cage-talk.module.css';
 
 const CREATURE:Record<TalkState,CreatureState>={idle:'idle',thinking:'thinking',listening:'listening',speaking:'celebrating',replied:'observing',offline:'idle'};
-const CAPTION:Record<TalkState,string>={idle:'WAITING FOR YOUR MESSAGE',thinking:'MODEL REQUEST PENDING',listening:'LISTENING',speaking:'READING THE REPLY ALOUD',replied:'Reply from the model · not checked',offline:'MODEL OFFLINE · NO REPLY INVENTED'};
+const CAPTION=SCENE_CAPTION;
 
 /** Talk to Beast page: the animated habitat reacts to the real request state of the shared talk panel. */
 export default function BeastCageTalk(){
