@@ -10,38 +10,38 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 1832,
- "xp": 22185,
+ "tick": 1833,
+ "xp": 22197,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 100,
-  "signal": 54,
+  "signal": 53,
   "memory": 100,
   "resonance": 87
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1744,
+  "Rift Gate": 1745,
   "Lattice Arch": 773,
-  "Echo Prism": 1898,
+  "Echo Prism": 1899,
   "Tidewell": 851,
   "Quartz Choir": 604,
-  "Violet Shard": 1347,
+  "Violet Shard": 1349,
   "Selene Pool": 188
  },
- "last_tick_at": "2026-12-12T08:38:24.889Z",
- "last_entry_hash": "e32d41a58680fc220caf1864cd976b1ff7f76b14f049d1c0a47d67d7aee23a4d",
- "universe_growth": 710,
+ "last_tick_at": "2026-12-12T09:18:31.008Z",
+ "last_entry_hash": "e0ad06f3694d87cfe7d2a7bd6c4a1fcdbe249203e6602f265406f52895baba50",
+ "universe_growth": 711,
  "combos_total": 473,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 25311,
-  "moves_blocked": 1341,
+  "moves_succeeded": 25324,
+  "moves_blocked": 1342,
   "blocked_rate": 0.05,
   "favorite_spot": "Lattice Arch",
   "favorite_value": 0.611,
@@ -49,9 +49,9 @@
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 1
+   "play": 0.937
   },
-  "decisions": 15165,
+  "decisions": 15172,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,93 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 1833,
+   "at": "2026-12-12T09:18:31.008Z",
+   "hour_local": 3,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 100,
+    "signal": 53,
+    "memory": 100,
+    "resonance": 87
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Violet Shard",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 473,
+   "xp_gain": 12,
+   "xp": 22197,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "342b166a-f5fc-11f1-8000-e4fade495841",
+    "job_name": "zeref-diary-tick-1833-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 6,
+     "101": 139,
+     "110": 108,
+     "111": 3
+    },
+    "counts_sha256": "0b93f08a3c8891a8e74e9fde47578ca5f375777319ad7512fb78312954d7b4aa",
+    "circuit_params": {
+     "energy": 3.141593,
+     "signal": 1.69646,
+     "resonance": 2.733186
+    },
+    "quil_sha256": "911cf7aade6577a024b1c617ee0ee9fc4e6df8d9404340ef97ba64794e586b10"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 13,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 3,
+     "visit": 4
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Lattice Arch",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.937
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 711,
+   "thought": {
+    "text": "Just being here is nice. Spent most of the tick at Violet Shard. Bumped into a void rift. I will remember where it is. The simulator sparks lined up even and calm.",
+    "by": "deterministic-template"
+   },
+   "prev_hash": "e32d41a58680fc220caf1864cd976b1ff7f76b14f049d1c0a47d67d7aee23a4d",
+   "hash": "e0ad06f3694d87cfe7d2a7bd6c4a1fcdbe249203e6602f265406f52895baba50"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1055,98 +1142,8 @@
    },
    "prev_hash": "3dddac4f72584c5a0f66ab7665f87497686f43c0b023211a93e94448f5fd68e4",
    "hash": "daa657964d4272cb468333cd7dd40dd217d99401d9d50089af420dee1dc06f87"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 1821,
-   "at": "2026-12-12T01:16:06.931Z",
-   "hour_local": 19,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 33,
-    "signal": 52,
-    "memory": 100,
-    "resonance": 95
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 472,
-   "xp_gain": 14,
-   "xp": 22034,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "d0fa35d2-f5b8-11f1-8000-7c1e52670f14",
-    "job_name": "zeref-diary-tick-1821-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 1,
-     "101": 52,
-     "110": 38,
-     "111": 1,
-     "001": 77,
-     "010": 85,
-     "011": 2
-    },
-    "counts_sha256": "015e6fad74d7355be62fb29a7d0c87991bdecd37dc67ca8a196fbae8db67057b",
-    "circuit_params": {
-     "energy": 1.288053,
-     "signal": 1.633628,
-     "resonance": 3.015929
-    },
-    "quil_sha256": "067d6284bff63b8899ff6522373b8ca4a079a7789c9d470aa91d27cdffdacfa5"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 11,
-    "moves_blocked": 2,
-    "goals": {
-     "play": 7,
-     "rest": 2,
-     "visit": 3
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Lattice Arch",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.8711,
-     "rest": 0.059,
-     "play": 0.9562
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 699,
-   "thought": {
-    "text": "Quiet tick. I like quiet ticks. Spent most of the tick at Echo Prism. Bumped into a void rift. I will remember where it is. The simulator sparks fizzed odd and restless.",
-    "by": "deterministic-template"
-   },
-   "prev_hash": "bb826e7f879efeb5f32a8f44e0951ddd4619809a104199d453112f79237e177d",
-   "hash": "3dddac4f72584c5a0f66ab7665f87497686f43c0b023211a93e94448f5fd68e4"
   }
  ],
- "generated_at": "2026-12-12T08:38:24.889Z",
+ "generated_at": "2026-12-12T09:18:31.008Z",
  "thought_source_note": "rawrphos-http-402"
 }
