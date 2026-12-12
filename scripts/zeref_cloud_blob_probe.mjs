@@ -114,6 +114,10 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
   catch{receipt.invalid_credentials=[];}
   return block(/^[A-Z][A-Z0-9_]{0,79}$/.test(error?.code||'')?error.code:'STORAGE_RESOLUTION_FAILED');
  }
+ if(!cfg&&receipt.invalid_credentials.length){
+  const code=receipt.invalid_credentials[0]?.errorCode;
+  if(/^[A-Z][A-Z0-9_]{0,79}$/.test(code||''))return block(code);
+ }
  const invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
  if(invalid)return block(invalid);
  receipt.credential_mode=cfg.mode;
