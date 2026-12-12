@@ -5,6 +5,7 @@ Stdlib only, no network, no model. The DuckDuckGo fetch is injected as a
 fake in every test that needs it.
 """
 import hashlib
+import io
 import json
 import re
 import sys
@@ -237,6 +238,27 @@ def test_search_error_writes_a_complete_receipt_and_no_row(tmp_path):
     assert len(entries) == 1 and entries[0]["status"].startswith("search_failed")
     assert entries[0]["taught_row"] is None and entries[0]["license"] == "none"
     assert S.verify_ledger(entries)[0] is True
+
+
+def test_fetch_abstract_falls_back_to_wikipedia_owned_search_and_summary():
+    payloads = [
+        {"AbstractText": "", "AbstractSource": "", "AbstractURL": ""},
+        {"query": {"search": [{"title": "Apple"}]}},
+        {"type": "standard", "extract": APPLE_ABSTRACT,
+         "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Apple"}}},
+    ]
+    requested = []
+
+    def fake_open(req, timeout):
+        requested.append((req.full_url, timeout))
+        return io.BytesIO(json.dumps(payloads.pop(0)).encode("utf-8"))
+
+    result = S.fetch_abstract("What is an apple?", opener=fake_open)
+    assert len(requested) == 3
+    assert "api.duckduckgo.com" in requested[0][0]
+    assert "en.wikipedia.org/w/api.php" in requested[1][0]
+    assert "en.wikipedia.org/api/rest_v1/page/summary/Apple" in requested[2][0]
+    assert result == APPLE_SOURCE
 
 
 def test_non_wikipedia_source_is_refused(tmp_path):
