@@ -35,7 +35,7 @@ jobs:
       - name: Install real Chromium (isolated public preview only)
         run: |
           python -m pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
       - name: Run actual built app in Chromium at desktop and mobile sizes
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3100 > /tmp/beast-cage-next.log 2>&1 &

@@ -3,10 +3,14 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig} from '../lib/cosmos/azure-blob.mjs';
 import {azurePrivateIO,PrivateCosmos} from '../lib/cosmos/private-memory.mjs';
 import {runPrivateGrowth} from '../lib/cosmos/private-growth-worker.mjs';
-const cfg=storageConfig();
+// Peer A only: private growth must never silently land in beastcosmos when
+// the pinned azurequantumb0ab credentials are absent or invalid.
+let cfg;
+try{cfg=primaryStorageConfig();}
+catch(error){console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:String(error?.code||'PRIVATE_AZURE_STORAGE_PIN_MISMATCH')}));process.exit(2);}
 if(!cfg){console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:'PRIVATE_AZURE_STORAGE_UNCONFIGURED'}));process.exit(2);}
 async function execute(plan){
  if(plan.target!=='rigetti.sim.qvm'||plan.shots>256||plan.cost_cap_usd!==0)throw Error('PRIVATE_QVM_BUDGET_REJECTED');

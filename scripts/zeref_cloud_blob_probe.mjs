@@ -9,7 +9,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {storageConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
+import {storageConfig,storageConfigDiagnostics,primaryStorageConfig,storagePeerConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
 
 const APPROVAL='YES_ISOLATED_CREATE_READ_DELETE';
 const hash=text=>createHash('sha256').update(text).digest('hex');
@@ -19,7 +19,16 @@ function safeError(error){
   azure_code:/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code||'')?error.code:null};
 }
 
-function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
+// Invalid-credential records are credential-free by construction (slot,
+// kind, error code, structural shape booleans only). Strip anything else
+// before the record reaches a receipt.
+function sanitizeInvalid(record){
+ const clean={slot:String(record?.slot||''),kind:String(record?.kind||''),errorCode:String(record?.errorCode||'')};
+ if(record?.shape&&typeof record.shape==='object')clean.shape={...record.shape};
+ return clean;
+}
+
+function validateConfiguration(cfg,now,expectedContainer='beastbox'){
  if(!cfg)return 'STORAGE_CONFIGURATION_INVALID';
  let url;try{url=new URL(cfg.containerUrl);}catch{return 'STORAGE_CONFIGURATION_INVALID';}
  // Precise but credential-free diagnostics: NEVER echo a URL, path, SAS field or account name.
@@ -30,10 +39,25 @@ function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
  if(url.pathname!==`/${expectedContainer}`)return 'AZURE_CONTAINER_NAME_MISMATCH';
  if(cfg.mode==='sas'){
   const sas=new URLSearchParams(cfg.sas);
-  if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
-  if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
-  const permission=sas.get('sp')||'';
-  if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  if(cfg.accountSas){
+   // Account-root SAS URL routed to the configured container by storageConfig.
+   // Account-scoped params (ss/srt) are expected here, not a scope error.
+   // The probe lifecycle still needs read, create-or-write, and delete.
+   if(!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+   // Account SAS is accepted only for the Blob service and the pinned
+   // container/object resource classes. The request URL remains pinned to
+   // the exact expected container; no account discovery or cross-peer use.
+   const services=sas.get('ss')||'';
+   const resourceTypes=sas.get('srt')||'';
+   if(!services.includes('b')||/[^bfqt]/.test(services)||!/c/.test(resourceTypes)||!/o/.test(resourceTypes)||/[^sco]/.test(resourceTypes))return 'ACCOUNT_SAS_SCOPE_MISMATCH';
+   const permission=sas.get('sp')||'';
+   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  }else{
+   if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
+   if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+   const permission=sas.get('sp')||'';
+   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
+  }
   const expiry=Date.parse(sas.get('se')||'');
   if(!Number.isFinite(expiry)||expiry<=now.getTime())return 'SAS_EXPIRED_OR_INVALID';
   if(sas.has('st')&&(!Number.isFinite(Date.parse(sas.get('st')))||Date.parse(sas.get('st'))>now.getTime()))return 'SAS_NOT_YET_VALID';
@@ -45,9 +69,14 @@ function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
 }
 
 export async function runBlobVerification({env=process.env,now=new Date()}={}){
+ const peer=String(env.BEASTBOX_BLOB_PROBE_PEER||'').trim()||null;
  const receipt={schema:'zeref-isolated-blob-verification/v1',status:'BLOCKED',at:now.toISOString(),
-  credentials:{AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
-   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL)},
+  peer,invalid_credentials:[],
+  credentials:{AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
+   AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
+   AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
+   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL),
+   COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:present(env.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN)},
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
   cleanup:{attempted:false,confirmed_absent:false}};
@@ -56,7 +85,36 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
- const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim());
+ // Peer-scoped resolution (BEASTBOX_BLOB_PROBE_PEER): 'azurequantumb0ab'
+ // resolves only the pinned peer-A chain via primaryStorageConfig, so a
+ // peer-B credential can never serve a peer-A proof; 'beastcosmos' resolves
+ // only peer B and 'cosmosq95dn3zbxi' only the Eternity mirror via storagePeerConfig.
+ // Unset keeps the legacy first-candidate
+ // resolution. A resolver throw maps to a named BLOCKED reason with the
+ // invalid credentials attached (slot/kind/error code only, never values).
+ let cfg=null;
+ try{
+  if(peer==='azurequantumb0ab'){
+   cfg=primaryStorageConfig(env);
+   receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
+  }else if(peer==='beastcosmos'||peer==='cosmosq95dn3zbxi'){
+   cfg=storagePeerConfig(peer,env);
+   receipt.invalid_credentials=(cfg?.invalidCredentials||[]).map(sanitizeInvalid);
+  }else if(peer){
+   const error=new Error('Unknown blob probe peer.');
+   error.code='STORAGE_PEER_UNKNOWN';
+   throw error;
+  }else{
+   const diagnostics=storageConfigDiagnostics(env);
+   cfg=diagnostics.candidates[0]??null;
+   receipt.invalid_credentials=diagnostics.invalid.map(sanitizeInvalid);
+  }
+ }catch(error){
+  try{receipt.invalid_credentials=storageConfigDiagnostics(env).invalid.map(sanitizeInvalid);}
+  catch{receipt.invalid_credentials=[];}
+  return block(/^[A-Z][A-Z0-9_]{0,79}$/.test(error?.code||'')?error.code:'STORAGE_RESOLUTION_FAILED');
+ }
+ const invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
  if(invalid)return block(invalid);
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;

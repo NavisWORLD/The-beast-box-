@@ -1,0 +1,118 @@
+name: Azure Cosmos Storage container inventory (read-only)
+run-name: Azure Cosmos Storage container inventory
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/azure-secondary-blob-inventory.yml
+  push:
+    branches: [fix/azure-storage-account-routing]
+    paths:
+      - .github/workflows/azure-secondary-blob-inventory.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beast-cosmos-storage-container-inventory-v1
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enumerate every Blob container without reading or modifying contents
+        env:
+          STORAGE_ACCOUNT_NAME: cosmosq95dn3zbxi
+          STORAGE_ACCOUNT_SAS_URL: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_URL }}
+          ETERNITY_CONTAINER_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          npm install --no-save --no-audit --no-fund @azure/storage-blob
+          node --input-type=module <<'NODE'
+          import { BlobServiceClient, ContainerClient } from '@azure/storage-blob';
+          import { writeFile } from 'node:fs/promises';
+
+          const account = String(process.env.STORAGE_ACCOUNT_NAME || '').trim().toLowerCase();
+          const rawUrl = String(process.env.STORAGE_ACCOUNT_SAS_URL || '').trim();
+          const rawContainerToken = String(process.env.ETERNITY_CONTAINER_SAS_TOKEN || '').trim().replace(/^\?/, '');
+          if (account !== 'cosmosq95dn3zbxi') throw new Error('Storage account identity mismatch');
+          if (!rawUrl) throw new Error('Account-level Blob SAS URL is missing');
+
+          const parsed = new URL(rawUrl);
+          if (
+            parsed.protocol !== 'https:' ||
+            parsed.hostname !== account + '.blob.core.windows.net' ||
+            parsed.pathname !== '/' ||
+            !parsed.search
+          ) {
+            throw new Error('Account SAS URL must target the pinned account root');
+          }
+
+          const service = new BlobServiceClient(rawUrl);
+          const containers = [];
+          for await (const item of service.listContainers()) {
+            containers.push(item.name);
+          }
+          containers.sort((a, b) => a.localeCompare(b));
+
+          const required = ['cosmos-brain', 'beastbox-eternity'];
+          const requiredPresence = Object.fromEntries(required.map(name => [name, containers.includes(name)]));
+          if (containers.length === 0) throw new Error('Account listing returned no containers');
+          if (requiredPresence['cosmos-brain'] !== true) {
+            throw new Error('Required container cosmos-brain was not present in the account listing');
+          }
+          if (requiredPresence['beastbox-eternity'] !== true) {
+            throw new Error('Required container beastbox-eternity was not present in the account listing');
+          }
+
+          let eternityProperties;
+          if (rawContainerToken) {
+            const containerUrl = `https://${account}.blob.core.windows.net/beastbox-eternity?${rawContainerToken}`;
+            const container = new ContainerClient(containerUrl);
+            const properties = await container.getProperties();
+            eternityProperties = {
+              accessible: true,
+              etag_present: Boolean(properties.etag)
+            };
+          } else {
+            throw new Error('Dedicated beastbox-eternity container SAS token is missing');
+          }
+
+          const report = {
+            schema: 'beastbox-cosmos-blob-container-inventory/v1',
+            status: 'PASSED',
+            account,
+            blob_container_count: containers.length,
+            containers,
+            required_containers: requiredPresence,
+            eternity_container_probe: eternityProperties,
+            contents_read: false,
+            writes: 0,
+            deletes: 0
+          };
+          await writeFile('azure-cosmos-blob-container-inventory.json', JSON.stringify(report, null, 2) + '\n');
+          console.log(JSON.stringify({
+            schema: report.schema,
+            status: report.status,
+            account,
+            blob_container_count: containers.length,
+            required_containers: requiredPresence,
+            eternity_container_probe: eternityProperties,
+            contents_read: false,
+            writes: 0,
+            deletes: 0
+          }));
+          NODE
+      - name: Upload complete container-name inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-cosmos-blob-container-inventory
+          path: azure-cosmos-blob-container-inventory.json
+          if-no-files-found: error
+          retention-days: 14

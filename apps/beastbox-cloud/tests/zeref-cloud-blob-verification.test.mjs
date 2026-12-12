@@ -7,7 +7,7 @@ const key = Buffer.alloc(64, 17).toString('base64');
 const env = extra => ({
   BEASTBOX_BLOB_PROBE_APPROVAL: 'YES_ISOLATED_CREATE_READ_DELETE',
   GITHUB_RUN_ID: '38123456789', GITHUB_RUN_ATTEMPT: '1',
-  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beast-cosmos?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
+  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
   ...extra,
 });
 const run = async options => {
@@ -17,10 +17,10 @@ const run = async options => {
 
 // External storage is represented at its HTTP boundary. No cloud account or
 // credentials are used by these tests; the actual client constructs requests.
-function blobService({uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
+function blobService({container='beastbox',uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
   const blobs = new Map(), requests = []; let writes=0, readsAfterWrite=0;
   return {blobs, requests, fetch: async (url, options) => {
-    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beast-cosmos/'.length));
+    const u=new URL(url), name=decodeURIComponent(u.pathname.slice(('/'+container+'/').length));
     requests.push({url:u, ...options});
     const h=Object.fromEntries(Object.entries(options.headers).map(([k,v])=>[k.toLowerCase(),v]));
     if(options.method==='GET') {
@@ -80,12 +80,39 @@ test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes'
   }
 });
 
-test('wrong SAS URL shape produces actionable, credential-free diagnostics with no network traffic',async()=>{
+test('account-root SAS URL is routed to the configured container',async()=>{
+ const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
+ const accountRoot=good.replace('/beastbox?', '/?');
+ const storage=blobService();
+ const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:accountRoot})});
+ assert.equal(receipt.status,'PASSED');
+ assert.equal(receipt.readback.sha256_matches,true);
+ assert.equal(receipt.cleanup.confirmed_absent,true);
+ assert.equal(storage.blobs.size,0);
+ assert.ok(storage.requests.length>0);
+ assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox/')));
+ assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
+test('account-scoped SAS on an account-root URL is accepted for the probe lifecycle',async()=>{
+ const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
+ const accountSas=good.replace('/beastbox?', '/?').replace('sr=c','ss=b&srt=sco');
+ const storage=blobService();
+ const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:accountSas})});
+ assert.equal(receipt.status,'PASSED');
+ assert.equal(receipt.readback.sha256_matches,true);
+ assert.equal(receipt.cleanup.confirmed_absent,true);
+ assert.equal(storage.blobs.size,0);
+ assert.ok(storage.requests.length>0);
+ assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox/')));
+ assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
+test('wrong SAS URL shapes produce actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
-  [good.replace('/beast-cosmos?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
-  [good.replace('/beast-cosmos?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
-  [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
+  [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
+  [good.replace('sr=c', 'ss=q&srt=sco'), 'ACCOUNT_SAS_SCOPE_MISMATCH'],
  ];
  for(const [url,reason] of cases){
   const storage=blobService();
@@ -99,6 +126,63 @@ test('wrong SAS URL shape produces actionable, credential-free diagnostics with 
  }
 });
 
+test('Cosmos Eternity peer accepts Blob account SAS only on its pinned container path',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=bfqt&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-account-cosmos-test-signature'
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.peer,'cosmosq95dn3zbxi');
+  assert.equal(receipt.readback.sha256_matches,true);
+  assert.equal(receipt.cleanup.confirmed_absent,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(storage.requests.length>0);
+  assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox-eternity/')));
+  assert.ok(!JSON.stringify(receipt).includes('private-account-cosmos-test-signature'));
+});
+
+test('account SAS for a non-Blob service is refused before storage access',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&ss=q&srt=sco&sp=rlacwd&se=2099-01-01T00%3A00%3A00Z&sig=private-invalid-scope'
+  })});
+  assert.equal(receipt.status,'BLOCKED');
+  assert.equal(receipt.reason,'ACCOUNT_SAS_SCOPE_MISMATCH');
+  assert.equal(receipt.write.attempted,false);
+  assert.equal(storage.requests.length,0);
+});
+
+test('Cosmos Eternity peer uses only its own scoped SAS and exact container',async()=>{
+  const storage=blobService({container:'beastbox-eternity'});
+  const receipt=await withBlob(storage,{env:env({
+    BEASTBOX_BLOB_PROBE_PEER:'cosmosq95dn3zbxi',
+    AZURE_STORAGE_CONTAINER:'beastbox-eternity',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_KEY:'',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER:'beastbox-eternity',
+    COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rcwd&se=2099-01-01T00%3A00%3A00Z&sig=private-cosmos-test-signature'
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.peer,'cosmosq95dn3zbxi');
+  assert.equal(receipt.readback.sha256_matches,true);
+  assert.equal(receipt.cleanup.confirmed_absent,true);
+  assert.equal(receipt.credentials.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(storage.requests.length>0);
+  assert.ok(storage.requests.every(r=>r.url.pathname.startsWith('/beastbox-eternity/')));
+  assert.ok(!JSON.stringify(receipt).includes('private-cosmos-test-signature'));
+});
+
 test('isolated synthetic object is byte-verified, conditionally deleted, and read back absent',async()=>{
   const storage=blobService();const receipt=await withBlob(storage,{env:env()});
   assert.equal(receipt.status,'PASSED');assert.equal(receipt.readback.sha256_matches,true);
@@ -108,7 +192,7 @@ test('isolated synthetic object is byte-verified, conditionally deleted, and rea
   const write=storage.requests.find(r=>r.method==='PUT');
   const del=storage.requests.find(r=>r.method==='DELETE');
   assert.equal(write.headers['If-None-Match'],'*');assert.equal(del.headers['If-Match'],'"owned"');
-  assert.ok(storage.requests.every(r=>r.url.pathname==='/beast-cosmos/'+receipt.object_name));
+  assert.ok(storage.requests.every(r=>r.url.pathname==='/beastbox/'+receipt.object_name));
   assert.ok(storage.requests.every(r=>r.redirect==='error'));
   assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
