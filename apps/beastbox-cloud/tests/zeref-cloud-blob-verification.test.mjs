@@ -112,7 +112,7 @@ test('wrong SAS URL shapes produce actionable, credential-free diagnostics with 
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
   [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
-  [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
+  [good.replace('sr=c', 'ss=q&srt=sco'), 'ACCOUNT_SAS_SCOPE_MISMATCH'],
  ];
  for(const [url,reason] of cases){
   const storage=blobService();
