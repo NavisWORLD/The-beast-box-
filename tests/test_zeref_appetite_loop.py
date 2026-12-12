@@ -33,7 +33,7 @@ LEDGER_EVENT = {
     "source_url": "https://en.wikipedia.org/wiki/Fortification",
     "source": "DuckDuckGo instant answer (Wikipedia abstract)",
     "license": "CC-BY-SA-4.0",
-    "taught_row": {"user": "What is the fort?",
+    "taught_row": {"user": "What is the fort?", "label": "TAUGHT",
                    "assistant": "A fort is a strong place that keeps people safe."},
     "confusion_before": 0.35,
     "status": "studied",
@@ -96,9 +96,10 @@ def test_validate_study_event_flat_and_ledger_shapes():
 def test_latest_study_ledger_entry_skips_receipts_and_invalid_taught_rows():
     failed = dict(LEDGER_EVENT, status="narration_failed", taught_row=None)
     empty = dict(LEDGER_EVENT, taught_row={"label": "TAUGHT", "assistant": ""})
-    selected = A.latest_study_ledger_entry([LEDGER_EVENT, failed, empty])
+    unlabeled = dict(LEDGER_EVENT, taught_row={"assistant": "A fort is a strong place."})
+    selected = A.latest_study_ledger_entry([LEDGER_EVENT, failed, empty, unlabeled])
     assert selected == LEDGER_EVENT
-    assert A.latest_study_ledger_entry([failed, empty]) is None
+    assert A.latest_study_ledger_entry([failed, empty, unlabeled]) is None
 
 
 def test_validate_study_event_rejects_bad_license_and_missing_parts():
