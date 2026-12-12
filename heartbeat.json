@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69599,
+ "disk_free_mb": 69598,
  "last_batch": {
   "grad_norm": 5.02637243270874,
   "sources": {
@@ -15,14 +15,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.3942658281326294, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.3942658281326294, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"4cae2f18716e1f4b677dfe9023d86048308eb6aa3d08cffbdeba252caa380c3b\", \"drop\": 0.5, \"first_tick\": 68636, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 69236, \"pairing\": \"by training-step time, not by meaning (no owner sens"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": false, \"cycle\": 104, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"candidate\": \"b33077ff488a0bc5682927fc039734400af42bf09b29d5200f4b745df93",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 13, \"B\": 1, \"DOWN\": 7, \"LEFT\": 17, \"RIGHT\": 9, \"UP\": 9}, \"unique_before_frame_summaries\": 20, \"unique_after_frame_summaries\": 20, \"different_before_after_summaries",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": false, \"optimizer_steps_completed\": 320, \"checkpoint_preserved\": false}"
  ],
- "log_bytes": 545117,
- "mem_available_mb": 13503,
+ "log_bytes": 547695,
+ "mem_available_mb": 14581,
  "run_id": "48959304327",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1209,
- "ts": 1797082962.4609776
+ "trainer_rss_mb": null,
+ "ts": 1797083001.8624635
 }
