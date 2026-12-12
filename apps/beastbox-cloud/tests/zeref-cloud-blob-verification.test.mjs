@@ -111,7 +111,7 @@ test('account-scoped SAS on an account-root URL is accepted for the probe lifecy
 test('wrong SAS URL shapes produce actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
-  [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
+  [good.replace('/beastbox?', '/another-container?'), 'CONTAINER_SAS_TARGET_MISMATCH'],
   [good.replace('sr=c', 'ss=q&srt=sco'), 'ACCOUNT_SAS_SCOPE_MISMATCH'],
  ];
  for(const [url,reason] of cases){
