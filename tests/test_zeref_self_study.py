@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sys
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -221,6 +222,61 @@ def test_confused_but_only_identity_words_is_no_studyable_topic(tmp_path):
     assert receipt["status"] == "no_studyable_topic"
     assert receipt["confusion_before"] == 1.0
     assert not ledger.exists() and not rows.exists()
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self.payload = json.dumps(payload).encode("utf-8")
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self):
+        return self.payload
+
+
+def test_fetch_abstract_uses_wikipedia_api_when_duckduckgo_has_no_abstract():
+    calls = []
+    def opener(req, timeout):
+        calls.append(req.full_url)
+        if "api.duckduckgo.com" in req.full_url:
+            return _FakeResponse({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        return _FakeResponse({"query": {"pages": [{
+            "title": "Apple", "extract": "An apple is an edible fruit.",
+            "fullurl": "https://en.wikipedia.org/wiki/Apple"
+        }]}})
+    result = S.fetch_abstract("What is the apple?", opener=opener)
+    assert len(calls) == 2
+    assert result["source"] == "Wikipedia"
+    assert result["license"] == "CC-BY-SA-4.0"
+    assert result["url"] == "https://en.wikipedia.org/wiki/Apple"
+
+
+def test_fetch_abstract_uses_wikipedia_api_when_duckduckgo_is_unreachable():
+    calls = []
+    def opener(req, timeout):
+        calls.append(req.full_url)
+        if "api.duckduckgo.com" in req.full_url:
+            raise urllib.error.URLError("offline")
+        return _FakeResponse({"query": {"pages": [{
+            "title": "Moon", "extract": "The Moon is Earth's natural satellite.",
+            "fullurl": "https://en.wikipedia.org/wiki/Moon"
+        }]}})
+    result = S.fetch_abstract("What is the moon?", opener=opener)
+    assert len(calls) == 2
+    assert result["url"] == "https://en.wikipedia.org/wiki/Moon"
+
+
+def test_fetch_abstract_rejects_non_wikipedia_fallback_url():
+    def opener(req, timeout):
+        if "api.duckduckgo.com" in req.full_url:
+            return _FakeResponse({})
+        return _FakeResponse({"query": {"pages": [{
+            "title": "Apple", "extract": "An apple is an edible fruit.",
+            "fullurl": "https://example.com/Apple"
+        }]}})
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is the apple?", opener=opener)
 
 
 # ---------------------------------------------------------------- fail closed
