@@ -89,7 +89,7 @@ jobs:
               for line in Path("build/appetite/self-study-ledger.jsonl").read_text().splitlines()
               if line.strip()
           ]
-          event = appetite.latest_study_ledger_entry(ledger)
+          event = appetite.latest_verified_study_ledger_entry(ledger)
           if event is not None:
               print(json.dumps(event, sort_keys=True))
           PY

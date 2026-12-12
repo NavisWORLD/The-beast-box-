@@ -298,6 +298,20 @@ def latest_study_ledger_entry(entries: list[dict]) -> dict | None:
     return None
 
 
+def latest_verified_study_ledger_entry(entries: list[dict]) -> dict | None:
+    """Select a narrated event only from an intact append-only ledger."""
+    if any(not isinstance(entry, dict) for entry in entries):
+        raise ValueError("self-study ledger contains a malformed entry")
+    from zeref_self_study import verify_ledger
+
+    valid, broken_at = verify_ledger(entries)
+    if not valid:
+        raise ValueError(
+            "self-study ledger hash chain broken at entry %d" % broken_at
+        )
+    return latest_study_ledger_entry(entries)
+
+
 def validate_study_event(event: dict) -> dict:
     """Validate a study event under the bank rules, or raise.
 

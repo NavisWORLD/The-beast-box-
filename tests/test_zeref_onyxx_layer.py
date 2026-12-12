@@ -250,6 +250,43 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert ok and bad is None
 
 
+def test_onyxx_consumes_newest_valid_taught_entry_and_skips_receipts():
+    older = {
+        "schema": "zeref-self-study-ledger/v1",
+        "question": "What is the fort?",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+        "license": "CC-BY-SA-4.0",
+        "taught_row": {"label": "TAUGHT", "assistant": EVENT["narration"]},
+        "topic": "fort",
+        "confusion_before": 0.2,
+        "status": "studied",
+    }
+    newer = dict(
+        older,
+        question="Why were forts built?",
+        taught_row={
+            "label": "TAUGHT",
+            "assistant": "Forts protected people and supplies.",
+        },
+    )
+    receipt = dict(newer, status="narration_failed", taught_row=None)
+    malformed = [None, [], {}, dict(newer, license="invalid")]
+    selected = A.latest_study_ledger_entry(
+        [older, newer, receipt, *malformed]
+    )
+
+    record, state = O.run_onyxx_cycle(O.initial_state(), study_event=selected)
+    appetite_record, _ = A.run_cycle(A.initial_state(), study_event=selected)
+
+    assert selected == newer
+    assert record["mode"] == appetite_record["mode"] == "study"
+    assert record["appetite"]["study"] == appetite_record["study"]
+    assert record["chain_head"] == appetite_record["chain_head"]
+    assert record["chain_verified"] is True
+    assert state["tick"] == 1
+
+
 def test_cycle_with_every_optional_stage_absent(tmp_path):
     # Explicit missing paths: on this box the default injector path
     # exists (the live injector is running), so absence must be forced.
