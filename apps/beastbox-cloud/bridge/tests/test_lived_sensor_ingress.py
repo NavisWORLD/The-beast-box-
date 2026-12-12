@@ -217,5 +217,42 @@ class LivedSensorIngressTests(unittest.TestCase):
             self.assertFalse((Path(td) / "lived-backbone").exists())
 
 
+    def test_onyxx_export_returns_only_fresh_consented_numeric_channels_and_honors_revocation(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, ON, clear=False):
+            app = bridge_module.OwnerBridge(Path(td), TOKEN)
+            code, admitted = self.dispatch(app, "POST", "/api/sensorium", batch([sample(1, face_record())]))
+            self.assertEqual(code, 200, admitted)
+            self.assertTrue(admitted["admitted"])
+
+            code, exported = self.dispatch(app, "GET", "/api/onyxx-sensors")
+            self.assertEqual(code, 200, exported)
+            self.assertTrue(exported["fresh"])
+            self.assertFalse(exported["raw_media_returned"])
+            self.assertFalse(exported["model_invoked"])
+            self.assertFalse(exported["qpu_invoked"])
+            self.assertEqual(exported["summary"]["schema"], "beastbox-onyxx-sensors-v1")
+            self.assertEqual(exported["summary"]["sight"]["brightness"], 0.42)
+            self.assertEqual(exported["summary"]["sight"]["motion"], 0.05)
+            self.assertEqual(exported["summary"]["sound"]["loudness"], 0.2)
+            self.assertTrue(exported["summary"]["optin"]["sight"])
+            self.assertTrue(exported["summary"]["optin"]["sound"])
+            self.assertNotIn("face", json.dumps(exported))
+            self.assertNotIn("state12", json.dumps(exported))
+
+            feed = json.dumps({
+                "schema": "sensor-feed-off-v1",
+                "retention_consent": True,
+                "session_id": "shell-a2",
+                "consent_epoch": 1,
+            }).encode()
+            code, revoked = self.dispatch(app, "POST", "/api/sensorium", feed)
+            self.assertEqual(code, 200, revoked)
+            code, after = self.dispatch(app, "GET", "/api/onyxx-sensors")
+            self.assertEqual(code, 200, after)
+            self.assertFalse(after["fresh"])
+            self.assertEqual(after["reason"], "consent_revoked")
+            self.assertIsNone(after["summary"])
+
+
 if __name__ == "__main__":
     unittest.main()

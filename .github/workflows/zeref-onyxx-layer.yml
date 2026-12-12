@@ -17,12 +17,11 @@
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
 # merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
-# Nothing here touches main, R_pin, the Talk thread, the heldout
-# hashes, or any flag. Deploys are disabled for the data branch.
+# present. The live Spark feed and injector receipts do not exist on a GitHub runner,
+# so those stages honestly record null here. The browser sensor summary is
+# fetched from the owner bridge only when a fresh, consented sample exists;
+# missing credentials, revoked consent, or stale samples record null.
+# Nothing here touches main, R_pin, the Talk thread, the heldout hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref onyxx layer
 
 on:
@@ -83,7 +82,42 @@ jobs:
           git fetch --quiet --depth 1 origin zeref-self-study
           git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
           echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+      - name: Fetch latest consented browser sensor summary
+        continue-on-error: true
+        env:
+          BRIDGE_URL: ${{ secrets.BEASTBOX_CLOUD_BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.BEASTBOX_CLOUD_BRIDGE_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          if [ -z "${BRIDGE_URL:-}" ] || [ -z "${BRIDGE_TOKEN:-}" ]; then
+            echo "ONYXX_SENSOR_INGRESS=UNCONFIGURED"
+            exit 0
+          fi
+          code="$(curl --silent --show-error --max-time 12 -o build/onyxx/sensor-export.json -w '%{http_code}' -H "Authorization: Bearer $BRIDGE_TOKEN" "${BRIDGE_URL%/}/api/onyxx-sensors" || true)"
+          if [ "$code" != "200" ]; then
+            rm -f build/onyxx/sensor-export.json
+            echo "ONYXX_SENSOR_INGRESS=HTTP_$code"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          source = json.loads(Path("build/onyxx/sensor-export.json").read_text())
+          summary = source.get("summary")
+          if source.get("fresh") is not True or not isinstance(summary, dict):
+              print("ONYXX_SENSOR_INGRESS=" + str(source.get("reason", "NO_FRESH_SUMMARY")))
+              raise SystemExit(0)
+          allowed = {"schema", "sight", "sound", "world", "optin"}
+          if set(summary) - allowed or summary.get("schema") != "beastbox-onyxx-sensors-v1":
+              print("ONYXX_SENSOR_INGRESS=INVALID_SUMMARY")
+              raise SystemExit(0)
+          Path("build/onyxx/sensors.json").write_text(json.dumps(summary, separators=(",", ":")))
+          print("ONYXX_SENSOR_INGRESS=FRESH sequence=%s age_ms=%s" % (source.get("sequence"), source.get("age_ms")))
+          PY
       - name: Run one onyxx cycle (fail-closed)
+        env:
+          ZEREF_ONYXX_SENSORS: build/onyxx/sensors.json
         run: |
           set -Eeuo pipefail
           args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --spark-live)

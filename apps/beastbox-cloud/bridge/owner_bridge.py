@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import math
 import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +30,7 @@ from beastbox.engine_growth_report import engine_growth_report
 from beastbox.device_observations import normalize_device_observations
 from beastbox.durable import DurableRuntime
 from beastbox.lived_chain_public import backbone_db_path, public_diary_chain, public_lived_chain
-from beastbox.lived_events import CANONICAL_SUBJECT, ActivationRejected, SampleRejected, host_attachment
+from beastbox.lived_events import CANONICAL_SUBJECT, STALE_MS, ActivationRejected, SampleRejected, host_attachment
 from beastbox.lived_prompt import CLIENT_STATE_KEYS
 from beastbox.lived_state import LivedStore
 from beastbox.background_consolidation import OwnerMemoryLoop
@@ -51,7 +52,7 @@ from beastbox.signal_model_probe import signal_model_probe
 from beastbox.soul.archive_summary import archive_manifest
 
 MAX_BYTES = 256_000
-GET_ALLOW = frozenset({"orbit", "memory", "trace", "provider", "conversation", "storage", "context", "connections", "bio", "chat-job", "observations", "models", "model-inventory", "hf-model-inventory", "engine-growth", "engine-loop", "activation", "sensorium", "self-learn-export"})
+GET_ALLOW = frozenset({"orbit", "memory", "trace", "provider", "conversation", "storage", "context", "connections", "bio", "chat-job", "observations", "models", "model-inventory", "hf-model-inventory", "engine-growth", "engine-loop", "activation", "sensorium", "onyxx-sensors", "self-learn-export"})
 POST_ALLOW = frozenset({"chat", "chat-start", "context", "connections", "bio", "observations", "models", "azure-read", "guest-local", "guest-growing", "cns-model-probe", "signal-model-probe", "activation", "authority", "features", "sensorium"})
 _SENSOR_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _SENSOR_FORBIDDEN = frozenset({
@@ -777,6 +778,90 @@ class OwnerBridge:
             return 422, {**refused, "error": exc.code, "receipts": receipts}
         return 200, {"enabled": True, "admitted": True, "model_invoked": False, "qpu_invoked": False, "receipts": receipts, "snapshot": self._sensor_view(snap)}
 
+    def _onyxx_sensors_action(self):
+        """Read the latest fresh, consented browser numbers for the Onyxx cycle."""
+        if self._lived_sensorium is None and not backbone_db_path(self.root).exists():
+            return 200, {"enabled": True, "fresh": False, "reason": "no_sensor_history",
+                         "summary": None, "model_invoked": False, "qpu_invoked": False}
+        try:
+            store = self._open_sensorium()
+            if store is None:
+                return 200, {"enabled": False, "fresh": False, "reason": "not_configured",
+                             "summary": None, "model_invoked": False, "qpu_invoked": False}
+            events = store.events()
+        except Exception:
+            return 503, {"enabled": True, "fresh": False, "reason": "sensor_store_unavailable",
+                         "summary": None, "model_invoked": False, "qpu_invoked": False}
+        latest = next((event for event in reversed(events)
+                       if isinstance(event, dict) and event.get("kind") == "sensor"), None)
+        if latest is None:
+            return 200, {"enabled": True, "fresh": False, "reason": "no_sensor_sample",
+                         "summary": None, "model_invoked": False, "qpu_invoked": False}
+        sample = latest.get("sample")
+        if not isinstance(sample, dict):
+            return 200, {"enabled": True, "fresh": False, "reason": "invalid_sensor_sample",
+                         "summary": None, "model_invoked": False, "qpu_invoked": False}
+        session_id = sample.get("session_id")
+        epoch = sample.get("consent_epoch")
+        captured = sample.get("captured_at_ms")
+        now_ms = int(time.time() * 1000)
+        age_ms = now_ms - captured if type(captured) is int else None
+        revoked = any(
+            isinstance(event, dict) and event.get("kind") == "feed_off"
+            and event.get("session_id") == session_id
+            and event.get("consent_epoch") == epoch
+            and type(event.get("sequence")) is int
+            and event["sequence"] > int(latest.get("sequence", 0))
+            for event in events
+        )
+        if revoked:
+            reason = "consent_revoked"
+        elif age_ms is None or age_ms < 0 or age_ms > STALE_MS:
+            reason = "stale_or_invalid_timestamp"
+        else:
+            reason = "fresh"
+        if reason != "fresh":
+            return 200, {"enabled": True, "fresh": False, "reason": reason,
+                         "age_ms": age_ms, "sequence": latest.get("sequence"),
+                         "summary": None, "model_invoked": False, "qpu_invoked": False}
+        channels = sample.get("channels") if isinstance(sample.get("channels"), dict) else {}
+
+        def measured(name):
+            item = channels.get(name)
+            if not isinstance(item, dict) or item.get("label") != "MEASURED" or item.get("status") != "present":
+                return None
+            value = item.get("value")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                return None
+            return round(float(value), 2)
+
+        sight_values = {}
+        for source, target in (("brightness", "brightness"), ("hue", "hue"),
+                               ("frame_motion", "motion")):
+            value = measured(source)
+            if value is not None:
+                sight_values[target] = value
+        sound_values = {}
+        loudness = measured("sound")
+        if loudness is not None:
+            sound_values["loudness"] = loudness
+        sight = {"label": "MEASURED", **sight_values} if sight_values else None
+        sound = {"label": "MEASURED", **sound_values} if sound_values else None
+        summary = {
+            "schema": "beastbox-onyxx-sensors-v1",
+            "sight": sight,
+            "sound": sound,
+            "world": None,
+            "optin": {"sight": sight is not None, "sound": sound is not None,
+                      "seq": int(sample.get("source_seq", 0))},
+        }
+        fresh = sight is not None or sound is not None
+        return 200, {"enabled": True, "fresh": fresh,
+                     "reason": "fresh" if fresh else "no_measured_channels",
+                     "captured_at_ms": captured, "age_ms": age_ms,
+                     "sequence": latest.get("sequence"), "summary": summary if fresh else None,
+                     "raw_media_returned": False, "model_invoked": False, "qpu_invoked": False}
+
     def _export_key_ok(self, method: str, path: str, auth: str) -> bool:
         """Dedicated self-learn export key (2026-11-19 transport fix).
 
@@ -831,6 +916,8 @@ class OwnerBridge:
             return 404, {"error": "unsupported route"}
         if name == "sensorium" and method == "GET":
             return self._sensorium_action(None)
+        if name == "onyxx-sensors" and method == "GET":
+            return self._onyxx_sensors_action()
         if name == "activation" and method == "GET":
             # Separate status connection: never wait for an in-flight model.
             engine = self.app._activation()
