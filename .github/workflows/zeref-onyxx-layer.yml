@@ -81,8 +81,25 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
-          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl > build/onyxx/self-study-ledger.jsonl
+          python3 - <<'PY' > build/onyxx/study-event.json
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts")
+          import zeref_appetite_loop as appetite
+
+          ledger = [
+              json.loads(line)
+              for line in Path("build/onyxx/self-study-ledger.jsonl").read_text().splitlines()
+              if line.strip()
+          ]
+          event = appetite.latest_study_ledger_entry(ledger)
+          if event is not None:
+              print(json.dumps(event, sort_keys=True))
+          PY
+          echo "selected taught event bytes: $(wc -c < build/onyxx/study-event.json)"
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail
