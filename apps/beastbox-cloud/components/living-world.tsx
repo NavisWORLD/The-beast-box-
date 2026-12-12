@@ -131,6 +131,34 @@ const PR=8;           // planet radius (world units)
 const TRAV_H=.5;      // traveler height
 type Traits={curiosity:number;sociality:number;calm:number;joy:number;experiences:number};
 export default function LivingWorld({genome,beastKey,beastName,onClose,embedded=false,onExpand,door=false,onOrbitOut,menuHost=null,infoHost=null}:{menuHost?:HTMLElement|null;infoHost?:HTMLElement|null;genome?:PlushGenome|null;beastKey?:string|null;beastName?:string|null;onClose?:()=>void;embedded?:boolean;onExpand?:()=>void;door?:boolean;onOrbitOut?:()=>void}){
+ useEffect(()=>{
+  let stopped=false,busy=false;
+  const flush=async()=>{
+   if(stopped||busy||typeof window==='undefined')return;
+   busy=true;
+   try{
+    const statusRes=await fetch('/api/zeref/experience',{cache:'no-store',credentials:'same-origin'});
+    if(!statusRes.ok)return;
+    const status=await statusRes.json();
+    const getter=(window as any).__lwZerefJsonl;
+    if(typeof getter!=='function')return;
+    const records=String(getter()).split('\n').filter(Boolean).map((line:string)=>{try{return JSON.parse(line);}catch{return null;}}).filter(Boolean);
+    const head=status?.head?.hash||null;
+    let start=0;
+    if(head){const at=records.findIndex((r:any)=>r.hash===head);if(at<0)return;start=at+1;}
+    else if(records.length&&records[0].prev_hash!==null)return;
+    for(let i=start;i<records.length;i+=12){
+     const batch=records.slice(i,i+12);
+     const response=await fetch('/api/zeref/experience',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({records:batch})});
+     if(!response.ok)break;
+    }
+   }catch{/* offline or non-owner: keep the local append-only stream */}finally{busy=false;}
+  };
+  const timer=window.setInterval(()=>{void flush();},15000);
+  void flush();
+  return()=>{stopped=true;window.clearInterval(timer);};
+ },[]);
+
  // door: mounted inside /universe as the pocket world's end of the one continuous zoom (orbit view, no storage, no full-screen takeover)
  const depthChipRef=useRef<HTMLSpanElement|null>(null); /* the one zoom read as a 12D-model depth band (visual projection, not physics); written straight to the chip, never React state, so zooming never re-renders the page */
  const [viewMode,setViewMode]=useState<string>('first');const viewRef=useRef('first');viewRef.current=viewMode;useEffect(()=>{try{setViewMode(readViewMode(localStorage));}catch{}},[]);
@@ -649,7 +677,7 @@ uniform vec3 uPlay[8];uniform vec3 uPlayT[8];uniform float uWindK;uniform float 
     const ZKEY='lw:exp:world:'+ZEREF_ID;let zLog:any[]=(()=>{try{return JSON.parse(localStorage.getItem(ZKEY)||'[]');}catch{return [];}})();
     const zN0=(gpts[1]||gpts[0]).clone().normalize();
     const zBiome=()=>field?legendAt(field,[zN0.x,zN0.y,zN0.z]):null;
-    const zRec=(ev:any)=>{try{const prev=zLog.length?zLog[zLog.length-1].hash:null;const rec=worldRecord(ev,{step:zLog.length+1,world_tick:u.tick,biome:zBiome(),mood:null,prev});zLog.push(rec);if(zLog.length>2000)zLog=zLog.slice(-2000);
+    const zRec=(ev:any)=>{try{const prev=zLog.length?zLog[zLog.length-1].hash:null;const step=(zLog[zLog.length-1]?.step||0)+1;const rec=worldRecord(ev,{step,world_tick:u.tick,biome:zBiome(),mood:null,prev});zLog.push(rec);if(zLog.length>2000)zLog=zLog.slice(-2000);
      lwStore.setItem(ZKEY,JSON.stringify(zLog));}catch{}(window as any).__lwZerefExperiences=zLog;};
     (window as any).__lwZerefExperiences=zLog;(window as any).__lwZerefJsonl=()=>toJsonl(zLog);
     const zLore:Record<string,number>=(()=>{try{return JSON.parse(localStorage.getItem('lw:lore:zeref')||'{}');}catch{return {};}})();
