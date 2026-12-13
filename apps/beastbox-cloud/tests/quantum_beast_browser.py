@@ -77,7 +77,11 @@ with sync_playwright() as p:
    assert json.loads(z.read('companion.profile.json'))==snapshot['profile']
    assert not any('memory' in x or 'events' in x for x in z.namelist())
   size=page.evaluate('({scroll:document.documentElement.scrollWidth,width:document.documentElement.clientWidth})');assert size['scroll']<=size['width']+1,size
-  page.get_by_label('Quantum Beast portable companion bridge').screenshot(path=str(args.output/f'bridge-{width}.png'))
+  # Freeze decorative motion before capturing. The live companion panel can contain
+  # continuously moving effects, which makes Playwright's stability heuristic wait
+  # forever even though the UI is healthy. This affects screenshots only, not app behavior.
+  page.add_style_tag(content='*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }')
+  page.get_by_label('Quantum Beast portable companion bridge').screenshot(path=str(args.output/f'bridge-{width}.png'), animations='disabled', timeout=60000)
   # Real two-tab stale writer: B appends; A must not overwrite the advanced save.
   second=context.new_page();second.bring_to_front();response=second.goto('http://127.0.0.1:3100/beast-cage',wait_until='domcontentloaded');assert response.status==200
   try:expect(second.get_by_label('Portable Beast verification')).to_contain_text('1 approved events')
