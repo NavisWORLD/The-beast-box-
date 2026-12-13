@@ -52,9 +52,11 @@ jobs:
           node --input-type=module <<'NODE'
           import {storagePeerConfig,getBlob} from './apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
           import {verifyChain} from './apps/beastbox-cloud/lib/zeref/zeref-diary.mjs';
+          import {ZEREF_PROFILE} from './apps/beastbox-cloud/lib/zeref/zeref-mind.mjs';
           const cfg=storagePeerConfig('beastcosmos');
           if(!cfg)throw new Error('BEASTCOSMOS_MIRROR_CREDENTIAL_NOT_CONFIGURED');
-          const base='beasts/bb-deada969/';
+          const expectedId=ZEREF_PROFILE.id;
+          const base=`beasts/${expectedId}/`;
           const [profileBlob,stateBlob,logBlob,latestBlob]=await Promise.all([
             getBlob(cfg,base+'profile.json'),getBlob(cfg,base+'state.json'),
             getBlob(cfg,base+'diary.jsonl'),getBlob(cfg,base+'latest.json')
@@ -65,8 +67,8 @@ jobs:
           const entries=logBlob.text.split('\n').filter(Boolean).map(line=>JSON.parse(line));
           const latest=JSON.parse(latestBlob.text);
           const chain=verifyChain(entries,state.identity);
-          if(profile.id!=='bb-deada969'||state.identity?.beast_id!=='bb-deada969')throw new Error('MIRROR_IDENTITY_MISMATCH');
+          if(profile.id!==expectedId||state.identity?.beast_id!==expectedId)throw new Error('MIRROR_IDENTITY_MISMATCH');
           if(!chain.ok||chain.tick!==state.tick||chain.head!==state.last_entry_hash)throw new Error('MIRROR_CHAIN_OR_HEAD_MISMATCH');
           if(Number(latest.tick)!==state.tick)throw new Error('MIRROR_LATEST_SNAPSHOT_MISMATCH');
-          console.log('ZEREF_AZURE_MIRROR_PROOF '+JSON.stringify({peer:'beastcosmos/beastbox',identity:profile.id,tick:state.tick,entries:entries.length,chain_valid:true,state_head_matches:true,latest_matches:true,write_mode:'append-only'}));
+          console.log('ZEREF_AZURE_MIRROR_PROOF '+JSON.stringify({peer:'beastcosmos/beastbox',identity:profile.id,identity_role:'ZEREF_PROFILE diary persona',tick:state.tick,entries:entries.length,chain_valid:true,state_head_matches:true,latest_matches:true,write_mode:'append-only'}));
           NODE
