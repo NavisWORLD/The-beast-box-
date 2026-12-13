@@ -14,8 +14,8 @@ name: Zeref diary loop (forever pocket)
 # hash-chained entry to the data-only `zeref-diary` branch. That branch has
 # no app code and disables Vercel deploys, so ticks never redeploy production.
 # Seeded from recorded IBM counts (not a live quantum link); Zeref is a game
-# companion, and diary lines are generated (template unless an owner-approved
-# model is configured via repo variables + HF_TOKEN).
+# companion, and diary thoughts use the pinned local RAWRPHOS checkpoint on the runner
+# (no paid hosted inference); deterministic template is an explicit fallback.
 on:
   schedule:
     - cron: '7,37 * * * *'
