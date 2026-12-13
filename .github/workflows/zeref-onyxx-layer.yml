@@ -49,6 +49,7 @@ jobs:
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
+            scripts/zeref_select_study_event.py
             scripts/zeref_spark_live_bridge.py
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
@@ -81,8 +82,9 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
-          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
+          : > build/onyxx/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/onyxx/study-event.json
+          echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail
