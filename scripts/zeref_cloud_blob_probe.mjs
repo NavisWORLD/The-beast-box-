@@ -9,7 +9,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {storageConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
 
 const APPROVAL='YES_ISOLATED_CREATE_READ_DELETE';
 const hash=text=>createHash('sha256').update(text).digest('hex');
@@ -46,8 +46,13 @@ function validateConfiguration(cfg,now,expectedContainer='beastbox'){
 
 export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const receipt={schema:'zeref-isolated-blob-verification/v1',status:'BLOCKED',at:now.toISOString(),
-  credentials:{AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
-   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL)},
+  credentials:{
+   AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
+   AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
+   AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
+   AZURE_STORAGE_CONTAINER_SAS_TOKEN:present(env.AZURE_STORAGE_CONTAINER_SAS_TOKEN),
+   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL),
+  },
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
   cleanup:{attempted:false,confirmed_absent:false}};
@@ -56,7 +61,13 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
- const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
+ let cfg;
+ try{cfg=primaryStorageConfig(env);}
+ catch(error){
+  const code=String(error?.code||'');
+  return block(/^[A-Z0-9_]{1,80}$/.test(code)?code:'STORAGE_CONFIGURATION_INVALID');
+ }
+ const invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
  if(invalid)return block(invalid);
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
