@@ -171,7 +171,16 @@ jobs:
         run: |
           set -Eeuo pipefail
           status=0
-          if [ -f cosmos-plan.json ]; then
+          # The early planning step is allowed to fail so the append-only diary
+          # can still tick. Retry planning after the diary commit, then surface
+          # any remaining primary-peer failure instead of silently skipping growth.
+          if [ ! -s cosmos-plan.json ] || ! grep -q '"configured": true' cosmos-plan.json; then
+            node apps/beastbox-cloud/scripts/cosmos-grow.mjs plan cosmos-plan-retry.json || status=1
+            if [ -s cosmos-plan-retry.json ]; then
+              mv cosmos-plan-retry.json cosmos-plan.json
+            fi
+          fi
+          if [ -s cosmos-plan.json ] && grep -q '"configured": true' cosmos-plan.json; then
             node apps/beastbox-cloud/scripts/cosmos-grow.mjs apply cosmos-plan.json cosmos-receipts.json || status=1
           fi
           node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref diary/zeref || status=1
