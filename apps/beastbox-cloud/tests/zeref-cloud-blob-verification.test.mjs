@@ -7,7 +7,7 @@ const key = Buffer.alloc(64, 17).toString('base64');
 const env = extra => ({
   BEASTBOX_BLOB_PROBE_APPROVAL: 'YES_ISOLATED_CREATE_READ_DELETE',
   GITHUB_RUN_ID: '38123456789', GITHUB_RUN_ATTEMPT: '1',
-  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
+  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
   ...extra,
 });
 const run = async options => {
@@ -72,7 +72,7 @@ test('approval and numeric run identity are required before any access',async()=
 
 test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes',async()=>{
   const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
-  for(const url of [good.replace('https:','http:'),good.replace('auditacct.blob.core.windows.net','attacker.invalid'),
+  for(const url of [good.replace('https:','http:'),good.replace('azurequantumb0ab.blob.core.windows.net','attacker.invalid'),
     good.replace('sp=rcwdl','sp=rcwl'),good.replace('2099-01-01','2000-01-01'),good.replace('sr=c','sr=b')]) {
     const storage=blobService();const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:url})});
     assert.equal(receipt.status,'BLOCKED');assert.equal(storage.requests.length,0);
@@ -141,10 +141,24 @@ test('delete rejection is a cleanup failure with sanitized Azure status and code
   assert.equal(storage.blobs.size,1);assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
 
+test('primary account-key credentials are recognized by the isolated probe',async()=>{
+  const storage=blobService();
+  const receipt=await withBlob(storage,{env:env({
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_NAME:'azurequantumb0ab',
+    AZURE_STORAGE_ACCOUNT_KEY:key,
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.credential_mode,'key');
+  assert.equal(receipt.credentials.AZURE_STORAGE_ACCOUNT_KEY,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(!JSON.stringify(receipt).includes(key));
+});
+
 test('existing connection-string credentials use the same isolated lifecycle without exposing key',async()=>{
   const storage=blobService();const receipt=await withBlob(storage,{env:env({
     AZURE_STORAGE_CONTAINER_SAS_URL:'',
-    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=auditacct;AccountKey=${key};EndpointSuffix=core.windows.net`,
+    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=azurequantumb0ab;AccountKey=${key};EndpointSuffix=core.windows.net`,
   })});
   assert.equal(receipt.status,'PASSED');assert.equal(receipt.credential_mode,'key');
   assert.equal(receipt.credentials.AZURE_STORAGE_CONNECTION_STRING,true);assert.equal(storage.blobs.size,0);
