@@ -4,18 +4,40 @@
  *   node scripts/cosmos-grow.mjs plan <plan.json>                 round-robin batch of opted-in beasts
  *   node scripts/cosmos-grow.mjs apply <plan.json> <receipts.json> one tick per planned beast
  *   node scripts/cosmos-grow.mjs mirror-zeref <diary-dir>          copy Zeref's repo diary into beasts/<zeref>/
- * Storage comes from AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL (never printed).
+ * Storage prefers account key, then connection string, account SAS, or container SAS URL. Values are never printed.
  * Without it every command exits 0 with "storage not configured".
+ * A resolved target outside the pinned azurequantumb0ab/beastbox peer exits 1,
+ * and an auth failure (401/403) on every pinned credential exits 1 as well.
+ * Other command errors still exit 0; the loop keeps Zeref's repo diary either way.
  */
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 import {applyBatch,mirrorZeref,planBatch} from '../lib/cosmos/cosmos-store.mjs';
 import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 
 const [cmd,a,b]=process.argv.slice(2);
-const cfg=storageConfig();
+let cfg=null;
+try{
+ // Each command selects its own explicitly pinned peer. Per-beast growth
+ // uses peer A; Zeref's canonical mirror uses peer B. Resolving peer A at
+ // process startup must never block or redirect the peer-B mirror.
+ cfg=cmd==='mirror-zeref'?storagePeerConfig('beastcosmos'):primaryStorageConfig();
+}catch(error){
+ // A pinned-peer mismatch or invalid credential fails loudly without
+ // exposing any credential material.
+ if(error?.code==='STORAGE_PIN_MISMATCH'){
+  console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned peer for this command.');
+ }else{
+  console.log('COSMOS_STORAGE_CREDENTIAL_INVALID '+String(error?.code||'UNKNOWN')+' a configured storage credential is invalid.');
+ }
+ process.exit(1);
+}
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));
+if(cfg){
+ const target=new URL(cfg.containerUrl);
+ console.log('COSMOS_STORAGE_TARGET '+JSON.stringify({mode:cfg.mode,account:cfg.account||target.hostname.split('.')[0],container:cfg.container||target.pathname.split('/').filter(Boolean).at(-1)||null}));
+}
 if(!cfg){
  if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
  console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); per-beast growth skipped.');
@@ -33,13 +55,19 @@ try{
   const done=await applyBatch(cfg,plan,receipts);
   for(const d of done)console.log('COSMOS_TICK '+JSON.stringify(d));
  }else if(cmd==='mirror-zeref'){
+  // Zeref's canonical Azure mirror is explicitly peer B. Never reuse the
+  // peer-A connection string selected for opted-in beast growth.
+  const mirrorCfg=storagePeerConfig('beastcosmos');
+  if(!mirrorCfg)throw Object.assign(new Error('beastcosmos/beastbox mirror credential is not configured.'),{code:'MIRROR_PEER_NOT_CONFIGURED'});
   const r=f=>readFileSync(join(a,f),'utf8');
-  await mirrorZeref(cfg,{profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
+  await mirrorZeref(mirrorCfg,{profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
    stateText:r('state.json'),logText:r('diary.jsonl'),latestText:r('latest.json')});
-  console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/');
+  console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/ on peer beastcosmos/beastbox (append-only, chain verified).');
  }else{console.error('usage: cosmos-grow.mjs plan|apply|mirror-zeref');process.exit(2);}
 }catch(e){
  // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
  console.log('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
+ // Auth exhaustion is loud: every pinned credential failed, so the step fails.
+ if(e&&(e.status===401||e.status===403))process.exit(1);
  process.exit(0);
 }
