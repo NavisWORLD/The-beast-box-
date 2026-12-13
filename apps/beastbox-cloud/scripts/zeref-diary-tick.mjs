@@ -47,7 +47,7 @@ function localRawrphosThought(entry,asset){
  try{
   if(run.error||run.status!==0||!existsSync(output))return null;
   const result=JSON.parse(readFileSync(output,'utf8'));
-  const text=String(result.zeref||'').replace(/\\s+/g,' ').trim().slice(0,160);
+  const text=String(result.zeref||'').replace(/\s+/g,' ').trim().slice(0,160);
   if(!text||!Number.isFinite(result.step)||!result.checkpoint_sha256)return null;
   return {thought:{text,by:'rawrphos-native:step-'+result.step+' (local pinned checkpoint, raw model output)'},note:'rawrphos-local'};
  }catch{return null;}
