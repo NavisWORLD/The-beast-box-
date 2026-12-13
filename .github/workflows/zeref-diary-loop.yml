@@ -33,7 +33,7 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,8 +41,12 @@ jobs:
           sparse-checkout: |
             apps/beastbox-cloud/lib/zeref
             apps/beastbox-cloud/lib/cosmos
+            apps/beastbox-cloud/lib/rawrphos-public-pin.json
             apps/beastbox-cloud/public/spark
             apps/beastbox-cloud/scripts
+            scripts
+            beastbox
+            models/rawrphos
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -92,8 +96,44 @@ jobs:
           if [ -s cosmos-plan.json ] && grep -q '"beast_id"' cosmos-plan.json; then
             python apps/beastbox-cloud/scripts/zeref_diary_qvm.py cosmos-plan.json cosmos-receipts.json
           fi
+      - name: Read pinned RAWRPHOS checkpoint identity
+        id: diary-pin
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+          print("tag=" + p["promotion"]["release_tag"])
+          print("asset_sha=" + p["promotion"]["release_asset_sha256"])
+          PY
+      - uses: actions/cache@v4
+        id: diary-pin-cache
+        with:
+          path: build/diary-rawrphos/asset
+          key: zeref-pin-asset-${{ steps.diary-pin.outputs.asset_sha }}
+      - name: Download the pinned RAWRPHOS checkpoint
+        if: steps.diary-pin-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.diary-pin.outputs.tag }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/diary-rawrphos/asset
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/diary-rawrphos/asset
+      - name: Verify the pinned checkpoint and prepare local inference
+        env:
+          TAG: ${{ steps.diary-pin.outputs.tag }}
+          WANT: ${{ steps.diary-pin.outputs.asset_sha }}
+        run: |
+          set -Eeuo pipefail
+          FILE="build/diary-rawrphos/asset/$TAG.tar.gz"
+          echo "$WANT  $FILE" | sha256sum -c -
+          cp "$FILE" build/diary-rawrphos/pinned.tar.gz
+          python -m pip install --quiet torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet -e ./models/rawrphos
       - name: Tick
         env:
+          ZEREF_DIARY_LOCAL_ASSET: build/diary-rawrphos/pinned.tar.gz
           ZEREF_DIARY_MODEL: ${{ vars.ZEREF_DIARY_MODEL }}
           ZEREF_DIARY_MODEL_BILLING_APPROVED: ${{ vars.ZEREF_DIARY_MODEL_BILLING_APPROVED }}
           HF_TOKEN: ${{ vars.ZEREF_DIARY_MODEL_BILLING_APPROVED == 'yes' && secrets.HFTOKEN || '' }}
