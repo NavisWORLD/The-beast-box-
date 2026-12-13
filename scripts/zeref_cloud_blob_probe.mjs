@@ -67,8 +67,15 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
   const code=String(error?.code||'');
   return block(/^[A-Z0-9_]{1,80}$/.test(code)?code:'STORAGE_CONFIGURATION_INVALID');
  }
- const invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim());
+ const expectedContainer=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
+ const invalid=validateConfiguration(cfg,now,expectedContainer);
  if(invalid)return block(invalid);
+ // The probe must never fall back from a valid account key to an account-wide
+ // SAS. Keep key fallbacks and only retain SAS fallbacks that independently
+ // satisfy the container scope, permission, expiry and target checks.
+ cfg={...cfg,fallbacks:(cfg.fallbacks||[]).filter(candidate=>
+  candidate.mode==='key'||(candidate.mode==='sas'&&!validateConfiguration(candidate,now,expectedContainer))
+ )};
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
  receipt.object_name=name;
