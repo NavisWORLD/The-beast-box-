@@ -19,15 +19,17 @@ import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 const [cmd,a,b]=process.argv.slice(2);
 let cfg=null;
 try{
- cfg=primaryStorageConfig();
+ // Each command selects its own explicitly pinned peer. Per-beast growth
+ // uses peer A; Zeref's canonical mirror uses peer B. Resolving peer A at
+ // process startup must never block or redirect the peer-B mirror.
+ cfg=cmd==='mirror-zeref'?storagePeerConfig('beastcosmos'):primaryStorageConfig();
 }catch(error){
- // Pinned-peer mismatch or a present-but-invalid credential: fail loudly
- // instead of growing into another account or silently skipping a
- // configured credential. The error code names the cause, never a value.
+ // A pinned-peer mismatch or invalid credential fails loudly without
+ // exposing any credential material.
  if(error?.code==='STORAGE_PIN_MISMATCH'){
-  console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned azurequantumb0ab/beastbox peer; per-beast growth skipped.');
+  console.log('COSMOS_STORAGE_PIN_MISMATCH the resolved storage target is not the pinned peer for this command.');
  }else{
-  console.log('COSMOS_STORAGE_CREDENTIAL_INVALID '+String(error?.code||'UNKNOWN')+' a configured storage credential is invalid; per-beast growth skipped.');
+  console.log('COSMOS_STORAGE_CREDENTIAL_INVALID '+String(error?.code||'UNKNOWN')+' a configured storage credential is invalid.');
  }
  process.exit(1);
 }
