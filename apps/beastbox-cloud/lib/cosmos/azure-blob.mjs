@@ -259,22 +259,26 @@ export function resolveStorage(env=process.env){
      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
     }else{
      const segments=u.pathname.split('/').filter(Boolean);
-     if(segments.length>1){
+     if(segments.length===0){
+      // Do not infer a container from an account-root URL. That would turn a
+      // malformed or stale SAS URL into a valid credential for the default
+      // container and conceal a mapping error.
+      invalid.push(invalidRecord('containerSasUrl','missing-container-path','AZURE_CONTAINER_PATH_MISSING'));
+     }else if(segments.length!==1){
       invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
      }else{
-     const sasContainer=segments[0]||container;
-     if(!CONTAINER_RE.test(sasContainer)){
-      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
-     }else if(segments.length===1&&sasContainer!==container){
-      // A container SAS is signed for the container in its URL. Never
-      // silently route it to the configured container or let it write to a
-      // stale container. Account-root SAS URLs remain safely pinned to the
-      // configured container below.
-      invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','CONTAINER_SAS_TARGET_MISMATCH'));
-     }else{
-      const sasParams=new URLSearchParams(u.search.slice(1));
-      const accountSas=sasParams.has('ss')||sasParams.has('srt');
-      candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
+      const sasContainer=segments[0];
+      if(!CONTAINER_RE.test(sasContainer)){
+       invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+      }else if(sasContainer!==container){
+       // A container SAS is signed for the container in its URL. Never
+       // silently route it to the configured container or let it write to a
+       // stale container.
+       invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','AZURE_CONTAINER_NAME_MISMATCH'));
+      }else{
+       const sasParams=new URLSearchParams(u.search.slice(1));
+       const accountSas=sasParams.has('ss')||sasParams.has('srt');
+       candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
       }
      }
     }
