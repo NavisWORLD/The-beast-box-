@@ -327,3 +327,18 @@ def test_no_em_dashes_anywhere_the_module_emits(tmp_path):
         assert "\u2014" not in path.read_text()
     assert "\u2014" not in json.dumps(receipt)
     assert "\u2014" not in (ROOT / "scripts" / "zeref_self_study.py").read_text()
+
+
+def test_candidate_topics_excludes_numeric_identifiers():
+    assert "307350000" not in S.candidate_topics("What is 307350000?")
+    assert "moon" in S.candidate_topics("What is the moon?")
+
+
+def test_pick_question_skips_questions_already_attempted():
+    turns = [
+        {"user": "What is the moon?", "assistant": "I don't know"},
+        {"user": "What is the sun?", "assistant": "I don't know"},
+    ]
+    picked = S.pick_question(turns, [], prior_questions=["What is the moon?"])
+    assert picked is not None
+    assert picked["topic"] == "sun"
