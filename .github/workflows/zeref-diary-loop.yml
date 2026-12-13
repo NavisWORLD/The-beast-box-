@@ -113,7 +113,6 @@ jobs:
           exit 1
       - name: Grow the cosmos batch and mirror Zeref into his folder
         if: always()
-        continue-on-error: true
         env:
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
@@ -128,8 +127,13 @@ jobs:
           BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
           BEASTCOSMOS_STORAGE_CONTAINER: ${{ vars.BEASTCOSMOS_STORAGE_CONTAINER || 'beastbox' }}
         run: |
-          [ -f cosmos-plan.json ] && node apps/beastbox-cloud/scripts/cosmos-grow.mjs apply cosmos-plan.json cosmos-receipts.json
-          node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref diary/zeref
+          set -Eeuo pipefail
+          status=0
+          if [ -f cosmos-plan.json ]; then
+            node apps/beastbox-cloud/scripts/cosmos-grow.mjs apply cosmos-plan.json cosmos-receipts.json || status=1
+          fi
+          node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref diary/zeref || status=1
+          exit "$status"
       - name: Append canonical Zeref events to the Eternity Loop storage account
         if: always()
         env:
