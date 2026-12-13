@@ -155,6 +155,20 @@ test('primary account-key credentials are recognized by the isolated probe',asyn
   assert.ok(!JSON.stringify(receipt).includes(key));
 });
 
+test('legacy raw container SAS in the connection-string slot is safely scoped and usable',async()=>{
+  const storage=blobService();
+  const token='sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature';
+  const receipt=await withBlob(storage,{env:env({
+    AZURE_STORAGE_CONNECTION_STRING:token,
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.credential_mode,'sas');
+  assert.equal(receipt.credentials.AZURE_STORAGE_CONNECTION_STRING,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
 test('existing connection-string credentials use the same isolated lifecycle without exposing key',async()=>{
   const storage=blobService();const receipt=await withBlob(storage,{env:env({
     AZURE_STORAGE_CONTAINER_SAS_URL:'',
