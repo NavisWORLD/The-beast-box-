@@ -12,7 +12,7 @@
  */
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {primaryStorageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 import {applyBatch,mirrorZeref,planBatch} from '../lib/cosmos/cosmos-store.mjs';
 import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 
@@ -53,10 +53,14 @@ try{
   const done=await applyBatch(cfg,plan,receipts);
   for(const d of done)console.log('COSMOS_TICK '+JSON.stringify(d));
  }else if(cmd==='mirror-zeref'){
+  // Zeref's canonical Azure mirror is explicitly peer B. Never reuse the
+  // peer-A connection string selected for opted-in beast growth.
+  const mirrorCfg=storagePeerConfig('beastcosmos');
+  if(!mirrorCfg)throw Object.assign(new Error('beastcosmos/beastbox mirror credential is not configured.'),{code:'MIRROR_PEER_NOT_CONFIGURED'});
   const r=f=>readFileSync(join(a,f),'utf8');
-  await mirrorZeref(cfg,{profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
+  await mirrorZeref(mirrorCfg,{profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
    stateText:r('state.json'),logText:r('diary.jsonl'),latestText:r('latest.json')});
-  console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/');
+  console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/ on peer beastcosmos/beastbox (append-only, chain verified).');
  }else{console.error('usage: cosmos-grow.mjs plan|apply|mirror-zeref');process.exit(2);}
 }catch(e){
  // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
