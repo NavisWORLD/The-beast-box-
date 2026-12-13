@@ -56,19 +56,27 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
   cleanup:{attempted:false,confirmed_absent:false}};
- const peer=String(env.BEASTBOX_BLOB_PROBE_PEER||'azurequantumb0ab').trim();\n receipt.peer=peer;\n const diagnostics=()=>{try{return storageConfigDiagnostics(env).invalid||[];}catch{return [];}};\n const block=reason=>({...receipt,reason,invalid_credentials:diagnostics()});
+ const peer=String(env.BEASTBOX_BLOB_PROBE_PEER||'azurequantumb0ab').trim();
+ receipt.peer=peer;
+ const diagnostics=()=>{try{return storageConfigDiagnostics(env).invalid||[];}catch{return [];}};
+ const block=reason=>({...receipt,reason,invalid_credentials:diagnostics()});
  if(env.BEASTBOX_BLOB_PROBE_APPROVAL!==APPROVAL)return block('ISOLATED_TEST_APPROVAL_REQUIRED');
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
  let cfg;
- try{\n  if(peer==='azurequantumb0ab')cfg=primaryStorageConfig(env);\n  else if(peer==='beastcosmos')cfg=storagePeerConfig('beastcosmos',env);\n  else return block('STORAGE_PEER_UNSUPPORTED');\n }
+ try{
+  if(peer==='azurequantumb0ab')cfg=primaryStorageConfig(env);
+  else if(peer==='beastcosmos')cfg=storagePeerConfig('beastcosmos',env);
+  else return block('STORAGE_PEER_UNSUPPORTED');
+ }
  catch(error){
   const code=String(error?.code||'');
   return block(/^[A-Z0-9_]{1,80}$/.test(code)?code:'STORAGE_CONFIGURATION_INVALID');
  }
  const expectedContainer=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
- const allowAccountRootSas=peer==='beastcosmos'&&cfg.mode==='sas'&&cfg.accountSas===true;\n const invalid=validateConfiguration(cfg,now,expectedContainer,allowAccountRootSas);
+ const allowAccountRootSas=peer==='beastcosmos'&&cfg.mode==='sas'&&cfg.accountSas===true;
+ const invalid=validateConfiguration(cfg,now,expectedContainer,allowAccountRootSas);
  if(invalid)return block(invalid);
  // The probe must never fall back from a valid account key to an account-wide
  // SAS. Keep key fallbacks and only retain SAS fallbacks that independently
@@ -80,7 +88,8 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
  receipt.object_name=name;
  const payload=JSON.stringify({schema:'zeref-synthetic-blob-test/v1',run_id:run,attempt,
-  nonce:randomUUID(),content:'synthetic verification only; no creature or owner data'})+'\n';
+  nonce:randomUUID(),content:'synthetic verification only; no creature or owner data'})+'
+';
  receipt.payload_sha256=hash(payload);receipt.payload_bytes=Buffer.byteLength(payload);
  try{
   if(await getBlob(cfg,name))return block('PREEXISTING_OBJECT_REFUSED');
@@ -133,7 +142,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  catch{receipt={schema:'zeref-isolated-blob-verification/v1',status:'FAILED',reason:'UNEXPECTED_LOCAL_ERROR',provider_jobs_submitted:0,model_calls:0};}
  const output=process.argv[2]||'build/zeref-cloud-verification/receipt.json';
  mkdirSync(dirname(output),{recursive:true});
- writeFileSync(output,JSON.stringify(receipt,null,2)+'\n',{mode:0o600});
+ writeFileSync(output,JSON.stringify(receipt,null,2)+'
+',{mode:0o600});
  console.log('ZEREF_CLOUD_BLOB_RECEIPT='+JSON.stringify(receipt));
  process.exitCode=receipt.status==='PASSED'?0:1;
 }
