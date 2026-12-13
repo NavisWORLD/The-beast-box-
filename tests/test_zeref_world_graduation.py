@@ -98,7 +98,7 @@ def test_graduation_pipeline_is_idempotent_and_screens_heldout(tmp_path):
 
 
 def test_graduation_cli_imports_from_outside_repository_root(tmp_path):
-    script = ROOT / "scripts" / "zeref_world_graduate.py"
+    script = REPO / "scripts" / "zeref_world_graduate.py"
     result = subprocess.run(
         [sys.executable, str(script), "--help"],
         cwd=tmp_path,
