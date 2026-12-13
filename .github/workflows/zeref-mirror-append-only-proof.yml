@@ -1,0 +1,72 @@
+name: Zeref Azure mirror append-only proof
+
+on:
+  push:
+    branches: [fix/azure-storage-account-routing]
+    paths:
+      - 'apps/beastbox-cloud/scripts/cosmos-grow.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/cosmos-store.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/azure-blob.mjs'
+      - 'apps/beastbox-cloud/lib/zeref/zeref-diary.mjs'
+      - '.github/workflows/zeref-mirror-append-only-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeref-mirror-append-only-proof
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the exact tested branch commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the canonical append-only diary branch
+        run: |
+          set -Eeuo pipefail
+          git clone --quiet --depth 1 --branch zeref-diary "https://github.com/${{ github.repository }}.git" diary
+          test -s diary/zeref/state.json
+          test -s diary/zeref/diary.jsonl
+          test -s diary/zeref/latest.json
+      - name: Mirror to the explicitly pinned beastcosmos peer
+        env:
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+        run: node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref diary/zeref
+      - name: Read back and verify identity, state head, and complete diary chain
+        env:
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+        run: |
+          node --input-type=module <<'NODE'
+          import {storagePeerConfig,getBlob} from './apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
+          import {verifyChain} from './apps/beastbox-cloud/lib/zeref/zeref-diary.mjs';
+          const cfg=storagePeerConfig('beastcosmos');
+          if(!cfg)throw new Error('BEASTCOSMOS_MIRROR_CREDENTIAL_NOT_CONFIGURED');
+          const base='beasts/bb-deada969/';
+          const [profileBlob,stateBlob,logBlob,latestBlob]=await Promise.all([
+            getBlob(cfg,base+'profile.json'),getBlob(cfg,base+'state.json'),
+            getBlob(cfg,base+'diary.jsonl'),getBlob(cfg,base+'latest.json')
+          ]);
+          if(!profileBlob||!stateBlob||!logBlob||!latestBlob)throw new Error('MIRROR_READBACK_INCOMPLETE');
+          const profile=JSON.parse(profileBlob.text);
+          const state=JSON.parse(stateBlob.text);
+          const entries=logBlob.text.split('\n').filter(Boolean).map(line=>JSON.parse(line));
+          const latest=JSON.parse(latestBlob.text);
+          const chain=verifyChain(entries,state.identity);
+          if(profile.id!=='bb-deada969'||state.identity?.beast_id!=='bb-deada969')throw new Error('MIRROR_IDENTITY_MISMATCH');
+          if(!chain.ok||chain.tick!==state.tick||chain.head!==state.last_entry_hash)throw new Error('MIRROR_CHAIN_OR_HEAD_MISMATCH');
+          if(Number(latest.tick)!==state.tick)throw new Error('MIRROR_LATEST_SNAPSHOT_MISMATCH');
+          console.log('ZEREF_AZURE_MIRROR_PROOF '+JSON.stringify({peer:'beastcosmos/beastbox',identity:profile.id,tick:state.tick,entries:entries.length,chain_valid:true,state_head_matches:true,latest_matches:true,write_mode:'append-only'}));
+          NODE
