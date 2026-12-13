@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from scripts.zeref_world_graduate import graduate_world_chain
@@ -93,3 +95,14 @@ def test_graduation_pipeline_is_idempotent_and_screens_heldout(tmp_path):
     assert cursor.read_bytes() == cursor_bytes
     assert staged.read_bytes() == staged_bytes
     assert prov.read_bytes() == prov_bytes
+
+
+def test_graduation_cli_imports_from_outside_repository_root(tmp_path):
+    script = ROOT / "scripts" / "zeref_world_graduate.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
