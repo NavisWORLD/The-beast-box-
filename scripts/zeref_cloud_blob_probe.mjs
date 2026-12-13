@@ -30,8 +30,10 @@ function validateConfiguration(cfg,now,expectedContainer='beastbox',allowAccount
  if(url.pathname!==`/${expectedContainer}`)return 'AZURE_CONTAINER_NAME_MISMATCH';
  if(cfg.mode==='sas'){
   const sas=new URLSearchParams(cfg.sas);
-  if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
-  if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+  const accountScoped=sas.has('ss')||sas.has('srt');
+  if(accountScoped&&!allowAccountRootSas)return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
+  if(!sas.get('sig'))return 'CONTAINER_SAS_REQUIRED';
+  if(!accountScoped&&(sas.get('sr')!=='c'||['comp','restype','snapshot','versionid'].some(k=>sas.has(k))))return 'CONTAINER_SAS_REQUIRED';
   const permission=sas.get('sp')||'';
   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
   const expiry=Date.parse(sas.get('se')||'');
