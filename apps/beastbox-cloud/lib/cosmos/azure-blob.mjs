@@ -2,29 +2,369 @@
  * Minimal Azure Blob Storage client (REST, SharedKey or container SAS) for the
  * per-beast cosmos folders. Server/CI only: never import from client code.
  *
- * Configuration (env, never logged):
+ * Configuration (env, never logged), in priority order:
+ *   AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_ACCOUNT_KEY
+ *   AZURE_STORAGE_CONNECTION_STRING
+ *   AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_SAS_TOKEN
+ *   AZURE_STORAGE_CONTAINER_SAS_URL
+ *   AZURE_STORAGE_CONTAINER selects the container (default beastbox).
  *   AZURE_STORAGE_CONNECTION_STRING  "DefaultEndpointsProtocol=https;AccountName=..;AccountKey=..;EndpointSuffix=core.windows.net"
+ *     or a SharedAccessSignature form:
+ *   AZURE_STORAGE_CONNECTION_STRING  "DefaultEndpointsProtocol=https;AccountName=..;SharedAccessSignature=sv=..&sig=.."
  *     or
  *   AZURE_STORAGE_CONTAINER_SAS_URL  "https://<account>.blob.core.windows.net/<container>?sv=..&sig=.." (read/write/list/create)
- *   AZURE_STORAGE_CONTAINER          container name for the connection-string form (default "beast-cosmos")
+ *   AZURE_STORAGE_CONTAINER          container name for the connection-string form (default "beastbox")
+ *
+ * Auth fallback (primary path only, see primaryStorageConfig): when a call
+ * returns 401/403 for the selected credential, the next pinned credential
+ * is tried once per level, in the same priority order. Non-auth failures
+ * never trigger fallback. When every candidate fails auth, the last auth
+ * error is thrown. A fallback never moves to a different account: the
+ * primary path only tries candidates for azurequantumb0ab/beastbox.
+ *
+ * Peer architecture (2026-12-10): beastcosmos and azurequantumb0ab are
+ * INDEPENDENT PRIMARY PEERS, and cosmosq95dn3zbxi is the secondary peer.
+ * No credential from one peer may ever serve another peer's traffic.
+ *   peer A azurequantumb0ab / beastbox: AZURE_STORAGE_* family, resolved
+ *     by primaryStorageConfig; or the AZUREQUANTUMB0AB_STORAGE_* family,
+ *     resolved by storagePeerConfig('azurequantumb0ab').
+ *   peer B beastcosmos / beastbox: BEASTCOSMOS_STORAGE_* family, plus the
+ *     legacy AZURE_STORAGE_CONTAINER_SAS_URL only when its hostname is
+ *     exactly beastcosmos, resolved by storagePeerConfig('beastcosmos').
+ *   peer C cosmosq95dn3zbxi / beastbox-eternity: COSMOSQ95DN3ZBXI_STORAGE_*
+ *     family, resolved by storagePeerConfig('cosmosq95dn3zbxi').
+ * The unpinned storageConfig() keeps legacy first-candidate behavior for
+ * server runtime callers; CI callers must use a peer resolver instead.
+ *
+ * Invalid credentials: a present but invalid credential no longer stops
+ * the walk. Lower valid credentials for the same peer are still tried, and
+ * the invalid credential is recorded loudly (console.warn with slot, kind
+ * and error code only, never any value) and attached to the resolved
+ * config as invalidCredentials. When invalid credentials are present but
+ * no valid candidate resolves for the peer, the resolver throws a named
+ * error (error.code, e.g. CONNECTION_STRING_WRONG_SLOT_BARE_KEY) instead
+ * of silently reporting "not configured".
  */
 import {createHmac} from 'node:crypto';
 
 const VERSION='2021-08-06';
+const PRIMARY_ACCOUNT='azurequantumb0ab';
+const PRIMARY_CONTAINER='beastbox';
+const AUTH_STATUSES=new Set([401,403]);
 
-export function storageConfig(env=process.env){
- const sas=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
- if(sas){
-  try{const u=new URL(sas);if(!u.search)return null;return {mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}catch{return null;}
+// Which candidate authenticated last, per config object. Lets later calls in
+// the same flow try the working credential first instead of replaying the
+// failed one on every call. Keyed by the config object, so nothing about a
+// credential is ever copied into a shared structure.
+const preferredCandidate=new WeakMap();
+
+const ACCOUNT_NAME_RE=/^[a-z0-9]{3,24}$/;
+const BASE64_RE=/^[A-Za-z0-9+/]+={0,2}$/;
+const CONTAINER_RE=/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+const AZURE_BLOB_HOST_RE=/^([a-z0-9]{3,24})\.(?:privatelink\.)?blob\.(?:core\.windows\.net|core\.usgovcloudapi\.net|core\.chinacloudapi\.cn|core\.cloudapi\.de)$/i;
+
+function storageAccountFromHostname(hostname){
+ return AZURE_BLOB_HOST_RE.exec(String(hostname).replace(/\.$/,''))?.[1].toLowerCase()??null;
+}
+
+function endpointMatchesAccount(url,account){
+ return !url.port&&storageAccountFromHostname(url.hostname)===String(account).toLowerCase();
+}
+
+/**
+ * Structural shape of a connection-string value. Returns ONLY booleans,
+ * buckets, a kind label and an error code. Never any part of the value:
+ * no substrings, no exact length, no error text that echoes the value.
+ * Length bucket: <20, 20-99, 100-199, 200+. Semicolon bucket: 0, 1-2, 3+.
+ */
+export function classifyConnectionString(value){
+ const raw=String(value||'');
+ const trimmed=raw.trim();
+ const semicolons=(raw.match(/;/g)||[]).length;
+ const shape={
+  lengthBucket:raw.length<20?'<20':raw.length<100?'20-99':raw.length<200?'100-199':'200+',
+  startsWithDefaultEndpointsProtocol:trimmed.startsWith('DefaultEndpointsProtocol='),
+  containsAccountName:trimmed.includes('AccountName='),
+  containsAccountKey:trimmed.includes('AccountKey='),
+  containsSharedAccessSignature:trimmed.includes('SharedAccessSignature='),
+  containsSig:trimmed.includes('sig='),
+  startsWithHttps:trimmed.startsWith('https://'),
+  startsWithJson:trimmed.startsWith('{'),
+  containsWhitespaceOrNewline:/\s/.test(raw),
+  base64AlphabetOnly:trimmed.length>0&&BASE64_RE.test(trimmed),
+  semicolonCountBucket:semicolons===0?'0':semicolons<=2?'1-2':'3+',
+ };
+ let kind;let errorCode;
+ if(!trimmed){kind='empty';errorCode='CONNECTION_STRING_EMPTY';}
+ else{
+  const parsed=parseConnectionString(raw);
+  if(parsed.ok){kind=parsed.kind==='sas'?'shared-access-signature-connection-string':'connection-string';errorCode=null;}
+  else if(shape.startsWithHttps){kind='sas-url';errorCode='CONNECTION_STRING_WRONG_SLOT_SAS_URL';}
+  else if(shape.startsWithJson){kind='json';errorCode='CONNECTION_STRING_WRONG_SLOT_JSON';}
+  else if(shape.base64AlphabetOnly&&Buffer.from(trimmed,'base64').length>=32){kind='bare-base64-key';errorCode='CONNECTION_STRING_WRONG_SLOT_BARE_KEY';}
+  else if(shape.containsSig&&!shape.containsAccountName&&!shape.containsAccountKey){kind='sas-token';errorCode='CONNECTION_STRING_WRONG_SLOT_SAS_TOKEN';}
+  else{kind='connection-string-invalid';errorCode=parsed.errorCode;}
+ }
+ return {...shape,kind,errorCode};
+}
+
+// Parse a storage connection string without ever echoing the value.
+// Accepts AccountKey form and SharedAccessSignature form (with or without
+// an AccountKey alongside it). Returns {ok:true,kind,account,key?,sas?,
+// containerUrl} or {ok:false,errorCode}.
+function parseConnectionString(value){
+ const raw=String(value||'').trim();
+ const kv=Object.fromEntries(raw.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
+ if(!kv.AccountName){
+  return {ok:false,errorCode:(kv.AccountKey||kv.SharedAccessSignature)?'CONNECTION_STRING_MISSING_ACCOUNT_NAME':'CONNECTION_STRING_UNRECOGNIZED_SHAPE'};
+ }
+ if(!ACCOUNT_NAME_RE.test(kv.AccountName))return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ACCOUNT_NAME'};
+ if(!kv.AccountKey&&!kv.SharedAccessSignature)return {ok:false,errorCode:'CONNECTION_STRING_MISSING_ACCOUNT_KEY'};
+ const endpoint=(kv.BlobEndpoint||(String(kv.DefaultEndpointsProtocol||'https')+'://'+kv.AccountName+'.blob.'+(kv.EndpointSuffix||'core.windows.net'))).replace(/\/$/,'');
+ let parsed;try{parsed=new URL(endpoint);}catch{return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ENDPOINT'};}
+ if(parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ENDPOINT'};
+ if(!endpointMatchesAccount(parsed,kv.AccountName))return {ok:false,errorCode:'STORAGE_ENDPOINT_ACCOUNT_MISMATCH'};
+ if(kv.AccountKey){
+  if(!BASE64_RE.test(kv.AccountKey)||Buffer.from(kv.AccountKey,'base64').length<32)return {ok:false,errorCode:'CONNECTION_STRING_INVALID_ACCOUNT_KEY'};
+  const out={ok:true,kind:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:parsed.origin};
+  if(kv.SharedAccessSignature)out.sas=String(kv.SharedAccessSignature).replace(/^\?/,'');
+  return out;
+ }
+ return {ok:true,kind:'sas',account:kv.AccountName,sas:String(kv.SharedAccessSignature).replace(/^\?/,''),containerUrl:parsed.origin};
+}
+
+function invalidRecord(slot,kind,errorCode,shape){
+ const record={slot,kind,errorCode};
+ if(shape)record.shape=shape;
+ // Loud and credential-free: slot, kind and error code only, never a value.
+ console.warn(`AZURE_STORAGE_INVALID_CREDENTIAL slot=${slot} kind=${kind} error=${errorCode}`);
+ return record;
+}
+
+/**
+ * All valid-shaped configs in priority order, plus every present-but-invalid
+ * credential recorded loudly. A present but invalid credential no longer
+ * stops the walk: lower valid credentials for the same peer are still
+ * tried, and the invalid one is reported in `invalid` instead of silently
+ * skipping everything below it. Returns {candidates, invalid}.
+ */
+export function resolveStorage(env=process.env){
+ const container=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
+ const candidates=[];
+ const invalid=[];
+ if(!CONTAINER_RE.test(container)){
+  invalid.push(invalidRecord('container','invalid-container','CONTAINER_NAME_INVALID'));
+  return {candidates,invalid};
+ }
+ const explicitAccount=String(env.AZURE_STORAGE_ACCOUNT_NAME||'azurequantumb0ab').trim();
+ const explicitKey=String(env.AZURE_STORAGE_ACCOUNT_KEY||'').trim();
+ const endpointOverride=String(env.AZURE_STORAGE_BLOB_ENDPOINT||'').trim().replace(/\/$/,'');
+ if(explicitKey){
+  if(!ACCOUNT_NAME_RE.test(explicitAccount)||!BASE64_RE.test(explicitKey)||Buffer.from(explicitKey,'base64').length<32){
+   invalid.push(invalidRecord('accountKey','invalid-account-key','ACCOUNT_KEY_INVALID_SHAPE'));
+  }else{
+   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+   let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
+   if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password){
+    invalid.push(invalidRecord('accountKey','invalid-account-key','ACCOUNT_KEY_INVALID_SHAPE'));
+   }else if(!endpointMatchesAccount(parsed,explicitAccount)){
+    invalid.push(invalidRecord('accountKey','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
+   }else{
+    candidates.push({mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container});
+   }
+  }
  }
  const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
- if(!cs)return null;
- const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
- if(!kv.AccountName||!kv.AccountKey)return null;
- const container=String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim();
- if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
- const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
- return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+ if(cs){
+  const parsed=parseConnectionString(cs);
+  if(!parsed.ok){
+   const classification=classifyConnectionString(cs);
+   const {kind,errorCode,...shape}=classification;
+   invalid.push(invalidRecord('connectionString',kind,errorCode,shape));
+  }else if(parsed.kind==='key'){
+   candidates.push({mode:'key',account:parsed.account,key:parsed.key,containerUrl:parsed.containerUrl+'/'+container,container});
+   if(parsed.sas)candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
+  }else{
+   candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
+  }
+ }
+ const containerSas=String(env.AZURE_STORAGE_CONTAINER_SAS_TOKEN||'').trim().replace(/^\?/,'');
+ if(containerSas){
+  if(!ACCOUNT_NAME_RE.test(explicitAccount))invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
+  else{
+   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+   let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
+   if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password)invalid.push(invalidRecord('containerSasToken','invalid-container-sas','CONTAINER_SAS_TOKEN_INVALID_SHAPE'));
+   else if(!endpointMatchesAccount(parsed,explicitAccount))invalid.push(invalidRecord('containerSasToken','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
+   else {
+    // This dedicated peer slot may hold either a container SAS (sr=c) or an
+    // account SAS (ss/srt). Preserve the actual scope so the probe can apply
+    // the matching safety checks instead of misclassifying account SAS as a
+    // malformed container token. The peer and container remain hard-pinned.
+    const scope=new URLSearchParams(containerSas);
+    const isAccountSas=scope.has('ss')||scope.has('srt');
+    candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:isAccountSas});
+   }
+  }
+ }
+ const accountSas=String(env.AZURE_STORAGE_SAS_TOKEN||'').trim().replace(/^\?/,'');
+ if(accountSas){
+  if(!ACCOUNT_NAME_RE.test(explicitAccount)){
+   invalid.push(invalidRecord('accountSas','invalid-account-sas','ACCOUNT_SAS_INVALID_SHAPE'));
+  }else{
+   const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
+   let parsed;try{parsed=new URL(endpoint);}catch{parsed=null;}
+   if(!parsed||parsed.protocol!=='https:'||parsed.search||parsed.hash||parsed.username||parsed.password){
+    invalid.push(invalidRecord('accountSas','invalid-account-sas','ACCOUNT_SAS_INVALID_SHAPE'));
+   }else if(!endpointMatchesAccount(parsed,explicitAccount)){
+    invalid.push(invalidRecord('accountSas','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
+   }else{
+    candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true});
+   }
+  }
+ }
+ const sasUrl=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ if(sasUrl){
+  try{
+   const u=new URL(sasUrl);
+   if(u.protocol!=='https:'||!u.search||u.username||u.password||u.hash){
+    invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+   }else{
+    const sasAccount=storageAccountFromHostname(u.hostname);
+    if(!sasAccount||u.port){
+     invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+    }else{
+     const segments=u.pathname.split('/').filter(Boolean);
+     if(segments.length>1){
+      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+     }else{
+     const sasContainer=segments[0]||container;
+     if(!CONTAINER_RE.test(sasContainer)){
+      invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+     }else if(segments.length===1&&sasContainer!==container){
+      // A container SAS is signed for the container in its URL. Never
+      // silently route it to the configured container or let it write to a
+      // stale container. Account-root SAS URLs remain safely pinned to the
+      // configured container below.
+      invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','CONTAINER_SAS_TARGET_MISMATCH'));
+     }else{
+      const sasParams=new URLSearchParams(u.search.slice(1));
+      const accountSas=sasParams.has('ss')||sasParams.has('srt');
+      candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
+      }
+     }
+    }
+   }
+  }catch{
+   invalid.push(invalidRecord('containerSasUrl','invalid-sas-url','CONTAINER_SAS_URL_INVALID_SHAPE'));
+  }
+ }
+ return {candidates,invalid};
+}
+
+export function storageConfigs(env=process.env){
+ return resolveStorage(env).candidates;
+}
+
+export function storageConfigDiagnostics(env=process.env){
+ return resolveStorage(env);
+}
+
+export function storageConfig(env=process.env){
+ return resolveStorage(env).candidates[0]??null;
+}
+
+function invalidCredentialError(invalid){
+ const first=invalid[0];
+ const error=new Error(`Storage credential present but invalid: slot=${first.slot} kind=${first.kind} error=${first.errorCode}.`);
+ error.code=first.errorCode;
+ return error;
+}
+
+/**
+ * Primary-path resolver (peer A, AZURE_STORAGE_* family). Returns null when
+ * no credential is configured. Throws when credentials exist but none
+ * resolves to the pinned azurequantumb0ab/beastbox peer, and throws a named
+ * error when invalid credentials are present but nothing valid resolves,
+ * so the primary path can never silently switch accounts or silently skip
+ * a configured credential. The returned config carries the remaining pinned
+ * candidates as fallbacks for per-call auth retry (see call) and any
+ * invalid credentials as invalidCredentials.
+ */
+export function primaryStorageConfig(env=process.env){
+ const {candidates,invalid}=resolveStorage(env);
+ if(!candidates.length){
+  if(invalid.length)throw invalidCredentialError(invalid);
+  return null;
+ }
+ const pinned=candidates.filter(cfg=>cfg.account===PRIMARY_ACCOUNT&&cfg.container===PRIMARY_CONTAINER);
+ if(!pinned.length){
+  const error=new Error('Storage target is not the pinned azurequantumb0ab/beastbox peer.');
+  error.code='STORAGE_PIN_MISMATCH';
+  throw error;
+ }
+ const [first,...rest]=pinned;
+ return {...first,fallbacks:rest,invalidCredentials:invalid};
+}
+
+
+/**
+ * Resolve one explicitly named peer without borrowing credentials from the other.
+ * The peer configs are independent. A missing or mismatched credential fails closed.
+ * beastcosmos may use the existing AZURE_STORAGE_CONTAINER_SAS_URL only when its
+ * hostname explicitly identifies beastcosmos. azurequantumb0ab uses only its
+ * dedicated AZUREQUANTUMB0AB_STORAGE_* variables. cosmosq95dn3zbxi uses only
+ * its dedicated COSMOSQ95DN3ZBXI_STORAGE_* variables. An invalid credential
+ * for the peer throws a named error when nothing valid resolves for it.
+ */
+export function storagePeerConfig(peer,env=process.env){
+ const specs={
+  beastcosmos:{
+   account:'beastcosmos',
+   prefix:'BEASTCOSMOS_STORAGE_',
+   container:'beastbox',
+   legacyUrl:'AZURE_STORAGE_CONTAINER_SAS_URL'
+  },
+  azurequantumb0ab:{
+   account:'azurequantumb0ab',
+   prefix:'AZUREQUANTUMB0AB_STORAGE_',
+   container:'beastbox'
+  },
+  cosmosq95dn3zbxi:{
+   account:'cosmosq95dn3zbxi',
+   prefix:'COSMOSQ95DN3ZBXI_STORAGE_',
+   container:'beastbox-eternity'
+  }
+ };
+ const spec=specs[String(peer||'').trim()];
+ if(!spec)return null;
+ const p=spec.prefix;
+ const isolated={
+  AZURE_STORAGE_ACCOUNT_NAME:spec.account,
+  AZURE_STORAGE_ACCOUNT_KEY:env[p+'ACCOUNT_KEY'],
+  AZURE_STORAGE_CONNECTION_STRING:env[p+'CONNECTION_STRING'],
+  AZURE_STORAGE_SAS_TOKEN:env[p+'SAS_TOKEN'],
+  AZURE_STORAGE_CONTAINER_SAS_TOKEN:env[p+'CONTAINER_SAS_TOKEN'],
+  AZURE_STORAGE_CONTAINER_SAS_URL:env[p+'CONTAINER_SAS_URL'],
+  AZURE_STORAGE_BLOB_ENDPOINT:env[p+'BLOB_ENDPOINT'],
+  AZURE_STORAGE_CONTAINER:env[p+'CONTAINER']||spec.container
+ };
+ if(spec.legacyUrl&&!isolated.AZURE_STORAGE_CONTAINER_SAS_URL){
+  const legacy=String(env[spec.legacyUrl]||'').trim();
+  try{
+   const u=new URL(legacy);
+   if(u.hostname==='beastcosmos.blob.core.windows.net')isolated.AZURE_STORAGE_CONTAINER_SAS_URL=legacy;
+  }catch{}
+ }
+ const {candidates,invalid}=resolveStorage(isolated);
+ if(!candidates.length){
+  if(invalid.length)throw invalidCredentialError(invalid);
+  return null;
+ }
+ const [first,...rest]=candidates;
+ if(!first||first.account!==spec.account||first.container!==spec.container)return null;
+ const fallbacks=rest.filter(cfg=>cfg.account===spec.account&&cfg.container===spec.container);
+ return {...first,peer,fallbacks,invalidCredentials:invalid};
 }
 
 function sign(cfg,method,url,headers){
@@ -48,14 +388,44 @@ function blobUrl(cfg,name,query=''){
  return `${cfg.containerUrl}${path?'/'+path:''}${q?'?'+q:''}`;
 }
 
+// Candidates for one request, in precedence order, with the last working
+// candidate first when one is known. A config without fallbacks tries once.
+function requestCandidates(cfg){
+ const all=[cfg,...(cfg.fallbacks||[])];
+ const preferred=preferredCandidate.get(cfg);
+ if(preferred==null||preferred===0||preferred>=all.length)return all;
+ return [all[preferred],...all.filter((_,i)=>i!==preferred)];
+}
+
+// One fallback transition, logged with mode/account/container only.
+// Never a URL, path, or credential value.
+function logAuthFallback(from,to,status){
+ console.warn(`AZURE_STORAGE_AUTH_FALLBACK from mode=${from.mode} account=${from.account} container=${from.container} status=${status} to mode=${to.mode} account=${to.account} container=${to.container}`);
+}
+
 async function call(cfg,method,name,{query='',body=null,headers={},timeoutMs=15000}={}){
- const url=blobUrl(cfg,name,query);
- const h={'x-ms-version':VERSION,'x-ms-date':new Date().toUTCString(),...headers};
- if(body!=null)h['Content-Length']=String(Buffer.byteLength(body));
- else if(method==='PUT')h['Content-Length']='0';
- if(cfg.mode==='key')h.Authorization=sign(cfg,method,url,h);
- const res=await fetch(url,{method,headers:h,body:body??undefined,signal:AbortSignal.timeout(timeoutMs),cache:'no-store',redirect:'error'});
- return res;
+ const tries=requestCandidates(cfg);
+ const all=[cfg,...(cfg.fallbacks||[])];
+ for(let i=0;i<tries.length;i++){
+  const candidate=tries[i];
+  const url=blobUrl(candidate,name,query);
+  const h={'x-ms-version':VERSION,'x-ms-date':new Date().toUTCString(),...headers};
+  if(body!=null)h['Content-Length']=String(Buffer.byteLength(body));
+  else if(method==='PUT')h['Content-Length']='0';
+  if(candidate.mode==='key')h.Authorization=sign(candidate,method,url,h);
+  const res=await fetch(url,{method,headers:h,body:body??undefined,signal:AbortSignal.timeout(timeoutMs),cache:'no-store',redirect:'error'});
+  // Auth failure only: Azure rejects unauthenticated requests before any
+  // mutation, so retrying the same request with the next credential cannot
+  // double-apply. Any other status returns at once, no fallback.
+  if(AUTH_STATUSES.has(res.status)&&i<tries.length-1){
+   logAuthFallback(candidate,tries[i+1],res.status);
+   continue;
+  }
+  if(!AUTH_STATUSES.has(res.status))preferredCandidate.set(cfg,all.indexOf(candidate));
+  return res;
+ }
+ // Unreachable: tries always holds at least cfg, and the loop returns.
+ throw new Error('storage call failed: no candidate attempted');
 }
 
 /** Sanitised error text: status + Azure error code only (no URLs, no SAS). */
@@ -66,7 +436,7 @@ async function fail(res,what){
 }
 
 export async function ensureContainer(cfg){
- if(cfg.mode==='sas')return true;
+ if(cfg.mode==='sas'&&!cfg.accountSas)return true;
  const res=await call(cfg,'PUT','',{query:'restype=container'});
  if(res.ok||res.status===409)return true;
  throw await fail(res,'create container');
