@@ -88,6 +88,14 @@ def supervise():  # pragma: no cover - long-running process, exercised on the br
             print("GROWING_ZEREF_REFRESH_SKIPPED", type(e).__name__, flush=True)
         time.sleep(REFRESH_S if live else 600)
 
+def _spark_pulse() -> dict | None:
+    try:
+        from .spark_pulse import spark_pulse
+        return spark_pulse()
+    except Exception:
+        return None  # ABSENT, never a 0.5 stand-in
+
+
 def _mem_in(context, messages) -> bool:
     from .guest_hebbian import memory_in_prompt
     return memory_in_prompt(context, messages)
@@ -153,7 +161,8 @@ def growing_infer(root: Path, payload: dict, *, exchange_id: str | None = None) 
                      "checkpoint_sha256": info["checkpoint_sha256"], "reply": text, "is_public_pin": False, "gated": False,
                      "memory_used": False, "owner_tools_used": False, "provider_key_shared": False,
                      "hebbian": result.get("hebbian") is True,
-                     # True only when his memory field actually reached the model's prompt.
+                     # One more sensorium input: the RECORDED origin spark pulse at this moment (None = ABSENT).
+                     "sensorium": {"spark_pulse": _spark_pulse()},
                      **({"memory_used": _mem_in(context, messages)} if context is not None else {}),
                      **({"lived_state": lived_receipt} if lived_receipt else {})}
     except (OSError, ValueError, TypeError, KeyError, IndexError, urllib.error.HTTPError) as exc:
