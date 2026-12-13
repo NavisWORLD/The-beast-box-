@@ -192,7 +192,8 @@ def candidate_topics(user: str) -> list[str]:
     """Topic words from a question: content-word unigrams, in order,
     duplicates removed. Identity words are excluded: who he is and who his
     dad is are taught by lessons, not by web search."""
-    return [w for w in content_words(user) if w not in _IDENTITY_EXCLUDE]
+    return [w for w in content_words(user)
+            if w not in _IDENTITY_EXCLUDE and re.search(r"[a-z]", w)]
 
 
 _IDENTITY_EXCLUDE = {"zeref", "cory", "dad", "emeth", "mom", "father", "son", "brother", "sister"}
@@ -220,9 +221,12 @@ def score_candidate(confusion: float, gap: float) -> float:
     return confusion * (0.5 + gap)
 
 
-def pick_question(turns: list[dict], lesson_rows: list[dict]) -> dict | None:
+def pick_question(turns: list[dict], lesson_rows: list[dict],
+                  prior_questions: list[str] | None = None) -> dict | None:
     """One question per run: the max-scoring (turn, topic) pair. Ties break
-    deterministically by (score desc, phrase, turn index)."""
+    deterministically by (score desc, phrase, turn index). Previously
+    attempted questions are excluded, including failed search/narration attempts."""
+    attempted = {norm(q) for q in (prior_questions or []) if str(q or "").strip()}
     best = None
     for idx, turn in enumerate(turns):
         conf, signals = turn_confusion(turn.get("user") or "", turn.get("assistant") or "")
@@ -235,6 +239,8 @@ def pick_question(turns: list[dict], lesson_rows: list[dict]) -> dict | None:
                 question = "What is the %s?" % phrase
                 if norm(question) == norm(turn.get("user") or ""):
                     question = "What does %s mean?" % phrase
+                if norm(question) in attempted:
+                    continue
                 best = (key, {
                     "question": question,
                     "search_query": question,
@@ -613,7 +619,10 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     ok, at = verify_ledger(entries)
     if not ok:
         raise ValueError("ledger hash chain broken at entry %d" % at)
-    prior_questions = [e.get("question") or "" for e in entries if e.get("status") == "studied"]
+    # Every attempt is a consumed question. Failed searches and failed
+    # narrations remain in the append-only ledger and must not be retried
+    # forever from the same stale Talk reply.
+    prior_questions = [e.get("question") or "" for e in entries]
     today = now_local.strftime("%Y-%m-%d")
     studied_today = sum(1 for e in entries if e.get("status") == "studied" and e.get("date_chicago") == today)
     if studied_today >= DAILY_MAX:
@@ -635,7 +644,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
-    picked = pick_question(turns, lesson_rows)
+    picked = pick_question(turns, lesson_rows, prior_questions)
     if picked is None:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
