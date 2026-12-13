@@ -41,7 +41,7 @@ if(cfg){
 if(!cfg){
  if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
  console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); per-beast growth skipped.');
- process.exit(0);
+ process.exit(1);
 }
 try{
  if(cmd==='plan'){
@@ -54,6 +54,7 @@ try{
   const receipts=existsSync(b)?(JSON.parse(readFileSync(b,'utf8')).receipts||[]):[];
   const done=await applyBatch(cfg,plan,receipts);
   for(const d of done)console.log('COSMOS_TICK '+JSON.stringify(d));
+  if(done.some(d=>d.error))process.exitCode=1;
  }else if(cmd==='mirror-zeref'){
   // Zeref's canonical Azure mirror is explicitly peer B. Never reuse the
   // peer-A connection string selected for opted-in beast growth.
