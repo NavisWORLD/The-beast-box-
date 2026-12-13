@@ -179,8 +179,32 @@ export function resolveStorage(env=process.env){
   const parsed=parseConnectionString(cs);
   if(!parsed.ok){
    const classification=classifyConnectionString(cs);
-   const {kind,errorCode,...shape}=classification;
-   invalid.push(invalidRecord('connectionString',kind,errorCode,shape));
+   if(classification.kind==='sas-token'){
+    // Backward compatibility: some deployments store a raw SAS token in
+    // the historical CONNECTION_STRING secret slot. Interpret its scope,
+    // but still pin it to the configured account and container.
+    const sas=cs.replace(/^\\?/,'');
+    const scope=new URLSearchParams(sas);
+    if(!scope.has('sig')){
+     invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_SIGNATURE_MISSING'));
+    }else if(!ACCOUNT_NAME_RE.test(explicitAccount)){
+     invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_ACCOUNT_INVALID'));
+    }else{
+     const endpoint=endpointOverride||\`https://\${explicitAccount}.blob.core.windows.net\`;
+     let endpointUrl;try{endpointUrl=new URL(endpoint);}catch{endpointUrl=null;}
+     if(!endpointUrl||endpointUrl.protocol!=='https:'||endpointUrl.search||endpointUrl.hash||endpointUrl.username||endpointUrl.password){
+      invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_ENDPOINT_INVALID'));
+     }else if(!endpointMatchesAccount(endpointUrl,explicitAccount)){
+      invalid.push(invalidRecord('connectionString','sas-token','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
+     }else{
+      const accountSas=scope.has('ss')||scope.has('srt');
+      candidates.push({mode:'sas',account:explicitAccount,containerUrl:endpointUrl.origin+'/'+container,sas,container,accountSas});
+     }
+    }
+   }else{
+    const {kind,errorCode,...shape}=classification;
+    invalid.push(invalidRecord('connectionString',kind,errorCode,shape));
+   }
   }else if(parsed.kind==='key'){
    candidates.push({mode:'key',account:parsed.account,key:parsed.key,containerUrl:parsed.containerUrl+'/'+container,container});
    if(parsed.sas)candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
