@@ -183,14 +183,14 @@ export function resolveStorage(env=process.env){
     // Backward compatibility: some deployments store a raw SAS token in
     // the historical CONNECTION_STRING secret slot. Interpret its scope,
     // but still pin it to the configured account and container.
-    const sas=cs.replace(/^\\?/,'');
+    const sas=cs.replace(/^\?/,'');
     const scope=new URLSearchParams(sas);
     if(!scope.has('sig')){
      invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_SIGNATURE_MISSING'));
     }else if(!ACCOUNT_NAME_RE.test(explicitAccount)){
      invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_ACCOUNT_INVALID'));
     }else{
-     const endpoint=endpointOverride||\`https://\${explicitAccount}.blob.core.windows.net\`;
+     const endpoint=endpointOverride||`https://${explicitAccount}.blob.core.windows.net`;
      let endpointUrl;try{endpointUrl=new URL(endpoint);}catch{endpointUrl=null;}
      if(!endpointUrl||endpointUrl.protocol!=='https:'||endpointUrl.search||endpointUrl.hash||endpointUrl.username||endpointUrl.password){
       invalid.push(invalidRecord('connectionString','sas-token','CONNECTION_STRING_SAS_ENDPOINT_INVALID'));
