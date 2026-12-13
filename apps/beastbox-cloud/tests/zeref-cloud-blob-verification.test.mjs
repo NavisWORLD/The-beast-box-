@@ -155,6 +155,28 @@ test('primary account-key credentials are recognized by the isolated probe',asyn
   assert.ok(!JSON.stringify(receipt).includes(key));
 });
 
+test('probe refuses account-SAS fallback after primary account-key auth failure',async()=>{
+  const previous=globalThis.fetch;
+  const requests=[];
+  globalThis.fetch=async(url,options)=>{
+    const parsed=new URL(url);requests.push(parsed);
+    if(options.headers.Authorization)return new Response('<Code>AuthenticationFailed</Code>',{status:403});
+    return new Response('',{status:404});
+  };
+  try{
+    const receipt=await run({env:env({
+      AZURE_STORAGE_ACCOUNT_NAME:'azurequantumb0ab',
+      AZURE_STORAGE_ACCOUNT_KEY:key,
+      AZURE_STORAGE_SAS_TOKEN:'sv=2021-08-06&ss=b&srt=sco&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=account-wide-test',
+      AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    })});
+    assert.equal(receipt.status,'BLOCKED');
+    assert.equal(receipt.reason,'READ_PREFLIGHT_REJECTED');
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].searchParams.has('sig'),false);
+  }finally{globalThis.fetch=previous;}
+});
+
 test('legacy raw container SAS in the connection-string slot is safely scoped and usable',async()=>{
   const storage=blobService();
   const token='sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature';
