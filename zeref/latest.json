@@ -1,41 +1,48 @@
 {
- "at": "2026-12-13T20:23:08Z",
- "at_epoch": 1797193388.9,
+ "at": "2026-12-13T20:24:18Z",
+ "at_epoch": 1797193458.9,
  "beast_id": "bb-deada969",
- "consecutive_failures": 1,
+ "consecutive_failures": 0,
  "continues_from": {
   "counts_sha256": "d849ba426c410c8b2ad27687683695e1087e0f91c0d7ec957bcdeec2b006661b",
-  "hash": "fe40e50742c9f33337537b4ab7c5d99f991392e551ef0feeb0f970b8ac326daf",
+  "hash": "bfce2d32d7e1c1c02100378171ad0ec89847b1b399618b59cccaf22db718b7a8",
   "seed": null,
-  "tick": 71295
+  "tick": 71296
  },
- "counts": null,
- "counts_sha256": null,
- "hash": "bfce2d32d7e1c1c02100378171ad0ec89847b1b399618b59cccaf22db718b7a8",
+ "counts": {
+  "000": 188,
+  "001": 36,
+  "011": 5,
+  "110": 3,
+  "111": 24
+ },
+ "counts_sha256": "4ad82fc6731c1c3256fbf85bfa22a334f42d0d2a67d285cff245f56b4e4d244a",
+ "hash": "14e9296261f1cd24a465129f1e5d8478fb03c0c78966e263ac95e15c90fceb6a",
  "interval_target_s": 60,
- "job_id": "3e6a057e-f722-11f1-8000-6045bd34e3af",
+ "job_id": "6215b1e4-f722-11f1-8000-6045bd34e3af",
  "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
  "last_ok": {
-  "at_epoch": 1797193339.5,
+  "at_epoch": 1797193458.9,
   "counts": {
-   "000": 216,
-   "001": 9,
-   "011": 23,
-   "111": 8
+   "000": 188,
+   "001": 36,
+   "011": 5,
+   "110": 3,
+   "111": 24
   },
-  "counts_sha256": "d849ba426c410c8b2ad27687683695e1087e0f91c0d7ec957bcdeec2b006661b",
-  "job_id": "1a98263a-f722-11f1-8000-6045bd34e3af",
+  "counts_sha256": "4ad82fc6731c1c3256fbf85bfa22a334f42d0d2a67d285cff245f56b4e4d244a",
+  "job_id": "6215b1e4-f722-11f1-8000-6045bd34e3af",
   "shots": 256,
-  "tick": 71295
+  "tick": 71297
  },
- "last_ok_at_epoch": 1797193339.4646516,
+ "last_ok_at_epoch": 1797193458.8524756,
  "late": false,
  "late_by_s": 0.0,
  "schema": "zeref-spark-latest/v1",
- "shots": null,
+ "shots": 256,
  "simulated": true,
- "since_previous_s": 49.4,
- "status": "failed",
+ "since_previous_s": 70.0,
+ "status": "ok",
  "target": "rigetti.sim.qvm",
- "tick": 71296
+ "tick": 71297
 }
