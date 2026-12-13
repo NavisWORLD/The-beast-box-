@@ -38,6 +38,7 @@ LEDGER_EVENT = {
     "confusion_before": 0.35,
     "status": "studied",
     "prev": "genesis",
+    "hash": "a" * 64,
 }
 
 
@@ -265,3 +266,22 @@ def _pin_file(tmp_path):
     path = tmp_path / "pin.json"
     path.write_text(json.dumps({"training_steps": 50544}))
     return path
+
+
+def test_ledger_event_must_be_a_completed_study():
+    failed = dict(LEDGER_EVENT, status="narration_failed", taught_row=None)
+    with pytest.raises(ValueError, match="not a completed study"):
+        A.validate_study_event(failed)
+
+
+def test_consumed_study_event_is_not_replayed():
+    event = dict(EVENT, event_id="b" * 64)
+    first, state1 = A.run_cycle(A.initial_state(), study_event=event)
+    assert first["mode"] == "study"
+    assert state1["last_study_event_id"] == "b" * 64
+    weights_after_study = json.loads(json.dumps(state1["weights"]))
+
+    second, state2 = A.run_cycle(state1, study_event=event)
+    assert second["mode"] == "heartbeat"
+    assert second["study"] is None
+    assert state2["weights"] == weights_after_study
