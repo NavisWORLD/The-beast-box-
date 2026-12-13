@@ -164,7 +164,7 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  if(!oldState||JSON.parse(oldState.text).tick<incomingState.tick){
   await putBlob(cfg,stateName,stateText,oldState?{ifMatch:oldState.etag}:{ifNoneMatch:'*'});
  }
- const incomingLatest=JSON.parse(latestText);
+ JSON.parse(latestText);
  if(oldLatest){
   let savedLatest;try{savedLatest=JSON.parse(oldLatest.text);}catch{throw Error('stored latest snapshot is not valid JSON');}
   if(Number(savedLatest.tick||0)>incomingState.tick)throw Error('incoming latest snapshot is older than stored snapshot');
