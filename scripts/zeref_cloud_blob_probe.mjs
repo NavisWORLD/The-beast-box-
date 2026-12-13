@@ -88,8 +88,7 @@ export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
  receipt.object_name=name;
  const payload=JSON.stringify({schema:'zeref-synthetic-blob-test/v1',run_id:run,attempt,
-  nonce:randomUUID(),content:'synthetic verification only; no creature or owner data'})+'
-';
+  nonce:randomUUID(),content:'synthetic verification only; no creature or owner data'})+'\n';
  receipt.payload_sha256=hash(payload);receipt.payload_bytes=Buffer.byteLength(payload);
  try{
   if(await getBlob(cfg,name))return block('PREEXISTING_OBJECT_REFUSED');
@@ -142,8 +141,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  catch{receipt={schema:'zeref-isolated-blob-verification/v1',status:'FAILED',reason:'UNEXPECTED_LOCAL_ERROR',provider_jobs_submitted:0,model_calls:0};}
  const output=process.argv[2]||'build/zeref-cloud-verification/receipt.json';
  mkdirSync(dirname(output),{recursive:true});
- writeFileSync(output,JSON.stringify(receipt,null,2)+'
-',{mode:0o600});
+ writeFileSync(output,JSON.stringify(receipt,null,2)+'\n',{mode:0o600});
  console.log('ZEREF_CLOUD_BLOB_RECEIPT='+JSON.stringify(receipt));
  process.exitCode=receipt.status==='PASSED'?0:1;
 }
