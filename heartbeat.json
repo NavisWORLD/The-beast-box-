@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 66193,
+ "disk_free_mb": 65922,
  "last_batch": {
   "grad_norm": 5.163080215454102,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.375085, -0.297564, 0.265332, -0.250464, 0.399332, -0.366681, 0.2",
-  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.383556835055351, \"best_in_cycle_step\": 256}, \"chat_a_nll\": 3.383556835055351, \"elapsed_s\": 2980.8, \"index\": 3, \"lr\": 5e-05, \"lr_min_fraction\": 0.5, \"seed\": 4505086711579, \"skipped_batches\": 16}",
-  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.3756105852127076, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.3756105852127076, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"b12dbc5bbeef6c1c3d4afe7702aad7ba706cf3472690e40480000fe199b0235c\", \"drop\": 0.5, \"first_tick\": 69764, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 70363, \"pairing\": \"by training-step time, not by meaning (no owner sens",
+  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 128, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 4096, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a"
  ],
- "log_bytes": 544074,
- "mem_available_mb": 14875,
+ "log_bytes": 545774,
+ "mem_available_mb": 13884,
  "run_id": "49067629620",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797151768.8239222
+ "trainer_rss_mb": 1201,
+ "ts": 1797151835.2458358
 }
