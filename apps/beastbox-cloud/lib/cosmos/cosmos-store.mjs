@@ -105,12 +105,73 @@ export async function applyBatch(cfg,plan,receipts,{now=new Date().toISOString()
  return done;
 }
 
-/** Mirror Zeref's repo diary into his storage folder (he is the first registered beast). */
+/** Mirror Zeref's repo diary without rewriting history or clobbering a newer head. */
 export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  await ensureContainer(cfg);
  const base=dir(profile.id);
- if(!await getBlob(cfg,base+'/profile.json'))await putBlob(cfg,base+'/profile.json',J({...profile,registered_at:new Date().toISOString(),note:'first registered beast; canonical diary also on the zeref-diary branch'}),{ifNoneMatch:'*'}).catch(()=>{});
- await putBlob(cfg,base+'/state.json',stateText);
- await putBlob(cfg,base+'/diary.jsonl',logText,{contentType:'application/x-ndjson'});
- await putBlob(cfg,base+'/latest.json',latestText);
+ const incomingState=JSON.parse(stateText);
+ const incomingEntries=String(logText).split('\\n').filter(Boolean).map(line=>JSON.parse(line));
+ const incomingChain=verifyChain(incomingEntries,incomingState.identity);
+ if(!incomingChain.ok)throw Error('incoming diary chain invalid at tick '+incomingChain.tick);
+ if(incomingState.identity?.beast_id!==profile.id||incomingState.tick!==incomingChain.tick||
+    (incomingState.last_entry_hash??null)!==(incomingChain.head??null)){
+  throw Error('incoming diary state does not match verified chain head');
+ }
+
+ const profileName=base+'/profile.json';
+ const existingProfile=await getBlob(cfg,profileName);
+ if(existingProfile){
+  let saved;try{saved=JSON.parse(existingProfile.text);}catch{throw Error('stored profile is not valid JSON');}
+  if(saved.id!==profile.id)throw Error('stored profile identity mismatch');
+ }else{
+  await putBlob(cfg,profileName,J({...profile,registered_at:new Date().toISOString(),note:'first registered beast; canonical diary also on the zeref-diary branch'}),{ifNoneMatch:'*'});
+ }
+
+ const logName=base+'/diary.jsonl';
+ const stateName=base+'/state.json';
+ const latestName=base+'/latest.json';
+ const [oldLog,oldState,oldLatest]=await Promise.all([
+  getBlob(cfg,logName),getBlob(cfg,stateName),getBlob(cfg,latestName)
+ ]);
+ const oldEntries=oldLog?oldLog.text.split('\\n').filter(Boolean).map(line=>JSON.parse(line)):[];
+ const oldChain=verifyChain(oldEntries,incomingState.identity);
+ if(!oldChain.ok)throw Error('stored diary chain invalid at tick '+oldChain.tick);
+ if(oldState){
+  let savedState;try{savedState=JSON.parse(oldState.text);}catch{throw Error('stored state is not valid JSON');}
+  if(savedState.identity?.beast_id!==profile.id||!Number.isInteger(savedState.tick)||savedState.tick<0||
+     savedState.tick>oldChain.tick||
+     (savedState.last_entry_hash??null)!==(savedState.tick===0?null:oldEntries[savedState.tick-1]?.hash??null)){
+   throw Error('stored state does not match verified diary history');
+  }
+  if(savedState.tick>incomingState.tick)throw Error('incoming diary is older than stored state');
+ }else if(oldChain.tick>0){
+  // A missing snapshot can be repaired from the verified incoming diary,
+  // but a snapshot that contradicts the diary can never be overwritten.
+ }
+
+ if(oldEntries.length>incomingEntries.length||
+    oldEntries.some((entry,index)=>entry.hash!==incomingEntries[index]?.hash)){
+  throw Error('incoming diary does not extend the stored append-only history');
+ }
+ if(oldLog&&oldEntries.length<incomingEntries.length){
+  const suffix=incomingEntries.slice(oldEntries.length).map(entry=>JSON.stringify(entry)).join('\\n')+'\\n';
+  await putBlob(cfg,logName,oldLog.text+suffix,{contentType:'application/x-ndjson',ifMatch:oldLog.etag});
+ }else if(!oldLog&&incomingEntries.length){
+  await putBlob(cfg,logName,incomingEntries.map(entry=>JSON.stringify(entry)).join('\\n')+'\\n',
+   {contentType:'application/x-ndjson',ifNoneMatch:'*'});
+ }
+
+ if(!oldState||JSON.parse(oldState.text).tick<incomingState.tick){
+  await putBlob(cfg,stateName,stateText,oldState?{ifMatch:oldState.etag}:{ifNoneMatch:'*'});
+ }
+ const incomingLatest=JSON.parse(latestText);
+ if(oldLatest){
+  let savedLatest;try{savedLatest=JSON.parse(oldLatest.text);}catch{throw Error('stored latest snapshot is not valid JSON');}
+  if(Number(savedLatest.tick||0)>incomingState.tick)throw Error('incoming latest snapshot is older than stored snapshot');
+  if(Number(savedLatest.tick||0)<incomingState.tick){
+   await putBlob(cfg,latestName,latestText,{ifMatch:oldLatest.etag});
+  }
+ }else{
+  await putBlob(cfg,latestName,latestText,{ifNoneMatch:'*'});
+ }
 }
