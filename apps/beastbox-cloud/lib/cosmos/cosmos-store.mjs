@@ -110,7 +110,7 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  await ensureContainer(cfg);
  const base=dir(profile.id);
  const incomingState=JSON.parse(stateText);
- const incomingEntries=String(logText).split('\\n').filter(Boolean).map(line=>JSON.parse(line));
+ const incomingEntries=String(logText).split('\n').filter(Boolean).map(line=>JSON.parse(line));
  const incomingChain=verifyChain(incomingEntries,incomingState.identity);
  if(!incomingChain.ok)throw Error('incoming diary chain invalid at tick '+incomingChain.tick);
  if(incomingState.identity?.beast_id!==profile.id||incomingState.tick!==incomingChain.tick||
@@ -133,7 +133,7 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  const [oldLog,oldState,oldLatest]=await Promise.all([
   getBlob(cfg,logName),getBlob(cfg,stateName),getBlob(cfg,latestName)
  ]);
- const oldEntries=oldLog?oldLog.text.split('\\n').filter(Boolean).map(line=>JSON.parse(line)):[];
+ const oldEntries=oldLog?oldLog.text.split('\n').filter(Boolean).map(line=>JSON.parse(line)):[];
  const oldChain=verifyChain(oldEntries,incomingState.identity);
  if(!oldChain.ok)throw Error('stored diary chain invalid at tick '+oldChain.tick);
  if(oldState){
@@ -154,10 +154,10 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
   throw Error('incoming diary does not extend the stored append-only history');
  }
  if(oldLog&&oldEntries.length<incomingEntries.length){
-  const suffix=incomingEntries.slice(oldEntries.length).map(entry=>JSON.stringify(entry)).join('\\n')+'\\n';
+  const suffix=incomingEntries.slice(oldEntries.length).map(entry=>JSON.stringify(entry)).join('\n')+'\n';
   await putBlob(cfg,logName,oldLog.text+suffix,{contentType:'application/x-ndjson',ifMatch:oldLog.etag});
  }else if(!oldLog&&incomingEntries.length){
-  await putBlob(cfg,logName,incomingEntries.map(entry=>JSON.stringify(entry)).join('\\n')+'\\n',
+  await putBlob(cfg,logName,incomingEntries.map(entry=>JSON.stringify(entry)).join('\n')+'\n',
    {contentType:'application/x-ndjson',ifNoneMatch:'*'});
  }
 
