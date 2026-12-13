@@ -20,10 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      # The git-anchor checks need only the two anchor commits, not the
+      # whole history: fetch them explicitly at depth 1. A full
+      # fetch-depth: 0 clone took ~25 min and hit this job's timeout
+      # before any test ran (run 47024802640).
+      - name: Fetch finisher anchor commits for git-anchor verification
+        run: git fetch --depth 1 --no-tags origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
       - run: python -m pip install -e . pytest
       - name: Check unchanged original guard and exact V1/V2 lineage
         run: |
@@ -61,10 +68,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      # Same anchor fetch as historical-pristine: verify_versioned_sources
+      # --git-anchor needs the b43f288 anchor commit; fetch both anchors
+      # at depth 1 instead of a full fetch-depth: 0 clone (~20 min, hit
+      # this job's timeout before any test ran in run 47024802640).
+      - name: Fetch finisher anchor commits for git-anchor verification
+        run: git fetch --depth 1 --no-tags origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: 'pip'
       - run: python -m pip install -e . pytest
       - name: Verify source lineage without patching frozen code
         run: python scripts/verify_versioned_sources.py --git-anchor
@@ -123,10 +137,19 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      # Same anchor fetch as historical-pristine / secure-v2-regressions:
+      # verify_versioned_sources --git-anchor needs the b43f288 anchor
+      # (git show <anchor>:<path>); c8769d0 rides along so the step stays
+      # identical across all three anchor jobs. A full fetch-depth: 0
+      # clone took ~25 min and hit this job's timeout before any test
+      # ran (job 143974976186, run 47024802640).
+      - name: Fetch finisher anchor commits for git-anchor verification
+        run: git fetch --depth 1 --no-tags origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
       - run: python -m pip install -e . pytest
       - name: Verify exact historical and secure source on Windows
         run: python scripts/verify_versioned_sources.py --git-anchor
