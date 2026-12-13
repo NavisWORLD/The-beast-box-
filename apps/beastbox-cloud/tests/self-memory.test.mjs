@@ -113,10 +113,10 @@ test('production bundling: no template-literal URLs; every bundled source is a l
 test('the one loader reads the diary where it lives: Azure first (no credential in any receipt), then the zeref-diary branch', async () => {
   const {loadSelfMemory: load} = await import('../lib/zeref/self-memory.mjs?azure');
   const saved = {sas: process.env.AZURE_STORAGE_CONTAINER_SAS_URL, fetch: globalThis.fetch};
-  process.env.AZURE_STORAGE_CONTAINER_SAS_URL = 'https://fixture.blob.core.windows.net/beast-cosmos?sv=x&sig=SECRETSIG';
+  process.env.AZURE_STORAGE_CONTAINER_SAS_URL = 'https://fixture.blob.core.windows.net/beastbox?sv=x&sig=SECRETSIG';
   const seen = [];
   globalThis.fetch = async (u) => { u = String(u); seen.push(u);
-    if (u.startsWith('https://fixture.blob.core.windows.net/beast-cosmos/beasts/') && u.includes('/latest.json'))
+    if (u.startsWith('https://fixture.blob.core.windows.net/beastbox/beasts/') && u.includes('/latest.json'))
       return new Response(JSON.stringify({recent: [{tick: 3, hash: 'h', thought: {text: 'I watched the silver comet cross my sky tonight'}}]}), {status: 200});
     return new Response('', {status: 404}); };
   try {
