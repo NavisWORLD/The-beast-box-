@@ -44,6 +44,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/zeref_appetite_loop.py
+            scripts/zeref_select_study_event.py
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
@@ -75,8 +76,9 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/appetite
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/appetite/study-event.json
-          echo "study event bytes: $(wc -c < build/appetite/study-event.json)"
+          : > build/appetite/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/appetite/study-event.json
+          echo "validated study event bytes: $(wc -c < build/appetite/study-event.json)"
       - name: Run one appetite cycle (fail-closed)
         run: |
           set -Eeuo pipefail
