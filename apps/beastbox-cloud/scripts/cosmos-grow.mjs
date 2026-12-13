@@ -68,7 +68,7 @@ try{
 }catch(e){
  // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
  console.log('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
- // Auth exhaustion is loud: every pinned credential failed, so the step fails.
- if(e&&(e.status===401||e.status===403))process.exit(1);
- process.exit(0);
+ // Storage errors are not success. The diary commit has already happened
+ // before the mirror step, so surfacing this failure cannot erase its history.
+ process.exit(1);
 }
