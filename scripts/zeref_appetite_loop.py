@@ -264,9 +264,12 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
     taught_row (the narrated TAUGHT row), source, license, topic,
     confusion_before. The narration is the taught row's assistant text.
     """
+    if entry.get("status") != "studied":
+        raise ValueError("study ledger entry is not a completed study")
     row = entry.get("taught_row") or {}
     narration = row.get("assistant") or entry.get("narration") or ""
     return {
+        "event_id": entry.get("hash"),
         "question": entry.get("question") or "",
         "narration": narration,
         "source": entry.get("source_url") or entry.get("source") or "",
@@ -300,6 +303,7 @@ def validate_study_event(event: dict) -> dict:
     if license_ not in ACCEPTED_LICENSES:
         raise ValueError("study event license %r is not accepted" % license_)
     return {
+        "event_id": str(event.get("event_id") or ""),
         "question": question,
         "narration": narration,
         "source": source,
@@ -476,11 +480,17 @@ def run_cycle(state: dict, study_event: dict | None = None,
     mode = "heartbeat"
     event = None
     if study_event is not None:
-        event = validate_study_event(study_event)
-        mode = "study"
-        confusion = event.get("confusion")
-        if isinstance(confusion, (int, float)):
-            memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
+        candidate = validate_study_event(study_event)
+        event_id = candidate.get("event_id") or ""
+        already_consumed = bool(event_id and event_id == new_state.get("last_study_event_id"))
+        if not already_consumed:
+            event = candidate
+            mode = "study"
+            if event_id:
+                new_state["last_study_event_id"] = event_id
+            confusion = event.get("confusion")
+            if isinstance(confusion, (int, float)):
+                memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
 
     # Stage 3: differential loops. Ambient fields come from the closed-form
     # clock (period 24 ticks), so the loop runs with no world yet; real node
