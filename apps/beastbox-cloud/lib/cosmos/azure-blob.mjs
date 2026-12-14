@@ -275,7 +275,7 @@ export function resolveStorage(env=process.env){
        // A container SAS is signed for the container in its URL. Never
        // silently route it to the configured container or let it write to a
        // stale container.
-       invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','AZURE_CONTAINER_NAME_MISMATCH'));
+       invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','CONTAINER_SAS_TARGET_MISMATCH'));
       }else{
        candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
       }
