@@ -236,11 +236,16 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
             score = score_candidate(conf, coverage_gap(phrase, lesson_rows))
             key = (-score, phrase, idx)
             if best is None or key < best[0]:
-                question = "What is the %s?" % phrase
-                if norm(question) == norm(turn.get("user") or ""):
-                    question = "What does %s mean?" % phrase
-                if norm(question) in attempted:
+                base_question = "What is the %s?" % phrase
+                alternate_question = "What does %s mean?" % phrase
+                # Exclude both stable phrasings before choosing a display form.
+                # Otherwise an attempted "What is the moon?" can be rewritten
+                # as "What does moon mean?" and accidentally studied again.
+                if norm(base_question) in attempted or norm(alternate_question) in attempted:
                     continue
+                question = (alternate_question
+                            if norm(base_question) == norm(turn.get("user") or "")
+                            else base_question)
                 best = (key, {
                     "question": question,
                     "search_query": question,
