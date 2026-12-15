@@ -39,6 +39,8 @@ on:
       - "scripts/zeref_self_study.py"
       - "scripts/zeref_select_study_event.py"
       - "apps/beastbox-cloud/lib/cosmos/azure-blob.mjs"
+      - "apps/beastbox-cloud/scripts/cosmos-grow.mjs"
+      - ".github/workflows/zeref-diary-loop.yml"
       - "apps/beastbox-cloud/tests/azure-blob-auth-fallback.test.mjs"
       - "apps/beastbox-cloud/tests/azure-blob-config.test.mjs"
       - "apps/beastbox-cloud/tests/azure-peer-isolation.test.mjs"
@@ -46,6 +48,7 @@ on:
       - "tests/test_zeref_onyxx_layer.py"
       - "tests/test_spark_hebb.py"
       - "tests/test_zeref_study_event_selector.py"
+      - "tests/test_azure_persistence_workflow_contract.py"
       - ".github/workflows/zeref-onyxx-her54-acceptance.yml"
   workflow_dispatch:
 
