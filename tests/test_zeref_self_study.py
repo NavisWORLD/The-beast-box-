@@ -215,6 +215,44 @@ def test_no_confusion_writes_nothing(tmp_path):
     assert not ledger.exists() and not rows.exists()
 
 
+def test_recorded_zeref_curiosity_triggers_study_without_faking_confusion(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    curiosity = tmp_path / "chooses.jsonl"
+    curiosity.write_text(json.dumps({
+        "run_at_utc": "2026-11-22T15:00:00Z",
+        "picks": [["apple", "it appeared in Zeref's own chooser output"]],
+    }) + "\\n")
+    receipt = S.run(ledger, rows, [], _lessons(tmp_path), _screen_file(tmp_path),
+                    now=NOW, fetcher=lambda q: APPLE_SOURCE,
+                    curiosity_logs=[curiosity])
+    assert receipt["status"] == "studied"
+    assert receipt["study_trigger"] == "self_curiosity"
+    assert receipt["turns_seen"] == 0
+    assert receipt["confusion_before"] == 0.0
+    assert receipt["question"] == "What is the apple?"
+    entries = S._load_jsonl(ledger)
+    assert len(entries) == 1
+    assert entries[0]["study_trigger"] == "self_curiosity"
+    assert entries[0]["confusion_before"] is None
+    assert entries[0]["confusion_signals"] == ["self_curiosity"]
+    assert entries[0]["taught_row"]["label"] == "TAUGHT"
+    assert S.verify_ledger(entries) == (True, 1)
+    assert len(S._load_jsonl(rows)) == 1
+
+
+def test_curiosity_picker_skips_identity_and_previously_attempted_topics(tmp_path):
+    curiosity = tmp_path / "chooses.jsonl"
+    curiosity.write_text(json.dumps({
+        "run_at_utc": "2026-11-22T15:00:00Z",
+        "picks": [["zeref", "identity topic"], ["apple", "first"], ["moon", "second"]],
+    }) + "\\n")
+    picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"])
+    assert picked["topic"] == "moon"
+    assert picked["trigger"] == "self_curiosity"
+    assert picked["confusion"] is None
+
+
 def test_confused_but_only_identity_words_is_no_studyable_topic(tmp_path):
     receipt, ledger, rows = _run(tmp_path, [{"user": "Who am I to you?", "assistant": "I don't know"}],
                                  fetcher=lambda q: APPLE_SOURCE)
