@@ -1,0 +1,63 @@
+name: Zeref guest tutor test
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue to receive the tutor report"
+        required: true
+        default: "1134"
+        type: string
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: zeref-guest-tutor-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  guest-tutor:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' &&
+       !github.event.issue.pull_request &&
+       contains(github.event.issue.labels.*.name, 'talk-to-zeref') &&
+       github.event.comment.author_association == 'OWNER' &&
+       github.event.comment.user.login == github.repository_owner &&
+       startsWith(github.event.comment.body, '/guest-tutor'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify uniform random model selection
+        working-directory: apps/beastbox-cloud
+        run: node --test tests/zeref-guest-tutor-selection.test.mjs
+      - name: Query live catalog and call one random model
+        working-directory: apps/beastbox-cloud
+        env:
+          ZEREFS_TEACHERS: ${{ secrets.ZEREFS_TEACHERS }}
+          GUEST_TUTOR_REPORT: guest-tutor-report.json
+        run: node scripts/zeref-guest-tutor-test.mjs
+      - name: Publish exact result to issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+        run: gh issue comment "$ISSUE_NUMBER" --body-file apps/beastbox-cloud/guest-tutor-report.md
+      - name: Upload machine-readable provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-guest-tutor-${{ github.run_id }}
+          path: |
+            apps/beastbox-cloud/guest-tutor-report.json
+            apps/beastbox-cloud/guest-tutor-report.md
+          if-no-files-found: error
+          retention-days: 30
