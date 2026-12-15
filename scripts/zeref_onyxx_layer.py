@@ -478,7 +478,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
     her54, her54_state = run_her54_bridge(
-        record["condition54"], new_state.get("her54_state"),
+        record["appetite"]["condition54"], new_state.get("her54_state"),
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
 
