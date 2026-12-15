@@ -464,17 +464,28 @@ async function fail(res,what){
 
 export async function ensureContainer(cfg){
  const candidates=[cfg,...(cfg.fallbacks||[])];
- // A container-scoped SAS can write blobs but cannot create the container.
- // If this same peer also has an account key or account SAS, use that
- // credential for the idempotent container-create operation. Otherwise
- // preserve the existing container-scoped behavior and let the first blob
- // operation report a precise ContainerNotFound if the target is absent.
+ // Container-scoped SAS cannot create a container. When an account-level
+ // credential exists for this same pinned peer, use it for idempotent create.
  const creator=candidates.find(candidate=>candidate.mode==='key'||(candidate.mode==='sas'&&candidate.accountSas));
- if(!creator)return true;
- const createCfg={...creator,fallbacks:candidates.filter(candidate=>candidate!==creator)};
- const res=await call(createCfg,'PUT','',{query:'restype=container'});
- if(res.ok||res.status===409)return true;
- throw await fail(res,'create container');
+ if(creator){
+  const createCfg={...creator,fallbacks:candidates.filter(candidate=>candidate!==creator)};
+  const res=await call(createCfg,'PUT','',{query:'restype=container'});
+  if(res.ok||res.status===409)return true;
+  throw await fail(res,'create container');
+ }
+ // Do not treat a container SAS as proof that its target exists. Verify the
+ // exact configured container before any blob operation, so ContainerNotFound
+ // is caught here rather than surfacing later as an opaque diary write failure.
+ const res=await call(cfg,'HEAD','',{query:'restype=container'});
+ if(res.ok)return true;
+ if(res.status===404){
+  const code=res.headers.get('x-ms-error-code')||'ContainerNotFound';
+  const error=new Error('storage container preflight failed: HTTP 404 '+code+'; no same-peer account-level create credential is configured');
+  error.status=404;
+  error.code='CONTAINER_NOT_FOUND_NO_CREATE_CREDENTIAL';
+  throw error;
+ }
+ throw await fail(res,'container preflight');
 }
 
 /** -> {text,etag} | null when missing. */
