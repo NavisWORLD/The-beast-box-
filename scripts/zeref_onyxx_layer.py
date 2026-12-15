@@ -408,8 +408,8 @@ def run_world_spark_bridge(state12, condition54, previous_state=None):
 
 
 def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
-                   study_event_id=None, spark_info=None):
-    """Advance all seven existing CNS roles from the current 12D condition."""
+                   study_event_id=None, spark_info=None, qvm_receipt=None):
+    """Advance all seven CNS roles, including verified simulated QVM evidence."""
     if _CNS is None or _MissionState is None:
         raise RuntimeError("CNS controller unavailable: " + str(_CNS_IMPORT_ERROR))
     saved = previous_state or {}
@@ -425,6 +425,44 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
         evidence_id = "study-evidence:" + str(study_event_id)
         if evidence_id not in mission.evidence:
             mission.evidence.append(evidence_id)
+
+    quantum_spark = []
+    quantum_provenance = {
+        "status": "not_attached_to_onyxx_cycle",
+        "source": "separate diary QVM receipt pipeline",
+        "physical_hardware_execution": False,
+    }
+    quantum_attachment = "not_attached_to_onyxx_cycle"
+    if qvm_receipt is not None:
+        if not isinstance(qvm_receipt, dict):
+            raise ValueError("QVM receipt must be an object")
+        values = qvm_receipt.get("quantum_spark")
+        if (qvm_receipt.get("schema") != "zeref-qvm-cns-receipt/v1"
+                or qvm_receipt.get("simulated") is not True
+                or qvm_receipt.get("physical_hardware_execution") is not False
+                or qvm_receipt.get("target") != "rigetti.sim.qvm"
+                or not qvm_receipt.get("receipt_ref")
+                or not qvm_receipt.get("job_id")
+                or not isinstance(values, list) or len(values) != 5
+                or any(not _is_num(value) or float(value) < 0 or float(value) > 1
+                       for value in values)):
+            raise ValueError("QVM receipt failed simulated provenance or feature validation")
+        quantum_spark = [float(value) for value in values]
+        quantum_provenance = {
+            "status": "attached_simulated_qvm_receipt",
+            "source": "verified zeref-diary hash chain",
+            "receipt_ref": qvm_receipt["receipt_ref"],
+            "source_tick": int(qvm_receipt["source_tick"]),
+            "diary_entry_sha256": qvm_receipt["diary_entry_sha256"],
+            "job_id": qvm_receipt["job_id"],
+            "provider": qvm_receipt.get("provider"),
+            "target": qvm_receipt["target"],
+            "shots": int(qvm_receipt["shots"]),
+            "counts_sha256": qvm_receipt["counts_sha256"],
+            "physical_hardware_execution": False,
+        }
+        quantum_attachment = "attached_simulated_qvm_receipt"
+
     packet = {
         "conditioning_vector": [float(x) for x in state12],
         "conditioning_provenance": {
@@ -432,11 +470,8 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
             "cycle_tick": cycle_tick,
             "spark_state_sha256": _canonical_hash(spark_info) if spark_info else None,
         },
-        "quantum_provenance": {
-            "status": "not_attached_to_onyxx_cycle",
-            "source": "separate diary QVM receipt pipeline",
-            "physical_hardware_execution": False,
-        },
+        "quantum_spark": quantum_spark,
+        "quantum_provenance": quantum_provenance,
     }
     roles = controller.tick(mission, packet)
     persisted = {
@@ -458,7 +493,8 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
         "conditioning_input_sha256": _canonical_hash(state12),
         "mission_state_sha256": _canonical_hash(asdict(mission)),
         "controller_state_sha256": _canonical_hash(asdict(controller)),
-        "quantum_attachment": "not_attached_to_onyxx_cycle",
+        "quantum_attachment": quantum_attachment,
+        "quantum_receipt_ref": quantum_provenance.get("receipt_ref"),
     }, persisted
 
 
@@ -553,7 +589,7 @@ def initial_state() -> dict:
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
-                    sensors_path=None) -> tuple[dict, dict]:
+                    sensors_path=None, qvm_receipt=None) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
     The backbone is one Appetite Loop cycle, run with validated browser
@@ -603,7 +639,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     cns, cns_state = run_cns_bridge(
         world_spark["state12"], new_state.get("cns_state"),
         cycle_tick=record["tick"], study_event_id=study_evidence_ref,
-        spark_info=world_spark["info"])
+        spark_info=world_spark["info"], qvm_receipt=qvm_receipt)
     loop_state["cns_state"] = cns_state
 
     if injector is not None:
@@ -668,12 +704,23 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "memory_chain_seq": record["chain_seq"],
             "chain_verified": True,
         },
-        "quantum": {
+        "quantum": ({
+            "status": "attached_simulated_qvm_receipt",
+            "source": "verified zeref-diary hash chain",
+            "receipt_ref": qvm_receipt["receipt_ref"],
+            "source_tick": qvm_receipt["source_tick"],
+            "job_id": qvm_receipt["job_id"],
+            "target": qvm_receipt["target"],
+            "shots": qvm_receipt["shots"],
+            "counts_sha256": qvm_receipt["counts_sha256"],
+            "simulated": True,
+            "physical_hardware_execution": False,
+        } if qvm_receipt is not None else {
             "status": "not_attached_to_onyxx_cycle",
             "source": "separate diary QVM receipt pipeline",
             "receipt_ref": None,
             "physical_hardware_execution": False,
-        },
+        }),
     }
     experiment_id = _canonical_hash(experiment_body)
     experiment = {**experiment_body, "experiment_id": experiment_id}
@@ -718,6 +765,8 @@ def main(argv=None) -> int:
                         help="til state JSON to write on success")
     parser.add_argument("--study-event",
                         help="study event JSON (flat or self-study ledger entry)")
+    parser.add_argument("--qvm-receipt",
+                        help="verified simulated QVM receipt extracted from the diary hash chain")
     parser.add_argument("--dice-table",
                         help="verified recorded dice table (sha-checked)")
     parser.add_argument("--pin", help="live pin JSON (for the pin hook)")
@@ -743,6 +792,7 @@ def main(argv=None) -> int:
     try:
         state = _load_json(args.state_in) if args.state_in else initial_state()
         event = _load_json(args.study_event) if args.study_event else None
+        qvm_receipt = _load_json(args.qvm_receipt) if args.qvm_receipt else None
         pin = _load_json(args.pin) if args.pin else None
         if args.spark_live_state:
             spark_arg = args.spark_live_state
@@ -753,7 +803,7 @@ def main(argv=None) -> int:
         record, new_state = run_onyxx_cycle(
             state, study_event=event, dice_table=args.dice_table, pin=pin,
             spark_live=spark_arg, injector_path=args.injector_receipts,
-            sensors_path=args.onyxx_sensors)
+            sensors_path=args.onyxx_sensors, qvm_receipt=qvm_receipt)
     except Exception as exc:  # fail-closed: write nothing
         print("onyxx cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
