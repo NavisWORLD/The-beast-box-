@@ -1,35 +1,69 @@
 #!/usr/bin/env python3
-"""Select the newest complete, successful TAUGHT event for downstream loops.
+"""Select the newest complete TAUGHT event from a verified self-study ledger.
 
-Input is the append-only self-study ledger JSONL on stdin. Failed attempts
-remain in the ledger for provenance but are never sent to Appetite or Onyxx.
+The whole append-only ledger is verified before any lesson is emitted. A
+malformed line, broken previous-hash link, or digest mismatch fails closed.
 """
 from __future__ import annotations
+
+import hashlib
 import json
 import sys
 
-entries = []
-for line in sys.stdin:
-    if not line.strip():
-        continue
-    try:
-        entry = json.loads(line)
-    except json.JSONDecodeError:
-        continue
-    row = entry.get("taught_row") or {}
-    if (entry.get("status") == "studied"
-            and isinstance(row, dict)
-            and str(row.get("assistant") or "").strip()
-            and str(entry.get("question") or "").strip()
-            and str(entry.get("source_url") or "").strip()
-            and entry.get("license") == "CC-BY-SA-4.0"
-            and entry.get("hash")):
-        entries.append(entry)
 
-if entries:
-    entry = entries[-1]
+def canonical(value: dict) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"))
+
+
+def verified_entries(stream):
+    entries = []
+    previous = "genesis"
+    for line_number, line in enumerate(stream, start=1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError("invalid JSON at ledger line %d" % line_number) from exc
+        if not isinstance(entry, dict):
+            raise ValueError("ledger entry is not an object at line %d" % line_number)
+        if entry.get("prev") != previous:
+            raise ValueError("previous-hash mismatch at ledger line %d" % line_number)
+        payload = dict(entry)
+        digest = payload.pop("hash", None)
+        entry_id = payload.pop("id", None)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise ValueError("missing or malformed digest at ledger line %d" % line_number)
+        try:
+            int(digest, 16)
+        except ValueError as exc:
+            raise ValueError("non-hex digest at ledger line %d" % line_number) from exc
+        expected = hashlib.sha256(canonical(payload).encode("utf-8")).hexdigest()
+        if digest != expected or entry_id != digest[:16]:
+            raise ValueError("digest verification failed at ledger line %d" % line_number)
+        previous = digest
+        entries.append(entry)
+    return entries
+
+
+def select_event(entries):
+    eligible = []
+    for entry in entries:
+        row = entry.get("taught_row") or {}
+        if (entry.get("status") == "studied"
+                and isinstance(row, dict)
+                and str(row.get("assistant") or "").strip()
+                and str(entry.get("question") or "").strip()
+                and str(entry.get("source_url") or "").strip()
+                and entry.get("license") == "CC-BY-SA-4.0"):
+            eligible.append(entry)
+
+    if not eligible:
+        return None
+    entry = eligible[-1]
     row = entry["taught_row"]
-    event = {
+    return {
         "event_id": entry["hash"],
         "question": entry["question"],
         "narration": row["assistant"],
@@ -38,4 +72,19 @@ if entries:
         "topic": entry.get("topic") or "",
         "confusion": entry.get("confusion_before"),
     }
-    sys.stdout.write(json.dumps(event, sort_keys=True) + "\n")
+
+
+def main() -> int:
+    try:
+        entries = verified_entries(sys.stdin)
+        event = select_event(entries)
+    except ValueError as exc:
+        sys.stderr.write("self-study ledger rejected: %s\n" % exc)
+        return 2
+    if event is not None:
+        sys.stdout.write(json.dumps(event, sort_keys=True) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
