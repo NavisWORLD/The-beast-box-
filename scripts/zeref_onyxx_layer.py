@@ -68,6 +68,14 @@ if str(_SCRIPTS) not in sys.path:
 
 import zeref_appetite_loop as _loop  # noqa: E402
 
+try:
+    from world.her54_oscillator import HER54Engine as _HER54Engine
+except Exception as _her54_import_error:  # pragma: no cover - surfaced by the cycle
+    _HER54Engine = None
+    _HER54_IMPORT_ERROR = type(_her54_import_error).__name__
+else:
+    _HER54_IMPORT_ERROR = None
+
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Optional at
 # import time, same as in the loop: absent means the feed records null.
 try:
@@ -348,6 +356,89 @@ def sensor_field_overrides(sensors: dict | None) -> dict:
     return overrides
 
 
+# ---------------------------------------------------------------- HER54 bridge
+
+def _canonical_hash(value) -> str:
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"),
+                     ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def run_her54_bridge(condition54, previous_state=None):
+    """Advance persistent eight-entity HER54 dynamics from one 54D input.
+
+    The 12D and 42D slices are broadcast across the eight entities as bounded
+    external drives. Oscillator and RNG state persist between Onyxx cycles.
+    This is a local numerical simulation, not a hardware execution.
+    """
+    if _HER54Engine is None:
+        raise RuntimeError("HER54 engine unavailable: " + str(_HER54_IMPORT_ERROR))
+    import numpy as np
+
+    vector = [float(x) for x in condition54]
+    if len(vector) != 54 or not all(math.isfinite(x) for x in vector):
+        raise ValueError("HER54 bridge requires 54 finite condition values")
+    if any(x < -1.0 or x > 1.0 for x in vector):
+        raise ValueError("HER54 condition values must be bounded to [-1, 1]")
+
+    engine = _HER54Engine(seed=7, noise_sigma=0.003)
+    burn_in_steps = 0
+    if previous_state is None:
+        engine.burn_in(steps=2000)
+        burn_in_steps = 2000
+    else:
+        x12 = np.asarray(previous_state.get("x12"), dtype=np.float64)
+        x42 = np.asarray(previous_state.get("x42"), dtype=np.float64)
+        if x12.shape != (8, 12) or x42.shape != (8, 42):
+            raise ValueError("Persisted HER54 state has invalid dimensions")
+        if not np.isfinite(x12).all() or not np.isfinite(x42).all():
+            raise ValueError("Persisted HER54 state contains non-finite values")
+        engine.x12 = x12.copy()
+        engine.x42 = x42.copy()
+        engine.time = float(previous_state["time"])
+        engine.steps = int(previous_state["steps"])
+        if engine.steps < 2000 or engine.time < 0:
+            raise ValueError("Persisted HER54 state is before its burn-in boundary")
+        engine.e_target = previous_state.get("e_target")
+        engine.rng.bit_generator.state = previous_state["rng_state"]
+
+    drive12 = np.tile(np.asarray(vector[:12], dtype=np.float64), (8, 1))
+    drive42 = np.tile(np.asarray(vector[12:], dtype=np.float64), (8, 1))
+    snapshot = engine.step(drive12, drive42)
+    persisted = {
+        "schema": "zeref-her54-state/v1",
+        "seed": 7,
+        "time": engine.time,
+        "steps": engine.steps,
+        "e_target": engine.e_target,
+        "x12": engine.x12.tolist(),
+        "x42": engine.x42.tolist(),
+        "rng_state": engine.rng.bit_generator.state,
+    }
+    output_vector = [float(x) for x in snapshot.condition54]
+    receipt = {
+        "schema": "zeref-her54-bridge/v1",
+        "execution_mode": "local-numerical-simulation",
+        "simulated": True,
+        "hardware_jobs_submitted": 0,
+        "input_condition54_sha256": _canonical_hash(vector),
+        "output_condition54_sha256": _canonical_hash(output_vector),
+        "output_state_sha256": _canonical_hash({
+            "x12": persisted["x12"], "x42": persisted["x42"],
+            "time": persisted["time"], "steps": persisted["steps"],
+        }),
+        "burn_in_steps_this_cycle": burn_in_steps,
+        "steps": engine.steps,
+        "time": engine.time,
+        "energy_measured": float(snapshot.energy_measured),
+        "energy_deterministic": float(snapshot.energy_deterministic),
+        "entropy54": float(snapshot.entropy54),
+        "polarity_entropy8": float(snapshot.polarity_entropy8),
+        "output_condition54": output_vector,
+    }
+    return receipt, persisted
+
+
 # ---------------------------------------------------------------- the cycle
 
 def initial_state() -> dict:
@@ -355,6 +446,7 @@ def initial_state() -> dict:
     state = _loop.initial_state()
     state["onyxx"] = {"injector_last_step": -1,
                       "sensor_summary_hash": None}
+    state["her54_state"] = None
     return state
 
 
@@ -385,6 +477,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    her54, her54_state = run_her54_bridge(
+        record["condition54"], new_state.get("her54_state"))
+    loop_state["her54_state"] = her54_state
+
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
     if sensors is not None:
@@ -399,6 +495,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "her54": her54,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,
