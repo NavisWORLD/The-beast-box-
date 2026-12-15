@@ -478,7 +478,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
     her54, her54_state = run_her54_bridge(
-        record["appetite"]["condition54"], new_state.get("her54_state"),
+        record["condition54"], new_state.get("her54_state"),
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
 
@@ -491,7 +491,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
 
     # One additive cross-layer receipt. It references the existing Appetite,
     # sensor, Spark, HER54, Hebbian, and memory outputs without rewriting them.
-    condition54 = record["appetite"]["condition54"]
+    condition54 = record["condition54"]
     active_sensor_channels = [
         channel for channel in ("sight", "sound")
         if sensors is not None and sensors.get(channel) is not None
@@ -509,7 +509,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
             "sensor_channels": active_sensor_channels,
             "spark_live_step": (
-                (record.get("appetite", {}).get("spark_live") or {}).get("step")
+                (record.get("spark_live") or {}).get("step")
             ),
             "injector_receipt_sha256": (
                 (injector or {}).get("hash")
@@ -528,7 +528,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         },
         "learning": {
             "hebbian_update_applied": record["mode"] == "study",
-            "hebb_rule": record.get("appetite", {}).get("hebb_rule"),
+            "hebb_rule": record.get("hebb_rule"),
             "weights_sha256": _canonical_hash(loop_state.get("weights")),
             "memory_chain_head": record["chain_head"],
             "memory_chain_seq": record["chain_seq"],
