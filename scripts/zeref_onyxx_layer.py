@@ -461,6 +461,9 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
             "counts_sha256": qvm_receipt["counts_sha256"],
             "physical_hardware_execution": False,
         }
+        qvm_evidence_id = "qvm-evidence:" + str(qvm_receipt["receipt_ref"])
+        if qvm_evidence_id not in mission.evidence:
+            mission.evidence.append(qvm_evidence_id)
         quantum_attachment = "attached_simulated_qvm_receipt"
 
     packet = {
