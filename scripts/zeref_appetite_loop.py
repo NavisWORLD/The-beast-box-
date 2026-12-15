@@ -658,6 +658,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "heart_seed_sha256": HEART_SEED_SHA256,
+        "condition54": [float(x) for x in condition54],
         "study": {
             "question": event["question"],
             "topic": event["topic"],
