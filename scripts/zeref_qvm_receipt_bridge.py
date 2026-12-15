@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sys
 
 
@@ -76,7 +77,10 @@ def qvm_receipt(entry):
     counts_hash = digest(counts)
     counts_hash_field = growth.get("counts_sha256")
     quil_hash_field = growth.get("quil_sha256")
-    is_sha256 = lambda value: isinstance(value, str) and len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
+    def is_sha256(value):
+        return (isinstance(value, str) and len(value) == 64
+                and all(ch in "0123456789abcdef" for ch in value))
+
     if not is_sha256(counts_hash_field) or counts_hash != counts_hash_field:
         return None
     if not is_sha256(quil_hash_field):
@@ -85,7 +89,7 @@ def qvm_receipt(entry):
          for i in range(3)]
     odd = sum(v for key, v in counts.items()
               if key.count("1") % 2 == 1) / shots
-    entropy = -sum((v / shots) * __import__("math").log2(v / shots)
+    entropy = -sum((v / shots) * math.log2(v / shots)
                    for v in counts.values() if v) / 3.0
     ref = "zeref-diary:%d:%s" % (entry["tick"], entry["hash"])
     return {
