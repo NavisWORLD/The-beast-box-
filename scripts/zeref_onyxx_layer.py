@@ -489,6 +489,62 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             json.dumps(sensors, sort_keys=True).encode("utf-8")).hexdigest()
     loop_state["onyxx"] = onyxx
 
+    # One additive cross-layer receipt. It references the existing Appetite,
+    # sensor, Spark, HER54, Hebbian, and memory outputs without rewriting them.
+    condition54 = record["appetite"]["condition54"]
+    active_sensor_channels = [
+        channel for channel in ("sight", "sound")
+        if sensors is not None and sensors.get(channel) is not None
+    ]
+    experiment_body = {
+        "schema": "zeref-experiment-receipt/v1",
+        "tick": record["tick"],
+        "parent_experiment_id": state.get("last_experiment_id"),
+        "study_event_id": (
+            loop_state.get("last_study_event_id")
+            if record["mode"] == "study" else None
+        ),
+        "inputs": {
+            "condition54_sha256": _canonical_hash(condition54),
+            "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
+            "sensor_channels": active_sensor_channels,
+            "spark_live_step": (
+                (record.get("appetite", {}).get("spark_live") or {}).get("step")
+            ),
+            "injector_receipt_sha256": (
+                (injector or {}).get("hash")
+            ),
+        },
+        "physics": {
+            "engine": "world.her54_oscillator.HER54Engine",
+            "execution_mode": her54["execution_mode"],
+            "simulated": her54["simulated"],
+            "hardware_jobs_submitted": her54["hardware_jobs_submitted"],
+            "input_condition54_sha256": her54["input_condition54_sha256"],
+            "output_condition54_sha256": her54["output_condition54_sha256"],
+            "output_state_sha256": her54["output_state_sha256"],
+            "energy_measured": her54["energy_measured"],
+            "entropy54": her54["entropy54"],
+        },
+        "learning": {
+            "hebbian_update_applied": record["mode"] == "study",
+            "hebb_rule": record.get("appetite", {}).get("hebb_rule"),
+            "weights_sha256": _canonical_hash(loop_state.get("weights")),
+            "memory_chain_head": record["chain_head"],
+            "memory_chain_seq": record["chain_seq"],
+            "chain_verified": True,
+        },
+        "quantum": {
+            "status": "not_attached_to_onyxx_cycle",
+            "source": "separate diary QVM receipt pipeline",
+            "receipt_ref": None,
+            "physical_hardware_execution": False,
+        },
+    }
+    experiment_id = _canonical_hash(experiment_body)
+    experiment = {**experiment_body, "experiment_id": experiment_id}
+    loop_state["last_experiment_id"] = experiment_id
+
     onyxx_record = {
         "schema": SCHEMA,
         "tick": record["tick"],
@@ -497,6 +553,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
         "her54": her54,
+        "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,
