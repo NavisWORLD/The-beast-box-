@@ -244,6 +244,22 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["onyxx_sensors"] is not None
     assert record["onyxx_sensors"]["sight"]["label"] == "MEASURED"
     assert record["chain_head"] == record["appetite"]["chain_head"]
+    assert record["world_spark"]["schema"] == "zeref-world-spark-bridge/v1"
+    assert record["world_spark"]["info"]["steps"] == 1
+    assert len(record["world_spark"]["state12"]) == 12
+    assert len(record["world_spark"]["condition54"]) == 54
+    assert record["her54"]["input_condition54_sha256"] == record["world_spark"]["output_condition54_sha256"]
+    assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
+    assert set(record["cns"]["role_names"]) == {"quantum", "dark_matter", "emeth", "plasticity", "awareness", "daemons", "surgeon"}
+    assert set(record["cns"]["roles"]) >= set(record["cns"]["role_names"])
+    assert record["cns"]["tick"] == 1
+    assert record["cns"]["roles"]["awareness"]["conditioning"]["sha256"] == record["cns"]["conditioning_input_sha256"]
+    assert new_state["spark_sensor_state"]["steps"] == 1
+    assert new_state["cns_state"]["controller"]["step"] == 1
+    assert record["appetite"]["hebbian"]["applied"] is True
+    assert record["appetite"]["hebbian"]["tick"] == record["tick"]
+    assert record["appetite"]["hebbian"]["weight_delta_norm"] > 0
+    assert record["experiment"]["learning"]["weights_sha256"] == record["appetite"]["hebbian"]["weights_sha256"]
     assert record["her54"]["schema"] == "zeref-her54-bridge/v1"
     assert record["her54"]["execution_mode"] == "local-numerical-simulation"
     assert record["her54"]["simulated"] is True
@@ -369,6 +385,31 @@ def test_her54_state_continues_across_onyxx_cycles():
     assert record2["her54"]["parent_state_sha256"] == record1["her54"]["output_state_sha256"]
     assert record2["her54"]["cycle_tick"] == 2
     assert record2["her54"]["output_state_sha256"] == O._canonical_hash(state2["her54_state"])
+
+
+def test_spark_and_cns_state_continue_across_onyxx_ticks():
+    first, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT)
+    second, state2 = O.run_onyxx_cycle(state, study_event=EVENT)
+    assert first["world_spark"]["info"]["steps"] == 1
+    assert second["world_spark"]["info"]["steps"] == 2
+    assert second["cns"]["tick"] == 2
+    assert state2["spark_sensor_state"]["steps"] == 2
+    assert state2["cns_state"]["controller"]["step"] == 2
+    assert second["her54"]["steps"] == first["her54"]["steps"] + 1
+    assert second["experiment"]["parent_experiment_id"] == first["experiment"]["experiment_id"]
+    assert second["experiment"]["learning"]["hebbian_tick"] == second["tick"]
+    assert second["experiment"]["learning"]["hebbian_weight_delta_norm"] > 0
+
+
+def test_heartbeat_ticks_cns_and_physics_without_fabricating_hebbian_learning():
+    record, state = O.run_onyxx_cycle(O.initial_state())
+    assert record["mode"] == "heartbeat"
+    assert record["world_spark"]["info"]["steps"] == 1
+    assert record["her54"]["steps"] == 2001
+    assert record["cns"]["tick"] == 1
+    assert record["appetite"]["hebbian"]["applied"] is False
+    assert record["appetite"]["hebbian"]["weight_delta_norm"] is None
+    assert state["cns_state"]["controller"]["step"] == 1
 
 
 def test_her54_bridge_rejects_wrong_dimension_and_nonfinite_input():
