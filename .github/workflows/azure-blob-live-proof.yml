@@ -20,6 +20,12 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        peer:
+          - azurequantumb0ab
+          - beastcosmos
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,6 +37,7 @@ jobs:
 
       - name: Run isolated Azure Blob create, read, hash verify and conditional delete
         env:
+          BEASTBOX_BLOB_PROBE_PEER: ${{ matrix.peer }}
           AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
           AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
@@ -38,6 +45,12 @@ jobs:
           AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
           AZURE_STORAGE_CONTAINER: beastbox
+          BEASTCOSMOS_STORAGE_ACCOUNT_KEY: ${{ secrets.BEASTCOSMOS_STORAGE_ACCOUNT_KEY }}
+          BEASTCOSMOS_STORAGE_CONNECTION_STRING: ${{ secrets.BEASTCOSMOS_STORAGE_CONNECTION_STRING }}
+          BEASTCOSMOS_STORAGE_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          BEASTCOSMOS_STORAGE_CONTAINER: beastbox
           BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
         run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
 
@@ -45,7 +58,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: azure-blob-live-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          name: azure-blob-live-proof-${{ matrix.peer }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/zeref-cloud-verification/receipt.json
           retention-days: 14
           if-no-files-found: warn
