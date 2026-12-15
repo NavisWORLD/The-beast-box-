@@ -43,6 +43,7 @@ jobs:
             scripts/zeref_self_study.py
             apps/beastbox-cloud/lib/zeref/heldout-screen.json
             evidence/zeref-lessons-006/dialogue.jsonl
+            evidence/zeref-chooses-001
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -86,6 +87,7 @@ jobs:
           set -Eeuo pipefail
           args=(--ledger study-data/zeref/self-study-ledger.jsonl --rows study-data/zeref/self-study-rows.jsonl)
           while read -r f; do args+=(--talk-log "$f"); done < build/self-study/reply-files.txt
+          while IFS= read -r f; do args+=(--curiosity-log "$f"); done < <(find evidence/zeref-chooses-001 -maxdepth 1 -type f -name '*.jsonl' -print 2>/dev/null | sort)
           python scripts/zeref_self_study.py "${args[@]}" | tee build/self-study/receipt.txt
       - name: Commit and push (append-only)
         run: |
