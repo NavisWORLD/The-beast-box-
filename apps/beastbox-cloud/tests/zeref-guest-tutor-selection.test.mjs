@@ -15,5 +15,5 @@ test('deduplicates model IDs before uniform selection', () => {
 
 test('returns null for an empty catalog and rejects invalid random indices', () => {
   assert.equal(selectRandomModel([]), null);
-  assert.equal(selectRandomModel([{name: 'model-a'}], () => 1), null);
+  assert.throws(() => selectRandomModel([{name: 'model-a'}], () => 1), RangeError);
 });
