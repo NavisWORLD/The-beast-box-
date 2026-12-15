@@ -222,7 +222,7 @@ def test_recorded_zeref_curiosity_triggers_study_without_faking_confusion(tmp_pa
     curiosity.write_text(json.dumps({
         "run_at_utc": "2026-11-22T15:00:00Z",
         "picks": [["apple", "it appeared in Zeref's own chooser output"]],
-    }) + "\\n")
+    }) + "\n")
     receipt = S.run(ledger, rows, [], _lessons(tmp_path), _screen_file(tmp_path),
                     now=NOW, fetcher=lambda q: APPLE_SOURCE,
                     curiosity_logs=[curiosity])
@@ -246,7 +246,7 @@ def test_curiosity_picker_skips_identity_and_previously_attempted_topics(tmp_pat
     curiosity.write_text(json.dumps({
         "run_at_utc": "2026-11-22T15:00:00Z",
         "picks": [["zeref", "identity topic"], ["apple", "first"], ["moon", "second"]],
-    }) + "\\n")
+    }) + "\n")
     picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"])
     assert picked["topic"] == "moon"
     assert picked["trigger"] == "self_curiosity"
