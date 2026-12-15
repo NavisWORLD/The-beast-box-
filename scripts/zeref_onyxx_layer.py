@@ -57,6 +57,7 @@ import hashlib
 import json
 import math
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,27 @@ except Exception as _her54_import_error:  # pragma: no cover - surfaced by the c
     _HER54_IMPORT_ERROR = type(_her54_import_error).__name__
 else:
     _HER54_IMPORT_ERROR = None
+
+# Existing 54D Spark recurrence and seven-role CNS controller. These are
+# computational layers; the CNS quantum role remains explicitly unattached
+# to the separate diary QVM receipt until a verified receipt adapter exists.
+try:
+    from world.spark_sensor import spark_tick as _world_spark_tick
+except Exception as _spark_import_error:  # pragma: no cover - surfaced by cycle
+    _world_spark_tick = None
+    _WORLD_SPARK_IMPORT_ERROR = type(_spark_import_error).__name__
+else:
+    _WORLD_SPARK_IMPORT_ERROR = None
+
+try:
+    from beastbox.cns import CNS as _CNS
+    from beastbox.state import MissionState as _MissionState
+except Exception as _cns_import_error:  # pragma: no cover - surfaced by cycle
+    _CNS = None
+    _MissionState = None
+    _CNS_IMPORT_ERROR = type(_cns_import_error).__name__
+else:
+    _CNS_IMPORT_ERROR = None
 
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Optional at
 # import time, same as in the loop: absent means the feed records null.
@@ -364,6 +386,84 @@ def _canonical_hash(value) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def run_world_spark_bridge(state12, condition54, previous_state=None):
+    """Advance the existing persistent 54D Spark sensor recurrence once."""
+    if _world_spark_tick is None:
+        raise RuntimeError("world Spark recurrence unavailable: " + str(_WORLD_SPARK_IMPORT_ERROR))
+    state12_out, condition54_out, info, persisted = _world_spark_tick(
+        state12, condition54, previous_state)
+    if len(state12_out) != 12 or len(condition54_out) != 54:
+        raise ValueError("world Spark recurrence returned invalid dimensions")
+    if not all(math.isfinite(float(x)) and -1.0 <= float(x) <= 1.0
+               for x in list(state12_out) + list(condition54_out)):
+        raise ValueError("world Spark recurrence returned unbounded values")
+    return {
+        "schema": "zeref-world-spark-bridge/v1",
+        "engine": "world.spark_sensor.spark_tick",
+        "state12": [float(x) for x in state12_out],
+        "condition54": [float(x) for x in condition54_out],
+        "info": info,
+        "input_condition54_sha256": _canonical_hash(condition54),
+        "output_condition54_sha256": _canonical_hash(condition54_out),
+        "state_sha256": _canonical_hash(persisted),
+    }, persisted
+
+
+def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
+                   study_event_id=None, spark_info=None):
+    """Advance all seven existing CNS roles from the current 12D condition."""
+    if _CNS is None or _MissionState is None:
+        raise RuntimeError("CNS controller unavailable: " + str(_CNS_IMPORT_ERROR))
+    saved = previous_state or {}
+    controller = _CNS(**(saved.get("controller") or {}))
+    mission_raw = saved.get("mission") or {}
+    mission = _MissionState(**mission_raw) if mission_raw else _MissionState(
+        mission_id="zeref-onyxx",
+        objective="Advance the existing CNS roles from Onyxx condition state.",
+    )
+    mission.current_step = int(cycle_tick or (mission.current_step + 1))
+    mission.dyn12 = [float(x) for x in state12]
+    if study_event_id:
+        evidence_id = "study-event:" + str(study_event_id)
+        if evidence_id not in mission.evidence:
+            mission.evidence.append(evidence_id)
+    packet = {
+        "conditioning_vector": [float(x) for x in state12],
+        "conditioning_provenance": {
+            "source": "world.spark_sensor -> Onyxx condition54 projection",
+            "cycle_tick": cycle_tick,
+            "spark_state_sha256": _canonical_hash(spark_info) if spark_info else None,
+        },
+        "quantum_provenance": {
+            "status": "not_attached_to_onyxx_cycle",
+            "source": "separate diary QVM receipt pipeline",
+            "physical_hardware_execution": False,
+        },
+    }
+    roles = controller.tick(mission, packet)
+    persisted = {
+        "schema": "zeref-cns-state/v1",
+        "controller": asdict(controller),
+        "mission": asdict(mission),
+    }
+    role_names = ("quantum", "dark_matter", "emeth", "plasticity",
+                  "awareness", "daemons", "surgeon")
+    if any(name not in roles for name in role_names):
+        raise ValueError("CNS tick did not return all seven roles")
+    return {
+        "schema": "zeref-cns-bridge/v1",
+        "engine": "beastbox.cns.CNS",
+        "tick": int(controller.step),
+        "cycle_tick": cycle_tick,
+        "roles": roles,
+        "role_names": list(role_names),
+        "conditioning_input_sha256": _canonical_hash(state12),
+        "mission_state_sha256": _canonical_hash(asdict(mission)),
+        "controller_state_sha256": _canonical_hash(asdict(controller)),
+        "quantum_attachment": "not_attached_to_onyxx_cycle",
+    }, persisted
+
+
 def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
     """Advance persistent eight-entity HER54 dynamics from one 54D input.
 
@@ -447,6 +547,8 @@ def initial_state() -> dict:
     state["onyxx"] = {"injector_last_step": -1,
                       "sensor_summary_hash": None}
     state["her54_state"] = None
+    state["spark_sensor_state"] = None
+    state["cns_state"] = None
     return state
 
 
@@ -477,10 +579,30 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    # Run the deployed 54D Spark recurrence on the Appetite condition.
+    # Its persistent state is independent from the external live-runner feed.
+    world_spark, spark_state = run_world_spark_bridge(
+        record["state12"], record["condition54"],
+        new_state.get("spark_sensor_state"))
+    loop_state["spark_sensor_state"] = spark_state
+
+    # HER54 receives the Spark-adjusted 54D condition, not a disconnected
+    # duplicate of the pre-Spark Appetite vector.
     her54, her54_state = run_her54_bridge(
-        record["condition54"], new_state.get("her54_state"),
+        world_spark["condition54"], new_state.get("her54_state"),
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
+
+    # Tick all seven CNS roles from the same Spark-adjusted 12D state.
+    study_event_id = (
+        loop_state.get("last_study_event_id")
+        if record["mode"] == "study" else None
+    )
+    cns, cns_state = run_cns_bridge(
+        world_spark["state12"], new_state.get("cns_state"),
+        cycle_tick=record["tick"], study_event_id=study_event_id,
+        spark_info=world_spark["info"])
+    loop_state["cns_state"] = cns_state
 
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
@@ -506,6 +628,9 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         ),
         "inputs": {
             "condition54_sha256": _canonical_hash(condition54),
+            "world_spark_condition54_sha256": world_spark["output_condition54_sha256"],
+            "world_spark_state_sha256": world_spark["state_sha256"],
+            "world_spark_steps": world_spark["info"]["steps"],
             "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
             "sensor_channels": active_sensor_channels,
             "spark_live_step": (
@@ -517,6 +642,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         },
         "physics": {
             "engine": "world.her54_oscillator.HER54Engine",
+            "input_source": "world.spark_sensor.spark_tick",
             "execution_mode": her54["execution_mode"],
             "simulated": her54["simulated"],
             "hardware_jobs_submitted": her54["hardware_jobs_submitted"],
@@ -525,11 +651,14 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "output_state_sha256": her54["output_state_sha256"],
             "energy_measured": her54["energy_measured"],
             "entropy54": her54["entropy54"],
+            "cns_state_sha256": cns["controller_state_sha256"],
         },
         "learning": {
             "hebbian_update_applied": record["mode"] == "study",
             "hebb_rule": record.get("hebb_rule"),
             "weights_sha256": _canonical_hash(loop_state.get("weights")),
+            "hebbian_tick": record["tick"] if record["mode"] == "study" else None,
+            "hebbian_weight_delta_norm": record.get("hebb_spark", {}).get("weight_delta_norm") if record.get("hebb_spark") else None,
             "memory_chain_head": record["chain_head"],
             "memory_chain_seq": record["chain_seq"],
             "chain_verified": True,
@@ -552,7 +681,9 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "world_spark": world_spark,
         "her54": her54,
+        "cns": cns,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
