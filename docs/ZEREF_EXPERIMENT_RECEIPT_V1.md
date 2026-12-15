@@ -27,6 +27,16 @@ This contract correlates outputs that already exist in the Appetite, Onyxx, HER5
 
 The HER54 section references the existing local oscillator receipt: engine, execution mode, input/output vector hashes, persisted state hash, measured energy, and entropy. It must retain `simulated=true` and `hardware_jobs_submitted=0` for this local numerical integration.
 
+## Connected Spark, HER54, and CNS execution
+
+Each Onyxx cycle now advances the existing `world.spark_sensor.spark_tick` recurrence using the post-Hebbian 12D state and the Appetite 54D condition. Its persistent 54D Spark snapshot is stored separately as `spark_sensor_state`. The Spark-adjusted 54D vector is the exact input to the existing `world.her54_oscillator.HER54Engine`; the receipt records the Spark input/output hashes and the HER54 input hash so the handoff is verifiable.
+
+The same Spark-adjusted 12D state drives the existing `beastbox.cns.CNS.tick` controller. All seven existing software roles are recorded: `quantum`, `dark_matter`, `emeth`, `plasticity`, `awareness`, `daemons`, and `surgeon`. The CNS controller and MissionState are persisted separately as `cns_state`, and the CNS tick advances with the Onyxx cycle tick. The quantum role records the explicit unattached status of the separate diary QVM pipeline; the Spark recurrence is not relabeled as a quantum measurement.
+
+## Hebbian tick receipt
+
+The Appetite record includes a `hebbian` receipt on every cycle. In study mode it records the exact learning tick, rule, Spark rate factor, base and effective timestep, weight-delta norm, and post-update weight hash. In heartbeat mode it records `applied: false` and a null delta. The 12x12 lived Hebbian matrix remains distinct from the pinned model weights and is never promoted by this cycle.
+
 ## Learning and memory
 
 - `hebbian_update_applied`: true only when the current cycle consumed a new study event and ran the Appetite Hebbian update.
