@@ -84,7 +84,7 @@ test('wrong SAS URL shape produces actionable, credential-free diagnostics with 
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
   [good.replace('/beastbox?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
-  [good.replace('/beastbox?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
+  [good.replace('/beastbox?', '/another-container?'), 'CONTAINER_SAS_TARGET_MISMATCH'],
   [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
  ];
  for(const [url,reason] of cases){
