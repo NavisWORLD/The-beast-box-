@@ -102,6 +102,69 @@ def test_pick_question_returns_none_when_nothing_confused():
     assert S.pick_question(turns, []) is None
 
 
+# ---------------------------------------------------------------- source resolution
+
+
+def test_wikipedia_summary_fallback_when_duckduckgo_has_no_abstract():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        return Response({
+            "type": "standard",
+            "extract": "A corner is a point where two edges meet.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Corner"}},
+        })
+
+    result = S.fetch_abstract("What is the corner?", opener=opener)
+    assert len(calls) == 2
+    assert "duckduckgo.com" in calls[0]
+    assert "wikipedia.org/api/rest_v1/page/summary/Corner" in calls[1]
+    assert result == {
+        "abstract": "A corner is a point where two edges meet.",
+        "url": "https://en.wikipedia.org/wiki/Corner",
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+    }
+
+
+def test_wikipedia_summary_fallback_rejects_disambiguation_pages():
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "type": "disambiguation",
+                "extract": "Several meanings are possible.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Ending"}},
+            }).encode("utf-8")
+
+    def opener(request, timeout):
+        return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is the ending?", opener=opener)
+
+
 # ---------------------------------------------------------------- narration
 
 
