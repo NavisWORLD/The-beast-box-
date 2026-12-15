@@ -587,6 +587,9 @@ def run_cycle(state: dict, study_event: dict | None = None,
     # feed means f is exactly 1, the plain lived-hebb-v1 rule.
     hebb_rule = None
     hebb_spark = None
+    hebb_factor = None
+    hebb_dt_eff = None
+    hebb_weight_delta_norm = None
     weights = new_state.get("weights")
     if mode == "study":
         if spark_amplitude is not None:
@@ -594,12 +597,15 @@ def run_cycle(state: dict, study_event: dict | None = None,
             factor = spark_rate_factor(spark_amplitude)
         else:
             factor = 1.0
+        hebb_factor = factor
         old_weights = weights
         stepped = hebbian_step(state12, weights, event["narration"],
                                HEBB_DT, tick, spark_factor=factor)
         state12 = stepped["state12"]
         weights = stepped["weights"]
         hebb_rule = stepped["rule"]
+        hebb_dt_eff = stepped["dt_eff"]
+        hebb_weight_delta_norm = _weight_delta_norm(old_weights, weights)
         if spark_amplitude is not None:
             hebb_spark = {
                 "applied": True,
@@ -609,7 +615,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 "factor": factor,
                 "dt": HEBB_DT,
                 "dt_eff": stepped["dt_eff"],
-                "weight_delta_norm": _weight_delta_norm(old_weights, weights),
+                "weight_delta_norm": hebb_weight_delta_norm,
                 "rule": hebb_rule,
             }
 
@@ -627,6 +633,16 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "m42": m42,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
+        "hebbian": {
+            "applied": mode == "study",
+            "tick": tick if mode == "study" else None,
+            "rule": hebb_rule,
+            "factor": hebb_factor,
+            "dt": HEBB_DT if mode == "study" else None,
+            "dt_eff": hebb_dt_eff,
+            "weight_delta_norm": hebb_weight_delta_norm,
+            "weights_sha256": _sha256_obj(weights),
+        },
         "weights_hash": _sha256_obj(weights),
     }
     ledger = new_state.get("ledger") or []
@@ -670,6 +686,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "m42": m42,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
+        "hebbian": payload["hebbian"],
         "chain_head": entry["hash"],
         "chain_seq": entry["seq"],
         "chain_verified": True,
