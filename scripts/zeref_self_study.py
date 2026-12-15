@@ -706,8 +706,11 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["confusion_before"] = window_confusion(turns)
     picked = pick_question(turns, lesson_rows, prior_questions)
     if picked is None:
+        picked = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions)
+    if picked is None:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
+    receipt["study_trigger"] = picked.get("trigger") or "observed_confusion"
     receipt["question"] = picked["question"]
     receipt["topic"] = picked["topic"]
     receipt["score"] = picked["score"]
