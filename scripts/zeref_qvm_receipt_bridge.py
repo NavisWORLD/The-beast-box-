@@ -59,7 +59,11 @@ def qvm_receipt(entry):
         return None
     counts = growth.get("counts")
     shots = growth.get("shots")
-    if not isinstance(counts, dict) or not isinstance(shots, int) or shots <= 0:
+    expected_job = "zeref-diary-tick-%d-%s" % (entry.get("tick", 0), entry.get("beast_id", ""))
+    job_id = growth.get("job_id")
+    if (not isinstance(counts, dict) or shots != 256
+            or not isinstance(job_id, str) or not job_id.strip()
+            or growth.get("job_name") != expected_job):
         return None
     if not counts or any(not isinstance(k, str) or len(k) != 3
                          or set(k) - {"0", "1"} for k in counts):
@@ -70,7 +74,12 @@ def qvm_receipt(entry):
     if sum(counts.values()) != shots:
         return None
     counts_hash = digest(counts)
-    if counts_hash != growth.get("counts_sha256"):
+    counts_hash_field = growth.get("counts_sha256")
+    quil_hash_field = growth.get("quil_sha256")
+    is_sha256 = lambda value: isinstance(value, str) and len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
+    if not is_sha256(counts_hash_field) or counts_hash != counts_hash_field:
+        return None
+    if not is_sha256(quil_hash_field):
         return None
     p = [sum(v for key, v in counts.items() if key[i] == "1") / shots
          for i in range(3)]
@@ -84,7 +93,7 @@ def qvm_receipt(entry):
         "receipt_ref": ref,
         "source_tick": entry["tick"],
         "diary_entry_sha256": entry["hash"],
-        "job_id": growth.get("job_id"),
+        "job_id": job_id,
         "target": growth["target"],
         "provider": growth["provider"],
         "simulated": True,
