@@ -390,6 +390,57 @@ def test_her54_state_continues_across_onyxx_cycles():
     assert record2["her54"]["output_state_sha256"] == O._canonical_hash(state2["her54_state"])
 
 
+def test_verified_simulated_qvm_receipt_attaches_to_cns_quantum_role():
+    qvm = {
+        "schema": "zeref-qvm-cns-receipt/v1",
+        "receipt_ref": "zeref-diary:1954:" + "a" * 64,
+        "source_tick": 1954,
+        "diary_entry_sha256": "a" * 64,
+        "job_id": "qvm-test-job",
+        "target": "rigetti.sim.qvm",
+        "provider": "azure-quantum/rigetti",
+        "simulated": True,
+        "physical_hardware_execution": False,
+        "shots": 256,
+        "counts_sha256": "b" * 64,
+        "quantum_spark": [0.5, 0.5, 0.5, 0.25, 0.8],
+    }
+    record, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT,
+                                      qvm_receipt=qvm)
+    quantum = record["cns"]["roles"]["quantum"]
+    assert quantum["spark_present"] is True
+    assert quantum["spark_dim"] == 5
+    assert quantum["provenance"]["status"] == "attached_simulated_qvm_receipt"
+    assert quantum["provenance"]["receipt_ref"] == qvm["receipt_ref"]
+    assert record["cns"]["quantum_attachment"] == "attached_simulated_qvm_receipt"
+    assert record["experiment"]["quantum"]["status"] == "attached_simulated_qvm_receipt"
+    assert record["experiment"]["quantum"]["receipt_ref"] == qvm["receipt_ref"]
+    assert record["experiment"]["quantum"]["source_tick"] == 1954
+    assert record["experiment"]["quantum"]["simulated"] is True
+    assert record["experiment"]["quantum"]["physical_hardware_execution"] is False
+    assert state["cns_state"]["controller"]["quantum"]["spark_present"] is True
+
+
+def test_cns_rejects_unverified_or_non_simulated_qvm_receipt():
+    qvm = {
+        "schema": "zeref-qvm-cns-receipt/v1",
+        "receipt_ref": "zeref-diary:1:" + "a" * 64,
+        "source_tick": 1,
+        "diary_entry_sha256": "a" * 64,
+        "job_id": "qvm-test-job",
+        "target": "rigetti.sim.qvm",
+        "provider": "azure-quantum/rigetti",
+        "simulated": False,
+        "physical_hardware_execution": False,
+        "shots": 256,
+        "counts_sha256": "b" * 64,
+        "quantum_spark": [0.5, 0.5, 0.5, 0.25, 0.8],
+    }
+    with pytest.raises(ValueError, match="QVM receipt failed"):
+        O.run_onyxx_cycle(O.initial_state(), study_event=EVENT,
+                          qvm_receipt=qvm)
+
+
 def test_spark_and_cns_state_continue_across_onyxx_ticks():
     first, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT)
     second, state2 = O.run_onyxx_cycle(state, study_event=EVENT)
