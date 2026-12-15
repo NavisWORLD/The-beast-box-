@@ -145,6 +145,9 @@ def test_wikipedia_summary_fallback_when_duckduckgo_has_no_abstract():
 
 def test_wikipedia_summary_fallback_rejects_disambiguation_pages():
     class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
         def __enter__(self):
             return self
 
@@ -152,14 +155,14 @@ def test_wikipedia_summary_fallback_rejects_disambiguation_pages():
             return False
 
         def read(self):
-            return json.dumps({
-                "type": "disambiguation",
-                "extract": "Several meanings are possible.",
-                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Ending"}},
-            }).encode("utf-8")
+            return json.dumps(self.payload).encode("utf-8")
 
     def opener(request, timeout):
-        return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        return Response({
+            "type": "disambiguation",
+                "extract": "Several meanings are possible.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Ending"}},
+        })
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is the ending?", opener=opener)

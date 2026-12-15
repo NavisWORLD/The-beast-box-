@@ -367,6 +367,8 @@ def fetch_abstract(query: str, opener=None) -> dict:
     if not match:
         raise SearchError("no_open_abstract")
     title = match.group(1).strip().replace(" ", "_")
+    # Wikipedia page titles conventionally capitalize the first character.
+    title = title[:1].upper() + title[1:]
     if not title or len(title) > 80:
         raise SearchError("no_open_abstract")
     summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
