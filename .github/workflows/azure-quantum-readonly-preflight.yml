@@ -8,6 +8,10 @@ on:
       - '.github/workflows/azure-quantum-readonly-preflight.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quantum-workspace-readonly:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
