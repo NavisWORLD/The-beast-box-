@@ -83,7 +83,7 @@ def test_world_stage_records_present_when_stack_present():
     world = O.world_stage()
     assert world["sensorium_bridge"] is True
     assert world["spark_sensor"] is True
-    assert world["source"] == "world stack present"
+    assert world["source"] == "world stack present; persistent Spark recurrence executed"
 
 
 # ---------------------------------------------------------------- injector stage
