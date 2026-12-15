@@ -358,6 +358,9 @@ def test_her54_state_continues_across_onyxx_cycles():
     assert record2["her54"]["burn_in_steps_this_cycle"] == 0
     assert state2["her54_state"]["steps"] == 2002
     assert record1["her54"]["output_state_sha256"] != record2["her54"]["output_state_sha256"]
+    assert record2["her54"]["parent_state_sha256"] == record1["her54"]["output_state_sha256"]
+    assert record2["her54"]["cycle_tick"] == 2
+    assert record2["her54"]["output_state_sha256"] == O._canonical_hash(state2["her54_state"])
 
 
 def test_her54_bridge_rejects_wrong_dimension_and_nonfinite_input():
