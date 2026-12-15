@@ -182,6 +182,29 @@ test('a 409 on ensureContainer does NOT trigger fallback',async()=>{
  }finally{mock.restore();}
 });
 
+test('ensureContainer uses a same-peer account SAS when a container SAS is the first candidate',async()=>{
+ const mock=mockFetch(()=>new Response('',{status:201}));
+ try{
+  const containerSas='sv=2023-11-03&sr=c&sp=rlwd&sig=container-only';
+  const cfg=primaryStorageConfig({...base,AZURE_STORAGE_CONTAINER_SAS_TOKEN:containerSas,AZURE_STORAGE_SAS_TOKEN:accountSas});
+  assert.equal(cfg.mode,'sas');
+  assert.equal(cfg.accountSas,false);
+  assert.equal(await ensureContainer(cfg),true);
+  assert.equal(mock.calls.length,1);
+  assert.match(mock.calls[0].url,/ss=b/);
+  assert.doesNotMatch(mock.calls[0].url,/sr=c/);
+ }finally{mock.restore();}
+});
+
+test('container-scoped SAS alone does not attempt an impossible container create',async()=>{
+ const mock=mockFetch(()=>new Response('',{status:201}));
+ try{
+  const cfg=primaryStorageConfig({...base,AZURE_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rlwd&sig=container-only'});
+  assert.equal(await ensureContainer(cfg),true);
+  assert.equal(mock.calls.length,0);
+ }finally{mock.restore();}
+});
+
 test('a network error does NOT trigger fallback',async()=>{
  const mock=mockFetch(()=>{throw new Error('socket hang up');});
  try{
