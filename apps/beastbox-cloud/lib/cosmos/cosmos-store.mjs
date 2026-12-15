@@ -25,7 +25,7 @@ export async function registerBeast(cfg,raw){
  if(existing)return {ok:true,status:200,registered:true,already:true,id:p.id};
  const count=(await listBlobs(cfg,'beasts/',{max:MAX_REGISTERED*8})).filter(n=>n.endsWith('/profile.json')).length;
  if(count>=MAX_REGISTERED)return {ok:false,status:503,error:'The cosmos is full for now (free-tier cap).'};
- try{await putBlob(cfg,dir(p.id)+'/profile.json',J({...p,registered_at:new Date().toISOString()}),{ifNoneMatch:'*'});}
+ try{await putAndVerify(cfg,dir(p.id)+'/profile.json',J({...p,registered_at:new Date().toISOString()}),{ifNoneMatch:'*'});}
  catch(e){if(e.status===409||e.status===412)return {ok:true,status:200,registered:true,already:true,id:p.id};throw e;}
  return {ok:true,status:201,registered:true,already:false,id:p.id};
 }
@@ -94,14 +94,14 @@ export async function applyBatch(cfg,plan,receipts,{now=new Date().toISOString()
    const base=dir(pl.beast_id);
    // append-only: new log = old bytes + one line, guarded by the old etag
    const oldLog=entries.map(e=>JSON.stringify(e)).join('\n');
-   await putBlob(cfg,base+'/diary.jsonl',(oldLog?oldLog+'\n':'')+JSON.stringify(entry)+'\n',etags.log?{ifMatch:etags.log}:{ifNoneMatch:'*'});
-   await putBlob(cfg,base+'/state.json',J(next),etags.state?{ifMatch:etags.state}:{ifNoneMatch:'*'});
-   await putBlob(cfg,base+'/latest.json',J({...summarize(next,[...entries,entry]),generated_at:now}));
-   await putBlob(cfg,`${base}/runs/${String(entry.tick).padStart(6,'0')}.json`,J({tick:entry.tick,at:now,receipt:{ok:!!growth.ok,target:growth.target||null,job_id:growth.job_id||null,shots:growth.shots||null,counts:growth.ok?growth.counts:null,error:growth.ok?null:growth.error||null}}));
+   await putAndVerify(cfg,base+'/diary.jsonl',(oldLog?oldLog+'\n':'')+JSON.stringify(entry)+'\n',etags.log?{ifMatch:etags.log}:{ifNoneMatch:'*'});
+   await putAndVerify(cfg,base+'/state.json',J(next),etags.state?{ifMatch:etags.state}:{ifNoneMatch:'*'});
+   await putAndVerify(cfg,base+'/latest.json',J({...summarize(next,[...entries,entry]),generated_at:now}));
+   await putAndVerify(cfg,`${base}/runs/${String(entry.tick).padStart(6,'0')}.json`,J({tick:entry.tick,at:now,receipt:{ok:!!growth.ok,target:growth.target||null,job_id:growth.job_id||null,shots:growth.shots||null,counts:growth.ok?growth.counts:null,error:growth.ok?null:growth.error||null}}));
    done.push({beast_id:pl.beast_id,tick:entry.tick,growth:entry.growth_source.kind,job:entry.growth_source.job_id,new_cells:entry.learning.new_cells,hash:entry.hash.slice(0,16)});
   }catch(e){done.push({beast_id:pl.beast_id,error:String(e.message||e).slice(0,160)});}
  }
- await putBlob(cfg,'cosmos/cursor.json',J({next:plan.cursor.next,updated_at:now}));
+ await putAndVerify(cfg,'cosmos/cursor.json',J({next:plan.cursor.next,updated_at:now}));
  return done;
 }
 
