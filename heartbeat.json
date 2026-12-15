@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69673,
+ "disk_free_mb": 69672,
  "last_batch": {
   "grad_norm": 7.394711017608643,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.4153694993257524, \"index\": 3, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 3, \"chat_a_nll\": 3.4153694993257524, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"ea7ae652e6160cd1b93107383822f85c06662eb51d65001d70eaa2038a1f1568\", \"drop\": 0.5, \"first_tick\": 73139, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 73738, \"pairing\": \"by training-step time, not by meaning (no owner sens"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": false, \"cycle\": 104, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"candidate\": \"aaa613991a28085130d7d4897377e49ebb41e354f42b254c6386ac07a43",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 6, \"B\": 1, \"DOWN\": 10, \"LEFT\": 23, \"RIGHT\": 2, \"UP\": 14}, \"unique_before_frame_summaries\": 25, \"unique_after_frame_summaries\": 21, \"different_before_after_summarie",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": false, \"optimizer_steps_completed\": 320, \"checkpoint_preserved\": false}"
  ],
- "log_bytes": 537873,
- "mem_available_mb": 13508,
+ "log_bytes": 540421,
+ "mem_available_mb": 14570,
  "run_id": "49558993438",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1206,
- "ts": 1797358000.927661
+ "trainer_rss_mb": null,
+ "ts": 1797358035.2396986
 }
