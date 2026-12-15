@@ -362,7 +362,7 @@ def fetch_abstract(query: str, opener=None) -> dict:
             json.JSONDecodeError):
         pass
 
-    match = re.match(r"^\\s*what\\s+is\\s+(?:the\\s+)?(.+?)[?!.]*\\s*$",
+    match = re.match(r"^\s*what\s+is\s+(?:the\s+)?(.+?)[?!.]*\s*$",
                      str(query), flags=re.IGNORECASE)
     if not match:
         raise SearchError("no_open_abstract")
