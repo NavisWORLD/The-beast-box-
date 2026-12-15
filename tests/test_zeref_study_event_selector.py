@@ -1,4 +1,5 @@
-"""Only complete, narrated self-study entries may enter Appetite or Onyxx."""
+"""Only complete, narrated lessons from a verified self-study chain are consumed."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -8,15 +9,35 @@ ROOT = Path(__file__).resolve().parents[1]
 SELECTOR = ROOT / "scripts" / "zeref_select_study_event.py"
 
 
+def _chain(rows):
+    result = []
+    previous = "genesis"
+    for row in rows:
+        entry = {**row, "prev": previous}
+        digest = hashlib.sha256(
+            json.dumps(entry, sort_keys=True, ensure_ascii=False,
+                       separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        entry["hash"] = digest
+        entry["id"] = digest[:16]
+        result.append(entry)
+        previous = digest
+    return result
+
+
+def _run(entries, raw_override=None):
+    raw = raw_override if raw_override is not None else "\n".join(
+        json.dumps(x, ensure_ascii=False) for x in entries
+    ) + ("\n" if entries else "")
+    return subprocess.run(
+        [sys.executable, str(SELECTOR)], input=raw, text=True,
+        capture_output=True, check=False,
+    )
+
+
 def test_selector_skips_failed_tail_and_returns_latest_completed_event():
-    failed = {
-        "status": "narration_failed",
-        "question": "What is a moon?",
-        "source_url": "https://en.wikipedia.org/wiki/Moon",
-        "license": "CC-BY-SA-4.0",
-        "hash": "f" * 64,
-    }
     taught = {
+        "schema": "zeref-self-study-ledger/v1",
         "status": "studied",
         "question": "What is a fort?",
         "source_url": "https://en.wikipedia.org/wiki/Fortification",
@@ -24,20 +45,22 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
         "topic": "fort",
         "confusion_before": 0.3,
         "taught_row": {"assistant": "A fort is a strong place built for protection."},
-        "hash": "a" * 64,
     }
-    later_failed = {**failed, "hash": "b" * 64}
-    raw = "\n".join(json.dumps(x) for x in (taught, failed, later_failed)) + "\n"
-    proc = subprocess.run(
-        [sys.executable, str(SELECTOR)],
-        input=raw,
-        text=True,
-        capture_output=True,
-        check=True,
-    )
+    failed = {
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "narration_failed",
+        "question": "What is a moon?",
+        "source_url": "https://en.wikipedia.org/wiki/Moon",
+        "license": "CC-BY-SA-4.0",
+        "topic": "moon",
+        "taught_row": None,
+    }
+    entries = _chain([taught, failed])
+    proc = _run(entries)
+    assert proc.returncode == 0, proc.stderr
     event = json.loads(proc.stdout)
     assert event == {
-        "event_id": "a" * 64,
+        "event_id": entries[0]["hash"],
         "question": "What is a fort?",
         "narration": "A fort is a strong place built for protection.",
         "source": "https://en.wikipedia.org/wiki/Fortification",
@@ -47,13 +70,43 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
     }
 
 
-def test_selector_returns_empty_for_no_completed_taught_rows():
-    failed = {"status": "search_failed", "question": "x", "hash": "c" * 64}
-    proc = subprocess.run(
-        [sys.executable, str(SELECTOR)],
-        input=json.dumps(failed) + "\n",
-        text=True,
-        capture_output=True,
-        check=True,
-    )
+def test_selector_returns_empty_for_verified_ledger_without_taught_rows():
+    entries = _chain([{
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "search_failed",
+        "question": "x",
+        "taught_row": None,
+    }])
+    proc = _run(entries)
+    assert proc.returncode == 0
     assert proc.stdout == ""
+
+
+def test_selector_rejects_tampered_payload_and_emits_no_event():
+    entries = _chain([{
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "studied",
+        "question": "What is a fort?",
+        "source_url": "https://example.org/fort",
+        "license": "CC-BY-SA-4.0",
+        "taught_row": {"assistant": "A fort protects a place."},
+    }])
+    entries[0]["taught_row"]["assistant"] = "Tampered lesson."
+    proc = _run(entries)
+    assert proc.returncode == 2
+    assert proc.stdout == ""
+    assert "digest verification failed" in proc.stderr
+
+
+def test_selector_rejects_broken_link_and_malformed_json():
+    entries = _chain([
+        {"schema": "zeref-self-study-ledger/v1", "status": "search_failed"},
+        {"schema": "zeref-self-study-ledger/v1", "status": "studied",
+         "question": "Q", "source_url": "https://example.org",
+         "license": "CC-BY-SA-4.0", "taught_row": {"assistant": "A"}},
+    ])
+    entries[1]["prev"] = "wrong"
+    proc = _run(entries)
+    assert proc.returncode == 2 and proc.stdout == ""
+    proc = _run([], raw_override='{"broken":\n')
+    assert proc.returncode == 2 and proc.stdout == ""
