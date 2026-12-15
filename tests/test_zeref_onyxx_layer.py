@@ -254,6 +254,9 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert set(record["cns"]["roles"]) >= set(record["cns"]["role_names"])
     assert record["cns"]["tick"] == 1
     assert record["cns"]["roles"]["awareness"]["conditioning"]["sha256"] == record["cns"]["conditioning_input_sha256"]
+    assert record["cns"]["roles"]["emeth"]["evidence_count"] == 1
+    assert record["appetite"]["study"]["event_sha256"]
+    assert record["experiment"]["inputs"]["study_event_sha256"] == record["appetite"]["study"]["event_sha256"]
     assert new_state["spark_sensor_state"]["steps"] == 1
     assert new_state["cns_state"]["controller"]["step"] == 1
     assert record["appetite"]["hebbian"]["applied"] is True
