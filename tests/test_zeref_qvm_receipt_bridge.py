@@ -47,7 +47,7 @@ def test_extracts_verified_simulated_qvm_receipt_and_features():
     assert receipt["simulated"] is True
     assert receipt["physical_hardware_execution"] is False
     assert receipt["shots"] == 256
-    assert receipt["quantum_spark"] == pytest.approx([0.5, 0.5, 1.0, 1.0, 1.0 / 3.0])
+    assert receipt["quantum_spark"] == pytest.approx([1.0, 0.5, 0.5, 0.0, 1.0 / 3.0])
     assert receipt["receipt_ref"].startswith("zeref-diary:1:")
 
 
