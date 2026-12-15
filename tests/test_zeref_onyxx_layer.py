@@ -248,6 +248,14 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["her54"]["execution_mode"] == "local-numerical-simulation"
     assert record["her54"]["simulated"] is True
     assert record["her54"]["hardware_jobs_submitted"] == 0
+    experiment = record["experiment"]
+    assert experiment["schema"] == "zeref-experiment-receipt/v1"
+    assert experiment["physics"]["input_condition54_sha256"] == record["her54"]["input_condition54_sha256"]
+    assert experiment["learning"]["memory_chain_head"] == record["chain_head"]
+    assert experiment["learning"]["hebbian_update_applied"] is True
+    assert experiment["quantum"]["status"] == "not_attached_to_onyxx_cycle"
+    assert experiment["quantum"]["receipt_ref"] is None
+    assert new_state["last_experiment_id"] == experiment["experiment_id"]
     assert record["her54"]["steps"] == 2001
     assert len(record["appetite"]["condition54"]) == 54
     assert record["her54"]["input_condition54_sha256"]
