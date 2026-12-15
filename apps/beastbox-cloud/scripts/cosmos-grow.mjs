@@ -8,7 +8,7 @@
  * Without it every command exits 0 with "storage not configured".
  * A resolved target outside the pinned azurequantumb0ab/beastbox peer exits 1,
  * and an auth failure (401/403) on every pinned credential exits 1 as well.
- * Other command errors still exit 0; the loop keeps Zeref's repo diary either way.
+ * Storage failures exit 1 after the canonical repo diary has been committed.
  */
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
