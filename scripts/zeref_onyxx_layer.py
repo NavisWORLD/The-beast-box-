@@ -639,7 +639,11 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         study_event_id or ("chain:" + record["chain_head"])
         if record["mode"] == "study" else None
     )
-    her54_state12 = her54["output_condition54"][:12]
+    # CNS conditioning accepts only finite values in [-1, 1]. HER54 internal
+    # oscillator state is intentionally not clipped, so bound only this
+    # cross-layer projection at the interface.
+    her54_state12 = [max(-1.0, min(1.0, float(value)))
+                     for value in her54["output_condition54"][:12]]
     cns, cns_state = run_cns_bridge(
         her54_state12, new_state.get("cns_state"),
         cycle_tick=record["tick"], study_event_id=study_evidence_ref,
@@ -694,7 +698,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "output_state_sha256": her54["output_state_sha256"],
             "energy_measured": her54["energy_measured"],
             "entropy54": her54["entropy54"],
-            "her54_output_state12_sha256": _canonical_hash(her54_state12),
+            "her54_cns_feedback_state12_sha256": _canonical_hash(her54_state12),
+            "her54_feedback_projection": "first_12_mean_state_values_clamped_to_unit_interval",
             "cns_conditioning_input_sha256": cns["conditioning_input_sha256"],
             "cns_state_sha256": cns["controller_state_sha256"],
         },

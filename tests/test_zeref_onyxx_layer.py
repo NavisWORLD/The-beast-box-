@@ -249,11 +249,12 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert len(record["world_spark"]["state12"]) == 12
     assert len(record["world_spark"]["condition54"]) == 54
     assert record["her54"]["input_condition54_sha256"] == record["world_spark"]["output_condition54_sha256"]
-    assert record["her54_feedback_state12_sha256"] == O._canonical_hash(
-        record["her54"]["output_condition54"][:12])
-    assert record["cns"]["conditioning_input_sha256"] == O._canonical_hash(
-        record["her54"]["output_condition54"][:12])
-    assert record["experiment"]["physics"]["her54_output_state12_sha256"] == (
+    her54_feedback = [max(-1.0, min(1.0, float(value)))
+                      for value in record["her54"]["output_condition54"][:12]]
+    assert all(-1.0 <= value <= 1.0 for value in her54_feedback)
+    assert record["her54_feedback_state12_sha256"] == O._canonical_hash(her54_feedback)
+    assert record["cns"]["conditioning_input_sha256"] == O._canonical_hash(her54_feedback)
+    assert record["experiment"]["physics"]["her54_cns_feedback_state12_sha256"] == (
         record["cns"]["conditioning_input_sha256"])
         assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
     assert set(record["cns"]["role_names"]) == {"quantum", "dark_matter", "emeth", "plasticity", "awareness", "daemons", "surgeon"}
