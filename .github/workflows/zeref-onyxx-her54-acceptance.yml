@@ -10,6 +10,7 @@ on:
       - "tests/test_zeref_onyxx_layer.py"
       - "tests/test_spark_hebb.py"
       - "tests/test_zeref_study_event_selector.py"
+      - "docs/ZEREF_EXPERIMENT_RECEIPT_V1.md"
       - ".github/workflows/zeref-onyxx-her54-acceptance.yml"
   push:
     branches:
@@ -30,7 +31,7 @@ permissions:
 
 concurrency:
   group: zeref-onyxx-her54-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   acceptance:
