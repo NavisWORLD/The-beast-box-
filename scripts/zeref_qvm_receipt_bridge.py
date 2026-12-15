@@ -40,7 +40,9 @@ def verify_diary(lines):
             raise ValueError("diary tick gap at line %d" % line_number)
         if entry.get("prev_hash") != previous:
             raise ValueError("diary previous hash mismatch at line %d" % line_number)
-        if entry.get("hash") != digest(entry):
+        body = dict(entry)
+        entry_hash = body.pop("hash", None)
+        if not isinstance(entry_hash, str) or entry_hash != digest(body):
             raise ValueError("diary entry hash mismatch at line %d" % line_number)
         previous = entry["hash"]
         tick = entry["tick"]
