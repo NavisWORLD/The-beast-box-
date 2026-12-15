@@ -463,8 +463,16 @@ async function fail(res,what){
 }
 
 export async function ensureContainer(cfg){
- if(cfg.mode==='sas'&&!cfg.accountSas)return true;
- const res=await call(cfg,'PUT','',{query:'restype=container'});
+ const candidates=[cfg,...(cfg.fallbacks||[])];
+ // A container-scoped SAS can write blobs but cannot create the container.
+ // If this same peer also has an account key or account SAS, use that
+ // credential for the idempotent container-create operation. Otherwise
+ // preserve the existing container-scoped behavior and let the first blob
+ // operation report a precise ContainerNotFound if the target is absent.
+ const creator=candidates.find(candidate=>candidate.mode==='key'||(candidate.mode==='sas'&&candidate.accountSas));
+ if(!creator)return true;
+ const createCfg={...creator,fallbacks:candidates.filter(candidate=>candidate!==creator)};
+ const res=await call(createCfg,'PUT','',{query:'restype=container'});
  if(res.ok||res.status===409)return true;
  throw await fail(res,'create container');
 }
