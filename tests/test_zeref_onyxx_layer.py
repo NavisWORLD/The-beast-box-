@@ -412,6 +412,7 @@ def test_verified_simulated_qvm_receipt_attaches_to_cns_quantum_role():
     assert quantum["spark_dim"] == 5
     assert quantum["provenance"]["status"] == "attached_simulated_qvm_receipt"
     assert quantum["provenance"]["receipt_ref"] == qvm["receipt_ref"]
+    assert record["cns"]["roles"]["emeth"]["evidence_count"] == 2
     assert record["cns"]["quantum_attachment"] == "attached_simulated_qvm_receipt"
     assert record["experiment"]["quantum"]["status"] == "attached_simulated_qvm_receipt"
     assert record["experiment"]["quantum"]["receipt_ref"] == qvm["receipt_ref"]
