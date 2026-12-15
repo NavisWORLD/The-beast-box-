@@ -422,7 +422,7 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
     mission.current_step = int(cycle_tick or (mission.current_step + 1))
     mission.dyn12 = [float(x) for x in state12]
     if study_event_id:
-        evidence_id = "study-event:" + str(study_event_id)
+        evidence_id = "study-evidence:" + str(study_event_id)
         if evidence_id not in mission.evidence:
             mission.evidence.append(evidence_id)
     packet = {
@@ -593,12 +593,16 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
 
     # Tick all seven CNS roles from the same Spark-adjusted 12D state.
     study_event_id = (
-        loop_state.get("last_study_event_id")
+        (record.get("study") or {}).get("event_id")
+        if record["mode"] == "study" else None
+    )
+    study_evidence_ref = (
+        study_event_id or ("chain:" + record["chain_head"])
         if record["mode"] == "study" else None
     )
     cns, cns_state = run_cns_bridge(
         world_spark["state12"], new_state.get("cns_state"),
-        cycle_tick=record["tick"], study_event_id=study_event_id,
+        cycle_tick=record["tick"], study_event_id=study_evidence_ref,
         spark_info=world_spark["info"])
     loop_state["cns_state"] = cns_state
 
@@ -626,6 +630,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         ),
         "inputs": {
             "condition54_sha256": _canonical_hash(condition54),
+            "study_event_sha256": (record.get("study") or {}).get("event_sha256"),
             "world_spark_condition54_sha256": world_spark["output_condition54_sha256"],
             "world_spark_state_sha256": world_spark["state_sha256"],
             "world_spark_steps": world_spark["info"]["steps"],
