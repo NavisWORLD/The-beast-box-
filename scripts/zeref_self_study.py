@@ -337,25 +337,57 @@ class SearchError(Exception):
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """One DuckDuckGo instant-answer fetch. Wikipedia abstracts only (CC
-    BY-SA): any other source, or no abstract, is a failed search, not a
-    weaker row. No key, no other provider."""
+    """Fetch a concise Wikipedia summary, preferring DuckDuckGo's abstract.
+
+    If DuckDuckGo has no abstract or is unreachable, resolve the exact
+    question topic through Wikipedia's public REST summary endpoint. Only
+    standard Wikipedia article summaries are accepted; disambiguation pages,
+    missing extracts and non-Wikipedia sources fail closed.
+    """
+    open_fn = opener or urllib.request.urlopen
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
     req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
-    open_fn = opener or urllib.request.urlopen
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-        raise SearchError("duckduckgo_unreachable:" + type(exc).__name__) from exc
-    abstract = (body.get("AbstractText") or "").strip()
-    source = (body.get("AbstractSource") or "").strip()
-    link = (body.get("AbstractURL") or "").strip()
-    if not abstract or "wikipedia" not in source.lower() or not link:
+        abstract = (body.get("AbstractText") or "").strip()
+        source = (body.get("AbstractSource") or "").strip()
+        link = (body.get("AbstractURL") or "").strip()
+        if abstract and "wikipedia" in source.lower() and link:
+            return {"abstract": abstract, "url": link, "source": source,
+                    "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError):
+        pass
+
+    match = re.match(r"^\\s*what\\s+is\\s+(?:the\\s+)?(.+?)[?!.]*\\s*$",
+                     str(query), flags=re.IGNORECASE)
+    if not match:
         raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+    title = match.group(1).strip().replace(" ", "_")
+    if not title or len(title) > 80:
+        raise SearchError("no_open_abstract")
+    summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
+    summary_req = urllib.request.Request(
+        summary_url, headers={"User-Agent": "zeref-self-study/1.0"}
+    )
+    try:
+        with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError) as exc:
+        raise SearchError("wikipedia_summary_unreachable:" + type(exc).__name__) from exc
+    abstract = (summary.get("extract") or "").strip()
+    page_type = str(summary.get("type") or "").lower()
+    urls = summary.get("content_urls") or {}
+    desktop = urls.get("desktop") or {}
+    link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+    if not abstract or page_type == "disambiguation" or not link:
+        raise SearchError("no_open_abstract")
+    return {"abstract": abstract, "url": link, "source": "Wikipedia",
+            "license": "CC-BY-SA-4.0"}
 
 
 # ---------------------------------------------------------------- narration
