@@ -256,7 +256,7 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["cns"]["conditioning_input_sha256"] == O._canonical_hash(her54_feedback)
     assert record["experiment"]["physics"]["her54_cns_feedback_state12_sha256"] == (
         record["cns"]["conditioning_input_sha256"])
-        assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
+    assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
     assert set(record["cns"]["role_names"]) == {"quantum", "dark_matter", "emeth", "plasticity", "awareness", "daemons", "surgeon"}
     assert set(record["cns"]["roles"]) >= set(record["cns"]["role_names"])
     assert record["cns"]["tick"] == 1
