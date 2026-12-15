@@ -48,7 +48,7 @@ jobs:
       - name: Install the project test runtime
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,ml]"
+          python -m pip install -e ".[dev]"
       - name: Verify self-study chain and Onyxx to HER54 persistence
         run: |
           python -m pytest -q \
