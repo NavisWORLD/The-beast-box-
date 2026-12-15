@@ -7,19 +7,17 @@ and sound from their own browser, so she learns from that too.
 
 One cycle, in order:
 
-    study event -> world tick (when present) -> differential loops
-    (condition54, fed by the live Spark bridge and by opted-in browser
-    senses) -> Hebbian plasticity -> SHA-256 chain append -> recorded
-    spark draw -> god-core recompute -> pin check hook -> onyxx receipt
+    study event -> Appetite condition54 -> Hebbian plasticity -> persistent
+    world Spark recurrence -> HER54 physics -> seven CNS roles ->
+    SHA-256 memory-chain verification -> cross-layer experiment receipt
 
 The Appetite Loop (scripts/zeref_appetite_loop.py) is the backbone: the
 study, condition54, Hebbian, chain, spark, recompute, and pin stages run
 inside it, unchanged. This layer adds the connections around it:
 
-  - world: the world tick and the Spark module, when their branches are
-    present. They are not on this branch, so the layer checks for them
-    and records the stage as null when absent. The loop's local
-    condition54 fallback does the computation until then.
+  - world_spark: the existing world/spark_sensor.py 54D recurrence runs
+    once per Onyxx cycle. Its state is persisted separately, its bounded
+    output feeds HER54, and its 12D projection feeds the CNS controller.
   - spark_live: the live forever-runner feed, through the bridge
     (scripts/zeref_spark_live_bridge.py), passed straight into the
     loop's stage 3b. Absent means null, never invented. The same feed
@@ -171,8 +169,8 @@ def world_stage() -> dict:
     return {
         "sensorium_bridge": bridge,
         "spark_sensor": spark,
-        "source": ("world stack present" if (bridge or spark)
-                   else "absent, local condition54 fallback"),
+        "source": ("world stack present; persistent Spark recurrence executed"
+                   if (bridge and spark) else "world stack partially absent"),
     }
 
 
@@ -558,10 +556,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     sensors_path=None) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
-    The backbone is one Appetite Loop cycle, run with the validated
-    browser sense overrides applied to its fields. Around it, the layer
-    records the world stage, the injector's latest fresh receipt, and
-    the sensor summary itself. Optional stages that cannot run record
+    The backbone is one Appetite Loop cycle, run with validated browser
+    sense overrides. The existing persistent world Spark recurrence then
+    feeds HER54 and all seven CNS roles. The layer records the injector's
+    latest fresh receipt and the sensor summary. Optional stages that cannot run record
     null and the cycle proceeds. Fail-closed on the backbone only: the
     input state is copied first, so a raised backbone stage leaves the
     caller's state untouched and nothing is appended anywhere.
