@@ -24,6 +24,7 @@ def _entry(tick, previous, counts):
             "provider": "azure-quantum/rigetti",
             "target": "rigetti.sim.qvm",
             "job_id": "job-%d" % tick,
+            "job_name": "zeref-diary-tick-%d-bb-7f9c2a03" % tick,
             "shots": 256,
             "counts": counts,
             "counts_sha256": counts_hash,
