@@ -147,8 +147,8 @@ test('Zeref persistence mirrors independently to both Azure peers and verifies e
   const state=stepDiary(genesisState(),{now:'2026-12-15T00:00:00.000Z'});
   const payload={profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,
     provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
-   stateText:JSON.stringify(state.state)+'\\n',logText:JSON.stringify(state.entry)+'\\n',
-   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\\n'};
+   stateText:JSON.stringify(state.state)+'\n',logText:JSON.stringify(state.entry)+'\n',
+   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\n'};
   const peerA=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=x&sig=y'});
   const {storagePeerConfig}=await import('../lib/cosmos/azure-blob.mjs');
   const peerB=storagePeerConfig('beastcosmos',{BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=x&sig=y'});
@@ -179,14 +179,14 @@ test('a failed Azure peer does not suppress a successful peer mirror',async()=>{
   const state=stepDiary(genesisState(),{now:'2026-12-15T00:00:00.000Z'});
   const payload={profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,
     provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
-   stateText:JSON.stringify(state.state)+'\\n',logText:JSON.stringify(state.entry)+'\\n',
-   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\\n'};
+   stateText:JSON.stringify(state.state)+'\n',logText:JSON.stringify(state.entry)+'\n',
+   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\n'};
   const peerA=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=x&sig=y'});
   const {storagePeerConfig}=await import('../lib/cosmos/azure-blob.mjs');
   const peerB=storagePeerConfig('beastcosmos',{BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=x&sig=y'});
   const results=await mirrorZerefToPeers([peerA,peerB],payload);
   assert.equal(results[0].status,'FAILED');
-  assert.equal(results[0].error,'storage create container failed: HTTP 404 ContainerNotFound');
+  assert.equal(results[0].error,'storage write failed: HTTP 404 ContainerNotFound');
   assert.equal(results[1].status,'PASSED');
   assert.ok(b.blobs.has('beasts/'+ZEREF_PROFILE.id+'/diary.jsonl'));
  }finally{globalThis.fetch=real;}
