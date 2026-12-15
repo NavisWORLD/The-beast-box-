@@ -2,12 +2,11 @@
 # GitHub onyxx layer, so Zeref finally has connections, with the user
 # able to opt in to browser sight and sound so she learns from that too).
 #
-# One unified cycle per run, in order: study event -> world tick (when
-# present) -> differential loops (condition54, fed by the live Spark
-# bridge and by opted-in browser senses) -> Hebbian plasticity ->
-# SHA-256 chain append -> recorded spark draw -> god-core recompute ->
-# pin check hook -> onyxx receipt. The Appetite Loop is the backbone;
-# this layer records the connections around it in one receipt.
+# One unified cycle per run: study event -> Appetite condition54 and
+# Hebbian plasticity -> persistent world Spark recurrence -> HER54 physics
+# -> all seven CNS roles -> SHA-256 memory-chain verification -> experiment
+# receipt. Live Spark and opted-in browser senses are additive inputs.
+# The data-only branch carries Appetite, Spark, HER54, CNS, and Onyxx state.
 #
 # State persists on the data-only branch zeref-onyxx-layer: the til
 # (zeref/onyxx-state.json) and the hash-chained cycle ledger
@@ -53,6 +52,7 @@ jobs:
             scripts/zeref_spark_live_bridge.py
             beastbox
             world/her54_oscillator.py
+            world/spark_sensor.py
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
       - uses: actions/setup-python@v5
