@@ -7,7 +7,14 @@ learning, hash-chained lived memory, pinned mouth, and the study-when-confused
 order (confusion fires a study event, a teacher fetches, the answer is narrated
 back and lands TAUGHT). This module closes the loop WITHOUT a teacher:
 
-    confused turn -> question -> search -> narrated answer -> TAUGHT row
+    confused turn OR recorded chooser curiosity -> question -> search
+        -> narrated answer -> TAUGHT
+
+Observed confusion remains the first-priority trigger. When no confused turn
+is available, a topic already selected by Zeref's own scheduled chooser may
+trigger study. That path is recorded as self_curiosity with no fabricated
+confusion score. Both paths retain the same open-source, narration, held-out,
+pacing, and hash-chain checks. row
 
 The math, in one paragraph. Surprise is S = -log P(reply | context, x12),
 approximated here without running the mouth: a reply counts as surprised when
@@ -59,7 +66,8 @@ measured loop.
 
 Usage:
   python scripts/zeref_self_study.py --ledger LEDGER.jsonl --rows ROWS.jsonl
-      [--talk-log TURNS.jsonl ...] [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      [--talk-log TURNS.jsonl ...] [--curiosity-log CHOOSER.jsonl ...]
+      [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
       [--screen apps/beastbox-cloud/lib/zeref/heldout-screen.json] [--dry-run]
 Stdout is one ZEREF_SELF_STUDY=<receipt json> line. No reply text is printed.
 """
