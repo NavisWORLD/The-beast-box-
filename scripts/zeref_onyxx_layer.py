@@ -8,7 +8,7 @@ and sound from their own browser, so she learns from that too.
 One cycle, in order:
 
     study event -> Appetite condition54 -> Hebbian plasticity -> persistent
-    world Spark recurrence -> HER54 physics -> seven CNS roles ->
+    world Spark recurrence -> HER54 physics -> HER54 feedback -> seven CNS roles ->
     SHA-256 memory-chain verification -> cross-layer experiment receipt
 
 The Appetite Loop (scripts/zeref_appetite_loop.py) is the backbone: the
@@ -16,8 +16,8 @@ study, condition54, Hebbian, chain, spark, recompute, and pin stages run
 inside it, unchanged. This layer adds the connections around it:
 
   - world_spark: the existing world/spark_sensor.py 54D recurrence runs
-    once per Onyxx cycle. Its state is persisted separately, its bounded
-    output feeds HER54, and its 12D projection feeds the CNS controller.
+    once per Onyxx cycle. Its state is persisted separately and its bounded
+    output feeds HER54. HER54's resulting 12D projection then feeds CNS.
   - spark_live: the live forever-runner feed, through the bridge
     (scripts/zeref_spark_live_bridge.py), passed straight into the
     loop's stage 3b. Absent means null, never invented. The same feed
@@ -630,7 +630,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
 
-    # Tick all seven CNS roles from the same Spark-adjusted 12D state.
+    # Feed HER54's computed 12D core output into all seven CNS roles.
     study_event_id = (
         (record.get("study") or {}).get("event_id")
         if record["mode"] == "study" else None
@@ -639,8 +639,9 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         study_event_id or ("chain:" + record["chain_head"])
         if record["mode"] == "study" else None
     )
+    her54_state12 = her54["output_condition54"][:12]
     cns, cns_state = run_cns_bridge(
-        world_spark["state12"], new_state.get("cns_state"),
+        her54_state12, new_state.get("cns_state"),
         cycle_tick=record["tick"], study_event_id=study_evidence_ref,
         spark_info=world_spark["info"], qvm_receipt=qvm_receipt)
     loop_state["cns_state"] = cns_state
@@ -693,6 +694,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "output_state_sha256": her54["output_state_sha256"],
             "energy_measured": her54["energy_measured"],
             "entropy54": her54["entropy54"],
+            "her54_output_state12_sha256": _canonical_hash(her54_state12),
+            "cns_conditioning_input_sha256": cns["conditioning_input_sha256"],
             "cns_state_sha256": cns["controller_state_sha256"],
         },
         "learning": {
@@ -738,6 +741,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "appetite": record,
         "world_spark": world_spark,
         "her54": her54,
+        "her54_feedback_state12_sha256": _canonical_hash(her54_state12),
         "cns": cns,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),

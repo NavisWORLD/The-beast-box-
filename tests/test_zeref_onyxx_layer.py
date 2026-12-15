@@ -249,7 +249,13 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert len(record["world_spark"]["state12"]) == 12
     assert len(record["world_spark"]["condition54"]) == 54
     assert record["her54"]["input_condition54_sha256"] == record["world_spark"]["output_condition54_sha256"]
-    assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
+    assert record["her54_feedback_state12_sha256"] == O._canonical_hash(
+        record["her54"]["output_condition54"][:12])
+    assert record["cns"]["conditioning_input_sha256"] == O._canonical_hash(
+        record["her54"]["output_condition54"][:12])
+    assert record["experiment"]["physics"]["her54_output_state12_sha256"] == (
+        record["cns"]["conditioning_input_sha256"])
+        assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
     assert set(record["cns"]["role_names"]) == {"quantum", "dark_matter", "emeth", "plasticity", "awareness", "daemons", "surgeon"}
     assert set(record["cns"]["roles"]) >= set(record["cns"]["role_names"])
     assert record["cns"]["tick"] == 1
@@ -374,6 +380,17 @@ def test_loop_field_overrides_default_is_byte_identical():
     r2, _ = A.run_cycle(A.initial_state(), study_event=EVENT,
                         field_overrides=None)
     assert r1 == r2
+
+
+def test_her54_burn_in_is_deterministic_before_noise_is_enabled():
+    noisy_config = O._HER54Engine(seed=7, noise_sigma=0.003)
+    deterministic = O._HER54Engine(seed=7, noise_sigma=0.0)
+    noisy_config.burn_in(steps=2000)
+    deterministic.burn_in(steps=2000)
+    assert noisy_config.x12.tolist() == deterministic.x12.tolist()
+    assert noisy_config.x42.tolist() == deterministic.x42.tolist()
+    assert noisy_config.steps == deterministic.steps == 2000
+    assert noisy_config.rng.bit_generator.state == deterministic.rng.bit_generator.state
 
 
 def test_her54_state_continues_across_onyxx_cycles():
