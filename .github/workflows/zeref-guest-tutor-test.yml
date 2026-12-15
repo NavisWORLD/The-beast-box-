@@ -1,6 +1,11 @@
 name: Zeref guest tutor test
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/zeref-guest-tutor-test.yml'
+      - 'apps/beastbox-cloud/scripts/zeref-guest-tutor-test.mjs'
+      - 'apps/beastbox-cloud/tests/zeref-guest-tutor-selection.test.mjs'
   workflow_dispatch:
     inputs:
       issue_number:
@@ -20,6 +25,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-selection:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/beastbox-cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test uniform selection without credentials or network
+        run: node --test tests/zeref-guest-tutor-selection.test.mjs
+
   guest-tutor:
     if: >-
       github.event_name == 'workflow_dispatch' ||
