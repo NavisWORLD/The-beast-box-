@@ -582,7 +582,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     # Run the deployed 54D Spark recurrence on the Appetite condition.
     # Its persistent state is independent from the external live-runner feed.
     world_spark, spark_state = run_world_spark_bridge(
-        record["state12"], record["condition54"],
+        loop_state["state12"], record["condition54"],
         new_state.get("spark_sensor_state"))
     loop_state["spark_sensor_state"] = spark_state
 
