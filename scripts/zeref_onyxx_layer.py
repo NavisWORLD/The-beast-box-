@@ -364,7 +364,7 @@ def _canonical_hash(value) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def run_her54_bridge(condition54, previous_state=None):
+def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
     """Advance persistent eight-entity HER54 dynamics from one 54D input.
 
     The 12D and 42D slices are broadcast across the eight entities as bounded
@@ -421,12 +421,12 @@ def run_her54_bridge(condition54, previous_state=None):
         "execution_mode": "local-numerical-simulation",
         "simulated": True,
         "hardware_jobs_submitted": 0,
+        "cycle_tick": cycle_tick,
+        "parent_state_sha256": (_canonical_hash(previous_state)
+                                if previous_state is not None else None),
         "input_condition54_sha256": _canonical_hash(vector),
         "output_condition54_sha256": _canonical_hash(output_vector),
-        "output_state_sha256": _canonical_hash({
-            "x12": persisted["x12"], "x42": persisted["x42"],
-            "time": persisted["time"], "steps": persisted["steps"],
-        }),
+        "output_state_sha256": _canonical_hash(persisted),
         "burn_in_steps_this_cycle": burn_in_steps,
         "steps": engine.steps,
         "time": engine.time,
@@ -478,7 +478,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
     her54, her54_state = run_her54_bridge(
-        record["condition54"], new_state.get("her54_state"))
+        record["condition54"], new_state.get("her54_state"),
+        cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
 
     if injector is not None:
