@@ -105,9 +105,21 @@ export async function applyBatch(cfg,plan,receipts,{now=new Date().toISOString()
  return done;
 }
 
+async function putAndVerify(cfg,name,text,options={}){
+ await putBlob(cfg,name,text,options);
+ const stored=await getBlob(cfg,name);
+ if(!stored||stored.text!==text){
+  const error=new Error('storage readback mismatch for '+name);
+  error.code='STORAGE_READBACK_MISMATCH';
+  throw error;
+ }
+ return stored;
+}
+
 /** Mirror Zeref's repo diary without rewriting history or clobbering a newer head. */
 export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  await ensureContainer(cfg);
+ let verifiedWrites=0;
  const base=dir(profile.id);
  const incomingState=JSON.parse(stateText);
  const incomingEntries=String(logText).split('\n').filter(Boolean).map(line=>JSON.parse(line));
@@ -124,7 +136,8 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
   let saved;try{saved=JSON.parse(existingProfile.text);}catch{throw Error('stored profile is not valid JSON');}
   if(saved.id!==profile.id)throw Error('stored profile identity mismatch');
  }else{
-  await putBlob(cfg,profileName,J({...profile,registered_at:new Date().toISOString(),note:'first registered beast; canonical diary also on the zeref-diary branch'}),{ifNoneMatch:'*'});
+  const body=J({...profile,registered_at:new Date().toISOString(),note:'first registered beast; canonical diary also on the zeref-diary branch'});
+  await putAndVerify(cfg,profileName,body,{ifNoneMatch:'*'});verifiedWrites+=1;
  }
 
  const logName=base+'/diary.jsonl';
@@ -155,23 +168,36 @@ export async function mirrorZeref(cfg,{profile,stateText,logText,latestText}){
  }
  if(oldLog&&oldEntries.length<incomingEntries.length){
   const suffix=incomingEntries.slice(oldEntries.length).map(entry=>JSON.stringify(entry)).join('\n')+'\n';
-  await putBlob(cfg,logName,oldLog.text+suffix,{contentType:'application/x-ndjson',ifMatch:oldLog.etag});
+  await putAndVerify(cfg,logName,oldLog.text+suffix,{contentType:'application/x-ndjson',ifMatch:oldLog.etag});verifiedWrites+=1;
  }else if(!oldLog&&incomingEntries.length){
-  await putBlob(cfg,logName,incomingEntries.map(entry=>JSON.stringify(entry)).join('\n')+'\n',
-   {contentType:'application/x-ndjson',ifNoneMatch:'*'});
+  const body=incomingEntries.map(entry=>JSON.stringify(entry)).join('\n')+'\n';
+  await putAndVerify(cfg,logName,body,{contentType:'application/x-ndjson',ifNoneMatch:'*'});verifiedWrites+=1;
  }
 
  if(!oldState||JSON.parse(oldState.text).tick<incomingState.tick){
-  await putBlob(cfg,stateName,stateText,oldState?{ifMatch:oldState.etag}:{ifNoneMatch:'*'});
+  await putAndVerify(cfg,stateName,stateText,oldState?{ifMatch:oldState.etag}:{ifNoneMatch:'*'});verifiedWrites+=1;
  }
  JSON.parse(latestText);
  if(oldLatest){
   let savedLatest;try{savedLatest=JSON.parse(oldLatest.text);}catch{throw Error('stored latest snapshot is not valid JSON');}
   if(Number(savedLatest.tick||0)>incomingState.tick)throw Error('incoming latest snapshot is older than stored snapshot');
   if(Number(savedLatest.tick||0)<incomingState.tick){
-   await putBlob(cfg,latestName,latestText,{ifMatch:oldLatest.etag});
+   await putAndVerify(cfg,latestName,latestText,{ifMatch:oldLatest.etag});verifiedWrites+=1;
   }
  }else{
-  await putBlob(cfg,latestName,latestText,{ifNoneMatch:'*'});
+  await putAndVerify(cfg,latestName,latestText,{ifNoneMatch:'*'});verifiedWrites+=1;
  }
+ return {status:'PASSED',account:cfg.account,container:cfg.container,tick:incomingState.tick,
+  head_hash:incomingChain.head,verified_writes:verifiedWrites,append_only:true};
+}
+
+/** Attempt every configured peer independently; one failure never suppresses the other peer. */
+export async function mirrorZerefToPeers(configs,payload){
+ const results=[];
+ for(const cfg of configs.filter(Boolean)){
+  try{results.push(await mirrorZeref(cfg,payload));}
+  catch(error){results.push({status:'FAILED',account:cfg.account,container:cfg.container,
+   error_code:String(error?.code||'STORAGE_MIRROR_FAILED'),error:String(error?.message||error).slice(0,180)});}
+ }
+ return results;
 }
