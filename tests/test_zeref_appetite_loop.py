@@ -189,6 +189,8 @@ def test_full_cycle_study_mode():
     record, new_state = A.run_cycle(state, study_event=EVENT,
                                     pin={"training_steps": 50544})
     assert record["schema"] == A.SCHEMA
+    assert len(record["condition54"]) == 54
+    assert all(math.isfinite(x) and -1.0 <= x <= 1.0 for x in record["condition54"])
     assert record["mode"] == "study"
     assert record["genesis"] == "bb-deada969"
     assert record["heart_seed"] == "zeref-heart-seed-v15"
