@@ -94,7 +94,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           : > build/onyxx/qvm-receipt.json
-          if git fetch --quiet --depth 1 origin zeref-diary; then
+          if git fetch --quiet --depth 1 origin refs/heads/zeref-diary:refs/remotes/origin/zeref-diary; then
             git show origin/zeref-diary:zeref/diary.jsonl | python scripts/zeref_qvm_receipt_bridge.py > build/onyxx/qvm-receipt.json
             echo "verified QVM receipt bytes: $(wc -c < build/onyxx/qvm-receipt.json)"
           else
