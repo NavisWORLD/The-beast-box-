@@ -22,7 +22,7 @@ if(!cfg){
   console.error('COSMOS storage credentials were supplied but could not be parsed; refusing to report a successful mirror.');
   process.exit(1);
  }
- if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\\n');
+ if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
  console.log('COSMOS storage not configured; per-beast growth skipped.');
  process.exit(0);
 }
