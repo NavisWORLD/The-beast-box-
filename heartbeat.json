@@ -1,30 +1,28 @@
 {
  "disk_free_mb": 78446,
  "last_batch": {
-  "grad_norm": 6.464961528778076,
+  "grad_norm": 5.490774154663086,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 3,
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
-   "zeref-funny-001": 1,
-   "zeref-ibm-play-001": 1,
    "zeref-knowledge-002": 1,
+   "zeref-lessons-003": 3,
    "zeref-lessons-005": 2,
-   "zeref-lessons-006": 1,
-   "zeref-reviewed-dialogue": 2,
+   "zeref-lessons-006": 3,
    "zeref-world-001": 1
   },
-  "step": 256
+  "step": 260
  },
  "last_lines": [
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 256, \"train_loss\": 2.7611522674560547, \"anchor_drift\": 0.06518097966909409, \"grad_norm\": 6.464961528778076}",
-  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 256, \"chat_nll\": 3.4598120492696762}",
-  "ZEREF_006_INCYCLE_CHAT={\"step\": 256, \"chat_nll\": 3.4706456297636032, \"lr\": 9.427830541685493e-06}"
+  "ZEREF_006_BATCH={\"grad_norm\": 4.109154224395752, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 3, \"zeref-world-001\": 3}, \"step\": 258}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.092670440673828, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-funny-001\": 1, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 1, \"zeref-lyrics-001\": 2, \"zeref-voice-g",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.490774154663086, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 3, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 3, \"zeref-world-001\": 1}, \"step\": 260}"
  ],
- "log_bytes": 78861,
- "mem_available_mb": 9454,
+ "log_bytes": 80032,
+ "mem_available_mb": 9463,
  "run_id": "49906107969",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5627,
- "ts": 1797459843.028272
+ "ts": 1797459904.7304702
 }
