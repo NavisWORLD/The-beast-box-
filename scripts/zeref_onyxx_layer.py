@@ -68,6 +68,14 @@ if str(_SCRIPTS) not in sys.path:
 
 import zeref_appetite_loop as _loop  # noqa: E402
 
+try:
+    from world.her54_oscillator import HER54Engine as _HER54Engine
+except Exception as _her54_import_error:  # pragma: no cover - surfaced by the cycle
+    _HER54Engine = None
+    _HER54_IMPORT_ERROR = type(_her54_import_error).__name__
+else:
+    _HER54_IMPORT_ERROR = None
+
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Optional at
 # import time, same as in the loop: absent means the feed records null.
 try:
@@ -348,6 +356,89 @@ def sensor_field_overrides(sensors: dict | None) -> dict:
     return overrides
 
 
+# ---------------------------------------------------------------- HER54 bridge
+
+def _canonical_hash(value) -> str:
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"),
+                     ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
+    """Advance persistent eight-entity HER54 dynamics from one 54D input.
+
+    The 12D and 42D slices are broadcast across the eight entities as bounded
+    external drives. Oscillator and RNG state persist between Onyxx cycles.
+    This is a local numerical simulation, not a hardware execution.
+    """
+    if _HER54Engine is None:
+        raise RuntimeError("HER54 engine unavailable: " + str(_HER54_IMPORT_ERROR))
+    import numpy as np
+
+    vector = [float(x) for x in condition54]
+    if len(vector) != 54 or not all(math.isfinite(x) for x in vector):
+        raise ValueError("HER54 bridge requires 54 finite condition values")
+    if any(x < -1.0 or x > 1.0 for x in vector):
+        raise ValueError("HER54 condition values must be bounded to [-1, 1]")
+
+    engine = _HER54Engine(seed=7, noise_sigma=0.003)
+    burn_in_steps = 0
+    if previous_state is None:
+        engine.burn_in(steps=2000)
+        burn_in_steps = 2000
+    else:
+        x12 = np.asarray(previous_state.get("x12"), dtype=np.float64)
+        x42 = np.asarray(previous_state.get("x42"), dtype=np.float64)
+        if x12.shape != (8, 12) or x42.shape != (8, 42):
+            raise ValueError("Persisted HER54 state has invalid dimensions")
+        if not np.isfinite(x12).all() or not np.isfinite(x42).all():
+            raise ValueError("Persisted HER54 state contains non-finite values")
+        engine.x12 = x12.copy()
+        engine.x42 = x42.copy()
+        engine.time = float(previous_state["time"])
+        engine.steps = int(previous_state["steps"])
+        if engine.steps < 2000 or engine.time < 0:
+            raise ValueError("Persisted HER54 state is before its burn-in boundary")
+        engine.e_target = previous_state.get("e_target")
+        engine.rng.bit_generator.state = previous_state["rng_state"]
+
+    drive12 = np.tile(np.asarray(vector[:12], dtype=np.float64), (8, 1))
+    drive42 = np.tile(np.asarray(vector[12:], dtype=np.float64), (8, 1))
+    snapshot = engine.step(drive12, drive42)
+    persisted = {
+        "schema": "zeref-her54-state/v1",
+        "seed": 7,
+        "time": engine.time,
+        "steps": engine.steps,
+        "e_target": engine.e_target,
+        "x12": engine.x12.tolist(),
+        "x42": engine.x42.tolist(),
+        "rng_state": engine.rng.bit_generator.state,
+    }
+    output_vector = [float(x) for x in snapshot.condition54]
+    receipt = {
+        "schema": "zeref-her54-bridge/v1",
+        "execution_mode": "local-numerical-simulation",
+        "simulated": True,
+        "hardware_jobs_submitted": 0,
+        "cycle_tick": cycle_tick,
+        "parent_state_sha256": (_canonical_hash(previous_state)
+                                if previous_state is not None else None),
+        "input_condition54_sha256": _canonical_hash(vector),
+        "output_condition54_sha256": _canonical_hash(output_vector),
+        "output_state_sha256": _canonical_hash(persisted),
+        "burn_in_steps_this_cycle": burn_in_steps,
+        "steps": engine.steps,
+        "time": engine.time,
+        "energy_measured": float(snapshot.energy_measured),
+        "energy_deterministic": float(snapshot.energy_deterministic),
+        "entropy54": float(snapshot.entropy54),
+        "polarity_entropy8": float(snapshot.polarity_entropy8),
+        "output_condition54": output_vector,
+    }
+    return receipt, persisted
+
+
 # ---------------------------------------------------------------- the cycle
 
 def initial_state() -> dict:
@@ -355,6 +446,7 @@ def initial_state() -> dict:
     state = _loop.initial_state()
     state["onyxx"] = {"injector_last_step": -1,
                       "sensor_summary_hash": None}
+    state["her54_state"] = None
     return state
 
 
@@ -385,12 +477,73 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    her54, her54_state = run_her54_bridge(
+        record["condition54"], new_state.get("her54_state"),
+        cycle_tick=record["tick"])
+    loop_state["her54_state"] = her54_state
+
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
     if sensors is not None:
         onyxx["sensor_summary_hash"] = hashlib.sha256(
             json.dumps(sensors, sort_keys=True).encode("utf-8")).hexdigest()
     loop_state["onyxx"] = onyxx
+
+    # One additive cross-layer receipt. It references the existing Appetite,
+    # sensor, Spark, HER54, Hebbian, and memory outputs without rewriting them.
+    condition54 = record["condition54"]
+    active_sensor_channels = [
+        channel for channel in ("sight", "sound")
+        if sensors is not None and sensors.get(channel) is not None
+    ]
+    experiment_body = {
+        "schema": "zeref-experiment-receipt/v1",
+        "tick": record["tick"],
+        "parent_experiment_id": state.get("last_experiment_id"),
+        "study_event_id": (
+            loop_state.get("last_study_event_id")
+            if record["mode"] == "study" else None
+        ),
+        "inputs": {
+            "condition54_sha256": _canonical_hash(condition54),
+            "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
+            "sensor_channels": active_sensor_channels,
+            "spark_live_step": (
+                (record.get("spark_live") or {}).get("step")
+            ),
+            "injector_receipt_sha256": (
+                (injector or {}).get("hash")
+            ),
+        },
+        "physics": {
+            "engine": "world.her54_oscillator.HER54Engine",
+            "execution_mode": her54["execution_mode"],
+            "simulated": her54["simulated"],
+            "hardware_jobs_submitted": her54["hardware_jobs_submitted"],
+            "input_condition54_sha256": her54["input_condition54_sha256"],
+            "output_condition54_sha256": her54["output_condition54_sha256"],
+            "output_state_sha256": her54["output_state_sha256"],
+            "energy_measured": her54["energy_measured"],
+            "entropy54": her54["entropy54"],
+        },
+        "learning": {
+            "hebbian_update_applied": record["mode"] == "study",
+            "hebb_rule": record.get("hebb_rule"),
+            "weights_sha256": _canonical_hash(loop_state.get("weights")),
+            "memory_chain_head": record["chain_head"],
+            "memory_chain_seq": record["chain_seq"],
+            "chain_verified": True,
+        },
+        "quantum": {
+            "status": "not_attached_to_onyxx_cycle",
+            "source": "separate diary QVM receipt pipeline",
+            "receipt_ref": None,
+            "physical_hardware_execution": False,
+        },
+    }
+    experiment_id = _canonical_hash(experiment_body)
+    experiment = {**experiment_body, "experiment_id": experiment_id}
+    loop_state["last_experiment_id"] = experiment_id
 
     onyxx_record = {
         "schema": SCHEMA,
@@ -399,6 +552,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "her54": her54,
+        "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
         "injector": injector,

@@ -244,6 +244,22 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert record["onyxx_sensors"] is not None
     assert record["onyxx_sensors"]["sight"]["label"] == "MEASURED"
     assert record["chain_head"] == record["appetite"]["chain_head"]
+    assert record["her54"]["schema"] == "zeref-her54-bridge/v1"
+    assert record["her54"]["execution_mode"] == "local-numerical-simulation"
+    assert record["her54"]["simulated"] is True
+    assert record["her54"]["hardware_jobs_submitted"] == 0
+    experiment = record["experiment"]
+    assert experiment["schema"] == "zeref-experiment-receipt/v1"
+    assert experiment["physics"]["input_condition54_sha256"] == record["her54"]["input_condition54_sha256"]
+    assert experiment["learning"]["memory_chain_head"] == record["chain_head"]
+    assert experiment["learning"]["hebbian_update_applied"] is True
+    assert experiment["quantum"]["status"] == "not_attached_to_onyxx_cycle"
+    assert experiment["quantum"]["receipt_ref"] is None
+    assert new_state["last_experiment_id"] == experiment["experiment_id"]
+    assert record["her54"]["steps"] == 2001
+    assert len(record["appetite"]["condition54"]) == 54
+    assert record["her54"]["input_condition54_sha256"]
+    assert new_state["her54_state"]["schema"] == "zeref-her54-state/v1"
     assert new_state["onyxx"]["injector_last_step"] == 6
     assert new_state["onyxx"]["sensor_summary_hash"]
     ok, bad = A.verify_chain(new_state["ledger"])
@@ -339,3 +355,26 @@ def test_loop_field_overrides_default_is_byte_identical():
     r2, _ = A.run_cycle(A.initial_state(), study_event=EVENT,
                         field_overrides=None)
     assert r1 == r2
+
+
+def test_her54_state_continues_across_onyxx_cycles():
+    record1, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT)
+    record2, state2 = O.run_onyxx_cycle(state, study_event=EVENT)
+    assert record1["her54"]["steps"] == 2001
+    assert record1["her54"]["burn_in_steps_this_cycle"] == 2000
+    assert record2["her54"]["steps"] == 2002
+    assert record2["her54"]["burn_in_steps_this_cycle"] == 0
+    assert state2["her54_state"]["steps"] == 2002
+    assert record1["her54"]["output_state_sha256"] != record2["her54"]["output_state_sha256"]
+    assert record2["her54"]["parent_state_sha256"] == record1["her54"]["output_state_sha256"]
+    assert record2["her54"]["cycle_tick"] == 2
+    assert record2["her54"]["output_state_sha256"] == O._canonical_hash(state2["her54_state"])
+
+
+def test_her54_bridge_rejects_wrong_dimension_and_nonfinite_input():
+    with pytest.raises(ValueError, match="54 finite"):
+        O.run_her54_bridge([0.0] * 53)
+    values = [0.0] * 54
+    values[10] = float("nan")
+    with pytest.raises(ValueError, match="54 finite"):
+        O.run_her54_bridge(values)

@@ -5,7 +5,7 @@ import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
 import {appendExchange,appendArchive,readArchive,parseArchiveLines,newThreadId,MAX_THREAD_TURNS,MAX_ARCHIVE_READ_BYTES,GUESTBOOK_DIR,ARCHIVE_SCHEMA} from '../lib/cosmos/forever-store.mjs';
 import {ownThreadItems,buildSelfMemory,readSelfMemory} from '../lib/zeref/self-memory.mjs';
 const AT='2026-11-06T00:00:00.000Z';
-const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
 // In-memory Blob REST stand-in (same fake as forever-connection.test.mjs).
 function fakeBlobFetch(){
  const blobs=new Map();let n=0;

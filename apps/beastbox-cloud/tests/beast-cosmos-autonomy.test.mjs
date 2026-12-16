@@ -110,7 +110,7 @@ function fakeBlobFetch(){
 test('cosmos store: per-beast folders, create-only identity, round-robin batches, honest fallback',async()=>{
  const {blobs,fetch}=fakeBlobFetch();const real=globalThis.fetch;globalThis.fetch=fetch;
  try{
-  const cfg=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+  const cfg=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
   assert.equal(storageConfig({}),null,'no secret -> storage not configured');
   const pub=publicProfileFromCreature(creature);
   assert.equal((await registerBeast(cfg,pub)).status,201);

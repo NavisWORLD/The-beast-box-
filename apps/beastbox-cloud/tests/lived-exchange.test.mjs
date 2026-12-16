@@ -59,7 +59,7 @@ test('azure mirror is a hash replica and a failed mirror does not claim the chai
   const real = globalThis.fetch;
   globalThis.fetch = fetch;
   try {
-    const cfg = storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL: 'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+    const cfg = storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL: 'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
     const mirrored = await mirrorLivedExchange(cfg, {...receipt, text: 'must not be copied'});
     assert.equal(mirrored.mirrored, false);
     assert.equal(mirrored.canonical, false);
