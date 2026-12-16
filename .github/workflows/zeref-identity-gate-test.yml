@@ -1,0 +1,23 @@
+name: Zeref identity gate tests
+
+on:
+  pull_request:
+    paths:
+      - 'apps/beastbox-cloud/scripts/zeref-talk-memory-gate.mjs'
+      - 'apps/beastbox-cloud/tests/zeref-talk-memory-gate.test.mjs'
+      - '.github/workflows/zeref-identity-gate-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  identity-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test append-only identity experience gate
+        run: node --test apps/beastbox-cloud/tests/zeref-talk-memory-gate.test.mjs
