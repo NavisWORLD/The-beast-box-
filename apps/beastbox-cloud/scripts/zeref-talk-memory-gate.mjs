@@ -5,7 +5,15 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {ensureContainer,getBlob,putBlob,primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
-import {canonicalJson} from '../public/spark/genome.mjs';
+function canonicalJson(value){
+  if(value===null)return 'null';
+  if(typeof value==='boolean')return value?'true':'false';
+  if(typeof value==='string')return JSON.stringify(value);
+  if(typeof value==='number'){if(!Number.isFinite(value))throw new Error('Invalid number');return JSON.stringify(value);}
+  if(Array.isArray(value))return '['+value.map(canonicalJson).join(',')+']';
+  const keys=Object.keys(value).sort();
+  return '{'+keys.map(key=>JSON.stringify(key)+':'+canonicalJson(value[key])).join(',')+'}';
+}
 
 export const IDENTITY_ID='bb-deada969';
 export const EVENT_SCHEMA='zeref-identity-experience/v1';
