@@ -128,6 +128,113 @@ flowchart LR
   Gt -->|fail: recorded| A
 ```
 
+## BEAST: Bounded Evolutionary Arithmetic-Spectral Technology
+
+**BEAST** is the short name for the integrated research architecture: a modular, persistent computational system combining arithmetic feature encoding, nonlinear dynamical computation, adaptive feedback, sensor-oriented representations, and provenance-preserving state.
+
+### Architecture at a glance
+
+```text
+External information / sensor inputs
+              |
+              v
+      Sensorium representations
+              |
+              v
+     Prime-Spectral encoder
+       12 arithmetic channels
+       42 harmonic channels
+              |
+              v
+       HER54 dynamical core
+       8 entities x 54 values
+              |
+        +-----+------+
+        |            |
+        v            v
+   Spark recurrence  State measurements
+        |            |
+        +------+-----+
+               v
+       Learning orchestration
+       Appetite / Onyxx pathways
+               |
+       +-------+--------+
+       |                |
+       v                v
+  Adaptive updates   Hash-linked diary
+       |                |
+       +-------+--------+
+               v
+       Persistent state and
+       verified workflow records
+               |
+               +------> next computational cycle
+```
+
+### Mathematical layers
+
+**1. Prime-Spectral arithmetic**
+
+The experimental feature layer uses the prime basis \(P = \{2,3,5,7,11,13\}\). For prime powers it computes the arithmetic derivative:
+
+\[
+\partial(p^m)=mp^{m-1}
+\]
+
+It also implements first-order jet multiplication:
+
+\[
+(a,a')(b,b')=(ab,\;a'b+ab')
+\]
+
+The encoder returns a deterministic, bounded 54-value vector composed of 12 arithmetic-core features and 42 harmonic features, with seven harmonic channels per prime. The adapter can supply this vector to an existing HER54 engine and produce a receipt explicitly labelled as local numerical simulation.
+
+**2. HER54 dynamical core**
+
+HER54 represents eight interacting computational entities, each with a 54-component state:
+
+\[
+X_{54}=[X_{12}\Vert X_{42}],\qquad X\in\mathbb R^{8\times54}
+\]
+
+The implementation includes coupled numerical dynamics, Gaussian-affinity-style interactions, RK4 integration, configurable drive and noise, and state measurements including energy, entropy, polarity, and condition outputs. The 12D and 42D labels describe computational vector dimensions, not physical spacetime dimensions.
+
+**3. Spark recurrence**
+
+\[
+N_{t+1}=\sin(pN_t),\qquad -1\leq N_{t+1}\leq1
+\]
+
+This is a bounded nonlinear discrete-time recurrence. Its local behavior depends on the parameter \(p\); it is not, by itself, evidence of learning or physical oscillation.
+
+**4. Sensorium**
+
+The five named numerical input channels are sight/light flux, hearing/acoustic energy, flow/flow rate, thermal/thermal gradient, and magnetic/magnetic drift. These are computational representations. A physical sensing claim requires calibrated hardware and measurement evidence.
+
+**5. Learning and continuity**
+
+The intended operating cycle connects self-study events, comparison or curiosity stages, HER54 computation, eligible adaptive updates, diary recording, Spark feedback, and persistence. Appetite coordinates the study/feedback path; Onyxx participates in the integrated learning workflow. The canonical Zeref identity is `bb-deada969`. The IndexedDB target is `zeref_session_context_v1`, with `hebbian_fast_state` and `conversation_transcript` stores. GitHub and configured Azure services provide additional versioned workflow and storage surfaces.
+
+A SHA-256 diary chain can make changes to prior records detectable when the chain anchor and records are preserved. Hash integrity does not prove that a lesson is true or that a model learned it.
+
+### What the current evidence establishes
+
+On source commit `74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c`, the GitHub Actions runs below completed successfully:
+
+- [HER54 acceptance, run 63](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023844): Python 3.10 and 3.12 jobs passed Azure peer isolation/container preflight, Prime-Spectral-to-HER54 tests, and the self-study/Onyxx persistence checks.
+- [Configuration contract, run 4205](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023912): environment contract and license metadata/regression checks passed.
+- [Product CI, run 4036](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023865): browser, package smoke, and Python 3.10/3.11/3.12 quality jobs passed.
+- [Finisher V2, run 1196](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023834): historical integrity, cross-platform compatibility, HTTPS isolation, security regressions, and synthetic retention jobs passed.
+
+The feature change is tracked in [PR #1142](https://github.com/NavisWORLD/The-beast-box-/pull/1142). The PR is a draft and has not been merged. These workflow results verify the tested implementation and integration paths at that commit. They do not establish improved learning accuracy, faster training, general intelligence, consciousness, physical quantum execution, or a new law of physics.
+
+### Research questions still open
+
+The next scientific tests should compare HER54 alone against arithmetic-only, arithmetic-plus-derivative, and full Prime-Spectral variants. Use held-out tasks and identical seeds to measure accuracy, state separation, noise robustness, latency, throughput, and memory use. Separate experiments should test learning-loop ablations, Spark/HER54 stability, and persistent-state recovery after restart.
+
+Prime-Spectral is an experimental feature representation. It does not currently implement Fontaine \(A_{\inf}\), a p-adic period-ring derivative, finite-field logarithmic folding, Bose/Fermi statistics, or physical frequency/temperature. Quantum-simulation receipts must remain labelled as simulated unless a retained provider receipt establishes actual hardware execution.
+
 ### Honest limitations
 - The CHSH results are **not loophole-free** (single chip, no space-like separation). They do not prove consciousness, infinity or anything metaphysical.
 - **Rigetti results are SIMULATED.** Only the IBM runs are real hardware.
