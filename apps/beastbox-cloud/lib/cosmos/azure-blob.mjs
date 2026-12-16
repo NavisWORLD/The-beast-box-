@@ -13,18 +13,28 @@ import {createHmac} from 'node:crypto';
 const VERSION='2021-08-06';
 
 export function storageConfig(env=process.env){
- const sas=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
- if(sas){
-  try{const u=new URL(sas);if(!u.search)return null;return {mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}catch{return null;}
- }
- const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
- if(!cs)return null;
- const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
- if(!kv.AccountName||!kv.AccountKey)return null;
  const container=String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim();
  if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
- const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
- return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+ let keyConfig=null;
+ const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
+ if(cs){
+  const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
+  if(kv.AccountName&&kv.AccountKey){
+   const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
+   keyConfig={mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+  }
+ }
+ const sas=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ let sasConfig=null,sasUrl=null;
+ if(sas){
+  try{const u=new URL(sas);if(u.search){sasUrl=u;sasConfig={mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}}catch{}
+ }
+ if(keyConfig&&sasConfig){
+  const keyEndpoint=new URL(keyConfig.containerUrl);
+  if(sasUrl.hostname===keyEndpoint.hostname&&sasUrl.pathname.replace(/\/$/,'')==='/'+container)return keyConfig;
+  return sasConfig;
+ }
+ return sasConfig||keyConfig||null;
 }
 
 function sign(cfg,method,url,headers){
@@ -66,9 +76,20 @@ async function fail(res,what){
 }
 
 export async function ensureContainer(cfg){
- if(cfg.mode==='sas')return true;
+ if(cfg.mode==='sas'){
+  // A container SAS cannot create its own container. Verify it exists before
+  // any diary writes so ContainerNotFound is reported at the boundary.
+  const res=await call(cfg,'HEAD','',{query:'restype=container'});
+  if(res.ok)return true;
+  throw await fail(res,'verify container (SAS cannot create containers)');
+ }
  const res=await call(cfg,'PUT','',{query:'restype=container'});
- if(res.ok||res.status===409)return true;
+ if(res.ok)return true;
+ if(res.status===409){
+  const error=await fail(res,'create container');
+  if(error.code==='ContainerAlreadyExists')return true;
+  throw error;
+ }
  throw await fail(res,'create container');
 }
 

@@ -17,8 +17,13 @@ const [cmd,a,b]=process.argv.slice(2);
 const cfg=storageConfig();
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));
 if(!cfg){
+ const supplied=!!String(process.env.AZURE_STORAGE_CONNECTION_STRING||'').trim()||!!String(process.env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ if(supplied){
+  console.error('COSMOS storage credentials were supplied but could not be parsed; refusing to report a successful mirror.');
+  process.exit(1);
+ }
  if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
- console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); per-beast growth skipped.');
+ console.log('COSMOS storage not configured; per-beast growth skipped.');
  process.exit(0);
 }
 try{
@@ -39,7 +44,8 @@ try{
   console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/');
  }else{console.error('usage: cosmos-grow.mjs plan|apply|mirror-zeref');process.exit(2);}
 }catch(e){
- // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
- console.log('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
- process.exit(0);
+ // Sanitised: status + Azure error code only. A configured mirror failure must
+ // fail the workflow instead of reporting success while cloud persistence is broken.
+ console.error('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
+ process.exitCode=1;
 }
