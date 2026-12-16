@@ -26,6 +26,15 @@ jobs:
         working-directory: apps/beastbox-cloud
         env: {NEXT_TELEMETRY_DISABLED: '1'}
         run: npm ci && npm test && npm run build
+      - name: Remove unreachable optional Microsoft apt feed on hosted runner
+        run: |
+          set -euo pipefail
+          while IFS= read -r source_file; do
+            if sudo grep -q 'packages.microsoft.com' "$source_file"; then
+              echo "Disabling unreachable optional feed: $source_file"
+              sudo rm -f "$source_file"
+            fi
+          done < <(sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
       - name: Real desktop and mobile browser import/export and history safeguards
         working-directory: apps/beastbox-cloud
         env: {NEXT_TELEMETRY_DISABLED: '1'}
@@ -69,6 +78,15 @@ jobs:
         with: {node-version: '22'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - name: Remove unreachable optional Microsoft apt feed on hosted runner
+        run: |
+          set -euo pipefail
+          while IFS= read -r source_file; do
+            if sudo grep -q 'packages.microsoft.com' "$source_file"; then
+              echo "Disabling unreachable optional feed: $source_file"
+              sudo rm -f "$source_file"
+            fi
+          done < <(sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
       - name: Install native build and real emulator dependencies
         run: sudo apt-get update && sudo apt-get install -y clang lld llvm libmgba-dev ffmpeg
       - name: Build bridge and export original BCG1/BCP1
