@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Preserve active acceptance jobs when a follow-up commit arrives.
+  cancel-in-progress: false
 
 jobs:
   historical-pristine:
