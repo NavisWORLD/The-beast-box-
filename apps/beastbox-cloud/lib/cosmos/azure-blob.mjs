@@ -13,22 +13,28 @@ import {createHmac} from 'node:crypto';
 const VERSION='2021-08-06';
 
 export function storageConfig(env=process.env){
- // Prefer the account key when both forms are present: it can idempotently
- // provision a missing container. A container-scoped SAS cannot create one.
+ const container=String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim();
+ if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
+ let keyConfig=null;
  const cs=String(env.AZURE_STORAGE_CONNECTION_STRING||'').trim();
  if(cs){
   const kv=Object.fromEntries(cs.split(';').filter(Boolean).map(p=>{const i=p.indexOf('=');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
-  if(!kv.AccountName||!kv.AccountKey)return null;
-  const container=String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim();
-  if(!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container))return null;
-  const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
-  return {mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+  if(kv.AccountName&&kv.AccountKey){
+   const endpoint=(kv.BlobEndpoint||`${kv.DefaultEndpointsProtocol||'https'}://${kv.AccountName}.blob.${kv.EndpointSuffix||'core.windows.net'}`).replace(/\/$/,'');
+   keyConfig={mode:'key',account:kv.AccountName,key:kv.AccountKey,containerUrl:endpoint+'/'+container,container};
+  }
  }
  const sas=String(env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ let sasConfig=null,sasUrl=null;
  if(sas){
-  try{const u=new URL(sas);if(!u.search)return null;return {mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}catch{return null;}
+  try{const u=new URL(sas);if(u.search){sasUrl=u;sasConfig={mode:'sas',containerUrl:u.origin+u.pathname.replace(/\/$/,''),sas:u.search.slice(1)};}}catch{}
  }
- return null;
+ if(keyConfig&&sasConfig){
+  const keyEndpoint=new URL(keyConfig.containerUrl);
+  if(sasUrl.hostname===keyEndpoint.hostname&&sasUrl.pathname.replace(/\/$/,'')==='/'+container)return keyConfig;
+  return sasConfig;
+ }
+ return sasConfig||keyConfig||null;
 }
 
 function sign(cfg,method,url,headers){
