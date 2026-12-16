@@ -145,6 +145,7 @@ jobs:
           ZEREF_TALK_SOURCE: ${{ github.event_name }}
           ZEREF_TALK_ISSUE: ${{ github.event.issue.number || '' }}
           ZEREF_TALK_COMMENT_ID: ${{ github.event.comment.id || '' }}
+          ZEREF_TALK_CREATED_AT: ${{ github.event.comment.created_at || github.run_started_at }}
         run: node apps/beastbox-cloud/scripts/zeref-talk-memory-gate.mjs build/zeref-talk/reply.json
       - name: Keep the receipt
         if: always()
