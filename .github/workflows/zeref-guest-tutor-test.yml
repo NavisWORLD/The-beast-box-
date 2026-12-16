@@ -83,3 +83,15 @@ jobs:
             apps/beastbox-cloud/guest-tutor-report.md
           if-no-files-found: error
           retention-days: 30
+      - name: Fail the check when no guest response was received
+        if: always()
+        working-directory: apps/beastbox-cloud
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const report = JSON.parse(readFileSync("guest-tutor-report.json", "utf8"));
+            if (!report.response) {
+              console.error(report.error || "Guest tutor returned no response.");
+              process.exit(1);
+            }
+          '
