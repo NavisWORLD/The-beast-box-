@@ -63,10 +63,24 @@ jobs:
       - name: Verify uniform random model selection
         working-directory: apps/beastbox-cloud
         run: node --test tests/zeref-guest-tutor-selection.test.mjs
-      - name: Query live catalog and call one random model
+      - name: Install Ollama for local inference
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama-serve.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Download a small open-weight model
+        env:
+          OLLAMA_MODEL: qwen2.5:0.5b
+        run: ollama pull "$OLLAMA_MODEL"
+      - name: Run the downloaded local guest model
         working-directory: apps/beastbox-cloud
         env:
-          ZEREFS_TEACHERS: ${{ secrets.ZEREFS_TEACHERS }}
+          OLLAMA_HOST: http://127.0.0.1:11434
+          OLLAMA_MODEL: qwen2.5:0.5b
           GUEST_TUTOR_REPORT: guest-tutor-report.json
         run: node scripts/zeref-guest-tutor-test.mjs
       - name: Publish exact result to issue
