@@ -13,6 +13,7 @@
  * rephrases the already-computed facts; on any failure the deterministic
  * template line is kept and the entry says so. Never a faked model response.
  */
+import {createHash} from 'node:crypto';
 import {appendFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {genesisState,planGrowthCircuit,stepDiary,summarize,verifyChain} from '../lib/zeref/zeref-diary.mjs';
@@ -39,15 +40,29 @@ if(chain.tick!==state.tick||(chain.head??null)!==state.last_entry_hash)throw Err
 async function rawrphosThought(entry){
  if(process.env.ZEREF_DIARY_RAWRPHOS==='off')return {thought:null,note:'model-not-configured'};
  const site=process.env.ZEREF_DIARY_SITE||'https://www.beastboxcosmos.xyz';
+ const bridge=String(process.env.BEASTBOX_CLOUD_BRIDGE_URL||'').trim();
+ const bridgeToken=String(process.env.BEASTBOX_CLOUD_BRIDGE_TOKEN||'').trim();
+ const direct=!!(bridge&&bridgeToken);
  try{
-  const res=await fetch(site+'/api/guest',{method:'POST',signal:AbortSignal.timeout(20000),
-   headers:{'Content-Type':'application/json',Origin:site},
-   body:JSON.stringify({provider:'rawrphos-local',text:`Diary: I am ${entry.mood} at ${entry.place||'home'}. Today I`})});
-  if(!res.ok)return {thought:null,note:'rawrphos-http-'+res.status};
-  const d=await res.json();const text=String(d?.reply||'').replace(/\s+/g,' ').trim().slice(0,160);
-  if(!text||!Number.isFinite(d?.step))return {thought:null,note:'rawrphos-empty'};
-  return {thought:{text,by:`rawrphos-native:step-${d.step} (raw model output, unedited)`},note:'rawrphos-ok'};
- }catch{return {thought:null,note:'rawrphos-error'};}
+  const endpoint=direct?new URL('/api/guest-local',bridge).toString():site+'/api/guest';
+  const prompt=`Diary: I am ${entry.mood} at ${entry.place||'home'}. Today I`;
+  const headers={'Content-Type':'application/json'};
+  if(direct)headers.Authorization='Bearer '+bridgeToken;
+  else headers.Origin=site;
+  const body=direct
+   ?{text:prompt,guest_identity:createHash('sha256').update('zeref-diary-loop-v1').digest('hex')}
+   :{provider:'rawrphos-local',text:prompt};
+  const res=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(20000),headers,body:JSON.stringify(body)});
+  if(!res.ok)return {thought:null,note:(direct?'rawrphos-bridge-http-':'rawrphos-http-')+res.status};
+  const d=await res.json();
+  const pin=direct?JSON.parse(readFileSync(new URL('../lib/rawrphos-public-pin.json',import.meta.url),'utf8')):null;
+  const valid=direct
+   ?d?.schema==='beastbox-guest-local-v1'&&d?.model==='rawrphos-native'&&d?.step===pin.training_steps&&d?.checkpoint_sha256===pin.checkpoint_sha256&&d?.memory_used===false&&d?.owner_tools_used===false&&d?.provider_key_shared===false
+   :d?.provider==='rawrphos-local';
+  const reply=String(d?.reply||'').replace(/\s+/g,' ').trim().slice(0,160);
+  if(!valid||!reply||!Number.isFinite(d?.step))return {thought:null,note:'rawrphos-unverified'};
+  return {thought:{text:reply,by:`rawrphos-native:step-${d.step} (raw model output, unedited)`},note:direct?'rawrphos-bridge-ok':'rawrphos-ok'};
+ }catch{return {thought:null,note:direct?'rawrphos-bridge-error':'rawrphos-error'};}
 }
 
 async function modelThought(entry){
