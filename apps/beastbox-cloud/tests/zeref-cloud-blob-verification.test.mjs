@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {storageConfig,ensureContainer} from '../lib/cosmos/azure-blob.mjs';
 
 let runBlobVerification;
 try { ({runBlobVerification} = await import('../../../scripts/zeref_cloud_blob_probe.mjs')); } catch {}
@@ -149,4 +150,57 @@ test('existing connection-string credentials use the same isolated lifecycle wit
   assert.equal(receipt.status,'PASSED');assert.equal(receipt.credential_mode,'key');
   assert.equal(receipt.credentials.AZURE_STORAGE_CONNECTION_STRING,true);assert.equal(storage.blobs.size,0);
   assert.ok(!JSON.stringify(receipt).includes(key));
+});
+
+
+test('account connection string takes precedence so a missing container can be provisioned',()=>{
+  const config=storageConfig({
+    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=primaryacct;AccountKey=${key};EndpointSuffix=core.windows.net`,
+    AZURE_STORAGE_CONTAINER_SAS_URL:'https://sasacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted',
+    AZURE_STORAGE_CONTAINER:'beastbox',
+  });
+  assert.equal(config.mode,'key');
+  assert.equal(config.container,'beastbox');
+  assert.equal(new URL(config.containerUrl).hostname,'primaryacct.blob.core.windows.net');
+});
+
+test('account key creates the configured container idempotently',async()=>{
+  const previous=globalThis.fetch;let request;
+  globalThis.fetch=async(url,options)=>{request={url:new URL(url),options};return new Response(null,{status:201});};
+  try{
+    const config=storageConfig({AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=primaryacct;AccountKey=${key};EndpointSuffix=core.windows.net`,AZURE_STORAGE_CONTAINER:'beastbox'});
+    assert.equal(await ensureContainer(config),true);
+    assert.equal(request.options.method,'PUT');
+    assert.equal(request.url.pathname,'/beastbox');
+    assert.equal(request.url.searchParams.get('restype'),'container');
+  }finally{globalThis.fetch=previous;}
+});
+
+test('already-existing container is accepted only for Azure ContainerAlreadyExists',async()=>{
+  const previous=globalThis.fetch;
+  try{
+    const config=storageConfig({AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=primaryacct;AccountKey=${key};EndpointSuffix=core.windows.net`,AZURE_STORAGE_CONTAINER:'beastbox'});
+    globalThis.fetch=async()=>new Response('<Code>ContainerAlreadyExists</Code>',{status:409});
+    assert.equal(await ensureContainer(config),true);
+    globalThis.fetch=async()=>new Response('<Code>AuthorizationFailure</Code>',{status:409});
+    await assert.rejects(()=>ensureContainer(config),/AuthorizationFailure/);
+  }finally{globalThis.fetch=previous;}
+});
+
+test('container SAS verifies the target exists and fails clearly when it does not',async()=>{
+  const previous=globalThis.fetch;let method;
+  globalThis.fetch=async(_url,options)=>{method=options.method;return new Response('<Code>ContainerNotFound</Code>',{status:404,headers:{'x-ms-error-code':'ContainerNotFound'}});};
+  try{
+    const config=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://primaryacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted'});
+    await assert.rejects(()=>ensureContainer(config),/ContainerNotFound/);
+    assert.equal(method,'HEAD');
+  }finally{globalThis.fetch=previous;}
+});
+
+test('malformed account connection string does not silently fall back to a SAS account',()=>{
+  const config=storageConfig({
+    AZURE_STORAGE_CONNECTION_STRING:'AccountName=missing-key',
+    AZURE_STORAGE_CONTAINER_SAS_URL:'https://sasacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted',
+  });
+  assert.equal(config,null);
 });
