@@ -13,7 +13,8 @@ permissions:
   contents: read
 concurrency:
   group: hf-genesis-world-${{ github.ref }}
-  cancel-in-progress: true
+  # Let the same-Beast acceptance finish instead of cancelling it on follow-up commits.
+  cancel-in-progress: false
 jobs:
   same-beast:
     runs-on: ubuntu-24.04
