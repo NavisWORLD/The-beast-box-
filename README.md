@@ -457,3 +457,12 @@ are separate quantum-bridge clients, not evidence that every Beast feature runs 
 all phones. Persistent memory survives supported restarts and provider changes;
 uninstalling, clearing data, disk failure or exhausted storage can destroy it.
 Keep independently verified backups. There is no unconditional forever guarantee.
+
+
+## BEAST: Bounded Evolutionary Arithmetic-Spectral Technology
+
+The optional Prime-Spectral layer adds a deterministic arithmetic feature encoder alongside the existing HER54 engine. It uses the prime basis {2, 3, 5, 7, 11, 13}, the prime-power arithmetic derivative `d(p^m)=m p^(m-1)`, and first-order jet multiplication. Its 54-value feature vector contains 12 arithmetic channels and 42 harmonic channels.
+
+The adapter drives an existing HER54 engine and emits a receipt labelled as local numerical simulation. It does not replace the existing oscillator, learning loop, persisted state, or checkpoint lineage. The 12D and 42D labels are computational dimensions, not physical spacetime dimensions.
+
+This is an experimental feature representation. Passing integration tests does not establish improved learning, physical frequency or temperature, quantum hardware execution, consciousness, or new physical laws. A controlled ablation study against HER54-only baselines is required to test whether it improves learning.
