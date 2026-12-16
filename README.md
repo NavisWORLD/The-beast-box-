@@ -134,7 +134,7 @@ flowchart LR
 
 ### Architecture at a glance
 
-\`\`\`text
+```text
 External information / sensor inputs
               |
               v
@@ -170,7 +170,7 @@ External information / sensor inputs
        verified workflow records
                |
                +------> next computational cycle
-\`\`\`
+```
 
 ### Mathematical layers
 
@@ -214,13 +214,13 @@ The five named numerical input channels are sight/light flux, hearing/acoustic e
 
 **5. Learning and continuity**
 
-The intended operating cycle connects self-study events, comparison or curiosity stages, HER54 computation, eligible adaptive updates, diary recording, Spark feedback, and persistence. Appetite coordinates the study/feedback path; Onyxx participates in the integrated learning workflow. The canonical Zeref identity is \`bb-deada969\`. The IndexedDB target is \`zeref_session_context_v1\`, with \`hebbian_fast_state\` and \`conversation_transcript\` stores. GitHub and configured Azure services provide additional versioned workflow and storage surfaces.
+The intended operating cycle connects self-study events, comparison or curiosity stages, HER54 computation, eligible adaptive updates, diary recording, Spark feedback, and persistence. Appetite coordinates the study/feedback path; Onyxx participates in the integrated learning workflow. The canonical Zeref identity is `bb-deada969`. The IndexedDB target is `zeref_session_context_v1`, with `hebbian_fast_state` and `conversation_transcript` stores. GitHub and configured Azure services provide additional versioned workflow and storage surfaces.
 
 A SHA-256 diary chain can make changes to prior records detectable when the chain anchor and records are preserved. Hash integrity does not prove that a lesson is true or that a model learned it.
 
 ### What the current evidence establishes
 
-On source commit \`74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c\`, the GitHub Actions runs below completed successfully:
+On source commit `74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c`, the GitHub Actions runs below completed successfully:
 
 - [HER54 acceptance, run 63](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023844): Python 3.10 and 3.12 jobs passed Azure peer isolation/container preflight, Prime-Spectral-to-HER54 tests, and the self-study/Onyxx persistence checks.
 - [Configuration contract, run 4205](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023912): environment contract and license metadata/regression checks passed.
