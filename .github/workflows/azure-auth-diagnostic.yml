@@ -1,0 +1,285 @@
+name: Azure credential and endpoint diagnostics
+run-name: Azure credential diagnostics (read-only)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/azure-auth-diagnostic.yml"
+      - ".github/workflows/azure-cosmos-readonly-preflight.yml"
+      - ".github/workflows/azure-secondary-blob-inventory.yml"
+  push:
+    branches: [fix/azure-storage-account-routing]
+    paths:
+      - ".github/workflows/azure-auth-diagnostic.yml"
+      - ".github/workflows/azure-cosmos-readonly-preflight.yml"
+      - ".github/workflows/azure-secondary-blob-inventory.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-auth-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Inspect configured Azure credential paths without modifying resources
+        env:
+          PRIMARY_ACCOUNT: azurequantumb0ab
+          PRIMARY_CONTAINER: beastbox
+          PRIMARY_KEY: ${{ secrets.AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY }}
+          PRIMARY_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          PRIMARY_ACCOUNT_SAS: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          PRIMARY_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          SECONDARY_ACCOUNT: ${{ vars.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_NAME || 'cosmosq95dn3zbxi' }}
+          SECONDARY_KEY: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_ACCOUNT_KEY }}
+          SECONDARY_ACCOUNT_SAS: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_TOKEN }}
+          SECONDARY_SAS_URL: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_SAS_URL_blobendpoint }}
+          SECONDARY_CONTAINER: beastbox-eternity
+          COSMOS_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
+          COSMOS_KEY: ${{ secrets.NAVI_COSMOS_KEY || secrets.AZURE_COSMOS_KEY }}
+        run: |
+          set -Eeuo pipefail
+          npm install --no-save --no-audit --no-fund @azure/storage-blob @azure/core-auth
+          node --input-type=module <<'NODE'
+          import { createHmac } from 'node:crypto';
+          import { writeFileSync } from 'node:fs';
+          import { BlobServiceClient, StorageSharedKeyCredential, ContainerClient } from '@azure/storage-blob';
+          import { AzureSASCredential } from '@azure/core-auth';
+
+          const report = {
+            schema: 'beastbox-azure-credential-diagnostics/v1',
+            mode: 'read-only',
+            storage: [],
+            cosmos: null,
+            writes: 0,
+            deletes: 0,
+            contents_read: false
+          };
+          const safe = (name, account, operation, fn) => ({name, account, operation, fn});
+          async function probeAccount(name, account, client) {
+            const row = {name, account, operation: 'listContainers', status: 'FAILED'};
+            try {
+              const names = [];
+              for await (const item of client.listContainers({maxPageSize: 100})) {
+                if (names.length < 100) names.push(item.name);
+              }
+              row.status = 'PASSED';
+              row.container_count_observed = names.length;
+              row.expected_container_present = names.includes(
+                account === process.env.SECONDARY_ACCOUNT ? process.env.SECONDARY_CONTAINER : process.env.PRIMARY_CONTAINER
+              );
+              row.container_names_sample = names.slice(0, 25);
+            } catch (e) {
+              row.http_status = Number.isInteger(e.statusCode) ? e.statusCode : null;
+              row.azure_code = /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code || '') ? e.code : null;
+            }
+            report.storage.push(row);
+          }
+          async function probeContainer(name, account, url) {
+            const row = {name, account, operation: 'getContainerProperties', status: 'FAILED'};
+            try {
+              const client = new ContainerClient(url);
+              const props = await client.getProperties();
+              row.status = 'PASSED';
+              row.container = new URL(url).pathname.split('/').filter(Boolean).at(-1) || null;
+              row.etag_present = Boolean(props.etag);
+            } catch (e) {
+              row.http_status = Number.isInteger(e.statusCode) ? e.statusCode : null;
+              row.azure_code = /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code || '') ? e.code : null;
+              try { row.container = new URL(url).pathname.split('/').filter(Boolean).at(-1) || null; } catch {}
+            }
+            report.storage.push(row);
+          }
+
+          const primary = process.env.PRIMARY_ACCOUNT;
+          const key = String(process.env.PRIMARY_KEY || '').trim();
+          // Peer-scoped: the primary key is a peer-A credential and is only
+          // ever presented to azurequantumb0ab. Presenting it to beastcosmos
+          // was a cross-peer credential use; a pass there would be a
+          // misleading working row for the wrong peer, and the historical
+          // both-accounts 403 is already on record in the audit and repair
+          // reports. The beastcosmos SAS URL row below probes that URL
+          // against its own hostname, which is peer-B scoped by construction.
+          if (key) {
+            const client = new BlobServiceClient(
+              `https://${primary}.blob.core.windows.net`,
+              new StorageSharedKeyCredential(primary, key)
+            );
+            await probeAccount('primary-key', primary, client);
+          } else {
+            report.storage.push({name:'primary-key',status:'NOT_CONFIGURED'});
+          }
+
+          const cs = String(process.env.PRIMARY_CONNECTION_STRING || '').trim();
+          if (cs) {
+            const parts = Object.fromEntries(cs.split(';').filter(Boolean).map(part => {
+              const i = part.indexOf('=');
+              return [part.slice(0, i).trim(), part.slice(i + 1).trim()];
+            }));
+            let endpointAccount = null;
+            try { endpointAccount = new URL(parts.BlobEndpoint || '').hostname.split('.')[0] || null; } catch {}
+            const account = parts.AccountName || endpointAccount || null;
+            const row = {name:'primary-connection-string',account,operation:'listContainers',status:'FAILED'};
+            try {
+              const client = BlobServiceClient.fromConnectionString(cs);
+              const names = [];
+              for await (const item of client.listContainers({maxPageSize:100})) {
+                if (names.length < 100) names.push(item.name);
+              }
+              row.status='PASSED';
+              row.container_count_observed=names.length;
+              row.expected_container_present=names.includes(process.env.PRIMARY_CONTAINER);
+              row.container_names_sample=names.slice(0,25);
+            } catch(e) {
+              row.http_status=Number.isInteger(e.statusCode)?e.statusCode:null;
+              row.azure_code=/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code||'')?e.code:null;
+              row.reason = e.name === 'RestError' ? 'AZURE_REQUEST_FAILED' : 'CONNECTION_STRING_CLIENT_REJECTED';
+              row.connection_string_fields = {
+                account_name: Boolean(parts.AccountName),
+                blob_endpoint: Boolean(parts.BlobEndpoint),
+                account_key: Boolean(parts.AccountKey),
+                shared_access_signature: Boolean(parts.SharedAccessSignature),
+                endpoint_suffix: Boolean(parts.EndpointSuffix)
+              };
+            }
+            report.storage.push(row);
+          } else report.storage.push({name:'primary-connection-string',status:'NOT_CONFIGURED'});
+
+          const primarySas = String(process.env.PRIMARY_ACCOUNT_SAS || '').trim().replace(/^\?/,'');
+          if (primarySas) {
+            const row = {name:'primary-account-sas',account:primary,operation:'listContainers',status:'FAILED'};
+            try {
+              const client = new BlobServiceClient(
+                `https://${primary}.blob.core.windows.net`,
+                new AzureSASCredential(primarySas)
+              );
+              const names=[];
+              for await (const item of client.listContainers({maxPageSize:100})) {
+                if(names.length<100)names.push(item.name);
+              }
+              row.status='PASSED';
+              row.container_count_observed=names.length;
+              row.expected_container_present=names.includes(process.env.PRIMARY_CONTAINER);
+              row.container_names_sample=names.slice(0,25);
+            } catch(e) {
+              row.http_status=Number.isInteger(e.statusCode)?e.statusCode:null;
+              row.azure_code=/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(e.code||'')?e.code:null;
+            }
+            report.storage.push(row);
+            await probeContainer(
+              'primary-account-sas-container-scope',
+              primary,
+              `https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${primarySas}`
+            );
+          } else report.storage.push({name:'primary-account-sas',status:'NOT_CONFIGURED'});
+
+          const primaryContainerSas=String(process.env.PRIMARY_CONTAINER_SAS_URL||'').trim();
+          if(primaryContainerSas) {
+            let account=primary;
+            let candidate=primaryContainerSas;
+            try { account=new URL(candidate).hostname.split('.')[0]; }
+            catch { candidate=`https://${primary}.blob.core.windows.net/${process.env.PRIMARY_CONTAINER}?${primaryContainerSas.replace(/^\\?/,'')}`; }
+            try {
+              const u=new URL(candidate);
+              if(u.pathname==='/' || u.pathname==='') {
+                await probeAccount('primary-container-sas-url',account,new BlobServiceClient(candidate));
+              } else {
+                await probeContainer('primary-container-sas-url',account,candidate);
+              }
+            } catch(e) {
+              report.storage.push({name:'primary-container-sas-url',account,status:'INVALID_URL'});
+            }
+          } else report.storage.push({name:'primary-container-sas-url',status:'NOT_CONFIGURED'});
+
+          const secondary=String(process.env.SECONDARY_ACCOUNT||'').trim().toLowerCase();
+          const secondaryKey=String(process.env.SECONDARY_KEY||'').trim();
+          if(secondaryKey) {
+            const client=new BlobServiceClient(
+              `https://${secondary}.blob.core.windows.net`,
+              new StorageSharedKeyCredential(secondary,secondaryKey)
+            );
+            await probeAccount('secondary-key',secondary,client);
+          } else report.storage.push({name:'secondary-key',account:secondary,status:'NOT_CONFIGURED'});
+
+          const secondarySas=String(process.env.SECONDARY_ACCOUNT_SAS||'').trim().replace(/^\?/,'');
+          if(secondarySas) {
+            const client=new BlobServiceClient(
+              `https://${secondary}.blob.core.windows.net`,
+              new AzureSASCredential(secondarySas)
+            );
+            await probeAccount('secondary-account-sas',secondary,client);
+            await probeContainer(
+              'secondary-account-sas-container-scope',
+              secondary,
+              `https://${secondary}.blob.core.windows.net/${process.env.SECONDARY_CONTAINER}?${secondarySas}`
+            );
+          } else report.storage.push({name:'secondary-account-sas',account:secondary,status:'NOT_CONFIGURED'});
+
+          const secondaryUrl=String(process.env.SECONDARY_SAS_URL||'').trim();
+          if(secondaryUrl) {
+            let account=secondary;
+            let candidate=secondaryUrl;
+            try { account=new URL(candidate).hostname.split('.')[0]; }
+            catch { candidate=`https://${secondary}.blob.core.windows.net/${process.env.SECONDARY_CONTAINER}?${candidate.replace(/^\\?/,'')}`; }
+            try {
+              const u=new URL(candidate);
+              if(u.pathname==='/' || u.pathname==='') {
+                await probeAccount('secondary-sas-url',account,new BlobServiceClient(candidate));
+              } else {
+                await probeContainer('secondary-sas-url',account,candidate);
+              }
+            } catch(e) {
+              report.storage.push({name:'secondary-sas-url',account,status:'INVALID_URL'});
+            }
+          } else report.storage.push({name:'secondary-sas-url',account:secondary,status:'NOT_CONFIGURED'});
+
+          const endpoint=String(process.env.COSMOS_ENDPOINT||'').trim();
+          const cosmosKey=String(process.env.COSMOS_KEY||'').trim();
+          if(!endpoint || !cosmosKey) {
+            report.cosmos={status:'BLOCKED_MISSING_SECRET',endpoint_present:Boolean(endpoint),key_present:Boolean(cosmosKey)};
+          } else {
+            try {
+              const base=new URL(endpoint);
+              if(base.protocol!=='https:' || !base.hostname.endsWith('.documents.azure.com')) throw new Error('INVALID_ENDPOINT_FORMAT');
+              const date=new Date().toUTCString();
+              const payload='get\ndbs\n\n'+date.toLowerCase()+'\n\n';
+              const signature=createHmac('sha256',Buffer.from(cosmosKey,'base64')).update(payload,'utf8').digest('base64');
+              const authorization=encodeURIComponent('type=master&ver=1.0&sig='+signature);
+              const url=new URL('dbs',base.toString().endsWith('/')?base:new URL(base.toString()+'/'));
+              const response=await fetch(url,{method:'GET',headers:{
+                authorization,'x-ms-date':date,'x-ms-version':'2018-12-31',accept:'application/json'
+              },signal:AbortSignal.timeout(20000)});
+              const body=await response.json().catch(()=>({}));
+              report.cosmos={status:response.ok?'PASSED':'FAILED',http_status:response.status,
+                endpoint_host:base.hostname,databases_visible:Number.isInteger(body._count)?body._count:null,
+                operation:'GET /dbs'};
+            } catch(e) {
+              report.cosmos={status:'FAILED',reason:e.message==='INVALID_ENDPOINT_FORMAT'?'INVALID_ENDPOINT_FORMAT':'REQUEST_ERROR'};
+            }
+          }
+
+          const serialized=JSON.stringify(report,null,2)+'\n';
+          writeFileSync('azure-diagnostic.json',serialized,{mode:0o600});
+          console.log('AZURE_DIAGNOSTIC='+JSON.stringify(report));
+          if(!report.storage.some(x=>x.status==='PASSED')) process.exitCode=1;
+          NODE
+      - name: Upload sanitized diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-credential-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: azure-diagnostic.json
+          if-no-files-found: ignore
+          retention-days: 7

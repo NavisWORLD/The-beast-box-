@@ -13,11 +13,11 @@ permissions:
   contents: read
 concurrency:
   group: hf-genesis-world-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   same-beast:
     runs-on: ubuntu-24.04
-    # The full-history checkout (fetch-depth: 0) alone has been taking 12-14 min on busy runners,
+    # The full-history checkout (fetch-depth: 1) alone has been taking 12-14 min on busy runners,
     # which cancelled real passes at 20 min; the test steps themselves take ~7 min.
     timeout-minutes: 60
     defaults:
@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -40,7 +40,7 @@ jobs:
       - name: Install isolated browser test dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/beast-browser" --no-audit --no-fund playwright@1.55.0
-          "$RUNNER_TEMP/beast-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/beast-browser/node_modules/.bin/playwright" install chromium
       - name: Guest, provider failure, sound, and actual native cartridge
         shell: bash
         run: |

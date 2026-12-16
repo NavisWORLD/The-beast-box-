@@ -8,13 +8,21 @@ on:
       - scripts/zeref_cloud_blob_probe.mjs
       - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
       - apps/beastbox-cloud/tests/zeref-cloud-blob-verification.test.mjs
+      - apps/beastbox-cloud/tests/azure-blob-config.test.mjs
+      - .github/workflows/zeref-cloud-verification.yml
+  pull_request:
+    paths:
+      - scripts/zeref_cloud_blob_probe.mjs
+      - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
+      - apps/beastbox-cloud/tests/zeref-cloud-blob-verification.test.mjs
+      - apps/beastbox-cloud/tests/azure-blob-config.test.mjs
       - .github/workflows/zeref-cloud-verification.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: zeref-isolated-cloud-verification-${{ github.ref }}
+  group: zeref-isolated-cloud-verification-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -30,17 +38,29 @@ jobs:
           node-version: '22'
       - name: Verify create-only and guarded cleanup behavior locally
         run: node --test apps/beastbox-cloud/tests/zeref-cloud-blob-verification.test.mjs
+      - name: Run peer resolver and Cosmos container SAS regression tests
+        run: node --test apps/beastbox-cloud/tests/azure-blob-config.test.mjs
       - name: Probe exactly one isolated synthetic test object and clean up
         env:
           BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZUREQUANTUMB0AB_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_CONTAINER: beastbox
+          BEASTBOX_BLOB_PROBE_PEER: azurequantumb0ab
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN }}
         run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
+      - name: Probe the isolated Eternity mirror container with its own scoped SAS
+        env:
+          BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.COSMOSQ95DN3ZBXI_STORAGE_CONTAINER_SAS_TOKEN }}
+          COSMOSQ95DN3ZBXI_STORAGE_CONTAINER: beastbox-eternity
+          AZURE_STORAGE_CONTAINER: beastbox-eternity
+          BEASTBOX_BLOB_PROBE_PEER: cosmosq95dn3zbxi
+        run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/eternity-receipt.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: zeref-cloud-verification-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/zeref-cloud-verification/receipt.json
+          path: build/zeref-cloud-verification/*.json
           if-no-files-found: error
           retention-days: 7

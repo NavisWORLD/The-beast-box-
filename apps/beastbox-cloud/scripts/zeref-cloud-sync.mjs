@@ -3,9 +3,16 @@
 // for training. Prints blob names/sizes only, never SAS/keys.
 // Usage: node scripts/zeref-cloud-sync.mjs [--pairs-out FILE]
 import {readFileSync,writeFileSync} from 'node:fs';
-import {storageConfig,getBlob,listBlobs} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,getBlob,listBlobs} from '../lib/cosmos/azure-blob.mjs';
 import {syncZerefCloud,storeLesson,ZEREF_DIR} from '../lib/cosmos/zeref-cloud.mjs';
-const cfg=storageConfig();
+// Peer A only: the sync must never silently land in beastcosmos when the
+// pinned azurequantumb0ab credentials are absent or invalid.
+let cfg;
+try{cfg=primaryStorageConfig();}
+catch(error){
+ console.log('ZEREF_CLOUD_SYNC_STORAGE_REJECTED reason='+String(error?.code||'UNKNOWN')+' the resolved storage target is not the pinned azurequantumb0ab/beastbox peer or a configured credential is invalid; no write was attempted.');
+ process.exit(1);
+}
 if(!cfg){console.log('ZEREF_CLOUD_SYNC_NOT_CONFIGURED (no AZURE_STORAGE_* secret)');process.exit(0);}
 const pin=JSON.parse(readFileSync(new URL('../lib/rawrphos-public-pin.json',import.meta.url),'utf8'));
 let releases=[];

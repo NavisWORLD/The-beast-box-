@@ -23,7 +23,7 @@ function fakeBlobFetch(){
   const etag='"e'+(++n)+'"';blobs.set(name,{text:String(body??''),etag});return new Response('',{status:201,headers:{etag}});
  }};
 }
-const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
 const AT='2026-10-28T21:00:00.000Z';
 
 test('guestbook: thread round-trip is server-written, guest-origin, training-excluded',async()=>{

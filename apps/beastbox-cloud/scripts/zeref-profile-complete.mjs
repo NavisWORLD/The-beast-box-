@@ -27,7 +27,7 @@
  * the scheduled diary loop does the ticking.
  */
 import {createHash} from 'node:crypto';
-import {storageConfig,getBlob,putBlob} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,getBlob,putBlob} from '../lib/cosmos/azure-blob.mjs';
 import {validatePublicProfile} from '../public/spark/cosmos-profile.mjs';
 import {genesisForBeast} from '../lib/zeref/zeref-diary.mjs';
 
@@ -50,7 +50,12 @@ const PROFILE={
  }
 };
 
-const cfg=storageConfig();
+let cfg;
+try{cfg=primaryStorageConfig();}
+catch(error){
+ console.log('COSMOS storage rejected: '+String(error?.code||'UNKNOWN')+' the resolved storage target is not the pinned azurequantumb0ab/beastbox peer or a configured credential is invalid; nothing written.');
+ process.exit(1);
+}
 if(!cfg){console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); nothing written.');process.exit(0);}
 const v=validatePublicProfile(PROFILE);
 if(!v.ok){console.error('STOP: completed profile does not validate: '+v.error);process.exit(1);}

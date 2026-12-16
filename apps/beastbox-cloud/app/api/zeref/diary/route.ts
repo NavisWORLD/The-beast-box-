@@ -4,7 +4,7 @@ export const revalidate=120;
 // Identity note (2026-10-17): the diary loop is keyed to the Moonwraith DISPLAY persona bb-7f9c2a03
 // (entry hashes include that id, so re-keying would mix identities). Zeref's model, chat and training
 // identity is bb-deada969 (RAWRPHØS); the two are labelled separately and never merged.
-const IDENTITY_NOTE={diary_key:'bb-7f9c2a03',diary_key_label:'Moonwraith display persona (diary key only)',zeref_training_identity:'bb-deada969',zeref_training_label:'Zeref · RAWRPHØS model, chat and training identity',merged:false};
+const IDENTITY_NOTE={diary_key:'bb-7f9c2a03',diary_key_label:'Moonwraith display persona (immutable diary-chain key)',zeref_training_identity:'bb-deada969',zeref_training_label:'Zeref / RAWRPHØS model, chat and training identity',linked:true,linked_by:'Eternity mirror event metadata',merged:false};
 const SOURCE='https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json';
 
 /**
