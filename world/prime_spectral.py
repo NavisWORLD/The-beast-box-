@@ -106,7 +106,13 @@ def drive_her54(engine, prime: int, exponent: int, *, apply_noise: bool = False)
     features = encode_prime_power(prime, exponent)
     drive12 = np.tile(features[:CORE_WIDTH], (8, 1))
     drive42 = np.tile(features[CORE_WIDTH:], (8, 1))
-    snapshot = engine.step(drive12, drive42, apply_noise=apply_noise)
+    configured_noise_sigma = engine.noise_sigma
+    if not apply_noise:
+        engine.noise_sigma = 0.0
+    try:
+        snapshot = engine.step(drive12, drive42)
+    finally:
+        engine.noise_sigma = configured_noise_sigma
     return {
         "schema": FEATURE_SCHEMA,
         "prime": prime,
