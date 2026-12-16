@@ -73,7 +73,7 @@ async function main() {
     report.error = safe(error?.message || error);
   }
   const out = process.env.GUEST_TUTOR_REPORT || 'guest-tutor-report.json';
-  await writeFile(out, JSON.stringify(report, null, 2) + '\\n', {mode: 0o600});
+  await writeFile(out, JSON.stringify(report, null, 2) + '\n', {mode: 0o600});
   const md = [
     '## Zeref guest tutor test',
     '',
@@ -85,11 +85,11 @@ async function main() {
     '- Tutor HTTP: ' + (report.request_http_status ?? 'not attempted'),
     '- Result: ' + (report.response ? 'response received' : 'no tutor response'),
     '',
-    report.response ? '### Guest model response\\n\\n' + report.response : '### Exact blocker\\n\\n' + (report.error || 'No response returned.'),
+    report.response ? '### Guest model response\n\n' + report.response : '### Exact blocker\n\n' + (report.error || 'No response returned.'),
     '',
     '_Local downloadable model. This guest-tutor call does not alter Zeref weights, identity, checkpoints, or diary history._'
-  ].join('\\n');
-  await writeFile('guest-tutor-report.md', md + '\\n', {mode: 0o600});
+  ].join('\n');
+  await writeFile('guest-tutor-report.md', md + '\n', {mode: 0o600});
   console.log(JSON.stringify({
     provider: report.provider,
     selected_model: report.selected_model,
