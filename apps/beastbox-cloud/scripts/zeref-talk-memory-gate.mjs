@@ -28,7 +28,7 @@ export function buildTalkMemoryEvent(reply,env=process.env){
     event_type:'conversation_experience',classification:'experience_unverified',
     source,conversation_id:conversationId,
     comment_id:env.ZEREF_TALK_COMMENT_ID?text(env.ZEREF_TALK_COMMENT_ID):null,
-    created_at:new Date().toISOString(),user_text:userText,assistant_text:assistantText,
+    created_at:text(env.ZEREF_TALK_CREATED_AT||new Date().toISOString()),user_text:userText,assistant_text:assistantText,
     user_text_sha256:sha256(userText),assistant_text_sha256:sha256(assistantText),
     model:{checkpoint_step:Number(reply.step),checkpoint_sha256:reply.checkpoint_sha256,release_tag:text(reply.release_tag)},
     learning_effect:'none_claimed',training_eligible:false,
