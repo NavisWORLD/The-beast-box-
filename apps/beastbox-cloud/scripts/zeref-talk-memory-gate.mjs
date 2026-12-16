@@ -3,7 +3,7 @@
 // This records experience, not verified knowledge and not a training update.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {ensureContainer,getBlob,putBlob,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
+import {ensureContainer,getBlob,putBlob,primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 import {canonicalJson} from '../public/spark/genome.mjs';
 
 export const IDENTITY_ID='bb-deada969';
@@ -65,10 +65,9 @@ async function main(){
   if(!path)throw new Error('Usage: zeref-talk-memory-gate.mjs reply.json');
   const reply=JSON.parse(readFileSync(path,'utf8'));
   const event=buildTalkMemoryEvent(reply);
-  const peers=['azurequantumb0ab','beastcosmos'];
+  const peers=[['azurequantumb0ab',primaryStorageConfig()],['beastcosmos',storagePeerConfig('beastcosmos')]];
   const results=[];
-  for(const peer of peers){
-    const cfg=storagePeerConfig(peer);
+  for(const [peer,cfg] of peers){
     if(!cfg)throw new Error('Identity memory peer is not configured: '+peer);
     results.push({peer,...await writeImmutableExperience(cfg,event)});
   }
