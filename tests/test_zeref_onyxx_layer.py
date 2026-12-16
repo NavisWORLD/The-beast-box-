@@ -249,6 +249,13 @@ def test_full_cycle_with_all_stages_present(tmp_path):
     assert len(record["world_spark"]["state12"]) == 12
     assert len(record["world_spark"]["condition54"]) == 54
     assert record["her54"]["input_condition54_sha256"] == record["world_spark"]["output_condition54_sha256"]
+    her54_feedback = [max(-1.0, min(1.0, float(value)))
+                      for value in record["her54"]["output_condition54"][:12]]
+    assert all(-1.0 <= value <= 1.0 for value in her54_feedback)
+    assert record["her54_feedback_state12_sha256"] == O._canonical_hash(her54_feedback)
+    assert record["cns"]["conditioning_input_sha256"] == O._canonical_hash(her54_feedback)
+    assert record["experiment"]["physics"]["her54_cns_feedback_state12_sha256"] == (
+        record["cns"]["conditioning_input_sha256"])
     assert record["cns"]["schema"] == "zeref-cns-bridge/v1"
     assert set(record["cns"]["role_names"]) == {"quantum", "dark_matter", "emeth", "plasticity", "awareness", "daemons", "surgeon"}
     assert set(record["cns"]["roles"]) >= set(record["cns"]["role_names"])
@@ -376,6 +383,17 @@ def test_loop_field_overrides_default_is_byte_identical():
     assert r1 == r2
 
 
+def test_her54_burn_in_is_deterministic_before_noise_is_enabled():
+    noisy_config = O._HER54Engine(seed=7, noise_sigma=0.003)
+    deterministic = O._HER54Engine(seed=7, noise_sigma=0.0)
+    noisy_config.burn_in(steps=2000)
+    deterministic.burn_in(steps=2000)
+    assert noisy_config.x12.tolist() == deterministic.x12.tolist()
+    assert noisy_config.x42.tolist() == deterministic.x42.tolist()
+    assert noisy_config.steps == deterministic.steps == 2000
+    assert noisy_config.rng.bit_generator.state == deterministic.rng.bit_generator.state
+
+
 def test_her54_state_continues_across_onyxx_cycles():
     record1, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT)
     record2, state2 = O.run_onyxx_cycle(state, study_event=EVENT)
@@ -388,6 +406,58 @@ def test_her54_state_continues_across_onyxx_cycles():
     assert record2["her54"]["parent_state_sha256"] == record1["her54"]["output_state_sha256"]
     assert record2["her54"]["cycle_tick"] == 2
     assert record2["her54"]["output_state_sha256"] == O._canonical_hash(state2["her54_state"])
+
+
+def test_verified_simulated_qvm_receipt_attaches_to_cns_quantum_role():
+    qvm = {
+        "schema": "zeref-qvm-cns-receipt/v1",
+        "receipt_ref": "zeref-diary:1954:" + "a" * 64,
+        "source_tick": 1954,
+        "diary_entry_sha256": "a" * 64,
+        "job_id": "qvm-test-job",
+        "target": "rigetti.sim.qvm",
+        "provider": "azure-quantum/rigetti",
+        "simulated": True,
+        "physical_hardware_execution": False,
+        "shots": 256,
+        "counts_sha256": "b" * 64,
+        "quantum_spark": [0.5, 0.5, 0.5, 0.25, 0.8],
+    }
+    record, state = O.run_onyxx_cycle(O.initial_state(), study_event=EVENT,
+                                      qvm_receipt=qvm)
+    quantum = record["cns"]["roles"]["quantum"]
+    assert quantum["spark_present"] is True
+    assert quantum["spark_dim"] == 5
+    assert quantum["provenance"]["status"] == "attached_simulated_qvm_receipt"
+    assert quantum["provenance"]["receipt_ref"] == qvm["receipt_ref"]
+    assert record["cns"]["roles"]["emeth"]["evidence_count"] == 2
+    assert record["cns"]["quantum_attachment"] == "attached_simulated_qvm_receipt"
+    assert record["experiment"]["quantum"]["status"] == "attached_simulated_qvm_receipt"
+    assert record["experiment"]["quantum"]["receipt_ref"] == qvm["receipt_ref"]
+    assert record["experiment"]["quantum"]["source_tick"] == 1954
+    assert record["experiment"]["quantum"]["simulated"] is True
+    assert record["experiment"]["quantum"]["physical_hardware_execution"] is False
+    assert state["cns_state"]["controller"]["quantum"]["spark_present"] is True
+
+
+def test_cns_rejects_unverified_or_non_simulated_qvm_receipt():
+    qvm = {
+        "schema": "zeref-qvm-cns-receipt/v1",
+        "receipt_ref": "zeref-diary:1:" + "a" * 64,
+        "source_tick": 1,
+        "diary_entry_sha256": "a" * 64,
+        "job_id": "qvm-test-job",
+        "target": "rigetti.sim.qvm",
+        "provider": "azure-quantum/rigetti",
+        "simulated": False,
+        "physical_hardware_execution": False,
+        "shots": 256,
+        "counts_sha256": "b" * 64,
+        "quantum_spark": [0.5, 0.5, 0.5, 0.25, 0.8],
+    }
+    with pytest.raises(ValueError, match="QVM receipt failed"):
+        O.run_onyxx_cycle(O.initial_state(), study_event=EVENT,
+                          qvm_receipt=qvm)
 
 
 def test_spark_and_cns_state_continue_across_onyxx_ticks():

@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   public-game:
     runs-on: ubuntu-24.04
@@ -31,7 +35,14 @@ jobs:
           persist-credentials: false
       - name: Build the pinned controller-bridged native game and install Chromium
         run: |
-          sudo apt-get update && sudo apt-get install -y clang lld llvm
+          set -Eeuo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "${source}.ci-disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
           (cd native-game && bash scripts/build-lost-cosmos-arcade.sh)
           npm install --prefix /tmp/sol-browser --no-save --ignore-scripts playwright@1.62.1
           /tmp/sol-browser/node_modules/.bin/playwright install --with-deps chromium

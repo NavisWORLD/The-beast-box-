@@ -49,6 +49,7 @@ jobs:
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_select_study_event.py
+            scripts/zeref_qvm_receipt_bridge.py
             scripts/zeref_spark_live_bridge.py
             beastbox
             world/her54_oscillator.py
@@ -88,6 +89,17 @@ jobs:
           : > build/onyxx/study-event.json
           git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/onyxx/study-event.json
           echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
+      - name: Fetch and verify the latest diary QVM receipt
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          : > build/onyxx/qvm-receipt.json
+          if git fetch --quiet --depth 1 origin refs/heads/zeref-diary:refs/remotes/origin/zeref-diary; then
+            git show origin/zeref-diary:zeref/diary.jsonl | python scripts/zeref_qvm_receipt_bridge.py > build/onyxx/qvm-receipt.json
+            echo "verified QVM receipt bytes: $(wc -c < build/onyxx/qvm-receipt.json)"
+          else
+            echo "diary branch unavailable; CNS quantum role records no attached receipt"
+          fi
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail
@@ -97,6 +109,9 @@ jobs:
           fi
           if [ -s build/onyxx/study-event.json ]; then
             args+=(--study-event build/onyxx/study-event.json)
+          fi
+          if [ -s build/onyxx/qvm-receipt.json ]; then
+            args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
           fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
           python3 -c "import json; r = json.load(open('build/onyxx/record.json')); open('onyxx-data/zeref/onyxx-cycles.jsonl', 'a').write(json.dumps(r, sort_keys=True) + '\n')"
@@ -119,6 +134,7 @@ jobs:
             build/onyxx/receipt.txt
             build/onyxx/record.json
             build/onyxx/study-event.json
+            build/onyxx/qvm-receipt.json
             onyxx-data/zeref/onyxx-state.json
             onyxx-data/zeref/onyxx-cycles.jsonl
           if-no-files-found: ignore

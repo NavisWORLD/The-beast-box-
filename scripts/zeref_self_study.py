@@ -7,7 +7,14 @@ learning, hash-chained lived memory, pinned mouth, and the study-when-confused
 order (confusion fires a study event, a teacher fetches, the answer is narrated
 back and lands TAUGHT). This module closes the loop WITHOUT a teacher:
 
-    confused turn -> question -> search -> narrated answer -> TAUGHT row
+    confused turn OR recorded chooser curiosity -> question -> search
+        -> narrated answer -> TAUGHT
+
+Observed confusion remains the first-priority trigger. When no confused turn
+is available, a topic already selected by Zeref's own scheduled chooser may
+trigger study. That path is recorded as self_curiosity with no fabricated
+confusion score. Both paths retain the same open-source, narration, held-out,
+pacing, and hash-chain checks. row
 
 The math, in one paragraph. Surprise is S = -log P(reply | context, x12),
 approximated here without running the mouth: a reply counts as surprised when
@@ -59,7 +66,8 @@ measured loop.
 
 Usage:
   python scripts/zeref_self_study.py --ledger LEDGER.jsonl --rows ROWS.jsonl
-      [--talk-log TURNS.jsonl ...] [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      [--talk-log TURNS.jsonl ...] [--curiosity-log CHOOSER.jsonl ...]
+      [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
       [--screen apps/beastbox-cloud/lib/zeref/heldout-screen.json] [--dry-run]
 Stdout is one ZEREF_SELF_STUDY=<receipt json> line. No reply text is printed.
 """
@@ -268,6 +276,59 @@ def window_confusion(turns: list[dict]) -> float:
     return round(sum(vals) / len(vals), 4)
 
 
+def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
+                            prior_questions: list[str]) -> dict | None:
+    """Use Zeref's recorded Zeref-chooses topics when no confused turn exists.
+
+    This is a separate curiosity trigger, not synthetic confusion. The chosen
+    topic and reason are read from the append-only chooser log; the usual
+    source, narration, licence, duplicate and held-out checks still apply.
+    """
+    candidates = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            picks = record.get("picks") if isinstance(record, dict) else None
+            if not isinstance(picks, list):
+                continue
+            stamp = str(record.get("run_at_utc") or "")
+            for item in picks:
+                if not isinstance(item, list) or not item:
+                    continue
+                topic = str(item[0] or "").strip().lower()
+                reason = str(item[1] or "") if len(item) > 1 else ""
+                if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", topic):
+                    continue
+                if topic in _IDENTITY_EXCLUDE:
+                    continue
+                question = "What is the %s?" % topic
+                if any(norm(question) == norm(q) for q in prior_questions):
+                    continue
+                if any(norm(question) == norm(row.get("user") or "") for row in lesson_rows):
+                    continue
+                candidates.append((stamp, topic, reason, question))
+    if not candidates:
+        return None
+    _, topic, reason, question = sorted(candidates, key=lambda item: item[0])[-1]
+    return {
+        "question": question,
+        "search_query": question,
+        "topic": topic,
+        "confusion": None,
+        "signals": ["self_curiosity"],
+        "score": 1.0,
+        "trigger": "self_curiosity",
+        "curiosity_reason": reason[:240],
+    }
+
+
 # ---------------------------------------------------------------- search
 
 
@@ -276,25 +337,59 @@ class SearchError(Exception):
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """One DuckDuckGo instant-answer fetch. Wikipedia abstracts only (CC
-    BY-SA): any other source, or no abstract, is a failed search, not a
-    weaker row. No key, no other provider."""
+    """Fetch a concise Wikipedia summary, preferring DuckDuckGo's abstract.
+
+    If DuckDuckGo has no abstract or is unreachable, resolve the exact
+    question topic through Wikipedia's public REST summary endpoint. Only
+    standard Wikipedia article summaries are accepted; disambiguation pages,
+    missing extracts and non-Wikipedia sources fail closed.
+    """
+    open_fn = opener or urllib.request.urlopen
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
     req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
-    open_fn = opener or urllib.request.urlopen
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-        raise SearchError("duckduckgo_unreachable:" + type(exc).__name__) from exc
-    abstract = (body.get("AbstractText") or "").strip()
-    source = (body.get("AbstractSource") or "").strip()
-    link = (body.get("AbstractURL") or "").strip()
-    if not abstract or "wikipedia" not in source.lower() or not link:
+        abstract = (body.get("AbstractText") or "").strip()
+        source = (body.get("AbstractSource") or "").strip()
+        link = (body.get("AbstractURL") or "").strip()
+        if abstract and "wikipedia" in source.lower() and link:
+            return {"abstract": abstract, "url": link, "source": source,
+                    "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError):
+        pass
+
+    match = re.match(r"^\s*what\s+is\s+(?:the\s+)?(.+?)[?!.]*\s*$",
+                     str(query), flags=re.IGNORECASE)
+    if not match:
         raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+    title = match.group(1).strip().replace(" ", "_")
+    # Wikipedia page titles conventionally capitalize the first character.
+    title = title[:1].upper() + title[1:]
+    if not title or len(title) > 80:
+        raise SearchError("no_open_abstract")
+    summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
+    summary_req = urllib.request.Request(
+        summary_url, headers={"User-Agent": "zeref-self-study/1.0"}
+    )
+    try:
+        with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError) as exc:
+        raise SearchError("wikipedia_summary_unreachable:" + type(exc).__name__) from exc
+    abstract = (summary.get("extract") or "").strip()
+    page_type = str(summary.get("type") or "").lower()
+    urls = summary.get("content_urls") or {}
+    desktop = urls.get("desktop") or {}
+    link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+    if not abstract or page_type == "disambiguation" or not link:
+        raise SearchError("no_open_abstract")
+    return {"abstract": abstract, "url": link, "source": "Wikipedia",
+            "license": "CC-BY-SA-4.0"}
 
 
 # ---------------------------------------------------------------- narration
@@ -546,6 +641,7 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
     prev = prev_entries[-1]["hash"] if prev_entries else "genesis"
     entry = {
         "schema": LEDGER_SCHEMA,
+        "study_trigger": picked.get("trigger") or "observed_confusion",
         "ts": now_local.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
         "date_chicago": now_local.strftime("%Y-%m-%d"),
         "confusion_before": picked.get("confusion"),
@@ -614,7 +710,8 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
 
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
-        fetcher=None, dry_run: bool = False) -> dict:
+        fetcher=None, dry_run: bool = False,
+        curiosity_logs: list[Path] | None = None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -651,8 +748,11 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["confusion_before"] = window_confusion(turns)
     picked = pick_question(turns, lesson_rows, prior_questions)
     if picked is None:
+        picked = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions)
+    if picked is None:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
+    receipt["study_trigger"] = picked.get("trigger") or "observed_confusion"
     receipt["question"] = picked["question"]
     receipt["topic"] = picked["topic"]
     receipt["score"] = picked["score"]
@@ -720,6 +820,7 @@ def main(argv=None) -> int:
     p.add_argument("--ledger", required=True, help="hash-chained ledger JSONL (append-only)")
     p.add_argument("--rows", required=True, help="taught rows JSONL (append-only)")
     p.add_argument("--talk-log", action="append", default=[], help="talk turns JSONL (repeatable)")
+    p.add_argument("--curiosity-log", action="append", default=[], help="Zeref-chooses JSONL (repeatable)")
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
@@ -727,7 +828,8 @@ def main(argv=None) -> int:
     try:
         receipt = run(Path(args.ledger), Path(args.rows),
                       [Path(t) for t in args.talk_log], Path(args.lessons),
-                      Path(args.screen) if args.screen else None, dry_run=args.dry_run)
+                      Path(args.screen) if args.screen else None, dry_run=args.dry_run,
+                      curiosity_logs=[Path(t) for t in args.curiosity_log])
     except (ValueError, FileNotFoundError) as exc:
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
