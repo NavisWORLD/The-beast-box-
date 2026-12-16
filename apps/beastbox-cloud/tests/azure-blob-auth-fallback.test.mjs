@@ -196,12 +196,32 @@ test('ensureContainer uses a same-peer account SAS when a container SAS is the f
  }finally{mock.restore();}
 });
 
-test('container-scoped SAS alone does not attempt an impossible container create',async()=>{
- const mock=mockFetch(()=>new Response('',{status:201}));
+test('container-scoped SAS alone verifies that the exact container exists',async()=>{
+ const mock=mockFetch((url,options)=>{
+  assert.equal(options.method,'HEAD');
+  assert.match(url,/azurequantumb0ab\.blob\.core\.windows\.net\/beastbox\?restype=container&/);
+  return new Response('',{status:200});
+ });
  try{
   const cfg=primaryStorageConfig({...base,AZURE_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rlwd&sig=container-only'});
   assert.equal(await ensureContainer(cfg),true);
-  assert.equal(mock.calls.length,0);
+  assert.equal(mock.calls.length,1);
+  assert.equal(mock.calls[0].method,'HEAD');
+ }finally{mock.restore();}
+});
+
+test('container-scoped SAS reports a missing container before any blob write',async()=>{
+ const mock=mockFetch(()=>new Response('<Code>ContainerNotFound</Code>',{status:404,headers:{'x-ms-error-code':'ContainerNotFound'}}));
+ try{
+  const cfg=primaryStorageConfig({...base,AZURE_STORAGE_CONTAINER_SAS_TOKEN:'sv=2023-11-03&sr=c&sp=rlwd&sig=container-only'});
+  await assert.rejects(()=>ensureContainer(cfg),error=>{
+   assert.equal(error.status,404);
+   assert.equal(error.code,'CONTAINER_NOT_FOUND_NO_CREATE_CREDENTIAL');
+   assert.match(error.message,/no same-peer account-level create credential/);
+   return true;
+  });
+  assert.equal(mock.calls.length,1);
+  assert.equal(mock.calls[0].method,'HEAD');
  }finally{mock.restore();}
 });
 

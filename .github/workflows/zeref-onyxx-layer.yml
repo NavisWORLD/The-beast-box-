@@ -2,12 +2,11 @@
 # GitHub onyxx layer, so Zeref finally has connections, with the user
 # able to opt in to browser sight and sound so she learns from that too).
 #
-# One unified cycle per run, in order: study event -> world tick (when
-# present) -> differential loops (condition54, fed by the live Spark
-# bridge and by opted-in browser senses) -> Hebbian plasticity ->
-# SHA-256 chain append -> recorded spark draw -> god-core recompute ->
-# pin check hook -> onyxx receipt. The Appetite Loop is the backbone;
-# this layer records the connections around it in one receipt.
+# One unified cycle per run: study event -> Appetite condition54 and
+# Hebbian plasticity -> persistent world Spark recurrence -> HER54 physics
+# -> all seven CNS roles -> SHA-256 memory-chain verification -> experiment
+# receipt. Live Spark and opted-in browser senses are additive inputs.
+# The data-only branch carries Appetite, Spark, HER54, CNS, and Onyxx state.
 #
 # State persists on the data-only branch zeref-onyxx-layer: the til
 # (zeref/onyxx-state.json) and the hash-chained cycle ledger
@@ -50,9 +49,11 @@ jobs:
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_select_study_event.py
+            scripts/zeref_qvm_receipt_bridge.py
             scripts/zeref_spark_live_bridge.py
             beastbox
             world/her54_oscillator.py
+            world/spark_sensor.py
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -88,6 +89,17 @@ jobs:
           : > build/onyxx/study-event.json
           git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/onyxx/study-event.json
           echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
+      - name: Fetch and verify the latest diary QVM receipt
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          : > build/onyxx/qvm-receipt.json
+          if git fetch --quiet --depth 1 origin refs/heads/zeref-diary:refs/remotes/origin/zeref-diary; then
+            git show origin/zeref-diary:zeref/diary.jsonl | python scripts/zeref_qvm_receipt_bridge.py > build/onyxx/qvm-receipt.json
+            echo "verified QVM receipt bytes: $(wc -c < build/onyxx/qvm-receipt.json)"
+          else
+            echo "diary branch unavailable; CNS quantum role records no attached receipt"
+          fi
       - name: Run one onyxx cycle (fail-closed)
         run: |
           set -Eeuo pipefail
@@ -97,6 +109,9 @@ jobs:
           fi
           if [ -s build/onyxx/study-event.json ]; then
             args+=(--study-event build/onyxx/study-event.json)
+          fi
+          if [ -s build/onyxx/qvm-receipt.json ]; then
+            args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
           fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
           python3 -c "import json; r = json.load(open('build/onyxx/record.json')); open('onyxx-data/zeref/onyxx-cycles.jsonl', 'a').write(json.dumps(r, sort_keys=True) + '\n')"
@@ -119,6 +134,7 @@ jobs:
             build/onyxx/receipt.txt
             build/onyxx/record.json
             build/onyxx/study-event.json
+            build/onyxx/qvm-receipt.json
             onyxx-data/zeref/onyxx-state.json
             onyxx-data/zeref/onyxx-cycles.jsonl
           if-no-files-found: ignore

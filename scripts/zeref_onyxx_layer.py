@@ -7,19 +7,17 @@ and sound from their own browser, so she learns from that too.
 
 One cycle, in order:
 
-    study event -> world tick (when present) -> differential loops
-    (condition54, fed by the live Spark bridge and by opted-in browser
-    senses) -> Hebbian plasticity -> SHA-256 chain append -> recorded
-    spark draw -> god-core recompute -> pin check hook -> onyxx receipt
+    study event -> Appetite condition54 -> Hebbian plasticity -> persistent
+    world Spark recurrence -> HER54 physics -> HER54 feedback -> seven CNS roles ->
+    SHA-256 memory-chain verification -> cross-layer experiment receipt
 
 The Appetite Loop (scripts/zeref_appetite_loop.py) is the backbone: the
 study, condition54, Hebbian, chain, spark, recompute, and pin stages run
 inside it, unchanged. This layer adds the connections around it:
 
-  - world: the world tick and the Spark module, when their branches are
-    present. They are not on this branch, so the layer checks for them
-    and records the stage as null when absent. The loop's local
-    condition54 fallback does the computation until then.
+  - world_spark: the existing world/spark_sensor.py 54D recurrence runs
+    once per Onyxx cycle. Its state is persisted separately and its bounded
+    output feeds HER54. HER54's resulting 12D projection then feeds CNS.
   - spark_live: the live forever-runner feed, through the bridge
     (scripts/zeref_spark_live_bridge.py), passed straight into the
     loop's stage 3b. Absent means null, never invented. The same feed
@@ -57,6 +55,7 @@ import hashlib
 import json
 import math
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +74,27 @@ except Exception as _her54_import_error:  # pragma: no cover - surfaced by the c
     _HER54_IMPORT_ERROR = type(_her54_import_error).__name__
 else:
     _HER54_IMPORT_ERROR = None
+
+# Existing 54D Spark recurrence and seven-role CNS controller. These are
+# computational layers; the CNS quantum role remains explicitly unattached
+# to the separate diary QVM receipt until a verified receipt adapter exists.
+try:
+    from world.spark_sensor import spark_tick as _world_spark_tick
+except Exception as _spark_import_error:  # pragma: no cover - surfaced by cycle
+    _world_spark_tick = None
+    _WORLD_SPARK_IMPORT_ERROR = type(_spark_import_error).__name__
+else:
+    _WORLD_SPARK_IMPORT_ERROR = None
+
+try:
+    from beastbox.cns import CNS as _CNS
+    from beastbox.state import MissionState as _MissionState
+except Exception as _cns_import_error:  # pragma: no cover - surfaced by cycle
+    _CNS = None
+    _MissionState = None
+    _CNS_IMPORT_ERROR = type(_cns_import_error).__name__
+else:
+    _CNS_IMPORT_ERROR = None
 
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Optional at
 # import time, same as in the loop: absent means the feed records null.
@@ -149,8 +169,8 @@ def world_stage() -> dict:
     return {
         "sensorium_bridge": bridge,
         "spark_sensor": spark,
-        "source": ("world stack present" if (bridge or spark)
-                   else "absent, local condition54 fallback"),
+        "source": ("world stack present; persistent Spark recurrence executed"
+                   if (bridge and spark) else "world stack partially absent"),
     }
 
 
@@ -364,6 +384,123 @@ def _canonical_hash(value) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def run_world_spark_bridge(state12, condition54, previous_state=None):
+    """Advance the existing persistent 54D Spark sensor recurrence once."""
+    if _world_spark_tick is None:
+        raise RuntimeError("world Spark recurrence unavailable: " + str(_WORLD_SPARK_IMPORT_ERROR))
+    state12_out, condition54_out, info, persisted = _world_spark_tick(
+        state12, condition54, previous_state)
+    if len(state12_out) != 12 or len(condition54_out) != 54:
+        raise ValueError("world Spark recurrence returned invalid dimensions")
+    if not all(math.isfinite(float(x)) and -1.0 <= float(x) <= 1.0
+               for x in list(state12_out) + list(condition54_out)):
+        raise ValueError("world Spark recurrence returned unbounded values")
+    return {
+        "schema": "zeref-world-spark-bridge/v1",
+        "engine": "world.spark_sensor.spark_tick",
+        "state12": [float(x) for x in state12_out],
+        "condition54": [float(x) for x in condition54_out],
+        "info": info,
+        "input_condition54_sha256": _canonical_hash(condition54),
+        "output_condition54_sha256": _canonical_hash(condition54_out),
+        "state_sha256": _canonical_hash(persisted),
+    }, persisted
+
+
+def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
+                   study_event_id=None, spark_info=None, qvm_receipt=None):
+    """Advance all seven CNS roles, including verified simulated QVM evidence."""
+    if _CNS is None or _MissionState is None:
+        raise RuntimeError("CNS controller unavailable: " + str(_CNS_IMPORT_ERROR))
+    saved = previous_state or {}
+    controller = _CNS(**(saved.get("controller") or {}))
+    mission_raw = saved.get("mission") or {}
+    mission = _MissionState(**mission_raw) if mission_raw else _MissionState(
+        mission_id="zeref-onyxx",
+        objective="Advance the existing CNS roles from Onyxx condition state.",
+    )
+    mission.current_step = int(cycle_tick or (mission.current_step + 1))
+    mission.dyn12 = [float(x) for x in state12]
+    if study_event_id:
+        evidence_id = "study-evidence:" + str(study_event_id)
+        if evidence_id not in mission.evidence:
+            mission.evidence.append(evidence_id)
+
+    quantum_spark = []
+    quantum_provenance = {
+        "status": "not_attached_to_onyxx_cycle",
+        "source": "separate diary QVM receipt pipeline",
+        "physical_hardware_execution": False,
+    }
+    quantum_attachment = "not_attached_to_onyxx_cycle"
+    if qvm_receipt is not None:
+        if not isinstance(qvm_receipt, dict):
+            raise ValueError("QVM receipt must be an object")
+        values = qvm_receipt.get("quantum_spark")
+        if (qvm_receipt.get("schema") != "zeref-qvm-cns-receipt/v1"
+                or qvm_receipt.get("simulated") is not True
+                or qvm_receipt.get("physical_hardware_execution") is not False
+                or qvm_receipt.get("target") != "rigetti.sim.qvm"
+                or not qvm_receipt.get("receipt_ref")
+                or not qvm_receipt.get("job_id")
+                or not isinstance(values, list) or len(values) != 5
+                or any(not _is_num(value) or float(value) < 0 or float(value) > 1
+                       for value in values)):
+            raise ValueError("QVM receipt failed simulated provenance or feature validation")
+        quantum_spark = [float(value) for value in values]
+        quantum_provenance = {
+            "status": "attached_simulated_qvm_receipt",
+            "source": "verified zeref-diary hash chain",
+            "receipt_ref": qvm_receipt["receipt_ref"],
+            "source_tick": int(qvm_receipt["source_tick"]),
+            "diary_entry_sha256": qvm_receipt["diary_entry_sha256"],
+            "job_id": qvm_receipt["job_id"],
+            "provider": qvm_receipt.get("provider"),
+            "target": qvm_receipt["target"],
+            "shots": int(qvm_receipt["shots"]),
+            "counts_sha256": qvm_receipt["counts_sha256"],
+            "physical_hardware_execution": False,
+        }
+        qvm_evidence_id = "qvm-evidence:" + str(qvm_receipt["receipt_ref"])
+        if qvm_evidence_id not in mission.evidence:
+            mission.evidence.append(qvm_evidence_id)
+        quantum_attachment = "attached_simulated_qvm_receipt"
+
+    packet = {
+        "conditioning_vector": [float(x) for x in state12],
+        "conditioning_provenance": {
+            "source": "world.spark_sensor -> Onyxx condition54 projection",
+            "cycle_tick": cycle_tick,
+            "spark_state_sha256": _canonical_hash(spark_info) if spark_info else None,
+        },
+        "quantum_spark": quantum_spark,
+        "quantum_provenance": quantum_provenance,
+    }
+    roles = controller.tick(mission, packet)
+    persisted = {
+        "schema": "zeref-cns-state/v1",
+        "controller": asdict(controller),
+        "mission": asdict(mission),
+    }
+    role_names = ("quantum", "dark_matter", "emeth", "plasticity",
+                  "awareness", "daemons", "surgeon")
+    if any(name not in roles for name in role_names):
+        raise ValueError("CNS tick did not return all seven roles")
+    return {
+        "schema": "zeref-cns-bridge/v1",
+        "engine": "beastbox.cns.CNS",
+        "tick": int(controller.step),
+        "cycle_tick": cycle_tick,
+        "roles": roles,
+        "role_names": list(role_names),
+        "conditioning_input_sha256": _canonical_hash(state12),
+        "mission_state_sha256": _canonical_hash(asdict(mission)),
+        "controller_state_sha256": _canonical_hash(asdict(controller)),
+        "quantum_attachment": quantum_attachment,
+        "quantum_receipt_ref": quantum_provenance.get("receipt_ref"),
+    }, persisted
+
+
 def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
     """Advance persistent eight-entity HER54 dynamics from one 54D input.
 
@@ -447,19 +584,21 @@ def initial_state() -> dict:
     state["onyxx"] = {"injector_last_step": -1,
                       "sensor_summary_hash": None}
     state["her54_state"] = None
+    state["spark_sensor_state"] = None
+    state["cns_state"] = None
     return state
 
 
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
-                    sensors_path=None) -> tuple[dict, dict]:
+                    sensors_path=None, qvm_receipt=None) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
-    The backbone is one Appetite Loop cycle, run with the validated
-    browser sense overrides applied to its fields. Around it, the layer
-    records the world stage, the injector's latest fresh receipt, and
-    the sensor summary itself. Optional stages that cannot run record
+    The backbone is one Appetite Loop cycle, run with validated browser
+    sense overrides. The existing persistent world Spark recurrence then
+    feeds HER54 and all seven CNS roles. The layer records the injector's
+    latest fresh receipt and the sensor summary. Optional stages that cannot run record
     null and the cycle proceeds. Fail-closed on the backbone only: the
     input state is copied first, so a raised backbone stage leaves the
     caller's state untouched and nothing is appended anywhere.
@@ -477,10 +616,39 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    # Run the deployed 54D Spark recurrence on the Appetite condition.
+    # Its persistent state is independent from the external live-runner feed.
+    world_spark, spark_state = run_world_spark_bridge(
+        loop_state["state12"], record["condition54"],
+        new_state.get("spark_sensor_state"))
+    loop_state["spark_sensor_state"] = spark_state
+
+    # HER54 receives the Spark-adjusted 54D condition, not a disconnected
+    # duplicate of the pre-Spark Appetite vector.
     her54, her54_state = run_her54_bridge(
-        record["condition54"], new_state.get("her54_state"),
+        world_spark["condition54"], new_state.get("her54_state"),
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
+
+    # Feed HER54's computed 12D core output into all seven CNS roles.
+    study_event_id = (
+        (record.get("study") or {}).get("event_id")
+        if record["mode"] == "study" else None
+    )
+    study_evidence_ref = (
+        study_event_id or ("chain:" + record["chain_head"])
+        if record["mode"] == "study" else None
+    )
+    # CNS conditioning accepts only finite values in [-1, 1]. HER54 internal
+    # oscillator state is intentionally not clipped, so bound only this
+    # cross-layer projection at the interface.
+    her54_state12 = [max(-1.0, min(1.0, float(value)))
+                     for value in her54["output_condition54"][:12]]
+    cns, cns_state = run_cns_bridge(
+        her54_state12, new_state.get("cns_state"),
+        cycle_tick=record["tick"], study_event_id=study_evidence_ref,
+        spark_info=world_spark["info"], qvm_receipt=qvm_receipt)
+    loop_state["cns_state"] = cns_state
 
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
@@ -506,6 +674,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         ),
         "inputs": {
             "condition54_sha256": _canonical_hash(condition54),
+            "study_event_sha256": (record.get("study") or {}).get("event_sha256"),
+            "world_spark_condition54_sha256": world_spark["output_condition54_sha256"],
+            "world_spark_state_sha256": world_spark["state_sha256"],
+            "world_spark_steps": world_spark["info"]["steps"],
             "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
             "sensor_channels": active_sensor_channels,
             "spark_live_step": (
@@ -517,6 +689,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         },
         "physics": {
             "engine": "world.her54_oscillator.HER54Engine",
+            "input_source": "world.spark_sensor.spark_tick",
             "execution_mode": her54["execution_mode"],
             "simulated": her54["simulated"],
             "hardware_jobs_submitted": her54["hardware_jobs_submitted"],
@@ -525,21 +698,40 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "output_state_sha256": her54["output_state_sha256"],
             "energy_measured": her54["energy_measured"],
             "entropy54": her54["entropy54"],
+            "her54_cns_feedback_state12_sha256": _canonical_hash(her54_state12),
+            "her54_feedback_projection": "first_12_mean_state_values_clamped_to_unit_interval",
+            "cns_conditioning_input_sha256": cns["conditioning_input_sha256"],
+            "cns_state_sha256": cns["controller_state_sha256"],
         },
         "learning": {
-            "hebbian_update_applied": record["mode"] == "study",
-            "hebb_rule": record.get("hebb_rule"),
-            "weights_sha256": _canonical_hash(loop_state.get("weights")),
+            "hebbian_update_applied": record["hebbian"]["applied"],
+            "hebb_rule": record["hebbian"]["rule"],
+            "weights_sha256": record["hebbian"]["weights_sha256"],
+            "hebbian_tick": record["hebbian"]["tick"],
+            "hebbian_factor": record["hebbian"]["factor"],
+            "hebbian_dt_eff": record["hebbian"]["dt_eff"],
+            "hebbian_weight_delta_norm": record["hebbian"]["weight_delta_norm"],
             "memory_chain_head": record["chain_head"],
             "memory_chain_seq": record["chain_seq"],
             "chain_verified": True,
         },
-        "quantum": {
+        "quantum": ({
+            "status": "attached_simulated_qvm_receipt",
+            "source": "verified zeref-diary hash chain",
+            "receipt_ref": qvm_receipt["receipt_ref"],
+            "source_tick": qvm_receipt["source_tick"],
+            "job_id": qvm_receipt["job_id"],
+            "target": qvm_receipt["target"],
+            "shots": qvm_receipt["shots"],
+            "counts_sha256": qvm_receipt["counts_sha256"],
+            "simulated": True,
+            "physical_hardware_execution": False,
+        } if qvm_receipt is not None else {
             "status": "not_attached_to_onyxx_cycle",
             "source": "separate diary QVM receipt pipeline",
             "receipt_ref": None,
             "physical_hardware_execution": False,
-        },
+        }),
     }
     experiment_id = _canonical_hash(experiment_body)
     experiment = {**experiment_body, "experiment_id": experiment_id}
@@ -552,7 +744,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "appetite": record,
+        "world_spark": world_spark,
         "her54": her54,
+        "her54_feedback_state12_sha256": _canonical_hash(her54_state12),
+        "cns": cns,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "world": world,
@@ -582,6 +777,8 @@ def main(argv=None) -> int:
                         help="til state JSON to write on success")
     parser.add_argument("--study-event",
                         help="study event JSON (flat or self-study ledger entry)")
+    parser.add_argument("--qvm-receipt",
+                        help="verified simulated QVM receipt extracted from the diary hash chain")
     parser.add_argument("--dice-table",
                         help="verified recorded dice table (sha-checked)")
     parser.add_argument("--pin", help="live pin JSON (for the pin hook)")
@@ -607,6 +804,7 @@ def main(argv=None) -> int:
     try:
         state = _load_json(args.state_in) if args.state_in else initial_state()
         event = _load_json(args.study_event) if args.study_event else None
+        qvm_receipt = _load_json(args.qvm_receipt) if args.qvm_receipt else None
         pin = _load_json(args.pin) if args.pin else None
         if args.spark_live_state:
             spark_arg = args.spark_live_state
@@ -617,7 +815,7 @@ def main(argv=None) -> int:
         record, new_state = run_onyxx_cycle(
             state, study_event=event, dice_table=args.dice_table, pin=pin,
             spark_live=spark_arg, injector_path=args.injector_receipts,
-            sensors_path=args.onyxx_sensors)
+            sensors_path=args.onyxx_sensors, qvm_receipt=qvm_receipt)
     except Exception as exc:  # fail-closed: write nothing
         print("onyxx cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
