@@ -17,8 +17,13 @@ const [cmd,a,b]=process.argv.slice(2);
 const cfg=storageConfig();
 const batch=Math.max(1,Math.min(10,Number(process.env.COSMOS_BATCH)||6));
 if(!cfg){
- if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\n');
- console.log('COSMOS storage not configured (set AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_CONTAINER_SAS_URL); per-beast growth skipped.');
+ const supplied=!!String(process.env.AZURE_STORAGE_CONNECTION_STRING||'').trim()||!!String(process.env.AZURE_STORAGE_CONTAINER_SAS_URL||'').trim();
+ if(supplied){
+  console.error('COSMOS storage credentials were supplied but could not be parsed; refusing to report a successful mirror.');
+  process.exit(1);
+ }
+ if(cmd==='plan'&&a)writeFileSync(a,JSON.stringify({configured:false,plans:[]})+'\\n');
+ console.log('COSMOS storage not configured; per-beast growth skipped.');
  process.exit(0);
 }
 try{
