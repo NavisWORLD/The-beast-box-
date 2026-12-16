@@ -7,8 +7,16 @@ cd "$root"
 scientific_anchor=c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f
 swap_anchor=b43f2883425e56446d3db8c009ea301b0adc21bc
 
-git cat-file -e "${scientific_anchor}^{commit}"
-git cat-file -e "${swap_anchor}^{commit}"
+ensure_commit() {
+  local commit="$1"
+  if ! git cat-file -e "${commit}^{commit}" 2>/dev/null; then
+    git fetch --no-tags --depth=1 origin "$commit"
+  fi
+  git cat-file -e "${commit}^{commit}"
+}
+
+ensure_commit "$scientific_anchor"
+ensure_commit "$swap_anchor"
 test -d evidence/final-whole-organism-001
 test -d experiments
 test -d experiments/persistent-substrate-model-swap-001
