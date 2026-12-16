@@ -231,3 +231,18 @@ test('roaming pet reserves the full mobile dock footprint including its toolbar'
  assert.match(provider,/aside\[data-cosmos-mode="mini"\]/);
  assert.match(provider,/rect\.left-padX/);
 });
+
+
+test('Talk to Zeref exposes doors to the existing pocket dimension and GBA emulator',()=>{
+ const talk=read('components/beast-cage-talk.tsx');
+ const dock=read('components/lost-cosmos-dock.tsx');
+ const routes=read('lib/companion/gba-dock.mjs');
+ assert.match(talk,/Enter the Pocket Dimension/);
+ assert.match(talk,/href="\/beast-cage"/);
+ assert.match(talk,/Open the GBA Arcade/);
+ assert.match(talk,/href="\/sol-game"/);
+ assert.match(talk,/data-pocket-door="gba"/);
+ assert.match(dock,/EJS_core = 'gba'/);
+ assert.match(dock,/EJS_gameUrl = '\/api\/gba-rom'/);
+ assert.match(routes,/"\/beast-cage\/talk"/);
+});
