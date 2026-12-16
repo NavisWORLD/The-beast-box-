@@ -4,7 +4,6 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {ensureContainer,getBlob,putBlob,primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 function canonicalJson(value){
   if(value===null)return 'null';
   if(typeof value==='boolean')return value?'true':'false';
@@ -46,21 +45,22 @@ export function buildTalkMemoryEvent(reply,env=process.env){
   return {...base,event_sha256:sha256(canonicalJson(base))};
 }
 
-export async function writeImmutableExperience(cfg,event,io={ensureContainer,getBlob,putBlob}){
+export async function writeImmutableExperience(cfg,event,io=null){
+  const store=io??await import('../lib/cosmos/azure-blob.mjs');
   const name='beasts/'+IDENTITY_ID+'/experiences/talk/'+event.event_id+'.json';
-  await io.ensureContainer(cfg);
+  await store.ensureContainer(cfg);
   const body=canonicalJson(event);
-  const prior=await io.getBlob(cfg,name);
+  const prior=await store.getBlob(cfg,name);
   if(prior){
     const saved=JSON.parse(prior.text);
     if(saved.event_sha256!==event.event_sha256)throw new Error('Talk event id already exists with different content; refusing overwrite.');
     return {status:'already_recorded',name,event_sha256:saved.event_sha256};
   }
   try{
-    await io.putBlob(cfg,name,body,{ifNoneMatch:'*'});
+    await store.putBlob(cfg,name,body,{ifNoneMatch:'*'});
     return {status:'recorded',name,event_sha256:event.event_sha256};
   }catch(error){
-    const raced=await io.getBlob(cfg,name).catch(()=>null);
+    const raced=await store.getBlob(cfg,name).catch(()=>null);
     if(raced){
       const saved=JSON.parse(raced.text);
       if(saved.event_sha256===event.event_sha256)return {status:'already_recorded',name,event_sha256:saved.event_sha256};
@@ -74,6 +74,7 @@ async function main(){
   if(!path)throw new Error('Usage: zeref-talk-memory-gate.mjs reply.json');
   const reply=JSON.parse(readFileSync(path,'utf8'));
   const event=buildTalkMemoryEvent(reply);
+  const {primaryStorageConfig,storagePeerConfig}=await import('../lib/cosmos/azure-blob.mjs');
   const peers=[['azurequantumb0ab',primaryStorageConfig()],['beastcosmos',storagePeerConfig('beastcosmos')]];
   const results=[];
   for(const [peer,cfg] of peers){
