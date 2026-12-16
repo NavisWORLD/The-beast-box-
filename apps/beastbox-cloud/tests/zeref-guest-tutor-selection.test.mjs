@@ -17,3 +17,7 @@ test('returns null for an empty catalog and rejects invalid random indices', () 
   assert.equal(selectRandomModel([]), null);
   assert.throws(() => selectRandomModel([{name: 'model-a'}], () => 1), RangeError);
 });
+
+test('uses the small downloadable local model as the free default', () => {
+  assert.equal(selectRandomModel([{name: 'qwen2.5:0.5b'}]), 'qwen2.5:0.5b');
+});
