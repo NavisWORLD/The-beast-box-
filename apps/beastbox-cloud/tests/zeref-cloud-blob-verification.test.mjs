@@ -153,17 +153,26 @@ test('existing connection-string credentials use the same isolated lifecycle wit
 });
 
 
-test('account connection string takes precedence so a missing container can be provisioned',()=>{
+test('account key is used for provisioning only when it matches the SAS target',()=>{
   const config=storageConfig({
-    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=primaryacct;AccountKey=${key};EndpointSuffix=core.windows.net`,
+    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=sasacct;AccountKey=${key};EndpointSuffix=core.windows.net`,
     AZURE_STORAGE_CONTAINER_SAS_URL:'https://sasacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted',
     AZURE_STORAGE_CONTAINER:'beastbox',
   });
   assert.equal(config.mode,'key');
   assert.equal(config.container,'beastbox');
-  assert.equal(new URL(config.containerUrl).hostname,'primaryacct.blob.core.windows.net');
+  assert.equal(new URL(config.containerUrl).hostname,'sasacct.blob.core.windows.net');
 });
 
+test('a valid account key does not override a SAS targeting another canonical account',()=>{
+  const config=storageConfig({
+    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=otheracct;AccountKey=${key};EndpointSuffix=core.windows.net`,
+    AZURE_STORAGE_CONTAINER_SAS_URL:'https://sasacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted',
+    AZURE_STORAGE_CONTAINER:'beastbox',
+  });
+  assert.equal(config.mode,'sas');
+  assert.equal(new URL(config.containerUrl).hostname,'sasacct.blob.core.windows.net');
+});
 test('account key creates the configured container idempotently',async()=>{
   const previous=globalThis.fetch;let request;
   globalThis.fetch=async(url,options)=>{request={url:new URL(url),options};return new Response(null,{status:201});};
@@ -197,10 +206,12 @@ test('container SAS verifies the target exists and fails clearly when it does no
   }finally{globalThis.fetch=previous;}
 });
 
-test('malformed account connection string does not silently fall back to a SAS account',()=>{
+test('malformed non-Blob connection string falls back to the configured container SAS',()=>{
   const config=storageConfig({
     AZURE_STORAGE_CONNECTION_STRING:'AccountName=missing-key',
     AZURE_STORAGE_CONTAINER_SAS_URL:'https://sasacct.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sig=redacted',
+    AZURE_STORAGE_CONTAINER:'beastbox',
   });
-  assert.equal(config,null);
+  assert.equal(config.mode,'sas');
+  assert.equal(new URL(config.containerUrl).hostname,'sasacct.blob.core.windows.net');
 });
