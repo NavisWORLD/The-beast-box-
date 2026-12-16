@@ -39,7 +39,8 @@ try{
   console.log('COSMOS mirrored Zeref into beasts/'+ZEREF_PROFILE.id+'/');
  }else{console.error('usage: cosmos-grow.mjs plan|apply|mirror-zeref');process.exit(2);}
 }catch(e){
- // Sanitised: status + Azure error code only. The loop keeps Zeref's repo diary either way.
- console.log('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
- process.exit(0);
+ // Sanitised: status + Azure error code only. A configured mirror failure must
+ // fail the workflow instead of reporting success while cloud persistence is broken.
+ console.error('COSMOS error: '+String(e.message||e).replace(/https?:\/\/\S+/g,'[url]').slice(0,200));
+ process.exitCode=1;
 }
