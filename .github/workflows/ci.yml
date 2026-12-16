@@ -31,7 +31,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only the reviewed Git anchors
+        run: git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -71,7 +74,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only the reviewed Git anchors
+        run: git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f b43f2883425e56446d3db8c009ea301b0adc21bc
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
