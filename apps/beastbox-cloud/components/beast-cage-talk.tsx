@@ -59,6 +59,13 @@ export default function BeastCageTalk(){
    <div className={styles.panel}>
     <div className={styles.yard}><SparkWanderer profile={profile} pulse={talk==='replied'?'reply':''} thinking={talk==='thinking'}/></div>
     <BeastTalkPanel onState={onState}/>
+    <section className={styles.dimensionDoors} aria-label="Explore the BEAST BOX pocket dimension">
+     <div className={styles.dimensionIntro}><span>BEAST BOX // POCKET DIMENSION</span><h2>Choose a room.</h2><p>Step out of the conversation and explore the same world, or open the GBA arcade without losing your place.</p></div>
+     <div className={styles.dimensionChoices}>
+      <Link className={styles.dimensionDoor} href="/beast-cage" data-pocket-door="world"><span aria-hidden="true">✧</span><strong>Enter the Pocket Dimension</strong><small>Explore the existing 3D Beast Box habitat.</small></Link>
+      <Link className={styles.dimensionDoor} href="/sol-game" data-pocket-door="gba"><span aria-hidden="true">🎮</span><strong>Open the GBA Arcade</strong><small>Launch the existing Lost COSMOS GBA emulator and cartridge.</small></Link>
+     </div>
+    </section>
     <div className={styles.foot}><Link href="/beast-cage/go">Star field ↗</Link><Link href="/brain-bay">Brain Bay ↗</Link><Link href="/beast-cage">Beast Cage ↗</Link><Link href="/sol-game">Lost COSMOS ↗</Link><Link href="/try">Other guest options ↗</Link></div>
    </div>
   </div>
