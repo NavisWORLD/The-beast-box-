@@ -119,6 +119,12 @@ jobs:
             echo
             cat build/zeref-talk/reply.md
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Post the reply to the issue
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/reply.md
       - name: Persist this interaction to Zeref's append-only identity ledger
         if: success()
         env:
@@ -140,12 +146,6 @@ jobs:
           ZEREF_TALK_ISSUE: ${{ github.event.issue.number || '' }}
           ZEREF_TALK_COMMENT_ID: ${{ github.event.comment.id || '' }}
         run: node apps/beastbox-cloud/scripts/zeref-talk-memory-gate.mjs build/zeref-talk/reply.json
-      - name: Post the reply to the issue
-        if: github.event_name == 'issue_comment'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
-        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/reply.md
       - name: Keep the receipt
         if: always()
         uses: actions/upload-artifact@v4
