@@ -172,8 +172,22 @@ test('a 404 does NOT trigger fallback',async()=>{
  }finally{mock.restore();}
 });
 
-test('a 409 on ensureContainer does NOT trigger fallback',async()=>{
- const mock=mockFetch(()=>new Response('',{status:409}));
+test('an unrelated 409 on ensureContainer rejects and does NOT trigger fallback',async()=>{
+ const mock=mockFetch(()=>authFail(409,'LeaseIdMissing'));
+ try{
+  const cfg=primaryStorageConfig({...base,AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_SAS_TOKEN:accountSas});
+  await assert.rejects(()=>ensureContainer(cfg),error=>{
+   assert.equal(error.status,409);
+   assert.equal(error.code,'LeaseIdMissing');
+   return true;
+  });
+  assert.equal(mock.calls.length,1);
+  assert.equal(mock.warnings.length,0);
+ }finally{mock.restore();}
+});
+
+test('ContainerAlreadyExists is an idempotent create race, not a fallback trigger',async()=>{
+ const mock=mockFetch(()=>authFail(409,'ContainerAlreadyExists'));
  try{
   const cfg=primaryStorageConfig({...base,AZURE_STORAGE_ACCOUNT_KEY:key,AZURE_STORAGE_SAS_TOKEN:accountSas});
   assert.equal(await ensureContainer(cfg),true);
