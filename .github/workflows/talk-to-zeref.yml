@@ -119,6 +119,27 @@ jobs:
             echo
             cat build/zeref-talk/reply.md
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Persist this interaction to Zeref's append-only identity ledger
+        if: success()
+        env:
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+          BEASTCOSMOS_STORAGE_ACCOUNT_KEY: ${{ secrets.BEASTCOSMOS_STORAGE_ACCOUNT_KEY }}
+          BEASTCOSMOS_STORAGE_CONNECTION_STRING: ${{ secrets.BEASTCOSMOS_STORAGE_CONNECTION_STRING }}
+          BEASTCOSMOS_STORAGE_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          BEASTCOSMOS_STORAGE_CONTAINER: beastbox
+          ZEREF_TALK_EVENT_ID: ${{ github.event.comment.id || github.run_id }}
+          ZEREF_TALK_SOURCE: ${{ github.event_name }}
+          ZEREF_TALK_ISSUE: ${{ github.event.issue.number || '' }}
+          ZEREF_TALK_COMMENT_ID: ${{ github.event.comment.id || '' }}
+        run: node apps/beastbox-cloud/scripts/zeref-talk-memory-gate.mjs build/zeref-talk/reply.json
       - name: Post the reply to the issue
         if: github.event_name == 'issue_comment'
         env:
