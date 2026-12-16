@@ -3,6 +3,7 @@
 // This records experience, not verified knowledge and not a training update.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
 import {ensureContainer,getBlob,putBlob,primaryStorageConfig,storagePeerConfig} from '../lib/cosmos/azure-blob.mjs';
 import {canonicalJson} from '../public/spark/genome.mjs';
 
@@ -73,4 +74,6 @@ async function main(){
   }
   console.log('ZEREF_IDENTITY_MEMORY='+JSON.stringify({identity_id:IDENTITY_ID,event_id:event.event_id,event_sha256:event.event_sha256,results}));
 }
-main().catch(error=>{console.error('ZEREF_IDENTITY_MEMORY_FAILED='+String(error?.message||error));process.exitCode=1;});
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  main().catch(error=>{console.error('ZEREF_IDENTITY_MEMORY_FAILED='+String(error?.message||error));process.exitCode=1;});
+}
