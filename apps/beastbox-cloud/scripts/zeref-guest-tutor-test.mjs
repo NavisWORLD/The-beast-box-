@@ -25,7 +25,8 @@ function safe(value) {
 }
 
 async function main() {
-  const host = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\\/$/, '');
+  const rawHost = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
+  const host = rawHost.endsWith('/') ? rawHost.slice(0, -1) : rawHost;
   const model = process.env.OLLAMA_MODEL || 'qwen2.5:0.5b';
   const report = {
     schema: 'zeref-guest-tutor-run/v2',
