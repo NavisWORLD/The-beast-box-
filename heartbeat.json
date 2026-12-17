@@ -1,27 +1,29 @@
 {
  "disk_free_mb": 81321,
  "last_batch": {
-  "grad_norm": 6.161268711090088,
+  "grad_norm": 5.991833686828613,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 4,
    "pretrain": 2,
-   "zeref-knowledge-002": 1,
+   "zeref-dad-voice-001": 1,
    "zeref-lessons-003": 1,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-006": 4,
-   "zeref-world-001": 4
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 5,
+   "zeref-warm-001": 1,
+   "zeref-world-001": 2
   },
-  "step": 41
+  "step": 48
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 6.7618021965026855, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 2, \"zeref-music-001\": 1, \"zeref-world-001\": 2}, \"step\": 39}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.5891032218933105, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 3, \"zeref-warm-002\": 1}, \"step\": 40}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.161268711090088, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 4, \"zeref-world-001\": 4}, \"step\": 41}"
+  "ZEREF_006_BATCH={\"grad_norm\": 5.822361469268799, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 4, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 2, \"zeref-qa-001\": 1, \"zeref-talk-001\": 1}, \"step\": 47}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.991833686828613, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 5, \"zeref-warm-001\": 1, \"zeref-world-001\": 2}, \"step\": 48}",
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 48, \"train_loss\": 2.729100465774536, \"anchor_drift\": 0.15227316319942474, \"grad_norm\": 5.991833686828613}"
  ],
- "log_bytes": 116745,
- "mem_available_mb": 9387,
+ "log_bytes": 118748,
+ "mem_available_mb": 9894,
  "run_id": "49988888425",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5354,
- "ts": 1797490892.435617
+ "trainer_rss_mb": 4908,
+ "ts": 1797490954.031952
 }
