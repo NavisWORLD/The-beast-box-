@@ -78,12 +78,16 @@ def _valid_taught_entry(entry):
         return False
     if license_name == "CC-BY-SA-4.0":
         if (parsed.hostname != "en.wikipedia.org"
-                or not parsed.path.startswith("/wiki/")):
+                or not parsed.path.startswith("/wiki/")
+                or entry.get("source") not in {
+                    "Wikipedia", "DuckDuckGo instant answer (Wikipedia abstract)"
+                }):
             return False
     elif license_name == "CC0-1.0":
         qid = parsed.path.removeprefix("/wiki/")
         if (parsed.hostname != "www.wikidata.org" or not qid.startswith("Q")
-                or not qid[1:].isdigit() or qid[1:].startswith("0")):
+                or not qid[1:].isdigit() or qid[1:].startswith("0")
+                or entry.get("source") != "Wikidata"):
             return False
     else:
         return False
