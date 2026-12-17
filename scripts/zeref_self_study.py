@@ -28,8 +28,8 @@ trains on); the approximation is honest and documented at score_candidate,
 because the true posterior entropy reduction is not computed here: the mouth
 is never run in this module. Search is a sense, not a brain: DuckDuckGo and Wikipedia are tried first,
 then Wikidata descriptions under CC0 when those endpoints are unavailable. The fetched text is NEVER passed into his context or chain: it is
-narrated into simple original words by a fixed template, and the narration is
-checked so no 8-word run of the source survives verbatim. Awareness is
+narrated into simple original words by a fixed template, then checked for a
+complete definition and malformed clause starts as well as no 8-word verbatim run. Awareness is
 defined operationally and measured, never claimed as a feeling: calibration
 (he says he does not know exactly when he does not know) and self-sufficiency
 (the fraction of his own questions he can answer from his own chain). Both
@@ -84,6 +84,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from zeref_study_quality import is_valid_narration
 
 try:
     from zoneinfo import ZoneInfo
@@ -512,7 +514,7 @@ def narrate(topic: str, abstract: str) -> str | None:
     for attempt in range(2):
         answer = "The %s is %s." % (topic, pred)
         answer = " ".join(answer.split())
-        if len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
+        if is_valid_narration(topic, answer) and len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
             if not (_SECRET.search(answer) or "http" in answer or "\u2014" in answer):
                 return answer
         cut = _cut_at_preposition(pred)

@@ -46,7 +46,7 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
         "topic": "fort",
         "confusion_before": 0.3,
         "taught_row": {
-            "assistant": "A fort is a strong place built for protection.",
+            "assistant": "The fort is a strong place built for protection.",
             "label": "TAUGHT",
             "license": "CC-BY-SA-4.0",
             "mode": "chat",
@@ -71,12 +71,39 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
     assert event == {
         "event_id": entries[0]["hash"],
         "question": "What is a fort?",
-        "narration": "A fort is a strong place built for protection.",
+        "narration": "The fort is a strong place built for protection.",
         "source": "https://en.wikipedia.org/wiki/Fortification",
         "license": "CC-BY-SA-4.0",
         "topic": "fort",
         "confusion": 0.3,
     }
+
+
+
+def test_selector_rejects_malformed_narration_even_with_valid_source():
+    bad = {
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "studied",
+        "question": "What is the napping?",
+        "source_url": "https://en.wikipedia.org/wiki/Nap",
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+        "topic": "napping",
+        "confusion_before": 0.8,
+        "taught_row": {
+            "assistant": "The napping is there are multiple different types.",
+            "label": "TAUGHT",
+            "license": "CC-BY-SA-4.0",
+            "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Nap",
+            "source": "zeref-self-study-taught",
+            "user": "What is the napping?",
+        },
+    }
+    proc = _run(_chain([bad]))
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+
 
 
 def test_selector_returns_empty_for_verified_ledger_without_taught_rows():

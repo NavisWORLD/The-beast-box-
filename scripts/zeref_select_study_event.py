@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the newest complete TAUGHT event from a verified self-study ledger.
+"""Select the newest complete, quality-checked TAUGHT event from a verified self-study ledger.
 
 The whole append-only ledger is verified before any lesson is emitted. A
 malformed line, broken previous-hash link, or digest mismatch fails closed.
@@ -10,6 +10,8 @@ import hashlib
 import json
 import sys
 from urllib.parse import urlparse
+
+from zeref_study_quality import is_valid_narration
 
 
 def canonical(value: dict) -> str:
@@ -60,7 +62,8 @@ def _valid_taught_entry(entry):
         return False
     if not isinstance(topic, str) or not topic.strip() or len(topic) > 160:
         return False
-    if not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25:
+    if (not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25
+            or not is_valid_narration(topic, answer)):
         return False
     if row.get("label") != "TAUGHT" or row.get("mode") != "chat":
         return False
