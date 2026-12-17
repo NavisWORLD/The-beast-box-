@@ -150,11 +150,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     g = torch.Generator().manual_seed(seed)
     log, losses = [], []
-    row_exposures = Counter()
-    pool_states = {
-        "chat": (row_exposures, Counter(), Counter()),
-        "reading": (row_exposures, Counter(), Counter()),
-    }
+    round_exposures = (Counter(), Counter(), Counter())
+    pool_states = {"chat": round_exposures, "reading": round_exposures}
     chat_target = updates * BATCH if not read else ((updates + 1) // 2) * BATCH
     read_target = max(BATCH, (updates // 2) * BATCH) if read else 0
     for n in range(updates):
@@ -163,7 +160,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         reading = bool(read) and n % 2 == 1
         pool = read if reading else chat
         exposure_state = pool_states["reading" if reading else "chat"]
-        target_exposures = read_target if reading else chat_target
+        target_exposures = updates * BATCH
         batch = sample_capped_batch(pool, *exposure_state, g, BATCH, target_exposures)
         x, y, m = collate(batch)
         opt.zero_grad(set_to_none=True)
@@ -188,7 +185,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     accepted_weight_delta = parameter_delta_for_round()
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     meta = {k: pmeta[k] for k in ("qbeast_id", "canonical_lineage_root_sha256") if k in pmeta}
-    meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",
+    meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",\n                 "parameter_count_from_tensor_shapes": parameter_count,
                  "production_promoted": False, "is_public_pin": False, "gated": False,
                  "growing_number": number, "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
                  "training_steps": int(pmeta.get("training_steps") or 0) + (updates if accepted else 0), "round_updates": updates,
