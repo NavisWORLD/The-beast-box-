@@ -10,12 +10,12 @@ name: zeref-self-study-land
 #      (hashes only; the raw heldout oracle is NEVER in the repo and the runner
 #      never sees it). Exact/normalized overlap -> HELD, never landed.
 #   5. Opens a reviewed PR (zeref/self-study-land-<run_id> -> main) appending
-#      only the clean rows to evidence/zeref-lessons-006/dialogue.jsonl.
+#      only the clean rows to evidence/zeref-growing-self-study/dialogue.jsonl.
 #   6. The heldout hash list itself is NEVER modified (verified before the PR).
 #   7. Held rows are NEVER committed and NEVER quoted in the PR body (a held
 #      prompt may itself be a heldout prompt); they go to a run artifact only.
 #
-# Additive only: this workflow touches dialogue.jsonl by append and opens a PR.
+# Additive only: this workflow touches the growing-only dialogue.jsonl by append and opens a PR.
 # It does not touch the export workflow, the export script, model.py, or the
 # talk script. It never merges anything itself; a human reviews the PR.
 
@@ -25,6 +25,7 @@ on:
     paths:
       - '.github/workflows/zeref-self-study-land.yml'
       - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_self_study_training.py'
   workflow_run:
     workflows: ["Zeref self-study loop"]
     types: [completed]
@@ -49,9 +50,10 @@ jobs:
       - name: Fetch main (destination + hash list)
         run: |
           git fetch origin main
-          git show origin/main:evidence/zeref-lessons-006/dialogue.jsonl > /tmp/dialogue-main.jsonl
+          git show origin/main:evidence/zeref-growing-self-study/dialogue.jsonl > /tmp/dialogue-main.jsonl
           git show origin/main:evidence/zeref-self-study/heldout-hashes.json > /tmp/heldout-hashes.json
           git show origin/main:scripts/zeref_study_quality.py > /tmp/zeref_study_quality.py
+          git show origin/main:scripts/zeref_self_study_training.py > /tmp/zeref_self_study_training.py
           wc -l /tmp/dialogue-main.jsonl
           python3 -c "import json; d=json.load(open('/tmp/heldout-hashes.json')); print('heldout hashes:', len(d['hashes']), 'oracle:', d['oracle_sha256'][:16], '...')"
 
@@ -62,6 +64,7 @@ jobs:
           import hashlib, json, re, sys
           sys.path.insert(0, "/tmp")
           from zeref_study_quality import is_valid_narration, topic_from_answer
+          from zeref_self_study_training import validate_self_study_row
 
           def normalize(s: str) -> str:
               # MUST match heldout-hashes-README.md exactly:
@@ -105,7 +108,7 @@ jobs:
                       continue
                   answer = row.get("assistant", "")
                   topic = topic_from_answer(answer)
-                  if not topic or not is_valid_narration(topic, answer):
+                  if not topic or not is_valid_narration(topic, answer) or not validate_self_study_row(row):
                       skipped["bad_narration"] += 1
                       continue
                   if line in main_lines:
@@ -160,11 +163,11 @@ jobs:
           fi
           BRANCH="zeref/self-study-land-${{ github.run_id }}"
           git checkout -b "$BRANCH" origin/main
-          cat /tmp/clean.jsonl >> evidence/zeref-lessons-006/dialogue.jsonl
+          cat /tmp/clean.jsonl >> evidence/zeref-growing-self-study/dialogue.jsonl
           # Guard: the heldout hash list must be untouched.
           git diff --exit-code -- evidence/zeref-self-study/heldout-hashes.json
           git status --porcelain
-          git add evidence/zeref-lessons-006/dialogue.jsonl
+          git add evidence/zeref-growing-self-study/dialogue.jsonl
           git -c user.name="emeth-self-study-land" -c user.email="emeth@local" commit \
             -m "Land $clean clean TAUGHT row(s) from zeref-self-study (run ${{ github.run_id }})"
           git push origin "$BRANCH"
@@ -178,7 +181,7 @@ jobs:
           - Malformed narration rows skipped: $bad_narration
           - Screen: normalized-prompt SHA-256 vs evidence/zeref-self-study/heldout-hashes.json (hashes only; raw oracle never in repo).
           - Source branch: zeref-self-study (zeref/self-study-rows.jsonl).
-          - Destination: evidence/zeref-lessons-006/dialogue.jsonl (append only).
+          - Destination: evidence/zeref-growing-self-study/dialogue.jsonl (append only; Growing Zeref only, never the pinned corpus).
           - Heldout hash list untouched (verified by git diff --exit-code before commit).
 
           Human review required; this workflow never merges."
