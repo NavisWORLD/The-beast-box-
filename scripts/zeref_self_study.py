@@ -408,8 +408,12 @@ def fetch_abstract(query: str, opener=None) -> dict:
         if not isinstance(item, dict):
             continue
         qid = str(item.get("id") or "")
+        label = str(item.get("label") or "")
+        match_text = str((item.get("match") or {}).get("text") or "")
         description = " ".join(str(item.get("description") or "").split())
         if not re.fullmatch(r"Q[1-9][0-9]*", qid):
+            continue
+        if norm(label) != norm(topic) and norm(match_text) != norm(topic):
             continue
         if not description or "disambiguation page" in description.lower():
             continue
