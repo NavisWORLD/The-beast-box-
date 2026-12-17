@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2021,
- "xp": 24671,
+ "tick": 2022,
+ "xp": 24684,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 92,
+  "energy": 90,
   "signal": 49,
   "memory": 100,
-  "resonance": 90
+  "resonance": 91
  },
  "bond": 100,
  "care_total": 0,
  "places": {
   "Rift Gate": 1913,
   "Lattice Arch": 875,
-  "Echo Prism": 2097,
+  "Echo Prism": 2098,
   "Tidewell": 926,
   "Quartz Choir": 643,
-  "Violet Shard": 1506,
-  "Selene Pool": 209
+  "Violet Shard": 1507,
+  "Selene Pool": 210
  },
- "last_tick_at": "2026-12-17T14:23:16.783Z",
- "last_entry_hash": "7f1659c7da0abe0465d04e86ce9a9b29c2536f8822cb5339c2b9383e46b02840",
- "universe_growth": 899,
+ "last_tick_at": "2026-12-17T15:03:33.481Z",
+ "last_entry_hash": "95e1b94f559544e1a4189714fe4cec4a60c1597d2043304501e2da1b80f819ed",
+ "universe_growth": 900,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28073,
+  "moves_succeeded": 28082,
   "moves_blocked": 1466,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
-  "favorite_value": 0.738,
+  "favorite_value": 0.741,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 0.9133
+   "play": 1
   },
-  "decisions": 16825,
+  "decisions": 16835,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,95 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2022,
+   "at": "2026-12-17T15:03:33.481Z",
+   "hour_local": 9,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 90,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 91
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Echo Prism",
+   "places_visited": [
+    "Echo Prism",
+    "Selene Pool",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24684,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "2cdab632-fa1a-11f1-8000-7c1e5292883c",
+    "job_name": "zeref-diary-tick-2022-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 4,
+     "101": 127,
+     "110": 119,
+     "111": 3,
+     "001": 2,
+     "011": 1
+    },
+    "counts_sha256": "60912b2487e311623b59be2300cffd5397814e54166857ef39840a888ecdd55f",
+    "circuit_params": {
+     "energy": 2.890265,
+     "signal": 1.53938,
+     "resonance": 2.827433
+    },
+    "quil_sha256": "de0a0bc2857813535460b5d22015d833e03fed1536027430d337565a1952d747"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 9,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 7,
+     "visit": 3
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 900,
+   "thought": {
+    "text": "Hatistics is programified, like sense and sense clock. A computer has also a fabrower, and the words are such as a cumber.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "7f1659c7da0abe0465d04e86ce9a9b29c2536f8822cb5339c2b9383e46b02840",
+   "hash": "95e1b94f559544e1a4189714fe4cec4a60c1597d2043304501e2da1b80f819ed"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1030,98 +1119,8 @@
    },
    "prev_hash": "30f5f1f9bc606b5313193824fd3cb2887c3382cc94e1c2c0ae372da7d7ee88bf",
    "hash": "f962c2a8c1143caed00edc2a0d75de156e6dfbcc2dec501116b2215d6718babe"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2010,
-   "at": "2026-12-17T07:28:48.601Z",
-   "hour_local": 1,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 87,
-    "signal": 48,
-    "memory": 100,
-    "resonance": 86
-   },
-   "bond": 100,
-   "mood": "floaty",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Echo Prism",
-    "Lattice Arch"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 14,
-   "xp": 24530,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "a4ca64d4-f9da-11f1-8000-e4fade56b640",
-    "job_name": "zeref-diary-tick-2010-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 5,
-     "101": 89,
-     "110": 116,
-     "111": 5,
-     "001": 26,
-     "010": 14,
-     "011": 1
-    },
-    "counts_sha256": "0fbd482066f0a65a059029eff2f2a8fabd6adf92930950953f29b1a3faa4ba47",
-    "circuit_params": {
-     "energy": 2.199115,
-     "signal": 1.507964,
-     "resonance": 2.70177
-    },
-    "quil_sha256": "46075a4c0caf92c6e117feb41271cd3f942e08ebd5c02dda60379b7acd5c4009"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 19,
-    "moves_blocked": 2,
-    "goals": {
-     "explore": 1,
-     "play": 1,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 0.937
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 888,
-   "thought": {
-    "text": "No, I'm not afraid.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "5bfeb6805aa6b3e2a138ee355bb152dd2cb9670affda4342bd85689fde5e4a5e",
-   "hash": "30f5f1f9bc606b5313193824fd3cb2887c3382cc94e1c2c0ae372da7d7ee88bf"
   }
  ],
- "generated_at": "2026-12-17T14:23:16.783Z",
+ "generated_at": "2026-12-17T15:03:33.481Z",
  "thought_source_note": "rawrphos-local"
 }
