@@ -41,6 +41,7 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
         "status": "studied",
         "question": "What is a fort?",
         "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "Wikipedia",
         "license": "CC-BY-SA-4.0",
         "topic": "fort",
         "confusion_before": 0.3,
