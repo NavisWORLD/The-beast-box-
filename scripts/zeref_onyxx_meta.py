@@ -52,8 +52,14 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
     if generated_at is None:
         generated_at = dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
     sensors = record.get("onyxx_sensors")
+    sensor_simulation = record.get("sensor_simulation")
     external_spark = (record.get("appetite") or {}).get("spark_live")
     injector = record.get("injector")
+    sensor_status = (
+        "simulated_heartbeat"
+        if isinstance(sensor_simulation, dict) and sensor_simulation.get("channels")
+        else ("recorded" if sensors is not None else "off")
+    )
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
@@ -86,7 +92,14 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             "condition54_max_abs": max(abs(float(value)) for value in condition),
             "simulated": her54.get("simulated") is True,
         },
-        "sensor_status": "off" if sensors is None else "recorded",
+        "sensor_status": sensor_status,
+        "sensor_simulation": ({
+            "schema": sensor_simulation.get("schema"),
+            "mode": sensor_simulation.get("mode"),
+            "tick": sensor_simulation.get("tick"),
+            "channels": sensor_simulation.get("channels"),
+            "device_measurements": False,
+        } if isinstance(sensor_simulation, dict) else None),
         "external_spark_status": "unavailable" if external_spark is None else "recorded",
         "injector_status": "unavailable" if injector is None else "recorded",
     }
