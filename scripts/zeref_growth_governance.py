@@ -97,7 +97,7 @@ def sample_capped_batch(
         raise ValueError("invalid exposure cap")
     source_limit = max(1, math.ceil(target_exposures * source_share_cap), math.ceil(target_exposures / len({str(r["source"]) for r in pool})))
     shelf_limit = max(1, math.ceil(target_exposures * shelf_share_cap), math.ceil(target_exposures / len({str(r["kind"]) for r in pool})))
-    order = generator.randperm(len(pool)).tolist()
+    order = torch.randperm(len(pool), generator=generator).tolist()
     selected = []
     selected_ids = set()
     for index in order:
