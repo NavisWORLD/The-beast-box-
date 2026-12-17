@@ -136,5 +136,9 @@ def exposure_histogram(rows_log: list[dict], row_cap: int = ROW_EXPOSURE_CAP) ->
         "row_exposures": dict(sorted(by_row.items())),
         "source_exposures": dict(sorted(by_source.items())),
         "shelf_exposures": dict(sorted(by_shelf.items())),
-        "within_row_cap": all(count <= row_cap for count in by_row.values()),\n        "source_share_cap": SOURCE_SHARE_CAP,\n        "shelf_share_cap": SHELF_SHARE_CAP,\n        "max_source_share": max(by_source.values(), default=0) / max(1, len(rows_log)),\n        "max_shelf_share": max(by_shelf.values(), default=0) / max(1, len(rows_log)),
+        "within_row_cap": all(count <= row_cap for count in by_row.values()),
+        "source_share_cap": SOURCE_SHARE_CAP,
+        "shelf_share_cap": SHELF_SHARE_CAP,
+        "max_source_share": max(by_source.values(), default=0) / max(1, len(rows_log)),
+        "max_shelf_share": max(by_shelf.values(), default=0) / max(1, len(rows_log)),
     }
