@@ -27,7 +27,8 @@ def test_authenticated_real_generation_and_rejection(trained):
     response=client.post('/v1/completions',headers=auth,json=request)
     assert response.status_code==200,response.text
     assert response.json()['usage']['completion_tokens']>0
-    assert response.json()['checkpoint_sha256']==info['checkpoint_sha256']\n    assert response.json()['parameter_count']==info['parameter_count']
+    assert response.json()['checkpoint_sha256']==info['checkpoint_sha256']
+    assert response.json()['parameter_count']==info['parameter_count']
     assert client.post('/v1/completions',headers=auth,json=dict(request,model='other')).status_code==400
     assert client.post('/v1/completions',headers=auth,json=dict(request,max_tokens=10000)).status_code==400
     assert client.post('/v1/completions',headers=auth,json=dict(request,stream=True)).status_code==200
