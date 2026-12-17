@@ -76,7 +76,7 @@ def create_app(checkpoint,api_key,max_new_tokens=256,threads=4,expected_sha256=N
             usage={'prompt_tokens':engine.last_metrics['prompt_tokens'],'completion_tokens':engine.last_metrics['generated_tokens']}
             usage['total_tokens']=sum(usage.values())
             return {'id':identifier,'object':'chat.completion' if chat else 'text_completion','created':int(time.time()),
-                'model':'rawrphos-native','choices':[choice],'usage':usage,'checkpoint_sha256':engine.metadata['checkpoint_sha256'],
+                'model':'rawrphos-native','choices':[choice],'usage':usage,'checkpoint_sha256':engine.metadata['checkpoint_sha256'],\n                'parameter_count':engine.model.parameter_count(),
                 'hebbian':bool(engine.model.config.hebbian),'state_mode':engine.model.config.state_mode,
                 # Honest per-request receipt: True only when this request's condition54 went into the forward pass.
                 'condition54_used':c54 is not None}
