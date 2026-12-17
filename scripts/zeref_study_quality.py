@@ -5,9 +5,9 @@ import re
 _WORD = re.compile(r"[a-z0-9']+")
 _BAD_PREDICATE_START = re.compile(
     r"^(?:there|it|they|we|you|i|he|she|this|that|these|those|"
-    r"multiple|several|various|many|when|where|why|how|what)\\b"
+    r"multiple|several|various|many|when|where|why|how|what)\b"
 )
-_COPULA_CHAIN = re.compile(r"\\b(?:is|are|was|were)\\s+(?:is|are|was|were)\\b")
+_COPULA_CHAIN = re.compile(r"\b(?:is|are|was|were)\s+(?:is|are|was|were)\b")
 
 
 def _topic_words(topic: str) -> str:
@@ -16,7 +16,7 @@ def _topic_words(topic: str) -> str:
 
 def topic_from_answer(answer: str) -> str:
     """Extract the topic from the self-study template 'The TOPIC is ...'."""
-    match = re.match(r"^\\s*The\\s+(.+?)\\s+is\\s+.+[.!?]\\s*$", str(answer or ""), re.I)
+    match = re.match(r"^\s*The\s+(.+?)\s+is\s+.+[.!?]\s*$", str(answer or ""), re.I)
     return match.group(1).strip() if match else ""
 
 
@@ -38,6 +38,6 @@ def is_valid_narration(topic: str, answer: str) -> bool:
         return False
     if _COPULA_CHAIN.search(predicate):
         return False
-    if re.search(r"\\bthere\\s+(?:is|are|was|were)\\b", predicate):
+    if re.search(r"\bthere\s+(?:is|are|was|were)\b", predicate):
         return False
     return True
