@@ -176,7 +176,7 @@ jobs:
             --body "Self-study landing bridge (run ${{ github.run_id }}).
 
           - Clean TAUGHT rows landed: $clean
-          - Held (heldout-overlap / already-on-main / empty): $held — NOT in this PR; see the held-rows run artifact. Held prompts are never quoted here.
+          - Held (heldout-overlap / already-on-main / empty): $held. NOT in this PR; see the held-rows run artifact. Held prompts are never quoted here.
           - Non-TAUGHT rows skipped: $not_taught; already on main: $already_on_main
           - Malformed narration rows skipped: $bad_narration
           - Screen: normalized-prompt SHA-256 vs evidence/zeref-self-study/heldout-hashes.json (hashes only; raw oracle never in repo).
