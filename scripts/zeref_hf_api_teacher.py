@@ -46,8 +46,8 @@ def _request_json(url: str, token: str, payload: dict | None = None, opener=None
     )
     try:
         with opener(request, timeout=TIMEOUT_SECONDS) as response:
-            raw = response.read(2_000_001)
-        if len(raw) > 2_000_000:
+            raw = response.read(8_000_001)
+        if len(raw) > 8_000_000:
             raise ProviderError("response_too_large")
         value = json.loads(raw.decode("utf-8"))
         if not isinstance(value, dict):
