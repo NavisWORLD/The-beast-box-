@@ -86,7 +86,7 @@ jobs:
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref self-study (data only)\n\nAppend-only, hash-chained ledger (zeref/self-study-ledger.jsonl) and TAUGHT rows (zeref/self-study-rows.jsonl) written by .github/workflows/zeref-self-study.yml on main.\n\nEach entry records one study event: his measured confusion, the question he formulated, the DuckDuckGo Wikipedia source URL and CC BY-SA licence, and the narrated TAUGHT row. Rows join the training mix only through the normal landing path, never a shortcut. Deploys are disabled for this branch.\n' > README.md
+            printf '# Zeref self-study (data only)\n\nAppend-only, hash-chained ledger (zeref/self-study-ledger.jsonl) and TAUGHT rows (zeref/self-study-rows.jsonl) written by .github/workflows/zeref-self-study.yml on main.\n\nEach entry records one study event: his measured confusion, the question he formulated, an open Wikipedia or Wikidata source URL with its CC BY-SA or CC0 licence, and the narrated TAUGHT row. Rows join the training mix only through the normal landing path, never a shortcut. Deploys are disabled for this branch.\n' > README.md
           fi
       - name: Study once (at most one event, paced, fail-closed)
         run: |
