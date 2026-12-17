@@ -88,7 +88,8 @@ async function main() {
     if (!response.ok) throw new Error('Local model request returned HTTP ' + response.status + ': ' + safe(body?.error || response.statusText));
     report.response = safe(body?.message?.content || body?.response || '');
     if (!report.response) throw new Error('The local model returned an empty response.');
-    report.quality = evaluateTutorResponse(report.response);\n    report.lesson_accepted = report.quality.accepted;
+    report.quality = evaluateTutorResponse(report.response);
+    report.lesson_accepted = report.quality.accepted;
   } catch (error) {
     report.error = safe(error?.message || error);
   }
@@ -103,7 +104,10 @@ async function main() {
     '- Selected model: ' + (report.selected_model || 'none'),
     '- Catalog HTTP: ' + (report.catalog_http_status ?? 'not attempted'),
     '- Tutor HTTP: ' + (report.request_http_status ?? 'not attempted'),
-    '- Result: ' + (report.response ? 'candidate response received' : 'no tutor response'),\n    '- Lesson quality: ' + (report.lesson_accepted ? 'ACCEPTED' : 'REJECTED'),\n    '- Missing checks: ' + (report.quality?.missing?.join(', ') || 'none'),\n    '- Rejected claims detected: ' + Boolean(report.quality?.rejectedClaims),
+    '- Result: ' + (report.response ? 'candidate response received' : 'no tutor response'),
+    '- Lesson quality: ' + (report.lesson_accepted ? 'ACCEPTED' : 'REJECTED'),
+    '- Missing checks: ' + (report.quality?.missing?.join(', ') || 'none'),
+    '- Rejected claims detected: ' + Boolean(report.quality?.rejectedClaims),
     '',
     report.response ? '### Guest model response\n\n' + report.response : '### Exact blocker\n\n' + (report.error || 'No response returned.'),
     '',
