@@ -503,3 +503,34 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
     assert S.narrate("napping", result["abstract"]) == (
         "The napping is short period of sleep."
     )
+
+
+def test_wikidata_fallback_accepts_what_does_mean_question_form():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        if "duckduckgo.com" in request.full_url:
+            return Response({})
+        if "wikipedia.org" in request.full_url:
+            return Response({"type": "disambiguation"})
+        return Response({"search": [{
+            "id": "Q123",
+            "label": "Napping",
+            "match": {"text": "napping"},
+            "description": "short period of sleep",
+        }]})
+
+    result = S.fetch_abstract("What does napping mean?", opener=opener)
+    assert result["license"] == "CC0-1.0"
+    assert result["url"] == "https://www.wikidata.org/wiki/Q123"
