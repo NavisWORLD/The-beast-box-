@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a timestamped pointer to the latest append-only Onyxx cycle.
-
-The cycle ledger remains deterministic and hash chained. This small
-metadata file is a replaceable freshness pointer for the static Pages UI.
-It does not mutate the cycle, state, model pin, or training data.
-"""
+"""Publish a timestamped pointer to the latest append-only Onyxx cycle."""
 from __future__ import annotations
 
 import argparse
@@ -18,12 +13,26 @@ def _finite(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
 
+def _sha256(value, label):
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError(f"{label} must be a SHA-256 digest")
+    try:
+        int(value, 16)
+    except ValueError as exc:
+        raise ValueError(f"{label} must be hexadecimal") from exc
+    return value
+
+
 def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
+               ledger_record_hash: str, ledger_prev_hash: str,
                generated_at: str | None = None) -> dict:
     if not isinstance(record, dict) or record.get("schema") != "zeref-onyxx-layer-cycle/v1":
         raise ValueError("record is not a Zeref Onyxx cycle")
     if record.get("chain_verified") is not True:
         raise ValueError("cycle hash chain is not verified")
+    ledger_record_hash = _sha256(ledger_record_hash, "ledger record hash")
+    if ledger_prev_hash != "genesis":
+        ledger_prev_hash = _sha256(ledger_prev_hash, "ledger previous hash")
     her54 = record.get("her54") or {}
     world_spark = record.get("world_spark") or {}
     spark_info = world_spark.get("info") or {}
@@ -55,6 +64,12 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         "mode": record.get("mode"),
         "chain_seq": record.get("chain_seq"),
         "chain_head": record.get("chain_head"),
+        "ledger": {
+            "format": "zeref-onyxx-ledger-link/v1",
+            "record_hash": ledger_record_hash,
+            "prev_hash": ledger_prev_hash,
+            "verified": True,
+        },
         "world_spark": {
             "status": "active",
             "steps": steps,
@@ -85,9 +100,12 @@ def main(argv=None):
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--ledger-record-hash", required=True)
+    parser.add_argument("--ledger-prev-hash", required=True)
     args = parser.parse_args(argv)
     record = json.loads(Path(args.record).read_text(encoding="utf-8"))
-    meta = build_meta(record, args.run_id, args.repository, args.source_commit)
+    meta = build_meta(record, args.run_id, args.repository, args.source_commit,
+                      args.ledger_record_hash, args.ledger_prev_hash)
     payload = json.dumps(meta, sort_keys=True, indent=2) + "\n"
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(payload, encoding="utf-8")
