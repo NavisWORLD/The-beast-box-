@@ -7,9 +7,10 @@ A missing or malformed feed is ABSENT: it yields no row (never a filler value). 
 and never whose heartbeat seeded him. Pure and deterministic.
 """
 from __future__ import annotations
-import json, re
+import json, math, re
 from pathlib import Path
 SOURCE = "https://www.beastboxcosmos.xyz/api/zeref/diary"
+ONYXX_SOURCE = "https://github.com/NavisWORLD/The-beast-box-/blob/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl"
 LICENSE = "Beast Box world record (owner's own, same as repository)"
 WORD = re.compile(r"^[A-Za-z][A-Za-z ' -]{0,30}$")
 
