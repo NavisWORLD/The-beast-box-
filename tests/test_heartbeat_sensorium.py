@@ -48,3 +48,7 @@ def test_nonfinite_baseline_is_rejected():
 
     with pytest.raises(ValueError, match="baseline values must be finite"):
         heartbeat_fields(1, {"flow_rate": float("nan")})
+
+
+def test_negative_history_tick_wraps_to_same_heartbeat_phase():
+    assert heartbeat_fields(-1) == heartbeat_fields(PERIOD_TICKS - 1)
