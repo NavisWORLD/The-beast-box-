@@ -32,7 +32,9 @@ on:
       - '.github/workflows/zeref-onyxx-layer.yml'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
+      - 'scripts/zeref_appetite_loop.py'
       - 'tests/test_zeref_onyxx_meta.py'
+      - 'tests/test_zeref_appetite_loop.py'
       - 'tests/test_zeref_onyxx_publish.py'
   schedule:
     # Run every five minutes, offset from the live-card refresh.
