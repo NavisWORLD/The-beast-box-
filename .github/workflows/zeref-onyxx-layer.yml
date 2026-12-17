@@ -138,6 +138,7 @@ jobs:
             args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
           fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
+          cp build/onyxx/record.json onyxx-data/zeref/onyxx-latest.json
           python3 scripts/zeref_onyxx_meta.py \
             --record build/onyxx/record.json \
             --out onyxx-data/zeref/onyxx-meta.json \
@@ -167,6 +168,7 @@ jobs:
             build/onyxx/qvm-receipt.json
             onyxx-data/zeref/onyxx-state.json
             onyxx-data/zeref/onyxx-cycles.jsonl
+            onyxx-data/zeref/onyxx-latest.json
             onyxx-data/zeref/onyxx-meta.json
             build/onyxx/meta.json
           if-no-files-found: ignore
