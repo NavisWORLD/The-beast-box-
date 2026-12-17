@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
 from zeref_lessons import lessons
 from zeref_growth_quality import compare_nll, round_seed
+from zeref_self_study_training import load_approved_rows
 import zeref_world_rows
 
 ROOT = HERE.parent
@@ -64,6 +65,13 @@ def load_rows(tok, keep, root=ROOT, world=None):
         if keep(q, a) and (e := encode(tok, q, a)):
             read.append({**e, "kind": "home-lesson", "source": r["source"], "license": r["license"], "revision_id": None,
                          "row_sha256": sha(json.dumps([q, a]).encode())})
+    for r in load_approved_rows(root):
+        q = str(r.get('user') or r.get('prompt') or '').strip()
+        a = str(r.get('assistant') or '').strip()
+        if q and a and keep(q, a) and (e := encode(tok, q, a)):
+            read.append({**e, "kind": "self-study", "source": r["origin"], "license": r["license"],
+                         "revision_id": r.get("revision_id"),
+                         "row_sha256": sha(json.dumps([q, a], ensure_ascii=False).encode("utf-8"))})
     for r in zeref_world_rows.load(world):  # his world now (diary RECORDED, signals SIMULATED); ABSENT feed = no rows
         if keep(r["user"], r["assistant"]) and (e := encode(tok, r["user"], r["assistant"])):
             read.append({**e, "kind": "world-now", "source": r["source"], "license": r["license"], "revision_id": None,
@@ -108,6 +116,25 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     except Exception as e:  # shape mismatch -> fresh moments, logged honestly
         resumed = "fresh (" + type(e).__name__ + ")"
     parent_model_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+    parent_parameters = {k: v.detach().clone() for k, v in model.named_parameters()}
+
+    def parameter_delta_summary():
+        total_sq = 0.0
+        max_abs = 0.0
+        changed_parameters = 0
+        changed_tensors = 0
+        total_parameters = 0
+        for name, parameter in model.named_parameters():
+            delta = (parameter.detach() - parent_parameters[name]).float()
+            total_sq += float(torch.sum(delta * delta).item())
+            max_abs = max(max_abs, float(torch.max(torch.abs(delta)).item()))
+            count = int(torch.count_nonzero(delta).item())
+            changed_parameters += count
+            changed_tensors += int(count > 0)
+            total_parameters += parameter.numel()
+        return {"weight_delta_l2": math.sqrt(total_sq), "weight_delta_max_abs": max_abs,
+                "changed_parameters": changed_parameters, "changed_tensors": changed_tensors,
+                "total_parameters": total_parameters}
     parent_optimizer_state = copy.deepcopy(opt.state_dict())
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     g = torch.Generator().manual_seed(seed)
@@ -130,6 +157,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
             log.append({"step": n + 1, "kind": r["kind"], "source": r["source"], "license": r["license"],
                         "revision_id": r.get("revision_id"), "row_sha256": r["row_sha256"]})
     candidate_after = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
+    candidate_weight_delta = parameter_delta_summary()
     quality = compare_nll(before, candidate_after)
     accepted = quality["non_regression"]
     if not accepted:
@@ -137,6 +165,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         model.load_state_dict(parent_model_state, strict=True)
         opt.load_state_dict(parent_optimizer_state)
     accepted_after = candidate_after if accepted else before
+    accepted_weight_delta = parameter_delta_summary()
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     meta = {k: pmeta[k] for k in ("qbeast_id", "canonical_lineage_root_sha256") if k in pmeta}
     meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",
@@ -144,6 +173,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
                  "growing_number": number, "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
                  "training_steps": int(pmeta.get("training_steps") or 0) + (updates if accepted else 0), "round_updates": updates,
                  "round_accepted": accepted, "accepted_updates": updates if accepted else 0,
+                 "weight_update_applied": accepted_weight_delta["changed_parameters"] > 0,
+                 "weight_delta_l2": accepted_weight_delta["weight_delta_l2"],
                  "optimizer_resume": resumed, "seeds_from": {"heart_seed_v11_sha256": V11, "label": "RECORDED-derived",
                  "round_data_and_dropout": seed, "round_seed_rule": "sha256(v11|round|parent_checkpoint_sha256)[:12 hex]"}})
     saved = save_checkpoint(out / "accepted-checkpoint", model, tok, meta,
@@ -151,10 +182,15 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     (out / "rows-log.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in log))
     report = {"schema": "zeref-growing-report-v1", "label": "Growing Zeref · not the pin", "number": number,
               "checkpoint_sha256": saved["checkpoint_sha256"], "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
-              "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read), "world_rows": sum(r["kind"] == "world-now" for r in read),
+              "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read),
+              "self_study_rows": sum(r["kind"] == "self-study" for r in read),
+              "world_rows": sum(r["kind"] == "world-now" for r in read),
               "loss_first16": sum(losses[:16]) / max(1, len(losses[:16])), "loss_last16": sum(losses[-16:]) / max(1, len(losses[-16:])),
               "before": before, "after": candidate_after, "candidate_after": candidate_after, "accepted_after": accepted_after,
-              "round_accepted": accepted, "accepted_updates": updates if accepted else 0, "quality": quality, "round_seed": seed, "gate": "NONE: reported only. The pin changes only through the unchanged 006 gate.",
+              "round_accepted": accepted, "accepted_updates": updates if accepted else 0, "quality": quality,
+              "candidate_weight_delta": candidate_weight_delta,
+              "accepted_weight_delta": accepted_weight_delta,
+              "weight_update_applied": accepted_weight_delta["changed_parameters"] > 0, "round_seed": seed, "gate": "NONE: reported only. The pin changes only through the unchanged 006 gate.",
               "optimizer_resume": resumed, "licenses": sorted({r["license"] for r in log})}
     (out / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     print("ZEREF_GROWING_REPORT=" + json.dumps(report, sort_keys=True), flush=True)
