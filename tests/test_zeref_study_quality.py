@@ -10,6 +10,7 @@ from zeref_study_quality import is_valid_narration, topic_from_answer
 def test_accepts_simple_complete_definitions():
     assert is_valid_narration("apple", "The apple is a round fruit.")
     assert is_valid_narration("oct", "The oct is eight.")
+    assert is_valid_narration("self-study", "The self-study is a guided learning process.")
 
 
 def test_rejects_existential_clause_after_singular_copula():
