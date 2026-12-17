@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/zeref_growing.py', 'scripts/zeref_self_study_training.py', 'scripts/zeref_study_quality.py', 'evidence/zeref-growing-self-study/**', '.github/workflows/zeref-growing.yml']
+    paths: ['scripts/zeref_growing.py', 'scripts/zeref_self_study_training.py', 'scripts/zeref_study_quality.py', 'evidence/zeref-growing-self-study/**', 'tests/test_zeref_self_study_training.py', '.github/workflows/zeref-growing.yml']
   pull_request:
     paths: ['scripts/zeref_growing.py', 'scripts/zeref_growth_quality.py', 'scripts/zeref_lessons.py', 'scripts/zeref_world_rows.py', 'scripts/zeref_self_study_training.py', 'scripts/zeref_study_quality.py', 'evidence/zeref-growing-self-study/**', '.github/workflows/zeref-growing.yml', '.github/workflows/zeref-self-study-land.yml', 'tests/test_zeref_lessons.py', 'tests/test_zeref_growth_quality.py', 'tests/test_zeref_self_study_training.py']
 permissions:
