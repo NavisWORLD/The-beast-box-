@@ -85,6 +85,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from zeref_study_quality import is_valid_narration
+
 try:
     from zoneinfo import ZoneInfo
 except Exception:  # pragma: no cover - zoneinfo is stdlib since 3.9
