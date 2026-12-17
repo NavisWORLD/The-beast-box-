@@ -9,7 +9,7 @@ import zeref_select_study_event as selector
 
 def make_entry(status="studied", label="TAUGHT", source_url="https://en.wikipedia.org/wiki/Nap", license_name="CC-BY-SA-4.0"):
     question = "What is the napping?"
-    answer = "Napping is a short period of sleep."
+    answer = "The napping is a short period of sleep."
     row = {
         "assistant": answer,
         "label": label,
