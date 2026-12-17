@@ -26,9 +26,8 @@ uncertainty, scored by expected information gain, approximated as confusion
 times coverage gap (how thinly the topic is covered in the lessons he already
 trains on); the approximation is honest and documented at score_candidate,
 because the true posterior entropy reduction is not computed here: the mouth
-is never run in this module. Search is a sense, not a brain: one DuckDuckGo
-instant-answer fetch on the runner, Wikipedia abstract only (CC BY-SA), no
-key. The fetched text is NEVER passed into his context or chain: it is
+is never run in this module. Search is a sense, not a brain: DuckDuckGo and Wikipedia are tried first,
+then Wikidata descriptions under CC0 when those endpoints are unavailable. The fetched text is NEVER passed into his context or chain: it is
 narrated into simple original words by a fixed template, and the narration is
 checked so no 8-word run of the source survives verbatim. Awareness is
 defined operationally and measured, never claimed as a feeling: calibration
