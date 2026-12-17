@@ -55,11 +55,22 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
     sensor_simulation = record.get("sensor_simulation")
     external_spark = (record.get("appetite") or {}).get("spark_live")
     injector = record.get("injector")
-    sensor_status = (
-        "simulated_heartbeat"
-        if isinstance(sensor_simulation, dict) and sensor_simulation.get("channels")
-        else ("recorded" if sensors is not None else "off")
+    simulated_channels = (
+        sensor_simulation.get("channels", [])
+        if isinstance(sensor_simulation, dict) else []
     )
+    measured_channels = (
+        bool((sensors or {}).get("sight") or (sensors or {}).get("sound"))
+        if isinstance(sensors, dict) else False
+    )
+    if simulated_channels and measured_channels:
+        sensor_status = "hybrid"
+    elif simulated_channels:
+        sensor_status = "simulated_heartbeat"
+    elif measured_channels:
+        sensor_status = "recorded"
+    else:
+        sensor_status = "off"
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
