@@ -97,7 +97,7 @@ jobs:
             apps/beastbox-cloud/guest-tutor-report.md
           if-no-files-found: error
           retention-days: 30
-      - name: Fail the check when no guest response was received
+      - name: Fail closed when the guest lesson is missing or mathematically rejected
         if: always()
         working-directory: apps/beastbox-cloud
         run: |
