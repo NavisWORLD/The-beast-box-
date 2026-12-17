@@ -363,11 +363,13 @@ def fetch_abstract(query: str, opener=None) -> dict:
             json.JSONDecodeError):
         pass
 
-    match = re.match(r"^\s*what\s+is\s+(?:the\s+)?(.+?)[?!.]*\s*$",
-                     str(query), flags=re.IGNORECASE)
+    match = re.match(
+        r"^\s*what\s+(?:is\s+(?:the\s+)?(.+?)|does\s+(.+?)\s+mean)[?!.]*\s*$",
+        str(query), flags=re.IGNORECASE,
+    )
     if not match:
         raise SearchError("no_open_abstract")
-    topic = match.group(1).strip()
+    topic = (match.group(1) or match.group(2)).strip()
     title = topic.replace(" ", "_")
     title = title[:1].upper() + title[1:]
     if not title or len(title) > 80:
