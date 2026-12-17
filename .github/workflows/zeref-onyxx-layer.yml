@@ -58,7 +58,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install HER54 numerical runtime
-        run: python -m pip install --quiet numpy==2.2.6
+        run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
         run: python -m unittest tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py
 
