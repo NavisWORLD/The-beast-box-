@@ -66,6 +66,8 @@ class OnyxxMetaTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/zeref-onyxx-layer.yml").read_text(encoding="utf-8")
         self.assertIn("cron: '2-57/5 * * * *'", workflow)
         self.assertIn("scripts/zeref_onyxx_meta.py", workflow)
+        self.assertIn("cp build/onyxx/record.json onyxx-data/zeref/onyxx-latest.json", workflow)
+        self.assertIn("onyxx-data/zeref/onyxx-latest.json", workflow)
         self.assertNotIn("--spark-live)", workflow)
 
 
