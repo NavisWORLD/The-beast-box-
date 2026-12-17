@@ -52,9 +52,7 @@ def _read_ledger(path: Path) -> list[dict]:
             raise ValueError(f"non-monotonic cycle tick at line {line_no}")
         if isinstance(chain_seq, bool) or not isinstance(chain_seq, int) or chain_seq <= previous_chain_seq:
             raise ValueError(f"non-monotonic source chain sequence at line {line_no}")
-
-        base = _base_record(record)
-        record_hash = digest(base)
+        record_hash = digest(_base_record(record))
         ledger_meta = record.get("onyxx_ledger")
         if ledger_meta is not None:
             if not isinstance(ledger_meta, dict):
@@ -101,24 +99,25 @@ def append_cycle(data_dir: Path, record: dict) -> dict:
     data_dir.mkdir(parents=True, exist_ok=True)
     ledger = data_dir / "onyxx-cycles.jsonl"
     entries = _read_ledger(ledger)
+    clean_record = _base_record(record)
+    record_hash = digest(clean_record)
     if entries:
         previous = entries[-1]
+        previous_hash = digest(_base_record(previous))
         if tick == previous["tick"] and chain_seq == previous["chain_seq"] and chain_head == previous["chain_head"]:
             (data_dir / "onyxx-latest.json").write_text(
-                json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n",
+                json.dumps(clean_record, sort_keys=True, indent=2, allow_nan=False) + "\n",
                 encoding="utf-8")
             return {"status": "already_appended", "tick": tick,
-                    "chain_seq": chain_seq}
+                    "chain_seq": chain_seq, "record_hash": record_hash,
+                    "prev_hash": previous.get("onyxx_ledger", {}).get("prev_hash", "genesis")}
         if tick <= previous["tick"]:
             raise ValueError("cycle tick must advance monotonically")
         if chain_seq <= previous["chain_seq"]:
             raise ValueError("source chain sequence must advance monotonically")
-        previous_hash = digest(_base_record(previous))
     else:
         previous_hash = "genesis"
 
-    clean_record = _base_record(record)
-    record_hash = digest(clean_record)
     published = dict(clean_record)
     published["onyxx_ledger"] = {
         "prev_hash": previous_hash,
@@ -133,7 +132,7 @@ def append_cycle(data_dir: Path, record: dict) -> dict:
         json.dumps(clean_record, sort_keys=True, indent=2, allow_nan=False) + "\n",
         encoding="utf-8")
     return {"status": "appended", "tick": tick, "chain_seq": chain_seq,
-            "record_hash": record_hash}
+            "record_hash": record_hash, "prev_hash": previous_hash}
 
 
 def main(argv=None):
