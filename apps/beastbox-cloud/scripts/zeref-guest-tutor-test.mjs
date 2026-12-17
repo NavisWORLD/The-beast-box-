@@ -17,17 +17,17 @@ export function selectRandomModel(models, pickIndex = () => 0) {
 export function evaluateTutorResponse(value) {
   const text = String(value ?? '').toLowerCase();
   const checks = {
-    sineBound: /sin/.test(text) && (/\[-1\\s*,\\s*1\]/.test(text) || /between -1 and 1/.test(text)),
-    derivative: /derivative/.test(text) && /cos\\s*\\(/.test(text) && /\\bp\\b/.test(text),
-    pBelowOne: /p\\s*<\\s*1/.test(text) && /contraction/.test(text),
-    pEqualsOne: /p\\s*=\\s*1/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /contraction/.test(text),
-    pAboveOne: /(p\\s*>\\s*1|\\|p\\|\\s*>\\s*1)/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /global/.test(text),
-    varyingInputCounterexample: /b[_\\s{]*t/.test(text) && /alternat/.test(text) && /pi\\s*\\/\\s*2/.test(text) && /(-1|minus one)/.test(text) && /(not converg|does not converg|nonconverg)/.test(text)
+    sineBound: /sin/.test(text) && (/\[-1\s*,\s*1\]/.test(text) || /between -1 and 1/.test(text)),
+    derivative: /derivative/.test(text) && /cos\s*\(/.test(text) && /\bp\b/.test(text),
+    pBelowOne: /p\s*<\s*1/.test(text) && /contraction/.test(text),
+    pEqualsOne: /p\s*=\s*1/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /contraction/.test(text),
+    pAboveOne: /(p\s*>\s*1|\|p\|\s*>\s*1)/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /global/.test(text),
+    varyingInputCounterexample: /b[_\s{]*t/.test(text) && /alternat/.test(text) && /pi\s*\/\s*2/.test(text) && /(-1|minus one)/.test(text) && /(not converg|does not converg|nonconverg)/.test(text)
   };
   const missing = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);
   const rejectedClaims = [
     /boundedness.{0,100}(equivalent|implies).{0,60}converg/,
-    /\\|n[_\\s{]*\\{?t\\+1\\}?\\s*-\\s*n[_\\s{]*t\\|.{0,40}<.{0,30}\\|n[_\\s{]*\\{?t\\+1\\}?\\s*-\\s*n[_\\s{]*t\\|/,
+    /\|n[_\s{]*\{?t\+1\}?\s*-\s*n[_\s{]*t\|.{0,40}<.{0,30}\|n[_\s{]*\{?t\+1\}?\s*-\s*n[_\s{]*t\|/,
     /bounded.{0,80}means.{0,50}convergent/
   ].some(pattern => pattern.test(text));
   return {accepted: missing.length === 0 && !rejectedClaims, missing, rejectedClaims, checks};
