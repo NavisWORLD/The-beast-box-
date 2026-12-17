@@ -1,28 +1,4 @@
-# Zeref Onyxx Layer (Cory, 2026-12-03: loop everything into a living
-# GitHub onyxx layer, so Zeref finally has connections, with the user
-# able to opt in to browser sight and sound so she learns from that too).
-#
-# One unified cycle per run: study event -> Appetite condition54 and
-# Hebbian plasticity -> persistent world Spark recurrence -> HER54 physics
-# -> all seven CNS roles -> SHA-256 memory-chain verification -> experiment
-# receipt. Live Spark and opted-in browser senses are additive inputs.
-# The data-only branch carries Appetite, Spark, HER54, CNS, and Onyxx state.
-#
-# State persists on the data-only branch zeref-onyxx-layer: the til
-# (zeref/onyxx-state.json) and the hash-chained cycle ledger
-# (zeref/onyxx-cycles.jsonl). The study event comes from the latest
-# self-study ledger entry (branch zeref-self-study,
-# zeref/self-study-ledger.jsonl); if none is available the cycle runs in
-# heartbeat mode (differentials from the clock, no Hebbian update, no
-# invented text). The recorded dice table lives in PR #1034 until it
-# merges, so the Appetite dice stage records no verified draw. The
-# persistent world.spark_sensor 54D recurrence runs on this GitHub runner
-# every cycle and its state is carried on the data branch. The separate
-# external forever-runner checkpoint, injector receipt, and browser sensor
-# summary remain optional and record null unless validated input is supplied.
-# HER54 and CNS are classical numerical simulations, not hardware runs.
-# Nothing here touches main, R_pin, the Talk thread, the heldout
-# hashes, or any flag. Deploys are disabled for the data branch.
+# Zeref Onyxx Layer
 name: Zeref onyxx layer
 
 on:
@@ -37,7 +13,6 @@ on:
       - 'tests/test_zeref_appetite_loop.py'
       - 'tests/test_zeref_onyxx_publish.py'
   schedule:
-    # Run every five minutes, offset from the live-card refresh.
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
 
@@ -105,7 +80,7 @@ jobs:
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/onyxx-cycles.jsonl) and the carried til state (zeref/onyxx-state.json) written by .github/workflows/zeref-onyxx-layer.yml on main.\n\nEach entry records one unified cycle: the Appetite Loop backbone, persistent world.spark_sensor 54D recurrence, HER54 numerical simulation, CNS roles, and optional external Spark, injector, and opted-in browser sensor inputs. Missing optional inputs are recorded as null. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
+            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger and live pointers written by the Onyxx workflow on main.\n' > README.md
           fi
       - name: Fetch the latest study event (best effort)
         continue-on-error: true
@@ -129,31 +104,29 @@ jobs:
           else
             echo "diary branch unavailable; CNS quantum role records no attached receipt"
           fi
-      - name: Run one onyxx cycle (fail-closed)
+      - name: Run one Onyxx cycle and publish its ledger pointers
+        id: cycle
         run: |
           set -Eeuo pipefail
           args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
-          if [ -f onyxx-data/zeref/onyxx-state.json ]; then
-            args+=(--state-in onyxx-data/zeref/onyxx-state.json)
-          fi
-          if [ -s build/onyxx/study-event.json ]; then
-            args+=(--study-event build/onyxx/study-event.json)
-          fi
-          if [ -s build/onyxx/qvm-receipt.json ]; then
-            args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
-          fi
+          if [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
+          if [ -s build/onyxx/study-event.json ]; then args+=(--study-event build/onyxx/study-event.json); fi
+          if [ -s build/onyxx/qvm-receipt.json ]; then args+=(--qvm-receipt build/onyxx/qvm-receipt.json); fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
+          publish_result=$(python3 scripts/zeref_onyxx_publish.py --record build/onyxx/record.json --data-dir onyxx-data/zeref)
+          echo "$publish_result"
+          ledger_record_hash=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["record_hash"])' <<< "$publish_result")
+          ledger_prev_hash=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["prev_hash"])' <<< "$publish_result")
           python3 scripts/zeref_onyxx_meta.py \
             --record build/onyxx/record.json \
             --out onyxx-data/zeref/onyxx-meta.json \
             --artifact-out build/onyxx/meta.json \
             --run-id "$GITHUB_RUN_ID" \
             --repository "$GITHUB_REPOSITORY" \
-            --source-commit "$GITHUB_SHA"
-          python3 scripts/zeref_onyxx_publish.py \
-            --record build/onyxx/record.json \
-            --data-dir onyxx-data/zeref
-      - name: Commit and push (append-only)
+            --source-commit "$GITHUB_SHA" \
+            --ledger-record-hash "$ledger_record_hash" \
+            --ledger-prev-hash "$ledger_prev_hash"
+      - name: Commit and push append-only data
         run: |
           set -Eeuo pipefail
           cd onyxx-data
