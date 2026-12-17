@@ -76,7 +76,7 @@ jobs:
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/onyxx-cycles.jsonl) and the carried til state (zeref/onyxx-state.json) written by .github/workflows/zeref-onyxx-layer.yml on main.\n\nEach entry records one unified cycle: the Appetite Loop backbone plus the world stage, the live Spark feed, the injector receipt, and the opted-in browser senses. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
+            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/onyxx-cycles.jsonl) and the carried til state (zeref/onyxx-state.json) written by .github/workflows/zeref-onyxx-layer.yml on main.\n\nEach entry records one unified cycle: the Appetite Loop backbone, persistent world.spark_sensor 54D recurrence, HER54 numerical simulation, CNS roles, and optional external Spark, injector, and opted-in browser sensor inputs. Missing optional inputs are recorded as null. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
           fi
       - name: Fetch the latest study event (best effort)
         continue-on-error: true
