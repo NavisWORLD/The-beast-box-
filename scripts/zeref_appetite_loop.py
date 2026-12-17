@@ -340,6 +340,18 @@ def _weight_delta_norm(old, new) -> float:
     return math.sqrt(total)
 
 
+def _weight_frobenius_norm(weights) -> float:
+    """Frobenius norm of the 12 by 12 persistent fast-weight matrix."""
+    total = 0.0
+    for row in weights:
+        for value in row:
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError("Hebbian weights must be finite")
+            total += number * number
+    return math.sqrt(total)
+
+
 # ---------------------------------------------------------------- chain
 
 def chain_append(ledger: list, payload: dict) -> dict:
@@ -590,6 +602,8 @@ def run_cycle(state: dict, study_event: dict | None = None,
     hebb_factor = None
     hebb_dt_eff = None
     hebb_weight_delta_norm = None
+    hebb_weight_norm_before = None
+    hebb_weight_norm_after = None
     weights = new_state.get("weights")
     if mode == "study":
         if spark_amplitude is not None:
@@ -599,6 +613,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
             factor = 1.0
         hebb_factor = factor
         old_weights = weights
+        hebb_weight_norm_before = _weight_frobenius_norm(old_weights)
         stepped = hebbian_step(state12, weights, event["narration"],
                                HEBB_DT, tick, spark_factor=factor)
         state12 = stepped["state12"]
@@ -606,6 +621,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         hebb_rule = stepped["rule"]
         hebb_dt_eff = stepped["dt_eff"]
         hebb_weight_delta_norm = _weight_delta_norm(old_weights, weights)
+        hebb_weight_norm_after = _weight_frobenius_norm(weights)
         if spark_amplitude is not None:
             hebb_spark = {
                 "applied": True,
@@ -641,6 +657,8 @@ def run_cycle(state: dict, study_event: dict | None = None,
             "dt": HEBB_DT if mode == "study" else None,
             "dt_eff": hebb_dt_eff,
             "weight_delta_norm": hebb_weight_delta_norm,
+            "weight_norm_before": hebb_weight_norm_before,
+            "weight_norm_after": hebb_weight_norm_after,
             "weights_sha256": _sha256_obj(weights),
         },
         "weights_hash": _sha256_obj(weights),
