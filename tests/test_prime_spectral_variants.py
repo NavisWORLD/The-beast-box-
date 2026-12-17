@@ -23,6 +23,14 @@ def test_arithmetic_derivative_leibniz_for_basis_composites():
             )
 
 
+def test_arithmetic_derivative_uses_exact_integer_arithmetic_for_large_values():
+    a = (2 ** 50) * (13 ** 30)
+    b = (3 ** 45) * (11 ** 20)
+    assert arithmetic_derivative(a * b) == (
+        a * arithmetic_derivative(b) + b * arithmetic_derivative(a)
+    )
+
+
 def test_arithmetic_derivative_zero_one_and_unknown_prime():
     assert arithmetic_derivative(0) == 0
     assert arithmetic_derivative(1) == 0
