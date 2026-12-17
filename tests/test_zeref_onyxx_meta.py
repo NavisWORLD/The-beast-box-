@@ -90,10 +90,6 @@ class OnyxxMetaTests(unittest.TestCase):
         self.assertIn("--ledger-prev-hash", workflow)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_simulated_heartbeat_is_reported_explicitly(self):
         record = sample_record()
         record["sensor_simulation"] = {
@@ -121,3 +117,8 @@ if __name__ == "__main__":
         }
         meta = self.build(record)
         self.assertEqual(meta["sensor_status"], "hybrid")
+
+
+
+if __name__ == "__main__":
+    unittest.main()
