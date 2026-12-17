@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))
 from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
 from zeref_lessons import lessons
 from zeref_growth_quality import compare_nll, round_seed
-from zeref_self_study_training import load_approved_rows
+from zeref_self_study_training import ensure_self_study_in_batch, load_approved_rows
 import zeref_world_rows
 
 ROOT = HERE.parent
@@ -132,6 +132,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     torch.manual_seed(seed)
     chat, read = load_rows(tok, gate_filter(), root, world)
     if not chat: raise SystemExit("no chat rows")
+    self_study_rows = [r for r in read if r["kind"] == "self-study"]
     base = model.base_parameters(); hebb = model.hebbian_parameters()
     anchor = [p.detach().clone() for p in base]
     opt = torch.optim.AdamW([{"params": base}] + ([{"params": hebb}] if hebb else []), lr=LR, weight_decay=.01)
@@ -155,6 +156,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         reading = bool(read) and n % 2 == 1
         pool = read if reading else chat
         batch = [pool[int(torch.randint(len(pool), (1,), generator=g))] for _ in range(BATCH)]
+        batch = ensure_self_study_in_batch(batch, self_study_rows, n + 1, reading)
         x, y, m = collate(batch)
         opt.zero_grad(set_to_none=True)
         loss = model(x, targets=y, attention_mask=m)["loss"]
@@ -193,7 +195,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     report = {"schema": "zeref-growing-report-v1", "label": "Growing Zeref · not the pin", "number": number,
               "checkpoint_sha256": saved["checkpoint_sha256"], "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
               "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read),
-              "self_study_rows": sum(r["kind"] == "self-study" for r in read),
+              "self_study_rows": len(self_study_rows),
+              "self_study_training_examples": sum(r["kind"] == "self-study" for r in log),
               "world_rows": sum(r["kind"] == "world-now" for r in read),
               "loss_first16": sum(losses[:16]) / max(1, len(losses[:16])), "loss_last16": sum(losses[-16:]) / max(1, len(losses[-16:])),
               "before": before, "after": candidate_after, "candidate_after": candidate_after, "accepted_after": accepted_after,
