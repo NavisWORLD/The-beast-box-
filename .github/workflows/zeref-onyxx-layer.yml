@@ -25,6 +25,12 @@
 name: Zeref onyxx layer
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_meta.py'
+      - 'tests/test_zeref_onyxx_meta.py'
   schedule:
     # Run every five minutes, offset from the live-card refresh.
     - cron: '2-57/5 * * * *'
@@ -39,7 +45,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Onyxx metadata contract
+        run: python -m unittest tests/test_zeref_onyxx_meta.py
+
   cycle:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,6 +73,7 @@ jobs:
             scripts/zeref_select_study_event.py
             scripts/zeref_qvm_receipt_bridge.py
             scripts/zeref_spark_live_bridge.py
+            scripts/zeref_onyxx_meta.py
             beastbox
             world/her54_oscillator.py
             world/spark_sensor.py
@@ -114,52 +137,13 @@ jobs:
             args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
           fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
-          python3 - <<'PY'
-          import datetime, json, os
-          from pathlib import Path
-          record = json.loads(Path("build/onyxx/record.json").read_text())
-          with Path("onyxx-data/zeref/onyxx-cycles.jsonl").open("a", encoding="utf-8") as stream:
-              stream.write(json.dumps(record, sort_keys=True) + "\n")
-          her54 = record.get("her54") or {}
-          world_spark = record.get("world_spark") or {}
-          spark_info = world_spark.get("info") or {}
-          condition = her54.get("output_condition54") or []
-          meta = {
-              "schema": "zeref-onyxx-live-meta/v1",
-              "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
-              "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
-              "workflow_run_url": "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", "") + "/actions/runs/" + os.environ.get("GITHUB_RUN_ID", ""),
-              "source_commit": os.environ.get("GITHUB_SHA"),
-              "tick": record.get("tick"),
-              "mode": record.get("mode"),
-              "chain_seq": record.get("chain_seq"),
-              "chain_head": record.get("chain_head"),
-              "world_spark": {
-                  "steps": spark_info.get("steps"),
-                  "gain_p": spark_info.get("p"),
-                  "activity": spark_info.get("activity"),
-                  "max_abs": spark_info.get("spark_max_abs"),
-                  "state_sha256": world_spark.get("state_sha256"),
-              },
-              "her54": {
-                  "energy_measured": her54.get("energy_measured"),
-                  "energy_deterministic": her54.get("energy_deterministic"),
-                  "entropy54": her54.get("entropy54"),
-                  "polarity_entropy8": her54.get("polarity_entropy8"),
-                  "condition54_max_abs": max((abs(float(value)) for value in condition), default=None),
-                  "simulated": her54.get("simulated") is True,
-              },
-              "sensor_status": "off" if record.get("onyxx_sensors") is None else "recorded",
-              "external_spark_status": "unavailable" if (record.get("appetite") or {}).get("spark_live") is None else "recorded",
-              "injector_status": "unavailable" if record.get("injector") is None else "recorded",
-          }
-          Path("onyxx-data/zeref/onyxx-meta.json").write_text(
-              json.dumps(meta, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-          )
-          Path("build/onyxx/meta.json").write_text(
-              json.dumps(meta, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-          )
-          PY
+          python3 scripts/zeref_onyxx_meta.py \
+            --record build/onyxx/record.json \
+            --out onyxx-data/zeref/onyxx-meta.json \
+            --artifact-out build/onyxx/meta.json \
+            --run-id "$GITHUB_RUN_ID" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-commit "$GITHUB_SHA"
       - name: Commit and push (append-only)
         run: |
           set -Eeuo pipefail
