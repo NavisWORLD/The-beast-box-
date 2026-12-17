@@ -22,7 +22,7 @@ MODELS_URL = "https://router.huggingface.co/v1/models"
 CHAT_URL = "https://router.huggingface.co/v1/chat/completions"
 TIMEOUT_SECONDS = 45
 MAX_OUTPUT_TOKENS = 128
-MAX_CONTEXT_CHARS = 3600
+MAX_CONTEXT_CHARS = 250
 _MODEL_ID = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
