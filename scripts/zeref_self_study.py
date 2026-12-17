@@ -337,18 +337,19 @@ class SearchError(Exception):
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """Fetch a concise Wikipedia summary, preferring DuckDuckGo's abstract.
+    """Fetch an open definition from Wikipedia, then Wikidata if needed.
 
-    If DuckDuckGo has no abstract or is unreachable, resolve the exact
-    question topic through Wikipedia's public REST summary endpoint. Only
-    standard Wikipedia article summaries are accepted; disambiguation pages,
-    missing extracts and non-Wikipedia sources fail closed.
+    Wikipedia summaries retain their CC BY-SA source and URL. If both
+    DuckDuckGo and Wikipedia are unreachable, Wikidata's entity search is
+    used as a CC0 fallback. Disambiguation, missing descriptions, and
+    malformed entity identifiers fail closed.
     """
     open_fn = opener or urllib.request.urlopen
+    headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational agent)"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
+    req = urllib.request.Request(url, headers=headers)
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
@@ -362,34 +363,66 @@ def fetch_abstract(query: str, opener=None) -> dict:
             json.JSONDecodeError):
         pass
 
-    match = re.match(r"^\s*what\s+is\s+(?:the\s+)?(.+?)[?!.]*\s*$",
+    match = re.match(r"^\\s*what\\s+is\\s+(?:the\\s+)?(.+?)[?!.]*\\s*$",
                      str(query), flags=re.IGNORECASE)
     if not match:
         raise SearchError("no_open_abstract")
-    title = match.group(1).strip().replace(" ", "_")
-    # Wikipedia page titles conventionally capitalize the first character.
+    topic = match.group(1).strip()
+    title = topic.replace(" ", "_")
     title = title[:1].upper() + title[1:]
     if not title or len(title) > 80:
         raise SearchError("no_open_abstract")
+
     summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
-    summary_req = urllib.request.Request(
-        summary_url, headers={"User-Agent": "zeref-self-study/1.0"}
-    )
+    summary_req = urllib.request.Request(summary_url, headers=headers)
     try:
         with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
             summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+        abstract = (summary.get("extract") or "").strip()
+        page_type = str(summary.get("type") or "").lower()
+        urls = summary.get("content_urls") or {}
+        desktop = urls.get("desktop") or {}
+        link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+        if abstract and page_type != "disambiguation" and link:
+            return {"abstract": abstract, "url": link, "source": "Wikipedia",
+                    "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError):
+        pass
+
+    wikidata_url = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "wbsearchentities", "search": topic, "language": "en",
+        "format": "json", "limit": 5,
+    })
+    wikidata_req = urllib.request.Request(wikidata_url, headers=headers)
+    try:
+        with open_fn(wikidata_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError) as exc:
-        raise SearchError("wikipedia_summary_unreachable:" + type(exc).__name__) from exc
-    abstract = (summary.get("extract") or "").strip()
-    page_type = str(summary.get("type") or "").lower()
-    urls = summary.get("content_urls") or {}
-    desktop = urls.get("desktop") or {}
-    link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-    if not abstract or page_type == "disambiguation" or not link:
+        raise SearchError("open_sources_unreachable:" + type(exc).__name__) from exc
+
+    candidates = payload.get("search") if isinstance(payload, dict) else None
+    if not isinstance(candidates, list):
         raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": "Wikipedia",
-            "license": "CC-BY-SA-4.0"}
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        qid = str(item.get("id") or "")
+        description = " ".join(str(item.get("description") or "").split())
+        if not re.fullmatch(r"Q[1-9][0-9]*", qid):
+            continue
+        if not description or "disambiguation page" in description.lower():
+            continue
+        if len(description.split()) > 20:
+            description = " ".join(description.split()[:20])
+        return {
+            "abstract": "%s is %s." % (topic, description.rstrip(". ")),
+            "url": "https://www.wikidata.org/wiki/" + qid,
+            "source": "Wikidata",
+            "license": "CC0-1.0",
+        }
+    raise SearchError("no_open_abstract")
 
 
 # ---------------------------------------------------------------- narration
