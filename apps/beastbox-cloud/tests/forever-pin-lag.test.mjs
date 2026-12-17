@@ -12,7 +12,7 @@ test('forever door: a bridge on another step still answers, labelled with the st
  assert.match(src,/const STRICT_PIN_MATCH=false;/,'old strict pin-match rule kept behind a one-line constant');
  assert.match(src,/if\(STRICT_PIN_MATCH&&!onPin\)return safeJson\(502,\{error:'Unverified guest model response'\}\)/);
  assert.match(src,/answered by step \$\{answeredStep\}, pin is \$\{PIN_STEP\}/);
- assert.match(src,/step:answeredStep,checkpoint_sha256:answeredSha,reply,/,'receipt carries the ANSWERING step, never the pin\'s');
+ assert.match(src,/step:answeredStep,checkpoint_sha256:answeredSha,(?:parameter_count:result\.parameter_count,)?reply,/,'receipt carries the ANSWERING step, never the pin\'s; optional tensor count may precede the reply');
  assert.match(src,/pin_step:PIN_STEP,pin_checkpoint_sha256:PIN_SHA,serving_pin:onPin,answered_by:answeredBy/);
  assert.match(src,/appendExchange\(cfg,threadId,\{guestText:text,reply,step:answeredStep as number,at\}\)/);
 });
