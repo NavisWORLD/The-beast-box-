@@ -71,7 +71,7 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
     assert event == {
         "event_id": entries[0]["hash"],
         "question": "What is a fort?",
-        "narration": "A fort is a strong place built for protection.",
+        "narration": "The fort is a strong place built for protection.",
         "source": "https://en.wikipedia.org/wiki/Fortification",
         "license": "CC-BY-SA-4.0",
         "topic": "fort",
