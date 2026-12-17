@@ -1,6 +1,7 @@
-# Talk to Zeref on GitHub (Cory, 2026-11-20: the site is down, so he can talk here).
-# One LOCAL run of the PINNED checkpoint on a free GitHub CPU runner. The reply is
-# Zeref's mouth, verbatim: no other model, no fallback or canned text, no senses,
+# Talk to Zeref on GitHub. One random Hugging Face API guest supplies an
+# untrusted auxiliary suggestion when HF_TOKEN is configured; the PINNED
+# checkpoint still generates the final Zeref reply on a free GitHub CPU runner.
+# No guest output replaces the pinned model, no canned text, and no senses,
 # no state12, no secrets. Reads the pin; never writes the pin, gates or bridge flags.
 name: Talk to Zeref
 
@@ -96,7 +97,17 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '.[]' \
             | python -c "import sys,json; print(json.dumps([json.loads(l) for l in sys.stdin if l.strip()]))" \
             > build/zeref-talk/comments.json
-      - name: Zeref replies (pinned checkpoint, verbatim)
+      - name: Select and query one random Hugging Face API guest
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ZEREF_TALK_MESSAGE: ${{ github.event_name == 'issue_comment' && github.event.comment.body || inputs.message }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_hf_api_teacher.py \
+            --out-json build/zeref-talk/api-teacher.json \
+            --out-context build/zeref-talk/api-teacher-context.txt
+
+      - name: Zeref replies (pinned checkpoint plus optional API guest context)
         env:
           TAG: ${{ steps.pin.outputs.tag }}
           ZEREF_TALK_MESSAGE: ${{ github.event_name == 'issue_comment' && github.event.comment.body || inputs.message }}
@@ -105,7 +116,11 @@ jobs:
         run: |
           set -Eeuo pipefail
           args=(--asset "build/zeref-talk/asset/$TAG.tar.gz" --extract-to build/zeref-talk/pin
+                --api-teacher-json build/zeref-talk/api-teacher.json
                 --out-json build/zeref-talk/reply.json --out-md build/zeref-talk/reply.md)
+          if [ -s build/zeref-talk/api-teacher-context.txt ]; then
+            args+=(--teacher-context build/zeref-talk/api-teacher-context.txt)
+          fi
           if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
             args+=(--issue-comments build/zeref-talk/comments.json --current-comment-id "$COMMENT_ID")
           fi
