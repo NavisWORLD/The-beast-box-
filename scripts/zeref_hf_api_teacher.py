@@ -23,7 +23,7 @@ CHAT_URL = "https://router.huggingface.co/v1/chat/completions"
 TIMEOUT_SECONDS = 45
 MAX_OUTPUT_TOKENS = 128
 MAX_CONTEXT_CHARS = 250
-_MODEL_ID = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 class ProviderError(Exception):
@@ -72,6 +72,7 @@ def available_models(catalog: dict) -> list[str]:
         and isinstance(item.get("id"), str)
         and len(item["id"]) <= 128
         and _MODEL_ID.fullmatch(item["id"])
+        and all(part not in {".", ".."} for part in item["id"].split("/"))
     }
     return sorted(ids)
 
