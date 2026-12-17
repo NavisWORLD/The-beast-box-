@@ -48,6 +48,8 @@ def heartbeat_fields(tick: int, baseline: dict | None = None) -> dict[str, float
     for channel in CHANNELS:
         default = 0.0 if channel in ("light_flux", "acoustic_energy") else 0.5
         center = float(base.get(channel, default))
+        if not math.isfinite(center):
+            raise ValueError("sensor baseline values must be finite")
         value = center + AMPLITUDES[channel] * waves[channel]
         out[channel] = min(1.0, max(0.0, value))
     return out
