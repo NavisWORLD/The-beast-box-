@@ -43,3 +43,29 @@ def test_loads_only_valid_unique_rows_from_growing_corpus(tmp_path):
     )
     loaded = load_approved_rows(tmp_path)
     assert loaded == [VALID]
+
+
+def test_parameter_delta_summary_measures_real_parameter_changes():
+    import torch
+    from scripts.zeref_growing import parameter_delta_summary
+
+    model = torch.nn.Sequential(torch.nn.Linear(2, 1, bias=False))
+    before = {name: value.detach().clone() for name, value in model.named_parameters()}
+    with torch.no_grad():
+        model[0].weight.add_(torch.tensor([[3.0, 4.0]]))
+    result = parameter_delta_summary(before, model)
+    assert result["weight_delta_l2"] == 5.0
+    assert result["weight_delta_max_abs"] == 4.0
+    assert result["changed_parameters"] == 2
+    assert result["changed_tensors"] == 1
+
+
+def test_parameter_delta_summary_reports_zero_after_restore():
+    import torch
+    from scripts.zeref_growing import parameter_delta_summary
+
+    model = torch.nn.Sequential(torch.nn.Linear(2, 1, bias=False))
+    before = {name: value.detach().clone() for name, value in model.named_parameters()}
+    result = parameter_delta_summary(before, model)
+    assert result["weight_delta_l2"] == 0.0
+    assert result["changed_parameters"] == 0
