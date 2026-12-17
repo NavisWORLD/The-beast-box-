@@ -152,8 +152,6 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     log, losses = [], []
     round_exposures = (Counter(), Counter(), Counter())
     pool_states = {"chat": round_exposures, "reading": round_exposures}
-    chat_target = updates * BATCH if not read else ((updates + 1) // 2) * BATCH
-    read_target = max(BATCH, (updates // 2) * BATCH) if read else 0
     for n in range(updates):
         f = MIN_FRAC + (1 - MIN_FRAC) * .5 * (1 + math.cos(math.pi * n / updates))
         for gi, grp in enumerate(opt.param_groups): grp["lr"] = (HEBB_LR if gi == 1 else LR) * f
