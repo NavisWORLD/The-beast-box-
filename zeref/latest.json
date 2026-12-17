@@ -10,38 +10,38 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2031,
- "xp": 24798,
+ "tick": 2032,
+ "xp": 24811,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 76,
+  "energy": 78,
   "signal": 49,
   "memory": 100,
-  "resonance": 97
+  "resonance": 98
  },
  "bond": 100,
  "care_total": 0,
  "places": {
   "Rift Gate": 1916,
-  "Lattice Arch": 880,
+  "Lattice Arch": 884,
   "Echo Prism": 2110,
   "Tidewell": 930,
   "Quartz Choir": 645,
   "Violet Shard": 1524,
   "Selene Pool": 214
  },
- "last_tick_at": "2026-12-17T20:33:26.060Z",
- "last_entry_hash": "2fecec82b83889a95ceb851b387d1d8778c1a2a68f66e092a644c6305201c29a",
- "universe_growth": 909,
+ "last_tick_at": "2026-12-17T20:46:00.829Z",
+ "last_entry_hash": "22ef58f396e20be28e3dbd0cd614215829e10d3aa2f5057989cc1335081f9e7a",
+ "universe_growth": 910,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28222,
-  "moves_blocked": 1478,
+  "moves_succeeded": 28238,
+  "moves_blocked": 1479,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
   "favorite_value": 0.749,
@@ -49,9 +49,9 @@
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 0.9323
+   "play": 1
   },
-  "decisions": 16920,
+  "decisions": 16932,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,92 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2032,
+   "at": "2026-12-17T20:46:00.829Z",
+   "hour_local": 14,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 78,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 98
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Lattice Arch"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24811,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "04473134-fa4a-11f1-8000-7c1e5240d0f9",
+    "job_name": "zeref-diary-tick-2032-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 117,
+     "110": 104,
+     "001": 17,
+     "010": 18
+    },
+    "counts_sha256": "552d8f3dc07c65298c631aa42f2ba2389b133e19cf8053c8a03cefb5b3544c79",
+    "circuit_params": {
+     "energy": 2.38761,
+     "signal": 1.53938,
+     "resonance": 3.047345
+    },
+    "quil_sha256": "c809d9dc25b01c7c9954185755219ddb92db6119b12c60be4643af02f1c3dc68"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 16,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 6,
+     "rest": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 910,
+   "thought": {
+    "text": "A uncertainty is made as a signal that doesn't use. A divided by a person's point, to checkse the world.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "2fecec82b83889a95ceb851b387d1d8778c1a2a68f66e092a644c6305201c29a",
+   "hash": "22ef58f396e20be28e3dbd0cd614215829e10d3aa2f5057989cc1335081f9e7a"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1045,97 +1131,8 @@
    },
    "prev_hash": "d6ffa6222cde6a6fc14ac59b0af7bfafdeab2f9a7861e753d679eea27256a630",
    "hash": "7f1659c7da0abe0465d04e86ce9a9b29c2536f8822cb5339c2b9383e46b02840"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2020,
-   "at": "2026-12-17T13:43:02.517Z",
-   "hour_local": 7,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 94,
-    "signal": 49,
-    "memory": 100,
-    "resonance": 89
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Lattice Arch",
-    "Rift Gate",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 12,
-   "xp": 24658,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "ed70bd4e-fa0e-11f1-8000-6045bdfe92be",
-    "job_name": "zeref-diary-tick-2020-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 4,
-     "101": 122,
-     "110": 128,
-     "111": 2
-    },
-    "counts_sha256": "f73aee1582ba72d081cfe00dd9ab81c319cd66967057729e78b0b46935296c1b",
-    "circuit_params": {
-     "energy": 3.015929,
-     "signal": 1.53938,
-     "resonance": 2.764602
-    },
-    "quil_sha256": "0acd203a8c04b4afbd0260199372bc1f0b1ff8209386e390cac31e591b086558"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 1,
-    "goals": {
-     "explore": 1,
-     "play": 5,
-     "visit": 4
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 898,
-   "thought": {
-    "text": "When a planet has 318 times, the stem is 420.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "af0d79533faa5ed02244b435eb7a73b4143d92579f1a64c7ac5bbf8a785ea2fe",
-   "hash": "d6ffa6222cde6a6fc14ac59b0af7bfafdeab2f9a7861e753d679eea27256a630"
   }
  ],
- "generated_at": "2026-12-17T20:33:26.060Z",
+ "generated_at": "2026-12-17T20:46:00.829Z",
  "thought_source_note": "rawrphos-local"
 }
