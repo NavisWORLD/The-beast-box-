@@ -17,6 +17,52 @@ def digest(value: dict) -> str:
     return hashlib.sha256(canonical_bytes(value)).hexdigest()
 
 
+def _base_record(record: dict) -> dict:
+    return {key: value for key, value in record.items() if key != "onyxx_ledger"}
+
+
+def _read_ledger(path: Path) -> list[dict]:
+    entries = []
+    if not path.exists():
+        return entries
+    previous_hash = "genesis"
+    previous_tick = -1
+    previous_chain_seq = -1
+    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"malformed ledger JSON at line {line_no}") from exc
+        if not isinstance(record, dict) or record.get("schema") != "zeref-onyxx-layer-cycle/v1":
+            raise ValueError(f"unsupported cycle record at line {line_no}")
+        if record.get("chain_verified") is not True:
+            raise ValueError(f"unverified source chain at line {line_no}")
+        tick = record.get("tick")
+        chain_seq = record.get("chain_seq")
+        if isinstance(tick, bool) or not isinstance(tick, int) or tick <= previous_tick:
+            raise ValueError(f"non-monotonic cycle tick at line {line_no}")
+        if isinstance(chain_seq, bool) or not isinstance(chain_seq, int) or chain_seq <= previous_chain_seq:
+            raise ValueError(f"non-monotonic source chain sequence at line {line_no}")
+
+        base = _base_record(record)
+        record_hash = digest(base)
+        ledger_meta = record.get("onyxx_ledger")
+        if ledger_meta is not None:
+            if not isinstance(ledger_meta, dict):
+                raise ValueError(f"invalid ledger metadata at line {line_no}")
+            if ledger_meta.get("prev_hash") != previous_hash:
+                raise ValueError(f"broken append-only link at line {line_no}")
+            if ledger_meta.get("record_hash") != record_hash:
+                raise ValueError(f"append-only record hash mismatch at line {line_no}")
+        previous_hash = record_hash
+        previous_tick = tick
+        previous_chain_seq = chain_seq
+        entries.append(record)
+    return entries
+
+
 def append_cycle(data_dir: Path, record: dict) -> dict:
     if not isinstance(record, dict):
         raise ValueError("cycle record must be an object")
@@ -32,7 +78,7 @@ def append_cycle(data_dir: Path, record: dict) -> dict:
     if isinstance(chain_seq, bool) or not isinstance(chain_seq, int) or chain_seq < 0:
         raise ValueError("source chain sequence must be a nonnegative integer")
     if not isinstance(chain_head, str) or len(chain_head) != 64:
-        raise ValueError("source chain head must be a SHA-256 hex digest")
+        raise ValueError("source chain head must be a SHA-256 digest")
     try:
         int(chain_head, 16)
     except ValueError as exc:
@@ -40,64 +86,40 @@ def append_cycle(data_dir: Path, record: dict) -> dict:
 
     data_dir.mkdir(parents=True, exist_ok=True)
     ledger = data_dir / "onyxx-cycles.jsonl"
-    entries = []
-    if ledger.exists():
-        for line_no, line in enumerate(ledger.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip():
-                continue
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"malformed ledger JSON at line {line_no}") from exc
-            if not isinstance(entry, dict) or entry.get("schema") != "zeref-onyxx-ledger-entry/v1":
-                raise ValueError(f"unsupported ledger entry at line {line_no}")
-            seq = entry.get("seq")
-            prev = entry.get("prev_hash")
-            payload = entry.get("cycle")
-            record_hash = entry.get("record_hash")
-            if seq != len(entries) or prev != (entries[-1]["record_hash"] if entries else "genesis"):
-                raise ValueError(f"broken ledger sequence or link at line {line_no}")
-            expected = digest({"seq": seq, "prev_hash": prev, "cycle": payload})
-            if record_hash != expected:
-                raise ValueError(f"ledger hash mismatch at line {line_no}")
-            if not isinstance(payload, dict):
-                raise ValueError(f"missing cycle payload at line {line_no}")
-            entries.append(entry)
-
+    entries = _read_ledger(ledger)
     if entries:
-        previous = entries[-1]["cycle"]
-        previous_tick = previous.get("tick")
-        previous_chain_seq = previous.get("chain_seq")
-        if tick == previous_tick and chain_seq == previous_chain_seq and chain_head == previous.get("chain_head"):
-            latest = data_dir / "onyxx-latest.json"
-            latest.write_text(json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n",
-                              encoding="utf-8")
-            return {"status": "already_appended", "seq": entries[-1]["seq"],
-                    "record_hash": entries[-1]["record_hash"]}
-        if not isinstance(previous_tick, int) or tick <= previous_tick:
+        previous = entries[-1]
+        if tick == previous["tick"] and chain_seq == previous["chain_seq"] and chain_head == previous["chain_head"]:
+            (data_dir / "onyxx-latest.json").write_text(
+                json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n",
+                encoding="utf-8")
+            return {"status": "already_appended", "tick": tick,
+                    "chain_seq": chain_seq}
+        if tick <= previous["tick"]:
             raise ValueError("cycle tick must advance monotonically")
-        if not isinstance(previous_chain_seq, int) or chain_seq <= previous_chain_seq:
+        if chain_seq <= previous["chain_seq"]:
             raise ValueError("source chain sequence must advance monotonically")
+        previous_hash = digest(_base_record(previous))
+    else:
+        previous_hash = "genesis"
 
-    seq = len(entries)
-    prev_hash = entries[-1]["record_hash"] if entries else "genesis"
-    hash_payload = {"seq": seq, "prev_hash": prev_hash, "cycle": record}
-    record_hash = digest(hash_payload)
-    entry = {
-        "schema": "zeref-onyxx-ledger-entry/v1",
-        "seq": seq,
-        "prev_hash": prev_hash,
-        "cycle": record,
+    clean_record = _base_record(record)
+    record_hash = digest(clean_record)
+    published = dict(clean_record)
+    published["onyxx_ledger"] = {
+        "prev_hash": previous_hash,
         "record_hash": record_hash,
+        "format": "zeref-onyxx-ledger-link/v1",
     }
     with ledger.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":"),
+        handle.write(json.dumps(published, sort_keys=True, separators=(",", ":"),
                                 ensure_ascii=False, allow_nan=False) + "\n")
 
-    latest = data_dir / "onyxx-latest.json"
-    latest.write_text(json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n",
-                      encoding="utf-8")
-    return {"status": "appended", "seq": seq, "record_hash": record_hash}
+    (data_dir / "onyxx-latest.json").write_text(
+        json.dumps(clean_record, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8")
+    return {"status": "appended", "tick": tick, "chain_seq": chain_seq,
+            "record_hash": record_hash}
 
 
 def main(argv=None):
@@ -106,8 +128,7 @@ def main(argv=None):
     parser.add_argument("--data-dir", required=True)
     args = parser.parse_args(argv)
     record = json.loads(Path(args.record).read_text(encoding="utf-8"))
-    result = append_cycle(Path(args.data_dir), record)
-    print(json.dumps(result, sort_keys=True))
+    print(json.dumps(append_cycle(Path(args.data_dir), record), sort_keys=True))
 
 
 if __name__ == "__main__":
