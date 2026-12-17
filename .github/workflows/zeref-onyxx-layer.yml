@@ -2,6 +2,19 @@
 name: Zeref onyxx layer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_layer.py'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_qvm_receipt_bridge.py'
+      - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_onyxx_meta.py'
+      - 'scripts/zeref_onyxx_publish.py'
+      - 'world/her54_oscillator.py'
+      - 'world/spark_sensor.py'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
