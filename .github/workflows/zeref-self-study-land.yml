@@ -25,6 +25,9 @@ on:
     paths:
       - 'zeref/self-study-rows.jsonl'
       - 'zeref/self-study-ledger.jsonl'
+  workflow_run:
+    workflows: ["Zeref self-study loop"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -33,11 +36,13 @@ permissions:
 
 jobs:
   land:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Check out self-study branch
         uses: actions/checkout@v4
         with:
+          ref: zeref-self-study
           fetch-depth: 0
 
       - name: Fetch main (destination + hash list)
