@@ -39,6 +39,13 @@ def _read_ledger(path: Path) -> list[dict]:
             raise ValueError(f"unsupported cycle record at line {line_no}")
         if record.get("chain_verified") is not True:
             raise ValueError(f"unverified source chain at line {line_no}")
+        appetite = record.get("appetite")
+        if appetite is not None and (
+                not isinstance(appetite, dict)
+                or appetite.get("chain_verified") is not True
+                or appetite.get("chain_head") != record.get("chain_head")
+                or appetite.get("chain_seq") != record.get("chain_seq")):
+            raise ValueError(f"nested Appetite chain does not match cycle at line {line_no}")
         tick = record.get("tick")
         chain_seq = record.get("chain_seq")
         if isinstance(tick, bool) or not isinstance(tick, int) or tick <= previous_tick:
@@ -70,6 +77,13 @@ def append_cycle(data_dir: Path, record: dict) -> dict:
         raise ValueError("unexpected Onyxx cycle schema")
     if record.get("chain_verified") is not True:
         raise ValueError("source Appetite chain is not verified")
+    appetite = record.get("appetite")
+    if appetite is not None and (
+            not isinstance(appetite, dict)
+            or appetite.get("chain_verified") is not True
+            or appetite.get("chain_head") != record.get("chain_head")
+            or appetite.get("chain_seq") != record.get("chain_seq")):
+        raise ValueError("nested Appetite chain does not match Onyxx cycle")
     tick = record.get("tick")
     chain_seq = record.get("chain_seq")
     chain_head = record.get("chain_head")
