@@ -447,6 +447,13 @@ def test_pick_question_skips_questions_already_attempted():
     assert picked is not None
     assert picked["topic"] == "sun"
 
+
+def test_narration_rejects_broken_existential_clause():
+    abstract = "The napping is there are multiple different types."
+    assert S.narrate("napping", abstract) is None
+
+
+
 def test_narration_finds_definition_after_introductory_context():
     abstract = (
         "In logic and philosophy, an argument is a series of statements, "
