@@ -22,6 +22,14 @@
 name: Zeref appetite loop
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-appetite-loop.yml'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_spark_injector.py'
+      - 'world/**'
   workflow_run:
     workflows: ["Zeref self-study loop"]
     types: [completed]
@@ -50,6 +58,9 @@ jobs:
           sparse-checkout: |
             scripts/zeref_appetite_loop.py
             scripts/zeref_select_study_event.py
+            scripts/zeref_spark_live_bridge.py
+            scripts/zeref_spark_injector.py
+            world
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
