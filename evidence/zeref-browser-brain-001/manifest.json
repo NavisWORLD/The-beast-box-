@@ -11,31 +11,31 @@
   "torch": "2.6.0+cpu",
   "onnxruntime": "1.32.0",
   "onnx": "1.23.2",
-  "onnxslim": "0.1.99",
+  "onnxslim": "0.1.100",
   "python": "3.11.18",
-  "exported_at": "2026-12-07T02:15:56+0000"
+  "exported_at": "2026-12-17T08:34:28+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
-  "bytes": 96773022,
-  "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
+  "bytes": 96830029,
+  "sha256": "0ff8e1db63599e3c771a4c046c875cdc7d2ab2df04309981942022f298a5525b",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
+    "sha256": "6acb4c33823eb13b8c0e986988804a25a73a1b3501b0813a529f50886bd726f9"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
+    "sha256": "0c42a6dc5e94477c620ca41bbe0fbc71afd92e3e75207114cd8dc3ba8c2da201"
    },
    {
     "file": "zeref-step.onnx.part02",
-    "bytes": 2401182,
-    "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
+    "bytes": 2458189,
+    "sha256": "7168b8f257cebefc32fca6a0207c18c6f5608acfd3b5b81a31d62850375622df"
    }
   ]
  },
@@ -61,6 +61,38 @@
   "max_seq_len": 2048,
   "bos_id": 1,
   "eos_id": 2
+ },
+ "conditioning": {
+  "input": "condition54",
+  "dimensions": 54,
+  "path": "cond54_direct",
+  "trained_steps": 50864,
+  "direct_optimizer_member": "cond_in.weight",
+  "direct_cycle_optimizer_updates": 320,
+  "direct_kept_training_steps_total": 3712,
+  "direct_optimizer_provenance": "passed",
+  "direct_weight_l2": 0.25456535816192627,
+  "direct_weight_std": 0.0021651103161275387,
+  "direct_weight_spectral_norm": 0.15630167722702026,
+  "weight_gate": "passed",
+  "nonzero_input_logit_max_abs_delta": 2.480358123779297,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 8.106231689453125e-06,
+  "step_receipts": [
+   {
+    "stage": "prefill_seq_gt_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 2.480355978012085
+   },
+   {
+    "stage": "decode_step_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 1.1119589805603027
+   }
+  ],
+  "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
+  "per_token_dynamic": true,
+  "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",
+  "unobserved_channels": "zero-filled by browser adapter"
  },
  "decoding": {
   "mode": "greedy (temperature 0, argmax)",

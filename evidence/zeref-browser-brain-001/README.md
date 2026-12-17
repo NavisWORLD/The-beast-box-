@@ -1,4 +1,4 @@
-# Zeref's in-browser brain: export record (2026-12-07)
+# Zeref's in-browser brain: export record (2026-12-17)
 
 `manifest.json` is the manifest shipped with the in-browser brain at
 https://navisworld.github.io/NavisWORLD/zeref-brain/ (repo NavisWORLD/NavisWORLD, `docs/zeref-brain/`).
