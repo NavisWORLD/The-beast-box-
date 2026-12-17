@@ -39,7 +39,8 @@ test('forever door: same-origin rule kept for everyone else; guest records stay 
  assert.match(route,/!allowedCrossOrigin&&request\.headers\.get\('origin'\)!==new URL\(request\.url\)\.origin/);
  assert.match(route,/export async function OPTIONS/);
  assert.match(route,/withGuestCors\(await foreverDoor\(request,cors!==null\),cors\)/);
- assert.match(route,/training_eligible:false/);\n assert.match(route,/parameter_count:result\.parameter_count/);
+ assert.match(route,/training_eligible:false/);
+ assert.match(route,/parameter_count:result\.parameter_count/);
  assert.match(route,/if\(minted&&!allowedCrossOrigin\)headers\['Set-Cookie'\]/);
  assert.doesNotMatch(route,/Access-Control-Allow-Origin['"]?\s*[:,]\s*['"]\*/);
 });
