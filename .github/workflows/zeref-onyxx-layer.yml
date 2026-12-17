@@ -27,6 +27,9 @@ on:
       - 'tests/test_zeref_onyxx_publish.py'
   schedule:
     - cron: '2-57/5 * * * *'
+  workflow_run:
+    workflows: ["Zeref appetite loop"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -54,12 +57,13 @@ jobs:
         run: python -m unittest tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py
 
   cycle:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
