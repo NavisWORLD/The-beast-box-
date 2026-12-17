@@ -18,7 +18,9 @@ sys.path.insert(0, str(HERE))
 from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
 from zeref_lessons import lessons
 from zeref_growth_quality import compare_nll, round_seed
-from zeref_growth_governance import (build_data_card, canonical_sha256, count_parameters,\n                                     exposure_histogram, sample_capped_batch, trust_tier)\nfrom zeref_self_study_training import load_approved_rows
+from zeref_growth_governance import (build_data_card, canonical_sha256, count_parameters,
+                                     exposure_histogram, sample_capped_batch, trust_tier)
+from zeref_self_study_training import load_approved_rows
 import zeref_world_rows
 
 ROOT = HERE.parent
@@ -131,7 +133,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     seed = round_seed(V11, number, psha)
     torch.manual_seed(seed_int("adapter-init"))
     torch.manual_seed(seed)
-    chat, read = load_rows(tok, gate_filter(), root, world)\n    if not chat: raise SystemExit("no chat rows")\n    data_card = build_data_card(chat + read)\n    parameter_count = count_parameters(model)
+    chat, read = load_rows(tok, gate_filter(), root, world)
+    if not chat: raise SystemExit("no chat rows")\n    data_card = build_data_card(chat + read)\n    parameter_count = count_parameters(model)
     self_study_rows = [r for r in read if r["kind"] == "self-study"]
     base = model.base_parameters(); hebb = model.hebbian_parameters()
     anchor = [p.detach().clone() for p in base]
@@ -183,7 +186,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     accepted_weight_delta = parameter_delta_for_round()
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     meta = {k: pmeta[k] for k in ("qbeast_id", "canonical_lineage_root_sha256") if k in pmeta}
-    meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",\n                 "parameter_count_from_tensor_shapes": parameter_count,
+    meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",
+                 "parameter_count_from_tensor_shapes": parameter_count,
                  "production_promoted": False, "is_public_pin": False, "gated": False,
                  "growing_number": number, "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
                  "training_steps": int(pmeta.get("training_steps") or 0) + (updates if accepted else 0), "round_updates": updates,
