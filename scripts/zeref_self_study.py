@@ -352,12 +352,13 @@ def fetch_abstract(query: str, opener=None) -> dict:
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
-        abstract = (body.get("AbstractText") or "").strip()
-        source = (body.get("AbstractSource") or "").strip()
-        link = (body.get("AbstractURL") or "").strip()
-        if abstract and "wikipedia" in source.lower() and link:
-            return {"abstract": abstract, "url": link, "source": source,
-                    "license": "CC-BY-SA-4.0"}
+        if isinstance(body, dict):
+            abstract = (body.get("AbstractText") or "").strip()
+            source = (body.get("AbstractSource") or "").strip()
+            link = (body.get("AbstractURL") or "").strip()
+            if abstract and "wikipedia" in source.lower() and link:
+                return {"abstract": abstract, "url": link, "source": source,
+                        "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError):
         pass
@@ -377,14 +378,15 @@ def fetch_abstract(query: str, opener=None) -> dict:
     try:
         with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
             summary = json.loads(resp.read().decode("utf-8", errors="replace"))
-        abstract = (summary.get("extract") or "").strip()
-        page_type = str(summary.get("type") or "").lower()
-        urls = summary.get("content_urls") or {}
-        desktop = urls.get("desktop") or {}
-        link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-        if abstract and page_type != "disambiguation" and link:
-            return {"abstract": abstract, "url": link, "source": "Wikipedia",
-                    "license": "CC-BY-SA-4.0"}
+        if isinstance(summary, dict):
+            abstract = (summary.get("extract") or "").strip()
+            page_type = str(summary.get("type") or "").lower()
+            urls = summary.get("content_urls") or {}
+            desktop = urls.get("desktop") or {}
+            link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+            if abstract and page_type != "disambiguation" and link:
+                return {"abstract": abstract, "url": link, "source": "Wikipedia",
+                        "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError):
         pass
