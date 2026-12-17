@@ -439,15 +439,22 @@ def narrate(topic: str, abstract: str) -> str | None:
     if not sentences:
         return None
     first = next((s for s in sentences if topic.split()[0] in s.lower()), sentences[0])
-    first = _head_clause(first.rstrip(".!?"))
-    low = first.lower()
+    low_full = first.rstrip(".!?").lower()
+    topic_pattern = re.escape(topic.lower())
+    # Wikipedia summaries often introduce a definition with context first,
+    # e.g. "In logic and philosophy, an argument is ...". Match the
+    # definition clause before trimming introductory context.
+    m = re.search(r"\b(?:the|a|an)\s+" + topic_pattern + r"\s+(is|are|was|were|means?)\s+(.+)$", low_full)
+    if not m:
+        m = re.search(r"\b" + topic_pattern + r"\s+(is|are|was|were|means?)\s+(.+)$", low_full)
     pred = None
-    m = re.match(r"^(the|a|an)\s+" + re.escape(topic.lower()) + r"\s+(is|are|was|were|means?)\s+(.+)$", low)
     if m:
-        pred = m.group(3).strip()
-    elif topic.lower() in low:
-        return None  # topic appears mid-sentence; rebuilding would copy it
+        pred = _head_clause(m.group(2).strip())
     else:
+        first = _head_clause(first.rstrip(".!?"))
+        low = first.lower()
+        if topic.lower() in low:
+            return None
         pred = low
         if pred.startswith(("the ", "a ", "an ")):
             pred = pred.split(" ", 1)[1]
