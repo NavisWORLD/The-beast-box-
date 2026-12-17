@@ -425,7 +425,9 @@ def fetch_abstract(query: str, opener=None) -> dict:
         if len(description.split()) > 20:
             description = " ".join(description.split()[:20])
         definition = description.rstrip(". ")
-        if not re.match(r"^(?:a|an|the)\\s", definition, flags=re.IGNORECASE):
+        if not definition:
+            continue
+        if not re.match(r"^(?:a|an|the)\s", definition, flags=re.IGNORECASE):
             first_word = definition.split()[0]
             article = "an" if first_word[:1].lower() in "aeiou" else "a"
             definition = article + " " + definition
