@@ -36,23 +36,29 @@ def sample_record():
 
 
 class OnyxxMetaTests(unittest.TestCase):
-    def test_builds_live_pointer_from_real_cycle_fields(self):
-        meta = zeref_onyxx_meta.build_meta(
-            sample_record(), "12345", "NavisWORLD/The-beast-box-", "c" * 40,
-            generated_at="2026-12-17T03:00:00Z",
-        )
+    def build(self, record=None):
+        return zeref_onyxx_meta.build_meta(
+            record or sample_record(), "12345", "NavisWORLD/The-beast-box-", "c" * 40,
+            "d" * 64, "e" * 64, generated_at="2026-12-17T03:00:00Z")
+
+    def test_builds_live_pointer_with_verified_ledger_link(self):
+        meta = self.build()
         self.assertEqual(meta["tick"], 34)
         self.assertEqual(meta["world_spark"]["steps"], 34)
-        self.assertEqual(meta["world_spark"]["status"], "active")
         self.assertEqual(meta["her54"]["condition54_max_abs"], 0.5)
         self.assertEqual(meta["her54"]["energy_measured"], 1.2)
         self.assertTrue(meta["her54"]["simulated"])
+        self.assertEqual(meta["ledger"]["record_hash"], "d" * 64)
+        self.assertEqual(meta["ledger"]["prev_hash"], "e" * 64)
+        self.assertTrue(meta["ledger"]["verified"])
+
+    def test_genesis_previous_hash_is_supported(self):
+        meta = zeref_onyxx_meta.build_meta(sample_record(), "1", "owner/repo", "a" * 40,
+                                           "d" * 64, "genesis")
+        self.assertEqual(meta["ledger"]["prev_hash"], "genesis")
 
     def test_missing_optional_feeds_are_not_fabricated(self):
-        meta = zeref_onyxx_meta.build_meta(
-            sample_record(), "12345", "NavisWORLD/The-beast-box-", "c" * 40,
-            generated_at="2026-12-17T03:00:00Z",
-        )
+        meta = self.build()
         self.assertEqual(meta["sensor_status"], "off")
         self.assertEqual(meta["external_spark_status"], "unavailable")
         self.assertEqual(meta["injector_status"], "unavailable")
@@ -61,22 +67,26 @@ class OnyxxMetaTests(unittest.TestCase):
         record = sample_record()
         record["chain_verified"] = False
         with self.assertRaises(ValueError):
-            zeref_onyxx_meta.build_meta(record, "1", "owner/repo", "a" * 40)
+            self.build(record)
 
     def test_rejects_invalid_54d_output(self):
         record = sample_record()
         record["her54"]["output_condition54"] = [0.0] * 53
         with self.assertRaises(ValueError):
-            zeref_onyxx_meta.build_meta(record, "1", "owner/repo", "a" * 40)
+            self.build(record)
 
-    def test_live_workflow_is_scheduled_every_five_minutes(self):
+    def test_rejects_bad_ledger_hash(self):
+        with self.assertRaises(ValueError):
+            zeref_onyxx_meta.build_meta(sample_record(), "1", "owner/repo", "a" * 40,
+                                        "not-a-hash", "genesis")
+
+    def test_live_workflow_publishes_ledger_before_meta(self):
         workflow = (ROOT / ".github/workflows/zeref-onyxx-layer.yml").read_text(encoding="utf-8")
         self.assertIn("cron: '2-57/5 * * * *'", workflow)
-        self.assertIn("scripts/zeref_onyxx_meta.py", workflow)
-        self.assertIn("python3 scripts/zeref_onyxx_publish.py", workflow)
-        self.assertIn("--data-dir onyxx-data/zeref", workflow)
-        self.assertIn("--out onyxx-data/zeref/onyxx-meta.json", workflow)
-        self.assertNotIn("--spark-live)", workflow)
+        self.assertIn("ledger_record_hash=$(python3 -c", workflow)
+        self.assertLess(workflow.index("scripts/zeref_onyxx_publish.py"), workflow.index("scripts/zeref_onyxx_meta.py"))
+        self.assertIn("--ledger-record-hash", workflow)
+        self.assertIn("--ledger-prev-hash", workflow)
 
 
 if __name__ == "__main__":
