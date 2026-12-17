@@ -41,3 +41,10 @@ def test_receipt_labels_simulation_not_device_measurement():
     assert receipt["device_measurements"] is False
     assert receipt["channels"] == ["flow_rate", "thermal_gradient"]
     assert set(receipt["values"]) == set(receipt["channels"])
+
+
+def test_nonfinite_baseline_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="baseline values must be finite"):
+        heartbeat_fields(1, {"flow_rate": float("nan")})
