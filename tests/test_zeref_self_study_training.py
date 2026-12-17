@@ -50,12 +50,14 @@ def test_parameter_delta_summary_measures_real_parameter_changes():
     from scripts.zeref_growing import parameter_delta_summary
 
     model = torch.nn.Sequential(torch.nn.Linear(2, 1, bias=False))
+    with torch.no_grad():
+        model[0].weight.zero_()
     before = {name: value.detach().clone() for name, value in model.named_parameters()}
     with torch.no_grad():
-        model[0].weight.add_(torch.tensor([[3.0, 4.0]]))
+        model[0].weight.add_(torch.tensor([[3.0, 4.0]], dtype=model[0].weight.dtype))
     result = parameter_delta_summary(before, model)
     assert abs(result["weight_delta_l2"] - 5.0) < 1e-6
-    assert result["weight_delta_max_abs"] == 4.0
+    assert abs(result["weight_delta_max_abs"] - 4.0) < 1e-6
     assert result["changed_parameters"] == 2
     assert result["changed_tensors"] == 1
 
