@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from urllib.parse import urlparse
 
 
 def canonical(value: dict) -> str:
@@ -47,18 +48,41 @@ def verified_entries(stream):
     return entries
 
 
-def select_event(entries):
-    eligible = []
-    for entry in entries:
-        row = entry.get("taught_row") or {}
-        if (entry.get("status") == "studied"
-                and isinstance(row, dict)
-                and str(row.get("assistant") or "").strip()
-                and str(entry.get("question") or "").strip()
-                and str(entry.get("source_url") or "").strip()
-                and entry.get("license") == "CC-BY-SA-4.0"):
-            eligible.append(entry)
+def _valid_taught_entry(entry):
+    row = entry.get("taught_row")
+    if not isinstance(row, dict):
+        return False
+    question = entry.get("question")
+    topic = entry.get("topic")
+    answer = row.get("assistant")
+    source_url = entry.get("source_url")
+    if not isinstance(question, str) or not question.strip() or len(question) > 400:
+        return False
+    if not isinstance(topic, str) or not topic.strip() or len(topic) > 160:
+        return False
+    if not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25:
+        return False
+    if row.get("label") != "TAUGHT" or row.get("mode") != "chat":
+        return False
+    if row.get("source") != "zeref-self-study-taught":
+        return False
+    if row.get("user") != question or row.get("assistant") != answer:
+        return False
+    if row.get("license") != "CC-BY-SA-4.0":
+        return False
+    if entry.get("license") != "CC-BY-SA-4.0":
+        return False
+    if row.get("origin") != source_url or not isinstance(source_url, str):
+        return False
+    parsed = urlparse(source_url)
+    if (parsed.scheme != "https" or parsed.hostname != "en.wikipedia.org"
+            or not parsed.path.startswith("/wiki/") or parsed.username or parsed.password):
+        return False
+    return entry.get("status") == "studied"
 
+
+def select_event(entries):
+    eligible = [entry for entry in entries if _valid_taught_entry(entry)]
     if not eligible:
         return None
     entry = eligible[-1]
@@ -69,10 +93,9 @@ def select_event(entries):
         "narration": row["assistant"],
         "source": entry["source_url"],
         "license": entry["license"],
-        "topic": entry.get("topic") or "",
+        "topic": entry["topic"],
         "confusion": entry.get("confusion_before"),
     }
-
 
 def main() -> int:
     try:
