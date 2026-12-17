@@ -134,7 +134,9 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     torch.manual_seed(seed_int("adapter-init"))
     torch.manual_seed(seed)
     chat, read = load_rows(tok, gate_filter(), root, world)
-    if not chat: raise SystemExit("no chat rows")\n    data_card = build_data_card(chat + read)\n    parameter_count = count_parameters(model)
+    if not chat: raise SystemExit("no chat rows")
+    data_card = build_data_card(chat + read)
+    parameter_count = count_parameters(model)
     self_study_rows = [r for r in read if r["kind"] == "self-study"]
     base = model.base_parameters(); hebb = model.hebbian_parameters()
     anchor = [p.detach().clone() for p in base]
