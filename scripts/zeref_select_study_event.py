@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the newest complete TAUGHT event from a verified self-study ledger.
+"""Select the newest complete, quality-checked TAUGHT event from a verified self-study ledger.
 
 The whole append-only ledger is verified before any lesson is emitted. A
 malformed line, broken previous-hash link, or digest mismatch fails closed.
