@@ -35,17 +35,8 @@ CLOCK_PERIOD = 24
 
 def ambient_fields(node: dict, tick: int) -> dict[str, float]:
     """Node field baselines modulated by the global clock at tick `tick`."""
-    base = node.get("fields", {})
-    phase = 2.0 * math.pi * tick / CLOCK_PERIOD
-    out = {}
-    for ch in FIELD_CHANNELS:
-        v = float(base.get(ch, 0.0))
-        if ch == "light_flux":
-            v += LIGHT_AMPLITUDE * math.sin(phase)
-        elif ch == "acoustic_energy":
-            v += ACOUSTIC_AMPLITUDE * math.cos(phase)
-        out[ch] = min(1.0, max(0.0, v))
-    return out
+    from world.heartbeat_sensorium import heartbeat_fields
+    return heartbeat_fields(int(tick), node.get("fields", {}))
 
 
 def _tanh(x: float) -> float:
