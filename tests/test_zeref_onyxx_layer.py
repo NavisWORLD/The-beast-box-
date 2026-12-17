@@ -492,3 +492,33 @@ def test_her54_bridge_rejects_wrong_dimension_and_nonfinite_input():
     values[10] = float("nan")
     with pytest.raises(ValueError, match="54 finite"):
         O.run_her54_bridge(values)
+
+
+def test_heartbeat_sensorium_runs_without_user_device_access(tmp_path):
+    record, _ = O.run_onyxx_cycle(
+        O.initial_state(),
+        injector_path=tmp_path / "missing-injector.jsonl",
+        sensors_path=tmp_path / "missing-sensors.json",
+    )
+    simulation = record["sensor_simulation"]
+    assert simulation["mode"] == "simulated-heartbeat"
+    assert simulation["device_measurements"] is False
+    assert simulation["channels"] == list(A.FIELD_CHANNELS)
+    assert set(simulation["values"]) == set(A.FIELD_CHANNELS)
+    assert record["onyxx_sensors"] is None
+    assert record["appetite"]["rms_12d"] > 0
+
+
+def test_measured_browser_channels_override_only_their_own_simulated_fields(tmp_path):
+    sensors = _sensors_file(tmp_path)
+    record, _ = O.run_onyxx_cycle(
+        O.initial_state(),
+        sensors_path=sensors,
+        injector_path=tmp_path / "missing-injector.jsonl",
+    )
+    simulation = record["sensor_simulation"]
+    assert "light_flux" not in simulation["channels"]
+    assert "acoustic_energy" not in simulation["channels"]
+    assert set(simulation["channels"]) == {
+        "flow_rate", "thermal_gradient", "magnetic_drift"
+    }
