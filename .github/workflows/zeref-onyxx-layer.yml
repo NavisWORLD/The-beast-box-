@@ -150,8 +150,8 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --repository "$GITHUB_REPOSITORY" \
             --source-commit "$GITHUB_SHA"
-          python3 scripts/zeref_onyxx_publish.py \\
-            --record build/onyxx/record.json \\
+          python3 scripts/zeref_onyxx_publish.py \
+            --record build/onyxx/record.json \
             --data-dir onyxx-data/zeref
       - name: Commit and push (append-only)
         run: |
