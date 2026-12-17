@@ -96,8 +96,8 @@ def sample_capped_batch(
         raise ValueError("invalid pool or exposure target")
     if row_cap < 1 or not (0 < source_share_cap <= 1) or not (0 < shelf_share_cap <= 1):
         raise ValueError("invalid exposure cap")
-    source_limit = max(1, math.ceil(target_exposures * source_share_cap), math.ceil(target_exposures / len({str(r["source"]) for r in pool})))
-    shelf_limit = max(1, math.ceil(target_exposures * shelf_share_cap), math.ceil(target_exposures / len({str(r["kind"]) for r in pool})))
+    source_limit = max(1, math.floor(target_exposures * source_share_cap), math.ceil(target_exposures / len({str(r["source"]) for r in pool})))
+    shelf_limit = max(1, math.floor(target_exposures * shelf_share_cap), math.ceil(target_exposures / len({str(r["kind"]) for r in pool})))
     order = torch.randperm(len(pool), generator=generator).tolist()
     selected = []
     selected_ids = set()
