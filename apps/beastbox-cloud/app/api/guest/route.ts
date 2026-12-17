@@ -26,7 +26,8 @@ async function growingDraft(text:string,identity:string):Promise<{reply:string;t
   if(!res.ok)return null;
   const r=await boundedJson(res,16000) as Record<string,unknown>;
   if(!r||r.schema!=='beastbox-guest-growing-v1'||r.model!=='rawrphos-native'||r.is_public_pin!==false||r.label!==GROWING_LABEL||
-     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PIN_SHA||\n     typeof r.parameter_count!=='number'||!Number.isSafeInteger(r.parameter_count)||r.parameter_count<1||typeof r.reply!=='string'||r.reply.length>6000||
+     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PIN_SHA||
+     typeof r.parameter_count!=='number'||!Number.isSafeInteger(r.parameter_count)||r.parameter_count<1||typeof r.reply!=='string'||r.reply.length>6000||
      typeof r.tag!=='string'||!/^zeref-growing-\d{3,}$/.test(r.tag))return null;
   return {reply:r.reply,tag:r.tag,checkpoint_sha256:r.checkpoint_sha256,parameter_count:r.parameter_count,
    ...(r.lived_state!==undefined?{lived_state:r.lived_state}:{})};
@@ -123,7 +124,8 @@ export async function POST(request:Request){
    }
    if(result.schema!=='beastbox-guest-local-v1'||result.model!=='rawrphos-native'||
       result.step!==PIN_STEP||result.checkpoint_sha256!==PIN_SHA||result.memory_used!==false||result.owner_tools_used!==false||
-      result.provider_key_shared!==false||typeof result.parameter_count!=='number'||!Number.isSafeInteger(result.parameter_count)||result.parameter_count<1||\n      typeof result.reply!=='string'||result.reply.length>6000)
+      result.provider_key_shared!==false||typeof result.parameter_count!=='number'||!Number.isSafeInteger(result.parameter_count)||result.parameter_count<1||
+      typeof result.reply!=='string'||result.reply.length>6000)
     return safeJson(502,{error:'Unverified guest model response'});
    // Sequential, not parallel: the bridge runs one guest inference at a time (a parallel draft got 429 busy).
    const growing=await growingDraft(text,identity);
