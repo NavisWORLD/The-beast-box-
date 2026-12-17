@@ -69,3 +69,19 @@ def test_parameter_delta_summary_reports_zero_after_restore():
     result = parameter_delta_summary(before, model)
     assert result["weight_delta_l2"] == 0.0
     assert result["changed_parameters"] == 0
+
+
+def test_self_study_examples_are_injected_on_a_deterministic_rotation():
+    from scripts.zeref_self_study_training import ensure_self_study_in_batch
+
+    study_a = {"kind": "self-study", "row_sha256": "a"}
+    study_b = {"kind": "self-study", "row_sha256": "b"}
+    batch = [{"kind": "reading"} for _ in range(8)]
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=1, reading=True)
+    assert batch[0] == study_a
+    batch = [{"kind": "reading"} for _ in range(8)]
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=33, reading=True)
+    assert batch[0] == study_b
+    batch = [{"kind": "reading"} for _ in range(8)]
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=2, reading=True)
+    assert batch[0]["kind"] == "reading"
