@@ -25,7 +25,7 @@ def make_entry(status="studied", label="TAUGHT", source_url="https://en.wikipedi
         "question": question,
         "topic": "napping",
         "source_url": source_url,
-        "license": "CC-BY-SA-4.0",
+        "license": license_name,
         "taught_row": row,
         "confusion_before": 0.8,
         "prev": "genesis",
