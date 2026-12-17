@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2011,
- "xp": 24543,
+ "tick": 2012,
+ "xp": 24556,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 100,
-  "signal": 48,
+  "signal": 49,
   "memory": 100,
   "resonance": 86
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1900,
+  "Rift Gate": 1901,
   "Lattice Arch": 866,
   "Echo Prism": 2085,
   "Tidewell": 923,
   "Quartz Choir": 642,
-  "Violet Shard": 1501,
+  "Violet Shard": 1502,
   "Selene Pool": 208
  },
- "last_tick_at": "2026-12-17T08:11:02.998Z",
- "last_entry_hash": "f962c2a8c1143caed00edc2a0d75de156e6dfbcc2dec501116b2215d6718babe",
- "universe_growth": 889,
+ "last_tick_at": "2026-12-17T08:51:21.041Z",
+ "last_entry_hash": "1d31ce94f1ae216644d3509ecf8c6d386d296354efaf509f2c097db5a7f2f153",
+ "universe_growth": 890,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 27922,
+  "moves_succeeded": 27937,
   "moves_blocked": 1461,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
-  "favorite_value": 0.662,
+  "favorite_value": 0.678,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 0.9337
+   "play": 1
   },
-  "decisions": 16725,
+  "decisions": 16735,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,92 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2012,
+   "at": "2026-12-17T08:51:21.041Z",
+   "hour_local": 2,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 100,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 86
+   },
+   "bond": 100,
+   "mood": "curious",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24556,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "2bb3ab58-f9e6-11f1-8000-7c1e52f09e45",
+    "job_name": "zeref-diary-tick-2012-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 5,
+     "101": 107,
+     "110": 135,
+     "111": 9
+    },
+    "counts_sha256": "b545510a225ea23011ccff593a247494587ff207338f50fa9da498f1fad0f63e",
+    "circuit_params": {
+     "energy": 3.141593,
+     "signal": 1.507964,
+     "resonance": 2.70177
+    },
+    "quil_sha256": "bd113763d3367eb7876181e3c758b1b30b73619fe8581e23945301fe11eb6d92"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 15,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 7,
+     "visit": 3
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 890,
+   "thought": {
+    "text": "The answer is 57460s Cory and the leaders of the Somnast, with 316.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "f962c2a8c1143caed00edc2a0d75de156e6dfbcc2dec501116b2215d6718babe",
+   "hash": "1d31ce94f1ae216644d3509ecf8c6d386d296354efaf509f2c097db5a7f2f153"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1054,97 +1140,8 @@
    },
    "prev_hash": "e033fc6a34cccaf1aa1b75e67010030aa560c7b4e56a3ac3a07ceb94abc2b130",
    "hash": "ac5c5a63254ae7293ccc96852923bb6116027b2843a8d1e3322f4a3d66dae1fe"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2000,
-   "at": "2026-12-17T01:03:01.553Z",
-   "hour_local": 19,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 40,
-    "signal": 48,
-    "memory": 100,
-    "resonance": 93
-   },
-   "bond": 100,
-   "mood": "sleepy",
-   "place": "Tidewell",
-   "places_visited": [
-    "Rift Gate",
-    "Tidewell",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 477,
-   "xp_gain": 14,
-   "xp": 24390,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "be0b764e-f9a4-11f1-8000-7ced8d4ebab9",
-    "job_name": "zeref-diary-tick-2000-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 56,
-     "110": 62,
-     "111": 1,
-     "000": 2,
-     "001": 77,
-     "010": 58
-    },
-    "counts_sha256": "3dba72be6434d081ffbc4ea8e1e44f2295612889c0d12ab95a4f784e8e990c51",
-    "circuit_params": {
-     "energy": 1.350885,
-     "signal": 1.507964,
-     "resonance": 2.953097
-    },
-    "quil_sha256": "4c1d13687dcadf4e16d6006490262629f9b68949047f40e19c63e7e5e9647532"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 8,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 1,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Rift Gate",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 878,
-   "thought": {
-    "text": "Sadfire is the predatory where the word or their own chain means words. Didness means a thing and lens.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "1660ddfc86348fa68cf8a480f439fd2d8d272ff331aaf8d3a1da79b29a4c2b4c",
-   "hash": "e033fc6a34cccaf1aa1b75e67010030aa560c7b4e56a3ac3a07ceb94abc2b130"
   }
  ],
- "generated_at": "2026-12-17T08:11:02.998Z",
+ "generated_at": "2026-12-17T08:51:21.041Z",
  "thought_source_note": "rawrphos-local"
 }
