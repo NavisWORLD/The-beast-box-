@@ -1,36 +1,49 @@
 {
-  "chain_head": "d6cca3d2a8d7b5a8816635c7bdf5a36a3c5e72c3d3bc01b002aa0c32fd1174fe",
-  "chain_seq": 35,
+  "chain_head": "f860b9bf99b53c74ca288a9b4ba078c8e0a6030504e706a8534ab038f36c5305",
+  "chain_seq": 36,
   "external_spark_status": "unavailable",
-  "generated_at_utc": "2026-12-17T09:07:22.235042Z",
+  "generated_at_utc": "2026-12-17T09:40:46.014261Z",
   "her54": {
-    "condition54_max_abs": 0.647308913938751,
-    "energy_deterministic": 1.6524067900656787,
-    "energy_measured": 1.6529393220425947,
-    "entropy54": 3.4732195333620983,
-    "polarity_entropy8": 2.0694485182722206,
+    "condition54_max_abs": 0.6471680980568273,
+    "energy_deterministic": 1.652754026643235,
+    "energy_measured": 1.6527935746410423,
+    "entropy54": 3.474954001061783,
+    "polarity_entropy8": 2.0694719207884664,
     "simulated": true
   },
   "injector_status": "unavailable",
   "ledger": {
     "format": "zeref-onyxx-ledger-link/v1",
-    "prev_hash": "9ece332fce610ab39d90dc05e15cf5a8aecafe4aa0e5de50e1b0b016dd650f05",
-    "record_hash": "8d46d42fecf1bfbf7f289dbd3bed56107c3adc5f9375c973e1c50800a07b628e",
+    "prev_hash": "8d46d42fecf1bfbf7f289dbd3bed56107c3adc5f9375c973e1c50800a07b628e",
+    "record_hash": "34ab03d68d5263e6bd80803dc377d3d11421482c45e750cd73ed1f3c063c56b8",
     "verified": true
   },
   "mode": "heartbeat",
   "schema": "zeref-onyxx-live-meta/v1",
-  "sensor_status": "off",
-  "source_commit": "9dacc39faf8a399a1d086f98d78e3d9eb3134f9a",
-  "tick": 36,
-  "workflow_run_id": "50015792600",
-  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/50015792600",
+  "sensor_simulation": {
+    "channels": [
+      "light_flux",
+      "acoustic_energy",
+      "flow_rate",
+      "thermal_gradient",
+      "magnetic_drift"
+    ],
+    "device_measurements": false,
+    "mode": "simulated-heartbeat",
+    "schema": "zeref-heartbeat-sensorium/v1",
+    "tick": 37
+  },
+  "sensor_status": "simulated_heartbeat",
+  "source_commit": "0c94c8e8ccf9fed1302228cd9b9d2812ffae4123",
+  "tick": 37,
+  "workflow_run_id": "50022945143",
+  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/50022945143",
   "world_spark": {
-    "activity": 0.04613425413272822,
-    "gain_p": 0.8922685082654565,
-    "max_abs": 0.290325207014036,
-    "state_sha256": "121476a358b1b1be01351411bb88efe20303137336c09fabf6442cceaa35235f",
+    "activity": 0.04423879606473046,
+    "gain_p": 0.8884775921294609,
+    "max_abs": 0.29082454155396603,
+    "state_sha256": "2d690f60d62cb04d9ffa8d492f90ee396673b0aa12433c0be90b5d57fcc0b2ef",
     "status": "active",
-    "steps": 5
+    "steps": 6
   }
 }
