@@ -247,7 +247,8 @@ async function foreverDoor(request:Request,allowedCrossOrigin:boolean):Promise<R
   const answeredStep=result.step,answeredSha=result.checkpoint_sha256;
   if(result.schema!=='beastbox-guest-local-v1'||result.model!=='rawrphos-native'||
      !Number.isInteger(answeredStep)||(answeredStep as number)<1||typeof answeredSha!=='string'||!/^[0-9a-f]{64}$/.test(answeredSha)||
-     result.owner_tools_used!==false||result.provider_key_shared!==false||typeof result.parameter_count!=='number'||\n     !Number.isSafeInteger(result.parameter_count)||(result.parameter_count as number)<1||typeof result.reply!=='string')
+     result.owner_tools_used!==false||result.provider_key_shared!==false||typeof result.parameter_count!=='number'||
+     !Number.isSafeInteger(result.parameter_count)||(result.parameter_count as number)<1||typeof result.reply!=='string')
    return safeJson(502,{error:'The answer did not come from Zeref\'s own brain, so it was not shown'});
   const onPin=answeredStep===PIN_STEP&&answeredSha===PIN_SHA;
   if(STRICT_PIN_MATCH&&!onPin)return safeJson(502,{error:'Unverified guest model response'});
