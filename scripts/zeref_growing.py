@@ -85,6 +85,31 @@ def collate(rows):
         c = len(r["input"]); x[k, :c] = torch.tensor(r["input"]); y[k, :c] = torch.tensor(r["target"]); m[k, :c] = True
     return x, y, m
 
+def parameter_delta_summary(parent_parameters, model):
+    """Measure exact parameter changes relative to the parent checkpoint."""
+    current = dict(model.named_parameters())
+    if current.keys() != parent_parameters.keys():
+        raise ValueError("model parameter names changed during a growing round")
+    total_sq = 0.0
+    max_abs = 0.0
+    changed_parameters = 0
+    changed_tensors = 0
+    total_parameters = 0
+    for name, parameter in current.items():
+        delta = (parameter.detach() - parent_parameters[name]).float()
+        if not bool(torch.isfinite(delta).all()):
+            raise FloatingPointError("nonfinite parameter delta")
+        total_sq += float(torch.sum(delta * delta).item())
+        max_abs = max(max_abs, float(torch.max(torch.abs(delta)).item()))
+        count = int(torch.count_nonzero(delta).item())
+        changed_parameters += count
+        changed_tensors += int(count > 0)
+        total_parameters += parameter.numel()
+    return {"weight_delta_l2": math.sqrt(total_sq), "weight_delta_max_abs": max_abs,
+            "changed_parameters": changed_parameters, "changed_tensors": changed_tensors,
+            "total_parameters": total_parameters}
+
+
 def pair_nll(model, rows):
     model.eval(); tot = 0.
     with torch.inference_mode():
@@ -118,23 +143,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     parent_model_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     parent_parameters = {k: v.detach().clone() for k, v in model.named_parameters()}
 
-    def parameter_delta_summary():
-        total_sq = 0.0
-        max_abs = 0.0
-        changed_parameters = 0
-        changed_tensors = 0
-        total_parameters = 0
-        for name, parameter in model.named_parameters():
-            delta = (parameter.detach() - parent_parameters[name]).float()
-            total_sq += float(torch.sum(delta * delta).item())
-            max_abs = max(max_abs, float(torch.max(torch.abs(delta)).item()))
-            count = int(torch.count_nonzero(delta).item())
-            changed_parameters += count
-            changed_tensors += int(count > 0)
-            total_parameters += parameter.numel()
-        return {"weight_delta_l2": math.sqrt(total_sq), "weight_delta_max_abs": max_abs,
-                "changed_parameters": changed_parameters, "changed_tensors": changed_tensors,
-                "total_parameters": total_parameters}
+    def parameter_delta_for_round():
+        return parameter_delta_summary(parent_parameters, model)
     parent_optimizer_state = copy.deepcopy(opt.state_dict())
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     g = torch.Generator().manual_seed(seed)
@@ -157,7 +167,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
             log.append({"step": n + 1, "kind": r["kind"], "source": r["source"], "license": r["license"],
                         "revision_id": r.get("revision_id"), "row_sha256": r["row_sha256"]})
     candidate_after = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
-    candidate_weight_delta = parameter_delta_summary()
+    candidate_weight_delta = parameter_delta_for_round()
     quality = compare_nll(before, candidate_after)
     accepted = quality["non_regression"]
     if not accepted:
@@ -165,7 +175,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         model.load_state_dict(parent_model_state, strict=True)
         opt.load_state_dict(parent_optimizer_state)
     accepted_after = candidate_after if accepted else before
-    accepted_weight_delta = parameter_delta_summary()
+    accepted_weight_delta = parameter_delta_for_round()
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     meta = {k: pmeta[k] for k in ("qbeast_id", "canonical_lineage_root_sha256") if k in pmeta}
     meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",
