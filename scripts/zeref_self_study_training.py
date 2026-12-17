@@ -77,6 +77,6 @@ def load_approved_rows(root: Path) -> list[dict]:
 
 def ensure_self_study_in_batch(batch: list, self_study_rows: list, step: int, reading: bool) -> list:
     """Guarantee one rotating self-study example every 32 training updates."""
-    if reading and self_study_rows and step % 32 == 1:
+    if reading and self_study_rows and step % 32 == 2:
         batch[0] = self_study_rows[(step // 32) % len(self_study_rows)]
     return batch
