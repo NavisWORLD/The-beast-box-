@@ -25,6 +25,7 @@ def make_entry(status="studied", label="TAUGHT", source_url="https://en.wikipedi
         "question": question,
         "topic": "napping",
         "source_url": source_url,
+        "source": "Wikidata" if license_name == "CC0-1.0" else "Wikipedia",
         "license": license_name,
         "taught_row": row,
         "confusion_before": 0.8,
@@ -83,4 +84,13 @@ def test_cc0_license_cannot_be_paired_with_untrusted_host():
         source_url="https://example.com/wiki/Q123",
         license_name="CC0-1.0",
     )
+    assert selector.select_event([entry]) is None
+
+
+def test_source_label_must_match_the_license_domain():
+    entry = make_entry(
+        source_url="https://www.wikidata.org/wiki/Q123",
+        license_name="CC0-1.0",
+    )
+    entry["source"] = "Wikipedia"
     assert selector.select_event([entry]) is None
