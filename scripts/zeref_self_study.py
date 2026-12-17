@@ -514,7 +514,7 @@ def narrate(topic: str, abstract: str) -> str | None:
     for attempt in range(2):
         answer = "The %s is %s." % (topic, pred)
         answer = " ".join(answer.split())
-        if len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
+        if is_valid_narration(topic, answer) and len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
             if not (_SECRET.search(answer) or "http" in answer or "\u2014" in answer):
                 return answer
         cut = _cut_at_preposition(pred)
