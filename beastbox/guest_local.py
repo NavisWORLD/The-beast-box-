@@ -357,7 +357,9 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
         learn = self_learn.maybe_record(root, scope="guest", user=payload["text"].strip(), reply=text, step=STEP,
                                         heart=heart_receipt)
         return 200, {"schema": SCHEMA, "model": MODEL, "step": STEP,
-                     "checkpoint_sha256": SHA, "parameter_count": result.get("parameter_count"), "reply": served,
+                     "checkpoint_sha256": SHA,
+                     **({"parameter_count": result["parameter_count"]} if "parameter_count" in result else {}),
+                     "reply": served,
                      **({"hybrid_reviser": reviser_receipt} if reviser_receipt else {}),
                      # True only when a persisted thread actually fed this reply.
                      "memory_used": persisted and len(history) > 0 and not plain_turn,
