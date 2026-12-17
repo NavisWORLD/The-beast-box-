@@ -2,7 +2,7 @@
 
 import re
 
-_WORD = re.compile(r"[a-z0-9']+")
+_WORD = re.compile(r"[a-z0-9'-]+")
 _BAD_PREDICATE_START = re.compile(
     r"^(?:there|it|they|we|you|i|he|she|this|that|these|those|"
     r"multiple|several|various|many|when|where|why|how|what)\b"
