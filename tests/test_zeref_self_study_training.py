@@ -77,11 +77,11 @@ def test_self_study_examples_are_injected_on_a_deterministic_rotation():
     study_a = {"kind": "self-study", "row_sha256": "a"}
     study_b = {"kind": "self-study", "row_sha256": "b"}
     batch = [{"kind": "reading"} for _ in range(8)]
-    ensure_self_study_in_batch(batch, [study_a, study_b], step=1, reading=True)
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=2, reading=True)
     assert batch[0] == study_a
     batch = [{"kind": "reading"} for _ in range(8)]
-    ensure_self_study_in_batch(batch, [study_a, study_b], step=33, reading=True)
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=34, reading=True)
     assert batch[0] == study_b
     batch = [{"kind": "reading"} for _ in range(8)]
-    ensure_self_study_in_batch(batch, [study_a, study_b], step=2, reading=True)
+    ensure_self_study_in_batch(batch, [study_a, study_b], step=3, reading=True)
     assert batch[0]["kind"] == "reading"
