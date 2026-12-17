@@ -154,17 +154,8 @@ def ambient_fields(tick: int, baseline: dict | None = None) -> dict[str, float]:
     offset, so even standing still produces genuine physical wave
     differentials. Same construction as world/sensorium_bridge.py.
     """
-    base = baseline or {}
-    phase = 2.0 * math.pi * int(tick) / CLOCK_PERIOD
-    out = {}
-    for ch in FIELD_CHANNELS:
-        v = float(base.get(ch, 0.0))
-        if ch == "light_flux":
-            v += LIGHT_AMPLITUDE * math.sin(phase)
-        elif ch == "acoustic_energy":
-            v += ACOUSTIC_AMPLITUDE * math.cos(phase)
-        out[ch] = min(1.0, max(0.0, v))
-    return out
+    from world.heartbeat_sensorium import heartbeat_fields
+    return heartbeat_fields(int(tick), baseline)
 
 
 def _compute_condition54_local(prev_fields, curr_fields, prev_prev_fields,
