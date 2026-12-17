@@ -44,7 +44,15 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
         "license": "CC-BY-SA-4.0",
         "topic": "fort",
         "confusion_before": 0.3,
-        "taught_row": {"assistant": "A fort is a strong place built for protection."},
+        "taught_row": {
+            "assistant": "A fort is a strong place built for protection.",
+            "label": "TAUGHT",
+            "license": "CC-BY-SA-4.0",
+            "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Fortification",
+            "source": "zeref-self-study-taught",
+            "user": "What is a fort?",
+        },
     }
     failed = {
         "schema": "zeref-self-study-ledger/v1",
