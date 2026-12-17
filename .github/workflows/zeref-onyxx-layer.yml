@@ -15,11 +15,12 @@
 # zeref/self-study-ledger.jsonl); if none is available the cycle runs in
 # heartbeat mode (differentials from the clock, no Hebbian update, no
 # invented text). The recorded dice table lives in PR #1034 until it
-# merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
+# merges, so the Appetite dice stage records no verified draw. The
+# persistent world.spark_sensor 54D recurrence runs on this GitHub runner
+# every cycle and its state is carried on the data branch. The separate
+# external forever-runner checkpoint, injector receipt, and browser sensor
+# summary remain optional and record null unless validated input is supplied.
+# HER54 and CNS are classical numerical simulations, not hardware runs.
 # Nothing here touches main, R_pin, the Talk thread, the heldout
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref onyxx layer
@@ -41,7 +42,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-onyxx-layer
+  group: ${{ github.event_name == 'pull_request' && format('zeref-onyxx-contract-{0}', github.event.pull_request.number) || 'zeref-onyxx-layer' }}
   cancel-in-progress: false
 
 jobs:
