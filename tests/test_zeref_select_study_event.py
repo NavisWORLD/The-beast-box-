@@ -93,4 +93,8 @@ def test_source_label_must_match_the_license_domain():
         license_name="CC0-1.0",
     )
     entry["source"] = "Wikipedia"
+    entry.pop("hash", None)
+    entry["hash"] = hashlib.sha256(
+        selector.canonical(entry).encode("utf-8")
+    ).hexdigest()
     assert selector.select_event([entry]) is None
