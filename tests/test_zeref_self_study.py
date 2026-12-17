@@ -534,3 +534,23 @@ def test_wikidata_fallback_accepts_what_does_mean_question_form():
     result = S.fetch_abstract("What does napping mean?", opener=opener)
     assert result["license"] == "CC0-1.0"
     assert result["url"] == "https://www.wikidata.org/wiki/Q123"
+
+
+def test_study_ledger_keeps_actual_wikidata_source_label():
+    picked = {
+        "question": "What is the napping?",
+        "search_query": "What is the napping?",
+        "topic": "napping",
+        "confusion": 0.8,
+        "signals": ["fragment"],
+    }
+    source = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    entry = S.build_entry([], NOW, picked, source, None, "studied")
+    assert entry["source"] == "Wikidata"
+    assert entry["license"] == "CC0-1.0"
+    assert S.verify_ledger([entry]) == (True, 1)
