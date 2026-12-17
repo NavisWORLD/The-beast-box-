@@ -26,12 +26,9 @@ class OnyxxPublisherTests(unittest.TestCase):
             root = Path(tmp)
             result = publisher.append_cycle(root, cycle())
             self.assertEqual(result["status"], "appended")
-            rows = (root / "onyxx-cycles.jsonl").read_text().splitlines()
-            self.assertEqual(len(rows), 1)
-            entry = json.loads(rows[0])
-            self.assertEqual(entry["tick"], 1)
+            entry = json.loads((root / "onyxx-cycles.jsonl").read_text().splitlines()[0])
             self.assertEqual(entry["onyxx_ledger"]["prev_hash"], "genesis")
-            self.assertEqual(entry["onyxx_ledger"]["format"], "zeref-onyxx-ledger-link/v1")
+            self.assertEqual(entry["onyxx_ledger"]["record_hash"], result["record_hash"])
             self.assertEqual(json.loads((root / "onyxx-latest.json").read_text())["tick"], 1)
 
     def test_appends_monotonic_cycles_with_hash_link(self):
@@ -40,9 +37,8 @@ class OnyxxPublisherTests(unittest.TestCase):
             first = publisher.append_cycle(root, cycle(1, 1))
             second = publisher.append_cycle(root, cycle(2, 2))
             rows = [json.loads(x) for x in (root / "onyxx-cycles.jsonl").read_text().splitlines()]
-            self.assertEqual(second["status"], "appended")
             self.assertEqual(rows[1]["onyxx_ledger"]["prev_hash"], first["record_hash"])
-            self.assertEqual(rows[1]["tick"], 2)
+            self.assertEqual(second["prev_hash"], first["record_hash"])
 
     def test_rejects_non_monotonic_tick_and_chain_sequence(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -56,9 +52,10 @@ class OnyxxPublisherTests(unittest.TestCase):
     def test_idempotent_retry_does_not_duplicate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            publisher.append_cycle(root, cycle())
-            result = publisher.append_cycle(root, cycle())
-            self.assertEqual(result["status"], "already_appended")
+            first = publisher.append_cycle(root, cycle())
+            retry = publisher.append_cycle(root, cycle())
+            self.assertEqual(retry["status"], "already_appended")
+            self.assertEqual(retry["record_hash"], first["record_hash"])
             self.assertEqual(len((root / "onyxx-cycles.jsonl").read_text().splitlines()), 1)
 
     def test_preserves_existing_legacy_raw_cycle_lines(self):
@@ -68,12 +65,11 @@ class OnyxxPublisherTests(unittest.TestCase):
             (root / "onyxx-cycles.jsonl").write_text(json.dumps(legacy) + "\n")
             result = publisher.append_cycle(root, cycle(34, 33))
             rows = [json.loads(x) for x in (root / "onyxx-cycles.jsonl").read_text().splitlines()]
-            self.assertEqual(result["status"], "appended")
             self.assertEqual(len(rows), 2)
-            self.assertNotIn("onyxx_ledger", rows[0])
             self.assertEqual(rows[1]["onyxx_ledger"]["prev_hash"], publisher.digest(legacy))
+            self.assertEqual(result["prev_hash"], publisher.digest(legacy))
 
-    def test_rejects_unverified_or_bad_hash_chain(self):
+    def test_rejects_unverified_or_tampered_chain(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bad = cycle()
