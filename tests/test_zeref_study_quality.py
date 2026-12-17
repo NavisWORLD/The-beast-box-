@@ -1,4 +1,10 @@
-import sys\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parents[1]\nsys.path.insert(0, str(ROOT / "scripts"))\n\nfrom zeref_study_quality import is_valid_narration, topic_from_answer
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from zeref_study_quality import is_valid_narration, topic_from_answer
 
 
 def test_accepts_simple_complete_definitions():
