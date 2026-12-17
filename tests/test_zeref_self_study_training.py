@@ -54,7 +54,7 @@ def test_parameter_delta_summary_measures_real_parameter_changes():
     with torch.no_grad():
         model[0].weight.add_(torch.tensor([[3.0, 4.0]]))
     result = parameter_delta_summary(before, model)
-    assert result["weight_delta_l2"] == 5.0
+    assert abs(result["weight_delta_l2"] - 5.0) < 1e-6
     assert result["weight_delta_max_abs"] == 4.0
     assert result["changed_parameters"] == 2
     assert result["changed_tensors"] == 1
