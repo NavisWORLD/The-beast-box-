@@ -26,9 +26,8 @@ uncertainty, scored by expected information gain, approximated as confusion
 times coverage gap (how thinly the topic is covered in the lessons he already
 trains on); the approximation is honest and documented at score_candidate,
 because the true posterior entropy reduction is not computed here: the mouth
-is never run in this module. Search is a sense, not a brain: one DuckDuckGo
-instant-answer fetch on the runner, Wikipedia abstract only (CC BY-SA), no
-key. The fetched text is NEVER passed into his context or chain: it is
+is never run in this module. Search is a sense, not a brain: DuckDuckGo and Wikipedia are tried first,
+then Wikidata descriptions under CC0 when those endpoints are unavailable. The fetched text is NEVER passed into his context or chain: it is
 narrated into simple original words by a fixed template, and the narration is
 checked so no 8-word run of the source survives verbatim. Awareness is
 defined operationally and measured, never claimed as a feeling: calibration
@@ -337,59 +336,108 @@ class SearchError(Exception):
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """Fetch a concise Wikipedia summary, preferring DuckDuckGo's abstract.
+    """Fetch an open definition from Wikipedia, then Wikidata if needed.
 
-    If DuckDuckGo has no abstract or is unreachable, resolve the exact
-    question topic through Wikipedia's public REST summary endpoint. Only
-    standard Wikipedia article summaries are accepted; disambiguation pages,
-    missing extracts and non-Wikipedia sources fail closed.
+    Wikipedia summaries retain their CC BY-SA source and URL. If both
+    DuckDuckGo and Wikipedia are unreachable, Wikidata's entity search is
+    used as a CC0 fallback. Disambiguation, missing descriptions, and
+    malformed entity identifiers fail closed.
     """
     open_fn = opener or urllib.request.urlopen
+    headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational agent)"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
+    req = urllib.request.Request(url, headers=headers)
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
-        abstract = (body.get("AbstractText") or "").strip()
-        source = (body.get("AbstractSource") or "").strip()
-        link = (body.get("AbstractURL") or "").strip()
-        if abstract and "wikipedia" in source.lower() and link:
-            return {"abstract": abstract, "url": link, "source": source,
-                    "license": "CC-BY-SA-4.0"}
+        if isinstance(body, dict):
+            abstract = (body.get("AbstractText") or "").strip()
+            source = (body.get("AbstractSource") or "").strip()
+            link = (body.get("AbstractURL") or "").strip()
+            if abstract and "wikipedia" in source.lower() and link:
+                return {"abstract": abstract, "url": link, "source": source,
+                        "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError):
         pass
 
-    match = re.match(r"^\s*what\s+is\s+(?:the\s+)?(.+?)[?!.]*\s*$",
-                     str(query), flags=re.IGNORECASE)
+    match = re.match(
+        r"^\s*what\s+(?:is\s+(?:the\s+)?(.+?)|does\s+(.+?)\s+mean)[?!.]*\s*$",
+        str(query), flags=re.IGNORECASE,
+    )
     if not match:
         raise SearchError("no_open_abstract")
-    title = match.group(1).strip().replace(" ", "_")
-    # Wikipedia page titles conventionally capitalize the first character.
+    topic = (match.group(1) or match.group(2)).strip()
+    title = topic.replace(" ", "_")
     title = title[:1].upper() + title[1:]
     if not title or len(title) > 80:
         raise SearchError("no_open_abstract")
+
     summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
-    summary_req = urllib.request.Request(
-        summary_url, headers={"User-Agent": "zeref-self-study/1.0"}
-    )
+    summary_req = urllib.request.Request(summary_url, headers=headers)
     try:
         with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
             summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+        if isinstance(summary, dict):
+            abstract = (summary.get("extract") or "").strip()
+            page_type = str(summary.get("type") or "").lower()
+            urls = summary.get("content_urls") or {}
+            desktop = urls.get("desktop") or {}
+            link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+            if abstract and page_type != "disambiguation" and link:
+                return {"abstract": abstract, "url": link, "source": "Wikipedia",
+                        "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError):
+        pass
+
+    wikidata_url = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "wbsearchentities", "search": topic, "language": "en",
+        "format": "json", "limit": 5,
+    })
+    wikidata_req = urllib.request.Request(wikidata_url, headers=headers)
+    try:
+        with open_fn(wikidata_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError) as exc:
-        raise SearchError("wikipedia_summary_unreachable:" + type(exc).__name__) from exc
-    abstract = (summary.get("extract") or "").strip()
-    page_type = str(summary.get("type") or "").lower()
-    urls = summary.get("content_urls") or {}
-    desktop = urls.get("desktop") or {}
-    link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-    if not abstract or page_type == "disambiguation" or not link:
+        raise SearchError("open_sources_unreachable:" + type(exc).__name__) from exc
+
+    candidates = payload.get("search") if isinstance(payload, dict) else None
+    if not isinstance(candidates, list):
         raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": "Wikipedia",
-            "license": "CC-BY-SA-4.0"}
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        qid = str(item.get("id") or "")
+        label = str(item.get("label") or "")
+        match_data = item.get("match")
+        match_text = str(match_data.get("text") or "") if isinstance(match_data, dict) else ""
+        description = " ".join(str(item.get("description") or "").split())
+        if not re.fullmatch(r"Q[1-9][0-9]*", qid):
+            continue
+        if norm(label) != norm(topic) and norm(match_text) != norm(topic):
+            continue
+        if not description or "disambiguation page" in description.lower():
+            continue
+        if len(description.split()) > 20:
+            description = " ".join(description.split()[:20])
+        definition = description.rstrip(". ")
+        if not definition:
+            continue
+        if not re.match(r"^(?:a|an|the)\s", definition, flags=re.IGNORECASE):
+            first_word = definition.split()[0]
+            article = "an" if first_word[:1].lower() in "aeiou" else "a"
+            definition = article + " " + definition
+        return {
+            "abstract": "%s is %s." % (topic, definition),
+            "url": "https://www.wikidata.org/wiki/" + qid,
+            "source": "Wikidata",
+            "license": "CC0-1.0",
+        }
+    raise SearchError("no_open_abstract")
 
 
 # ---------------------------------------------------------------- narration
@@ -658,7 +706,7 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
         "search_query": picked["search_query"],
         "topic": picked["topic"],
         "source_url": source.get("url"),
-        "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+        "source": source.get("source") or "Open educational source",
         "license": source.get("license") or "none",
         "taught_row": row,
         "confusion_after": "unmeasured",

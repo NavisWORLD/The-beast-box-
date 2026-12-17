@@ -68,15 +68,28 @@ def _valid_taught_entry(entry):
         return False
     if row.get("user") != question or row.get("assistant") != answer:
         return False
-    if row.get("license") != "CC-BY-SA-4.0":
-        return False
-    if entry.get("license") != "CC-BY-SA-4.0":
+    license_name = entry.get("license")
+    if row.get("license") != license_name:
         return False
     if row.get("origin") != source_url or not isinstance(source_url, str):
         return False
     parsed = urlparse(source_url)
-    if (parsed.scheme != "https" or parsed.hostname != "en.wikipedia.org"
-            or not parsed.path.startswith("/wiki/") or parsed.username or parsed.password):
+    if parsed.scheme != "https" or parsed.username or parsed.password:
+        return False
+    if license_name == "CC-BY-SA-4.0":
+        if (parsed.hostname != "en.wikipedia.org"
+                or not parsed.path.startswith("/wiki/")
+                or entry.get("source") not in {
+                    "Wikipedia", "DuckDuckGo instant answer (Wikipedia abstract)"
+                }):
+            return False
+    elif license_name == "CC0-1.0":
+        qid = parsed.path.removeprefix("/wiki/")
+        if (parsed.hostname != "www.wikidata.org" or not qid.startswith("Q")
+                or not qid[1:].isdigit() or qid[1:].startswith("0")
+                or entry.get("source") != "Wikidata"):
+            return False
+    else:
         return False
     return entry.get("status") == "studied"
 
