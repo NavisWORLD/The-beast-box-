@@ -22,6 +22,9 @@
 name: Zeref appetite loop
 
 on:
+  workflow_run:
+    workflows: ["Zeref self-study loop"]
+    types: [completed]
   schedule:
     # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
     - cron: '17 14,16,18,20,22,0 * * *'
@@ -37,11 +40,13 @@ concurrency:
 
 jobs:
   cycle:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           sparse-checkout: |
             scripts/zeref_appetite_loop.py
             scripts/zeref_select_study_event.py
