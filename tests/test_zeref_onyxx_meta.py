@@ -92,3 +92,32 @@ class OnyxxMetaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_simulated_heartbeat_is_reported_explicitly(self):
+        record = sample_record()
+        record["sensor_simulation"] = {
+            "schema": "zeref-heartbeat-sensorium/v1",
+            "mode": "simulated-heartbeat",
+            "tick": 34,
+            "channels": ["flow_rate", "thermal_gradient"],
+            "device_measurements": False,
+        }
+        meta = self.build(record)
+        self.assertEqual(meta["sensor_status"], "simulated_heartbeat")
+        self.assertEqual(meta["sensor_simulation"]["channels"],
+                         ["flow_rate", "thermal_gradient"])
+        self.assertFalse(meta["sensor_simulation"]["device_measurements"])
+
+    def test_measured_and_simulated_channels_are_reported_as_hybrid(self):
+        record = sample_record()
+        record["onyxx_sensors"] = {"sight": {"brightness": 0.8}, "sound": None}
+        record["sensor_simulation"] = {
+            "schema": "zeref-heartbeat-sensorium/v1",
+            "mode": "simulated-heartbeat",
+            "tick": 34,
+            "channels": ["flow_rate", "thermal_gradient"],
+            "device_measurements": False,
+        }
+        meta = self.build(record)
+        self.assertEqual(meta["sensor_status"], "hybrid")
