@@ -33,15 +33,15 @@ def heartbeat_fields(tick: int, baseline: dict | None = None) -> dict[str, float
     The three additional channels use a neutral 0.5 baseline so flow,
     thermal, and magnetic differentials remain observable without a device.
     """
-    if isinstance(tick, bool) or not isinstance(tick, int) or tick < 0:
-        raise ValueError("heartbeat tick must be a nonnegative integer")
+    if isinstance(tick, bool) or not isinstance(tick, int):
+        raise ValueError("heartbeat tick must be an integer")
     base = baseline or {}
-    phase = 2.0 * math.pi * tick / PERIOD_TICKS
+    phase = 2.0 * math.pi * (tick % PERIOD_TICKS) / PERIOD_TICKS
     waves = {
         "light_flux": math.sin(phase),
         "acoustic_energy": math.cos(phase),
         "flow_rate": math.sin(2.0 * phase + math.pi / 4.0),
-        "thermal_gradient": math.sin(0.5 * phase - math.pi / 3.0),
+        "thermal_gradient": math.sin(phase - math.pi / 3.0),
         "magnetic_drift": math.cos(3.0 * phase + math.pi / 6.0),
     }
     out = {}
