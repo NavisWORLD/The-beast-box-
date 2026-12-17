@@ -20,6 +20,10 @@ name: zeref-self-study-land
 # talk script. It never merges anything itself; a human reviews the PR.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-self-study-land.yml'
   workflow_run:
     workflows: ["Zeref self-study loop"]
     types: [completed]
@@ -33,12 +37,13 @@ jobs:
   land:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out self-study branch
         uses: actions/checkout@v4
         with:
           ref: zeref-self-study
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Fetch main (destination + hash list)
         run: |
