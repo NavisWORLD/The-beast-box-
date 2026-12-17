@@ -173,6 +173,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
 
 def render_markdown(result: dict) -> str:
     reply = result["zeref"]
+    teacher = result.get("api_teacher") or {}
     shown = EMPTY_NOTE if result["empty"] else reply
     fence = "````" if "```" in shown else "```"
     lines = [
@@ -189,7 +190,7 @@ def render_markdown(result: dict) -> str:
         f"temp {result['decoding']['temperature']}, max {result['decoding']['max_tokens']} tokens, "
         f"seed `{result['decoding']['seed']}`, {result['messages_sent']} message(s) sent, "
         f"{result['generated_tokens']} token(s) in {result['seconds']}s. "
-        + ("Random Hugging Face API guest `" + str(result['api_teacher'].get('model_id')) + "` supplied untrusted auxiliary context; the pinned checkpoint generated this reply." if result['api_teacher'].get('status') == 'used' else "API guest unavailable; the pinned checkpoint generated this reply without an API suggestion.")
+        + ("Random Hugging Face API guest `" + str(teacher.get('model_id')) + "` supplied untrusted auxiliary context; the pinned checkpoint generated this reply." if teacher.get('status') == 'used' else "API guest unavailable; the pinned checkpoint generated this reply without an API suggestion.")
         + " No fallback text.</sub>",
         "",
         encode_reply_marker(reply),
