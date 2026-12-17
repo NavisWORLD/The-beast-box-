@@ -150,9 +150,10 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     g = torch.Generator().manual_seed(seed)
     log, losses = [], []
+    row_exposures = Counter()
     pool_states = {
-        "chat": (Counter(), Counter(), Counter()),
-        "reading": (Counter(), Counter(), Counter()),
+        "chat": (row_exposures, Counter(), Counter()),
+        "reading": (row_exposures, Counter(), Counter()),
     }
     chat_target = updates * BATCH if not read else ((updates + 1) // 2) * BATCH
     read_target = max(BATCH, (updates // 2) * BATCH) if read else 0
