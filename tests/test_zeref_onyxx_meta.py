@@ -83,8 +83,9 @@ class OnyxxMetaTests(unittest.TestCase):
     def test_live_workflow_publishes_ledger_before_meta(self):
         workflow = (ROOT / ".github/workflows/zeref-onyxx-layer.yml").read_text(encoding="utf-8")
         self.assertIn("cron: '2-57/5 * * * *'", workflow)
-        self.assertIn("ledger_record_hash=$(python3 -c", workflow)
-        self.assertLess(workflow.index("scripts/zeref_onyxx_publish.py"), workflow.index("scripts/zeref_onyxx_meta.py"))
+        publish = workflow.index("publish_result=$(python3 scripts/zeref_onyxx_publish.py")
+        meta = workflow.index("python3 scripts/zeref_onyxx_meta.py \\", publish)
+        self.assertLess(publish, meta)
         self.assertIn("--ledger-record-hash", workflow)
         self.assertIn("--ledger-prev-hash", workflow)
 
