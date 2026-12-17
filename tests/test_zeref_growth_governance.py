@@ -1,4 +1,5 @@
 from collections import Counter
+import torch
 from pathlib import Path
 import sys
 
@@ -25,23 +26,6 @@ class Parameter:
 class Model:
     def parameters(self):
         return iter([Parameter((2, 3)), Parameter((4,))])
-
-
-class Generator:
-    def __init__(self):
-        self.seed = 0
-
-    def randperm(self, size):
-        class Result:
-            def __init__(self, values):
-                self.values = values
-
-            def tolist(self):
-                return self.values
-        values = list(range(size))
-        shift = self.seed % max(1, size)
-        self.seed += 1
-        return Result(values[shift:] + values[:shift])
 
 
 def rows(count=8):
@@ -99,7 +83,7 @@ def test_data_card_rejects_missing_provenance_hash():
 def test_mixer_never_exposes_a_row_more_than_twice():
     pool = rows()
     exposures, sources, shelves = Counter(), Counter(), Counter()
-    generator = Generator()
+    generator = torch.Generator().manual_seed(17)
     log = []
     for _ in range(2):
         batch = sample_capped_batch(
