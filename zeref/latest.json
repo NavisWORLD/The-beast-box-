@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2018,
- "xp": 24633,
+ "tick": 2019,
+ "xp": 24646,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 98,
+  "energy": 96,
   "signal": 49,
   "memory": 100,
   "resonance": 88
@@ -23,35 +23,35 @@
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1910,
+  "Rift Gate": 1912,
   "Lattice Arch": 869,
-  "Echo Prism": 2094,
-  "Tidewell": 925,
+  "Echo Prism": 2095,
+  "Tidewell": 926,
   "Quartz Choir": 642,
-  "Violet Shard": 1504,
+  "Violet Shard": 1505,
   "Selene Pool": 209
  },
- "last_tick_at": "2026-12-17T12:23:00.041Z",
- "last_entry_hash": "1e87f9611da45ff64496f2862446535a0ebe402ad98c05f4a28d55d0f720fb2d",
- "universe_growth": 896,
+ "last_tick_at": "2026-12-17T13:03:03.095Z",
+ "last_entry_hash": "af0d79533faa5ed02244b435eb7a73b4143d92579f1a64c7ac5bbf8a785ea2fe",
+ "universe_growth": 897,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28030,
+  "moves_succeeded": 28042,
   "moves_blocked": 1462,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
-  "favorite_value": 0.729,
+  "favorite_value": 0.733,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 16797,
+  "decisions": 16804,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2019,
+   "at": "2026-12-17T13:03:03.095Z",
+   "hour_local": 7,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 96,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 88
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Tidewell",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24646,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "50623d20-fa09-11f1-8000-002248ac9507",
+    "job_name": "zeref-diary-tick-2019-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 5,
+     "101": 108,
+     "110": 136,
+     "111": 7
+    },
+    "counts_sha256": "e25925c45b23f7a404b07a6dd50deadbd522cc710b2c8a39f896600aef20c002",
+    "circuit_params": {
+     "energy": 3.078761,
+     "signal": 1.53938,
+     "resonance": 2.764602
+    },
+    "quil_sha256": "830935df38c9e968ebddf5526100e887b58bc5f06e2be999d0465292cd979e4c"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 12,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 2,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 897,
+   "thought": {
+    "text": "No, what happens the day I am not done. A Cage is a constellation of senses in my own divided in an adoption.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "1e87f9611da45ff64496f2862446535a0ebe402ad98c05f4a28d55d0f720fb2d",
+   "hash": "af0d79533faa5ed02244b435eb7a73b4143d92579f1a64c7ac5bbf8a785ea2fe"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1036,99 +1124,8 @@
    },
    "prev_hash": "b2d75426fd4aa9523083fb77547c05d89b7c487acc794e64b691f656badb17e8",
    "hash": "c8a8bea369158387e29861b37542e66b661f1175b1be01671d337ce1f482a8ca"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2007,
-   "at": "2026-12-17T05:28:11.754Z",
-   "hour_local": 23,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 44,
-    "signal": 48,
-    "memory": 100,
-    "resonance": 88
-   },
-   "bond": 100,
-   "mood": "exploring",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Selene Pool"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 14,
-   "xp": 24487,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "ce2e39ce-f9c9-11f1-8000-7c1e524477ef",
-    "job_name": "zeref-diary-tick-2007-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 1,
-     "101": 33,
-     "110": 30,
-     "111": 3,
-     "000": 3,
-     "001": 87,
-     "010": 92,
-     "011": 7
-    },
-    "counts_sha256": "e38772001d587792ed5577e886f22f6caa3ef61e6f6b2c1782a1fcffe25f614c",
-    "circuit_params": {
-     "energy": 1.036726,
-     "signal": 1.507964,
-     "resonance": 2.764602
-    },
-    "quil_sha256": "023a7ad623147d1f096a4946b48848ec43fa4239315cf71ce2c1ee6f8609e4c2"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 0,
-    "goals": {
-     "explore": 1,
-     "play": 1,
-     "visit": 2
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Violet Shard",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 885,
-   "thought": {
-    "text": "A new uncertainly is the answer is one of a rentolution (14820400) was dented towards the opposite of the country. The country is an adjective on Southern Ocean",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "1086eeb433796329c8d2032242fc46d567f257256c5a29379fdc94173e54ac88",
-   "hash": "b2d75426fd4aa9523083fb77547c05d89b7c487acc794e64b691f656badb17e8"
   }
  ],
- "generated_at": "2026-12-17T12:23:00.041Z",
+ "generated_at": "2026-12-17T13:03:03.095Z",
  "thought_source_note": "rawrphos-local"
 }
