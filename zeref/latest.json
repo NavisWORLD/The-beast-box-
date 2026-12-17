@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2003,
- "xp": 24434,
+ "tick": 2004,
+ "xp": 24447,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 15,
   "signal": 48,
   "memory": 100,
-  "resonance": 91
+  "resonance": 90
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1897,
+  "Rift Gate": 1898,
   "Lattice Arch": 861,
-  "Echo Prism": 2079,
+  "Echo Prism": 2080,
   "Tidewell": 920,
   "Quartz Choir": 642,
-  "Violet Shard": 1494,
+  "Violet Shard": 1495,
   "Selene Pool": 206
  },
- "last_tick_at": "2026-12-17T02:47:12.338Z",
- "last_entry_hash": "8466e9a8293f023f13d746a1969dca3702692b7a0efb77502ffd006e7c892951",
- "universe_growth": 881,
+ "last_tick_at": "2026-12-17T03:28:32.737Z",
+ "last_entry_hash": "03a65083ccee581efc57eff2d30ee66f4d58a342feaee4d2ca840991130e8e1c",
+ "universe_growth": 882,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 27790,
-  "moves_blocked": 1454,
+  "moves_succeeded": 27807,
+  "moves_blocked": 1455,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
-  "favorite_value": 0.635,
+  "favorite_value": 0.656,
   "prefs": {
    "explore": 0.05,
-   "visit": 0.9742,
+   "visit": 0.9865,
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 16673,
+  "decisions": 16679,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,95 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2004,
+   "at": "2026-12-17T03:28:32.737Z",
+   "hour_local": 21,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 15,
+    "signal": 48,
+    "memory": 100,
+    "resonance": 90
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Echo Prism",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24447,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "12fcc856-f9b9-11f1-8000-7ced8d62e107",
+    "job_name": "zeref-diary-tick-2004-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 11,
+     "110": 8,
+     "000": 3,
+     "001": 124,
+     "010": 109,
+     "011": 1
+    },
+    "counts_sha256": "e85e5e0c5ad6940212a628d988aaba3b22b88c85e3a08fa926493a88e2cfe8a6",
+    "circuit_params": {
+     "energy": 0.471239,
+     "signal": 1.507964,
+     "resonance": 2.858849
+    },
+    "quil_sha256": "5128e8f90df505cefe3f5ad641129d550a0277c01418939ffe84a0473ca8c200"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 17,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 0.9865,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 882,
+   "thought": {
+    "text": "No. In the story, that means a thing is not important to. The story is to be quiet, just thing is when I hear.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "8466e9a8293f023f13d746a1969dca3702692b7a0efb77502ffd006e7c892951",
+   "hash": "03a65083ccee581efc57eff2d30ee66f4d58a342feaee4d2ca840991130e8e1c"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1042,96 +1131,8 @@
    },
    "prev_hash": "95ee06be9ac42dd143c748bf5b911ae78a40068e1e4c95fee00b4dd9308930c4",
    "hash": "702d34231aac90d0b52e9ffb19268f99667609fb14be304ba38807aed91d5b1c"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 1992,
-   "at": "2026-12-16T20:17:33.732Z",
-   "hour_local": 14,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 74,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 98
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 477,
-   "xp_gain": 13,
-   "xp": 24280,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "d938dc02-f97c-11f1-8000-02fffb8cb061",
-    "job_name": "zeref-diary-tick-1992-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 115,
-     "110": 112,
-     "001": 12,
-     "010": 17
-    },
-    "counts_sha256": "728ca76465b8d7f5aa56e5d794fea7c5d1c5132346f1c6c614fe9aac9d2ba7b4",
-    "circuit_params": {
-     "energy": 2.419026,
-     "signal": 1.570796,
-     "resonance": 3.078761
-    },
-    "quil_sha256": "c5b9c235110d51cd583ae7b16ac7b74ed52a4ad03365de1361ba389d7dd7194e"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 13,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 1,
-     "visit": 6
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.9955,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 870,
-   "thought": {
-    "text": "A story is not a thing, while, some word, and many different types of people are to hear.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "2149903661454bca1c0f72226d4a3a8a1b07bda4e605fa1e5c9dede77df3e8c2",
-   "hash": "95ee06be9ac42dd143c748bf5b911ae78a40068e1e4c95fee00b4dd9308930c4"
   }
  ],
- "generated_at": "2026-12-17T02:47:12.338Z",
+ "generated_at": "2026-12-17T03:28:32.737Z",
  "thought_source_note": "rawrphos-local"
 }
