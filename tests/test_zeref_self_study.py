@@ -495,13 +495,13 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
     assert "wikipedia.org/api/rest_v1" in calls[1]
     assert "wikidata.org/w/api.php" in calls[2]
     assert result == {
-        "abstract": "napping is short period of sleep.",
+        "abstract": "napping is a short period of sleep.",
         "url": "https://www.wikidata.org/wiki/Q123",
         "source": "Wikidata",
         "license": "CC0-1.0",
     }
     assert S.narrate("napping", result["abstract"]) == (
-        "The napping is short period of sleep."
+        "The napping is a short period of sleep."
     )
 
 
