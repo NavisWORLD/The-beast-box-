@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Publish a timestamped pointer to the latest append-only Onyxx cycle."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+from pathlib import Path
+
+
+def _finite(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _sha256(value, label):
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError(f"{label} must be a SHA-256 digest")
+    try:
+        int(value, 16)
+    except ValueError as exc:
+        raise ValueError(f"{label} must be hexadecimal") from exc
+    return value
+
+
+def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
+               ledger_record_hash: str, ledger_prev_hash: str,
+               generated_at: str | None = None) -> dict:
+    if not isinstance(record, dict) or record.get("schema") != "zeref-onyxx-layer-cycle/v1":
+        raise ValueError("record is not a Zeref Onyxx cycle")
+    if record.get("chain_verified") is not True:
+        raise ValueError("cycle hash chain is not verified")
+    ledger_record_hash = _sha256(ledger_record_hash, "ledger record hash")
+    if ledger_prev_hash != "genesis":
+        ledger_prev_hash = _sha256(ledger_prev_hash, "ledger previous hash")
+    her54 = record.get("her54") or {}
+    world_spark = record.get("world_spark") or {}
+    spark_info = world_spark.get("info") or {}
+    condition = her54.get("output_condition54") or []
+    if not isinstance(condition, list) or len(condition) != 54 or not all(_finite(v) for v in condition):
+        raise ValueError("HER54 output condition must contain 54 finite values")
+    if not isinstance(world_spark.get("condition54"), list) or len(world_spark["condition54"]) != 54:
+        raise ValueError("world Spark output must contain 54 coordinates")
+    if not isinstance(world_spark.get("state12"), list) or len(world_spark["state12"]) != 12:
+        raise ValueError("world Spark output must contain 12 state coordinates")
+    steps = spark_info.get("steps")
+    gain = spark_info.get("p")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0 or not _finite(gain):
+        raise ValueError("world Spark step count or gain is invalid")
+    if not _finite(her54.get("energy_measured")) or not _finite(her54.get("entropy54")):
+        raise ValueError("HER54 live measurements are missing")
+    if generated_at is None:
+        generated_at = dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+    sensors = record.get("onyxx_sensors")
+    external_spark = (record.get("appetite") or {}).get("spark_live")
+    injector = record.get("injector")
+    return {
+        "schema": "zeref-onyxx-live-meta/v1",
+        "generated_at_utc": generated_at,
+        "workflow_run_id": str(run_id),
+        "workflow_run_url": f"https://github.com/{repository}/actions/runs/{run_id}",
+        "source_commit": source_commit,
+        "tick": record.get("tick"),
+        "mode": record.get("mode"),
+        "chain_seq": record.get("chain_seq"),
+        "chain_head": record.get("chain_head"),
+        "ledger": {
+            "format": "zeref-onyxx-ledger-link/v1",
+            "record_hash": ledger_record_hash,
+            "prev_hash": ledger_prev_hash,
+            "verified": True,
+        },
+        "world_spark": {
+            "status": "active",
+            "steps": steps,
+            "gain_p": float(gain),
+            "activity": spark_info.get("activity"),
+            "max_abs": spark_info.get("spark_max_abs"),
+            "state_sha256": world_spark.get("state_sha256"),
+        },
+        "her54": {
+            "energy_measured": float(her54["energy_measured"]),
+            "energy_deterministic": her54.get("energy_deterministic"),
+            "entropy54": float(her54["entropy54"]),
+            "polarity_entropy8": her54.get("polarity_entropy8"),
+            "condition54_max_abs": max(abs(float(value)) for value in condition),
+            "simulated": her54.get("simulated") is True,
+        },
+        "sensor_status": "off" if sensors is None else "recorded",
+        "external_spark_status": "unavailable" if external_spark is None else "recorded",
+        "injector_status": "unavailable" if injector is None else "recorded",
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--artifact-out")
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--ledger-record-hash", required=True)
+    parser.add_argument("--ledger-prev-hash", required=True)
+    args = parser.parse_args(argv)
+    record = json.loads(Path(args.record).read_text(encoding="utf-8"))
+    meta = build_meta(record, args.run_id, args.repository, args.source_commit,
+                      args.ledger_record_hash, args.ledger_prev_hash)
+    payload = json.dumps(meta, sort_keys=True, indent=2) + "\n"
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(payload, encoding="utf-8")
+    if args.artifact_out:
+        Path(args.artifact_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.artifact_out).write_text(payload, encoding="utf-8")
+    print(json.dumps(meta, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

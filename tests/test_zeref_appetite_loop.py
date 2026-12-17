@@ -196,6 +196,11 @@ def test_full_cycle_study_mode():
     assert record["heart_seed"] == "zeref-heart-seed-v15"
     assert record["chain_verified"] is True
     assert record["hebb_rule"] == "lived-hebb-v1"
+    hebb = record["hebbian"]
+    assert hebb["weight_norm_before"] >= 0.0
+    assert hebb["weight_norm_after"] >= 0.0
+    assert hebb["weight_delta_norm"] > 0.0
+    assert abs(hebb["weight_norm_after"] - hebb["weight_norm_before"]) <= hebb["weight_delta_norm"] + 1e-9
     assert record["chain_seq"] == 0
     assert record["spark"] == {"drawn": False,
                                "reason": "no verified dice table"}
