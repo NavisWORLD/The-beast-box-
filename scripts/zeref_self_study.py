@@ -449,7 +449,8 @@ def narrate(topic: str, abstract: str) -> str | None:
         m = re.search(r"\b" + topic_pattern + r"\s+(is|are|was|were|means?)\s+(.+)$", low_full)
     pred = None
     if m:
-        pred = _head_clause(m.group(2).strip())
+        predicate = re.split(r"[,;:]", m.group(2).strip(), maxsplit=1)[0].strip()
+        pred = _head_clause(predicate)
     else:
         first = _head_clause(first.rstrip(".!?"))
         low = first.lower()
