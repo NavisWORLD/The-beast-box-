@@ -123,7 +123,8 @@ def verify_and_extract(asset: Path, pin: dict, dest: Path) -> Path:
 
 
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
-         seed: int | None = None, threads: int = 4, asset_verified: bool = False) -> dict:
+         seed: int | None = None, threads: int = 4, asset_verified: bool = False,
+         teacher_context: str = "", api_teacher: dict | None = None) -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox.guest_hebbian import assemble_messages
     from beastbox import guest_local as gl
@@ -132,7 +133,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     text = (text or "").strip()
     if not text:
         raise ValueError("empty message")
-    msgs = assemble_messages({}, history, text)
+    context = {"library": teacher_context} if isinstance(teacher_context, str) and teacher_context.strip() else {}
+    msgs = assemble_messages(context, history, text)
     prompt = format_prompt(msgs)
     if seed is None:
         seed = gl._request_seed(identity, text)
@@ -165,6 +167,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "generated_tokens": engine.last_metrics.get("generated_tokens"),
         "seconds": round(time.perf_counter() - t0, 2),
         "edited": False,
+        "api_teacher": api_teacher or {"status": "unavailable", "reason": "not_requested"},
     }
 
 
@@ -186,7 +189,8 @@ def render_markdown(result: dict) -> str:
         f"temp {result['decoding']['temperature']}, max {result['decoding']['max_tokens']} tokens, "
         f"seed `{result['decoding']['seed']}`, {result['messages_sent']} message(s) sent, "
         f"{result['generated_tokens']} token(s) in {result['seconds']}s. "
-        "No other model, no fallback text.</sub>",
+        + ("Random Hugging Face API guest `" + str(result['api_teacher'].get('model_id')) + "` supplied untrusted auxiliary context; the pinned checkpoint generated this reply." if result['api_teacher'].get('status') == 'used' else "API guest unavailable; the pinned checkpoint generated this reply without an API suggestion.")
+        + " No fallback text.</sub>",
         "",
         encode_reply_marker(reply),
     ]
@@ -207,6 +211,8 @@ def main(argv=None) -> int:
     ap.add_argument("--identity", default="github-talk:" + os.environ.get("GITHUB_RUN_ID", "local"))
     ap.add_argument("--seed", type=int, help="replay a recorded seed")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--teacher-context", help="optional untrusted external API guest context file")
+    ap.add_argument("--api-teacher-json", help="optional API guest metadata receipt")
     ap.add_argument("--out-json", default="zeref-talk.json")
     ap.add_argument("--out-md", default="zeref-talk.md")
     a = ap.parse_args(argv)
@@ -222,8 +228,10 @@ def main(argv=None) -> int:
         ckpt = verify_and_extract(Path(a.asset), pin, Path(a.extract_to))
     else:
         ckpt = Path(a.checkpoint)
+    teacher_context = Path(a.teacher_context).read_text(encoding="utf-8") if a.teacher_context and Path(a.teacher_context).is_file() else ""
+    api_teacher = json.loads(Path(a.api_teacher_json).read_text(encoding="utf-8")) if a.api_teacher_json and Path(a.api_teacher_json).is_file() else None
     result = talk(str(ckpt), pin, history, message, a.identity, a.seed, a.threads,
-                  asset_verified=bool(a.asset))
+                  asset_verified=bool(a.asset), teacher_context=teacher_context, api_teacher=api_teacher)
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))
