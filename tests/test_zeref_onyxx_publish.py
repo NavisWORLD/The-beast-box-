@@ -61,12 +61,11 @@ class OnyxxPublisherTests(unittest.TestCase):
             self.assertEqual(result["status"], "already_appended")
             self.assertEqual(len((root / "onyxx-cycles.jsonl").read_text().splitlines()), 1)
 
-
     def test_preserves_existing_legacy_raw_cycle_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             legacy = cycle(33, 32)
-            (root / "onyxx-cycles.jsonl").write_text(json.dumps(legacy) + "\\n")
+            (root / "onyxx-cycles.jsonl").write_text(json.dumps(legacy) + "\n")
             result = publisher.append_cycle(root, cycle(34, 33))
             rows = [json.loads(x) for x in (root / "onyxx-cycles.jsonl").read_text().splitlines()]
             self.assertEqual(result["status"], "appended")
