@@ -456,3 +456,49 @@ def test_narration_finds_definition_after_introductory_context():
     assert answer == "The argument is a series of statements."
     assert S._verbatim_run(answer, abstract) is None
 
+
+
+def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "wikidata.org" in request.full_url:
+            return Response({
+                "search": [{
+                    "id": "Q123",
+                    "label": "Nap",
+                    "description": "short period of sleep",
+                }]
+            })
+        raise S.urllib.error.HTTPError(
+            request.full_url, 403, "Forbidden", {}, None
+        )
+
+    result = S.fetch_abstract("What is napping?", opener=opener)
+    assert len(calls) == 3
+    assert "duckduckgo.com" in calls[0]
+    assert "wikipedia.org/api/rest_v1" in calls[1]
+    assert "wikidata.org/w/api.php" in calls[2]
+    assert result == {
+        "abstract": "napping is short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    assert S.narrate("napping", result["abstract"]) == (
+        "The napping is short period of sleep."
+    )
