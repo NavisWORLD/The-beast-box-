@@ -480,7 +480,8 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
             return Response({
                 "search": [{
                     "id": "Q123",
-                    "label": "Nap",
+                    "label": "Napping",
+                    "match": {"text": "napping"},
                     "description": "short period of sleep",
                 }]
             })
