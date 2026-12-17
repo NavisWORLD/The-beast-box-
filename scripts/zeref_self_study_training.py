@@ -1,0 +1,75 @@
+"""Validated self-study rows for the isolated Growing Zeref corpus.
+
+Only source-attributed TAUGHT rows with a supported license and a well-formed
+definition are eligible. This module never writes checkpoints or the public pin.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+try:
+    from .zeref_study_quality import is_valid_narration, topic_from_answer
+except ImportError:
+    from zeref_study_quality import is_valid_narration, topic_from_answer
+
+CORPUS = "evidence/zeref-growing-self-study/dialogue.jsonl"
+ALLOWED_LICENSES = {
+    "CC-BY-SA-4.0",
+    "CC-BY-4.0",
+    "CC0-1.0",
+    "CC-BY-SA-3.0",
+    "CC-BY-3.0",
+    "CC-BY-2.5",
+    "Public domain",
+}
+_WORD = re.compile(r"[a-z0-9'-]+", re.I)
+
+
+def validate_self_study_row(row: dict) -> bool:
+    """Return True only for complete, attributable, quality-checked TAUGHT rows."""
+    if not isinstance(row, dict) or row.get("label") != "TAUGHT":
+        return False
+    prompt = str(row.get("user") or row.get("prompt") or "").strip()
+    answer = str(row.get("assistant") or "").strip()
+    origin = str(row.get("origin") or "").strip()
+    license_name = str(row.get("license") or "").strip()
+    if not prompt or not answer or not origin.startswith("https://"):
+        return False
+    if license_name not in ALLOWED_LICENSES:
+        return False
+    prompt_words = _WORD.findall(prompt)
+    answer_words = _WORD.findall(answer)
+    if not 3 <= len(prompt_words) <= 80 or not 6 <= len(answer_words) <= 40:
+        return False
+    topic = topic_from_answer(answer)
+    return bool(topic and is_valid_narration(topic, answer))
+
+
+def load_approved_rows(root: Path) -> list[dict]:
+    """Load valid, deduplicated TAUGHT rows from the growing-only corpus."""
+    path = Path(root) / CORPUS
+    if not path.is_file():
+        return []
+    accepted, seen = [], set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except (TypeError, ValueError):
+            continue
+        if not validate_self_study_row(row):
+            continue
+        prompt = str(row.get("user") or row.get("prompt") or "").strip()
+        answer = str(row.get("assistant") or "").strip()
+        digest = hashlib.sha256(
+            json.dumps([prompt, answer], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if digest in seen:
+            continue
+        seen.add(digest)
+        accepted.append(row)
+    return accepted
