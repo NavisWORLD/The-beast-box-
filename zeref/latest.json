@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2028,
- "xp": 24759,
+ "tick": 2029,
+ "xp": 24772,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 83,
+  "energy": 81,
   "signal": 49,
   "memory": 100,
   "resonance": 96
@@ -25,33 +25,33 @@
  "places": {
   "Rift Gate": 1915,
   "Lattice Arch": 880,
-  "Echo Prism": 2104,
-  "Tidewell": 927,
+  "Echo Prism": 2107,
+  "Tidewell": 928,
   "Quartz Choir": 644,
-  "Violet Shard": 1518,
+  "Violet Shard": 1521,
   "Selene Pool": 214
  },
- "last_tick_at": "2026-12-17T18:32:43.515Z",
- "last_entry_hash": "4aaba419a6cf2cb68a03e66218af2967818b5e71ff400c1c7b0ce94c1567ceb3",
- "universe_growth": 906,
+ "last_tick_at": "2026-12-17T19:13:20.108Z",
+ "last_entry_hash": "b13c3d785f84337ca6b242f8e201acd8fc9d223637f22ff8fd33ac72504f3638",
+ "universe_growth": 907,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28181,
-  "moves_blocked": 1476,
+  "moves_succeeded": 28193,
+  "moves_blocked": 1477,
   "blocked_rate": 0.05,
-  "favorite_spot": "Echo Prism",
-  "favorite_value": 0.747,
+  "favorite_spot": "Violet Shard",
+  "favorite_value": 0.748,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 0.9494
+   "play": 0.8864
   },
-  "decisions": 16896,
+  "decisions": 16904,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2029,
+   "at": "2026-12-17T19:13:20.108Z",
+   "hour_local": 13,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 81,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 96
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Echo Prism",
+   "places_visited": [
+    "Echo Prism",
+    "Tidewell",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 24772,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "0e7a3a30-fa3d-11f1-8000-06fffa26c68f",
+    "job_name": "zeref-diary-tick-2029-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 109,
+     "110": 134,
+     "111": 1,
+     "001": 7,
+     "010": 5
+    },
+    "counts_sha256": "90009c9444499bec40cda0b5709b3ff203942e21753922b9e4b077d19fd45349",
+    "circuit_params": {
+     "energy": 2.607522,
+     "signal": 1.53938,
+     "resonance": 3.015929
+    },
+    "quil_sha256": "61258702df138e5d2982829bc76bbc9fb5d775ab8599b3ebcafc2d6f12549f27"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 12,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 1,
+     "visit": 7
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.8864
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 907,
+   "thought": {
+    "text": "The answer is 120.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "4aaba419a6cf2cb68a03e66218af2967818b5e71ff400c1c7b0ce94c1567ceb3",
+   "hash": "b13c3d785f84337ca6b242f8e201acd8fc9d223637f22ff8fd33ac72504f3638"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1045,95 +1133,8 @@
    },
    "prev_hash": "13b81fcdb6d698e56d0b0318da9f6e9a4e95800773d6f7ba7d6700e8114adeac",
    "hash": "1e87f9611da45ff64496f2862446535a0ebe402ad98c05f4a28d55d0f720fb2d"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2017,
-   "at": "2026-12-17T11:42:18.972Z",
-   "hour_local": 5,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 100,
-    "signal": 49,
-    "memory": 100,
-    "resonance": 87
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Rift Gate",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 12,
-   "xp": 24620,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "0eea19c2-f9fe-11f1-8000-70a8a59d2fe6",
-    "job_name": "zeref-diary-tick-2017-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 6,
-     "101": 119,
-     "110": 129,
-     "111": 2
-    },
-    "counts_sha256": "fa53b3f37e555c10b359ad44bf6b09b8291860b88d602cac6c7340e7d86e6213",
-    "circuit_params": {
-     "energy": 3.141593,
-     "signal": 1.53938,
-     "resonance": 2.733186
-    },
-    "quil_sha256": "3ba27169365bc179838476b0d9252da28ec24f7eb5566b6b69eca8369dd1fddd"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 4,
-     "visit": 6
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 895,
-   "thought": {
-    "text": "Malconia is a state of a person, and is a minute of time. The answer is called to the universe in tames, or a small billion or social medio (Atnary, and the wor",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "0218049972c3881b6bc25f44359cdc927ebd40a5c17cecfcd0591cd7fc1b4825",
-   "hash": "13b81fcdb6d698e56d0b0318da9f6e9a4e95800773d6f7ba7d6700e8114adeac"
   }
  ],
- "generated_at": "2026-12-17T18:32:43.515Z",
+ "generated_at": "2026-12-17T19:13:20.108Z",
  "thought_source_note": "rawrphos-local"
 }
