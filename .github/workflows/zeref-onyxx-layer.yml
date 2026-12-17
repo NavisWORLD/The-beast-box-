@@ -31,7 +31,9 @@ on:
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
       - 'scripts/zeref_onyxx_meta.py'
+      - 'scripts/zeref_onyxx_publish.py'
       - 'tests/test_zeref_onyxx_meta.py'
+      - 'tests/test_zeref_onyxx_publish.py'
   schedule:
     # Run every five minutes, offset from the live-card refresh.
     - cron: '2-57/5 * * * *'
@@ -59,7 +61,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate Onyxx metadata contract
-        run: python -m unittest tests/test_zeref_onyxx_meta.py
+        run: python -m unittest tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py
 
   cycle:
     if: github.event_name != 'pull_request'
@@ -75,6 +77,7 @@ jobs:
             scripts/zeref_qvm_receipt_bridge.py
             scripts/zeref_spark_live_bridge.py
             scripts/zeref_onyxx_meta.py
+            scripts/zeref_onyxx_publish.py
             beastbox
             world/her54_oscillator.py
             world/spark_sensor.py
@@ -138,7 +141,6 @@ jobs:
             args+=(--qvm-receipt build/onyxx/qvm-receipt.json)
           fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
-          cp build/onyxx/record.json onyxx-data/zeref/onyxx-latest.json
           python3 scripts/zeref_onyxx_meta.py \
             --record build/onyxx/record.json \
             --out onyxx-data/zeref/onyxx-meta.json \
@@ -146,6 +148,9 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --repository "$GITHUB_REPOSITORY" \
             --source-commit "$GITHUB_SHA"
+          python3 scripts/zeref_onyxx_publish.py \\
+            --record build/onyxx/record.json \\
+            --data-dir onyxx-data/zeref
       - name: Commit and push (append-only)
         run: |
           set -Eeuo pipefail
