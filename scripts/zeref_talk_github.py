@@ -133,7 +133,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     text = (text or "").strip()
     if not text:
         raise ValueError("empty message")
-    context = {"library": teacher_context} if isinstance(teacher_context, str) and teacher_context.strip() else {}
+    context = {"continuity": teacher_context} if isinstance(teacher_context, str) and teacher_context.strip() else {}
     msgs = assemble_messages(context, history, text)
     prompt = format_prompt(msgs)
     if seed is None:
