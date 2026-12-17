@@ -87,7 +87,8 @@ async function main() {
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error('Local model request returned HTTP ' + response.status + ': ' + safe(body?.error || response.statusText));
     report.response = safe(body?.message?.content || body?.response || '');
-    if (!report.response) throw new Error('The local model returned an empty response.');\n    report.quality = evaluateTutorResponse(report.response);\n    report.lesson_accepted = report.quality.accepted;
+    if (!report.response) throw new Error('The local model returned an empty response.');
+    report.quality = evaluateTutorResponse(report.response);\n    report.lesson_accepted = report.quality.accepted;
   } catch (error) {
     report.error = safe(error?.message || error);
   }
