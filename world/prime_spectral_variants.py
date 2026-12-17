@@ -8,6 +8,7 @@ No production checkpoint, pin, memory ledger, or persistent state is written.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Sequence
 
 import numpy as np
@@ -50,19 +51,18 @@ def arithmetic_derivative(n: int, basis: Sequence[int] = PRIME_BASIS) -> int:
         return 0
 
     remainder = n
-    exponent_sum = 0.0
+    derivative = Fraction(0, 1)
     for prime in primes:
         exponent = 0
         while remainder % prime == 0:
             remainder //= prime
             exponent += 1
-        exponent_sum += exponent / prime
+        derivative += Fraction(n * exponent, prime)
     if remainder != 1:
         raise ValueError("n contains a prime factor outside the configured basis")
-    derivative = n * exponent_sum
-    if not derivative.is_integer():
+    if derivative.denominator != 1:
         raise ArithmeticError("arithmetic derivative was unexpectedly nonintegral")
-    return int(derivative)
+    return derivative.numerator
 
 
 def prime_power_jet(prime: int, exponent: int) -> tuple[int, int]:
