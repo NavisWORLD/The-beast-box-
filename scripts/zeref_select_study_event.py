@@ -11,6 +11,8 @@ import json
 import sys
 from urllib.parse import urlparse
 
+from zeref_study_quality import is_valid_narration
+
 
 def canonical(value: dict) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False,
@@ -60,7 +62,8 @@ def _valid_taught_entry(entry):
         return False
     if not isinstance(topic, str) or not topic.strip() or len(topic) > 160:
         return False
-    if not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25:
+    if (not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25
+            or not is_valid_narration(topic, answer)):
         return False
     if row.get("label") != "TAUGHT" or row.get("mode") != "chat":
         return False
