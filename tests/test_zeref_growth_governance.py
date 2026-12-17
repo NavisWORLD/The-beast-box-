@@ -100,7 +100,7 @@ def test_mixer_never_exposes_a_row_more_than_twice():
 def test_mixer_fails_closed_when_row_cap_would_be_exceeded():
     pool = rows(4)
     exposures, sources, shelves = Counter(), Counter(), Counter()
-    generator = Generator()
+    generator = torch.Generator().manual_seed(17)
     sample_capped_batch(
         pool, exposures, sources, shelves, generator,
         batch_size=4, target_exposures=8,
