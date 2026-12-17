@@ -22,6 +22,8 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                generated_at: str | None = None) -> dict:
     if not isinstance(record, dict) or record.get("schema") != "zeref-onyxx-layer-cycle/v1":
         raise ValueError("record is not a Zeref Onyxx cycle")
+    if record.get("chain_verified") is not True:
+        raise ValueError("cycle hash chain is not verified")
     her54 = record.get("her54") or {}
     world_spark = record.get("world_spark") or {}
     spark_info = world_spark.get("info") or {}
