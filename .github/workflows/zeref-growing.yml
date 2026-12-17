@@ -50,17 +50,39 @@ jobs:
           test -s "$parent/manifest.json"
           printf 'GROW_PARENT=%s\nGROW_SRC=%s\nGROW_N=%s\nGROW_TAG=zeref-growing-%03d\n' "$parent" "$src" "$n" "$n" >> "$GITHUB_ENV"
           echo "GROWING_RESUME_FROM=$src next=$n"
-      - name: Read his world now (public reads only; a failed read is ABSENT and adds no rows)
+      - name: Read world from the immutable public GitHub Onyxx ledger revision
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -Eeuo pipefail
+          mkdir -p build/grow
+          : > build/grow/onyxx-cycles.jsonl
+          ledger_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/zeref-onyxx-layer" --jq '.object.sha' 2>/dev/null || true)"
+          if [[ "$ledger_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            ledger_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${ledger_sha}/zeref/onyxx-cycles.jsonl"
+            if curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$ledger_url" -o build/grow/onyxx-cycles.jsonl; then
+              echo "ONYXX_LEDGER_REVISION=$ledger_sha"
+            else
+              : > build/grow/onyxx-cycles.jsonl
+              echo "ONYXX_LEDGER_READ=UNAVAILABLE"
+            fi
+          else
+            echo "ONYXX_LEDGER_READ=ABSENT"
+          fi
           python - <<'PY'
-          import json, urllib.request
-          def get(u):
+          import json
+          from pathlib import Path
+          rows = []
+          for line in Path("build/grow/onyxx-cycles.jsonl").read_text().splitlines():
               try:
-                  with urllib.request.urlopen(u, timeout=20) as r: return json.loads(r.read(2_000_000))
-              except Exception: return None
-          snap = {"live": get("https://www.beastboxcosmos.xyz/api/world/live"), "diary": get("https://www.beastboxcosmos.xyz/api/zeref/diary")}
-          json.dump(snap, open("build/grow/world.json", "w"))
-          print("WORLD_READ live=%s diary=%s" % (snap["live"] is not None, snap["diary"] is not None))
+                  item = json.loads(line)
+              except ValueError:
+                  continue
+              if isinstance(item, dict):
+                  rows.append(item)
+          snap = {"onyxx_cycles": rows[-100:]}
+          Path("build/grow/world.json").write_text(json.dumps(snap, sort_keys=True) + "\n")
+          print(f"ONYXX_LEDGER_READ rows={len(rows)} usable={len(snap['onyxx_cycles'])}")
           PY
       - name: Train one bounded round (CPU)
         if: github.event_name != 'pull_request'
