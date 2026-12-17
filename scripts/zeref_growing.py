@@ -9,7 +9,8 @@
 * Every training row is logged (rows-log.jsonl): step, kind, source/origin, license, row sha256.
 """
 from __future__ import annotations
-import argparse, copy, hashlib, json, math, sys\nfrom collections import Counter\n\ndef copy_counter():\n    return Counter()
+import argparse, copy, hashlib, json, math, sys
+from collections import Counter
 from pathlib import Path
 import torch
 HERE = Path(__file__).resolve().parent
@@ -147,13 +148,22 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         return parameter_delta_summary(parent_parameters, model)
     parent_optimizer_state = copy.deepcopy(opt.state_dict())
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
-    g = torch.Generator().manual_seed(seed)\n    log, losses = [], []\n    pool_states = {\n        "chat": (copy_counter(), copy_counter(), copy_counter()),\n        "reading": (copy_counter(), copy_counter(), copy_counter()),\n    }\n    chat_target = updates * BATCH if not read else ((updates + 1) // 2) * BATCH\n    read_target = max(BATCH, (updates // 2) * BATCH) if read else 0
+    g = torch.Generator().manual_seed(seed)
+    log, losses = [], []
+    pool_states = {
+        "chat": (Counter(), Counter(), Counter()),
+        "reading": (Counter(), Counter(), Counter()),
+    }
+    chat_target = updates * BATCH if not read else ((updates + 1) // 2) * BATCH
+    read_target = max(BATCH, (updates // 2) * BATCH) if read else 0
     for n in range(updates):
         f = MIN_FRAC + (1 - MIN_FRAC) * .5 * (1 + math.cos(math.pi * n / updates))
         for gi, grp in enumerate(opt.param_groups): grp["lr"] = (HEBB_LR if gi == 1 else LR) * f
         reading = bool(read) and n % 2 == 1
         pool = read if reading else chat
-        exposure_state = pool_states["reading" if reading else "chat"]\n        target_exposures = read_target if reading else chat_target\n        batch = sample_capped_batch(pool, *exposure_state, g, BATCH, target_exposures)
+        exposure_state = pool_states["reading" if reading else "chat"]
+        target_exposures = read_target if reading else chat_target
+        batch = sample_capped_batch(pool, *exposure_state, g, BATCH, target_exposures)
         x, y, m = collate(batch)
         opt.zero_grad(set_to_none=True)
         loss = model(x, targets=y, attention_mask=m)["loss"]
@@ -163,7 +173,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         total.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.); opt.step()
         losses.append(float(loss.detach()))
         for r in batch:
-            log.append({"step": n + 1, "kind": r["kind"], "tier": trust_tier(r), "source": r["source"], "license": r["license"],\n                        "revision_id": r.get("revision_id"), "row_sha256": r["row_sha256"]})
+            log.append({"step": n + 1, "kind": r["kind"], "tier": trust_tier(r), "source": r["source"], "license": r["license"],
+                        "revision_id": r.get("revision_id"), "row_sha256": r["row_sha256"]})
     candidate_after = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     candidate_weight_delta = parameter_delta_for_round()
     quality = compare_nll(before, candidate_after)
@@ -185,12 +196,38 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
                  "weight_delta_l2": accepted_weight_delta["weight_delta_l2"],
                  "optimizer_resume": resumed, "seeds_from": {"heart_seed_v11_sha256": V11, "label": "RECORDED-derived",
                  "round_data_and_dropout": seed, "round_seed_rule": "sha256(v11|round|parent_checkpoint_sha256)[:12 hex]"}})
-    saved = save_checkpoint(out / "accepted-checkpoint", model, tok, meta,\n                            {"optimizer": opt.state_dict(), "rng": rng_state(), "data_rng": g.get_state()})\n    exposure = exposure_histogram(log)\n    (out / "data-card.json").write_text(json.dumps(data_card, indent=2, sort_keys=True) + "\n")\n    (out / "exposure-histogram.json").write_text(json.dumps(exposure, indent=2, sort_keys=True) + "\n")\n    checkpoint_files = {}\n    for artifact in sorted((out / "accepted-checkpoint").rglob("*")):\n        if artifact.is_file():\n            checkpoint_files[str(artifact.relative_to(out / "accepted-checkpoint"))] = sha(artifact.read_bytes())\n    snapshot = {\n        "schema": "zeref-growth-snapshot-phase1/v1",\n        "parent_checkpoint_sha256": psha,\n        "candidate_checkpoint_sha256": saved["checkpoint_sha256"],\n        "parameter_count_from_tensor_shapes": parameter_count,\n        "data_card_sha256": data_card["card_sha256"],\n        "exposure_histogram_sha256": canonical_sha256(exposure),\n        "row_manifest_sha256": data_card["row_manifest_sha256"],\n        "checkpoint_artifact_sha256": checkpoint_files,\n        "production_promoted": False,\n        "is_public_pin": False,\n    }\n    snapshot["snapshot_sha256"] = canonical_sha256(snapshot)\n    (out / "snapshot-manifest.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n")\n    (out / "rows-log.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in log))
+    saved = save_checkpoint(out / "accepted-checkpoint", model, tok, meta,
+                            {"optimizer": opt.state_dict(), "rng": rng_state(), "data_rng": g.get_state()})
+    exposure = exposure_histogram(log)
+    (out / "data-card.json").write_text(json.dumps(data_card, indent=2, sort_keys=True) + "\n")
+    (out / "exposure-histogram.json").write_text(json.dumps(exposure, indent=2, sort_keys=True) + "\n")
+    checkpoint_files = {}
+    for artifact in sorted((out / "accepted-checkpoint").rglob("*")):
+        if artifact.is_file():
+            checkpoint_files[str(artifact.relative_to(out / "accepted-checkpoint"))] = sha(artifact.read_bytes())
+    snapshot = {
+        "schema": "zeref-growth-snapshot-phase1/v1",
+        "parent_checkpoint_sha256": psha,
+        "candidate_checkpoint_sha256": saved["checkpoint_sha256"],
+        "parameter_count_from_tensor_shapes": parameter_count,
+        "data_card_sha256": data_card["card_sha256"],
+        "exposure_histogram_sha256": canonical_sha256(exposure),
+        "row_manifest_sha256": data_card["row_manifest_sha256"],
+        "checkpoint_artifact_sha256": checkpoint_files,
+        "production_promoted": False,
+        "is_public_pin": False,
+    }
+    snapshot["snapshot_sha256"] = canonical_sha256(snapshot)
+    (out / "snapshot-manifest.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
+    (out / "rows-log.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in log))
     report = {"schema": "zeref-growing-report-v1", "label": "Growing Zeref · not the pin", "number": number,
               "checkpoint_sha256": saved["checkpoint_sha256"], "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
               "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read),
               "self_study_rows": len(self_study_rows),
-              "self_study_training_examples": sum(r["kind"] == "self-study" for r in log),\n              "parameter_count_from_tensor_shapes": parameter_count,\n              "data_card": data_card, "data_card_sha256": data_card["card_sha256"],\n              "exposure_histogram": exposure, "snapshot_manifest": snapshot,
+              "self_study_training_examples": sum(r["kind"] == "self-study" for r in log),
+              "parameter_count_from_tensor_shapes": parameter_count,
+              "data_card": data_card, "data_card_sha256": data_card["card_sha256"],
+              "exposure_histogram": exposure, "snapshot_manifest": snapshot,
               "world_rows": sum(r["kind"] == "world-now" for r in read),
               "loss_first16": sum(losses[:16]) / max(1, len(losses[:16])), "loss_last16": sum(losses[-16:]) / max(1, len(losses[-16:])),
               "before": before, "after": candidate_after, "candidate_after": candidate_after, "accepted_after": accepted_after,
