@@ -11,6 +11,7 @@ def sample_record():
     return {
         "schema": "zeref-onyxx-layer-cycle/v1",
         "tick": 34,
+        "chain_verified": True,
         "mode": "heartbeat",
         "chain_seq": 33,
         "chain_head": "a" * 64,
@@ -55,6 +56,12 @@ class OnyxxMetaTests(unittest.TestCase):
         self.assertEqual(meta["sensor_status"], "off")
         self.assertEqual(meta["external_spark_status"], "unavailable")
         self.assertEqual(meta["injector_status"], "unavailable")
+
+    def test_rejects_unverified_cycle_chain(self):
+        record = sample_record()
+        record["chain_verified"] = False
+        with self.assertRaises(ValueError):
+            zeref_onyxx_meta.build_meta(record, "1", "owner/repo", "a" * 40)
 
     def test_rejects_invalid_54d_output(self):
         record = sample_record()
