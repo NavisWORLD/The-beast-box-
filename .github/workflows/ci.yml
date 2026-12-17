@@ -31,7 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch only the pinned integrity anchors
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags --depth=1 origin b43f2883425e56446d3db8c009ea301b0adc21bc
+          git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f
+          git cat-file -e b43f2883425e56446d3db8c009ea301b0adc21bc^{commit}
+          git cat-file -e c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f^{commit}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -71,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
