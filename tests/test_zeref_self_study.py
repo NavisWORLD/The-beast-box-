@@ -446,3 +446,13 @@ def test_pick_question_skips_questions_already_attempted():
     picked = S.pick_question(turns, [], prior_questions=["What is the moon?"])
     assert picked is not None
     assert picked["topic"] == "sun"
+
+def test_narration_finds_definition_after_introductory_context():
+    abstract = (
+        "In logic and philosophy, an argument is a series of statements, "
+        "some of which are intended to support a conclusion."
+    )
+    answer = S.narrate("argument", abstract)
+    assert answer == "The argument is a series of statements."
+    assert S._verbatim_run(answer, abstract) is None
+
