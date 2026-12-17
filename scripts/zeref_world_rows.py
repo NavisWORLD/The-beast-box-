@@ -6,7 +6,9 @@ short labelled Q&A rows. Missing or malformed data is absent, never filled
 with invented values. Simulation outputs are labelled as simulations.
 """
 from __future__ import annotations
-import json, math, re
+import json
+import math
+import re
 from pathlib import Path
 
 SOURCE = "https://www.beastboxcosmos.xyz/api/zeref/diary"
