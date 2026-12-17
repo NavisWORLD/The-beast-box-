@@ -50,15 +50,22 @@ jobs:
           test -s "$parent/manifest.json"
           printf 'GROW_PARENT=%s\nGROW_SRC=%s\nGROW_N=%s\nGROW_TAG=zeref-growing-%03d\n' "$parent" "$src" "$n" "$n" >> "$GITHUB_ENV"
           echo "GROWING_RESUME_FROM=$src next=$n"
-      - name: Read world from the public GitHub Onyxx ledger
+      - name: Read world from the immutable public GitHub Onyxx ledger revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           mkdir -p build/grow
           : > build/grow/onyxx-cycles.jsonl
-          if encoded="$(gh api "repos/${GITHUB_REPOSITORY}/contents/zeref/onyxx-cycles.jsonl?ref=zeref-onyxx-layer" --jq .content 2>/dev/null)"; then
-            printf '%s' "$encoded" | base64 --decode > build/grow/onyxx-cycles.jsonl
+          ledger_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/zeref-onyxx-layer" --jq '.object.sha' 2>/dev/null || true)"
+          if [[ "$ledger_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            ledger_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${ledger_sha}/zeref/onyxx-cycles.jsonl"
+            if curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$ledger_url" -o build/grow/onyxx-cycles.jsonl; then
+              echo "ONYXX_LEDGER_REVISION=$ledger_sha"
+            else
+              : > build/grow/onyxx-cycles.jsonl
+              echo "ONYXX_LEDGER_READ=UNAVAILABLE"
+            fi
           else
             echo "ONYXX_LEDGER_READ=ABSENT"
           fi
