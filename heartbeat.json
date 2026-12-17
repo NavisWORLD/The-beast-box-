@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69667,
+ "disk_free_mb": 69668,
  "last_batch": {
   "grad_norm": 6.724970817565918,
   "sources": {
@@ -17,14 +17,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.395265, -0.298616, 0.287111, -0.265094, 0.411072, -0.365368, 0.2",
-  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.4502541798353197, \"best_in_cycle_step\": 224}, \"chat_a_nll\": 3.4502541798353197, \"elapsed_s\": 2733.0, \"index\": 3, \"lr\": 5e-05, \"lr_min_fraction\": 0.5, \"seed\": 71816675975255, \"skipped_batches\": 14}",
-  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.4205496764183043, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.4205496764183043, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.4205496764183043, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"60951b2892c7b45483118e26c9f73513b013df65a64258914b000560f3517c1d\", \"drop\": 0.5, \"first_tick\": 75514, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 76113, \"pairing\": \"by training-step time, not by meaning (no owner sens"
  ],
- "log_bytes": 539332,
- "mem_available_mb": 14564,
+ "log_bytes": 540631,
+ "mem_available_mb": 13448,
  "run_id": "49988888425",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797501548.2298806
+ "trainer_rss_mb": 1210,
+ "ts": 1797501614.8254325
 }
