@@ -409,7 +409,8 @@ def fetch_abstract(query: str, opener=None) -> dict:
             continue
         qid = str(item.get("id") or "")
         label = str(item.get("label") or "")
-        match_text = str((item.get("match") or {}).get("text") or "")
+        match_data = item.get("match")
+        match_text = str(match_data.get("text") or "") if isinstance(match_data, dict) else ""
         description = " ".join(str(item.get("description") or "").split())
         if not re.fullmatch(r"Q[1-9][0-9]*", qid):
             continue
