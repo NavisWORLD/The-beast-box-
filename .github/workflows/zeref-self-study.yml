@@ -4,8 +4,8 @@
 # Each run: prefer a genuinely confused Talk to Zeref turn; otherwise consume
 # a topic already selected by Zeref's own scheduled chooser (never fabricate
 # a confusion event). Search DuckDuckGo (Wikipedia abstract only, no key),
-# narrate the answer into simple original words, screen it against the
-# held-out screen, and append one TAUGHT row plus a hash-chained ledger entry.
+# narrate the answer into simple original words, validate its sentence structure,
+# screen it against the held-out screen, and append one TAUGHT row plus a hash-chained ledger entry.
 # At most one study event
 # per run, cooldown 3600 s, daily budget 12 (all enforced in the module).
 # Fail closed: any error before the writes leaves every file untouched.
