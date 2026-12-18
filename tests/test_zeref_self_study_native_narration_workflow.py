@@ -26,3 +26,13 @@ def test_native_narration_and_teacher_are_separate_labeled_roles():
     assert '"teacher_review_passed": passed' in script
     assert '"zeref_narration"' in script
     assert "narration=answer if narrator is not None else None" in script
+
+
+def test_self_study_publishes_transparent_longitudinal_growth_metrics():
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    script = ROOT / "scripts" / "zeref_growth_metrics.py"
+    assert "scripts/zeref_growth_metrics.py" in workflow
+    assert "Measure Zeref's longitudinal growth" in workflow
+    assert "--output study-data/zeref/self-study-growth.json" in workflow
+    assert "study-data/zeref/self-study-growth.json" in workflow
+    assert script.is_file()
