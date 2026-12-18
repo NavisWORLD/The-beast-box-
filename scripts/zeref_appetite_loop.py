@@ -285,8 +285,19 @@ def validate_study_event(event: dict) -> dict:
     """
     if not isinstance(event, dict):
         raise ValueError("study event must be an object")
-    if isinstance(event.get("taught_row"), dict) or "search_query" in event:
-        event = study_event_from_ledger_entry(event)
+    is_ledger_entry = isinstance(event.get("taught_row"), dict) or "search_query" in event
+    if is_ledger_entry:
+        raw_entry = event
+        event = study_event_from_ledger_entry(raw_entry)
+        row = raw_entry.get("taught_row")
+        if not isinstance(row, dict):
+            raise ValueError("self-study ledger entry needs a TAUGHT row")
+        if (row.get("label") != "TAUGHT" or row.get("mode") != "chat"
+                or row.get("source") != "zeref-self-study-taught"):
+            raise ValueError("self-study ledger row is not an admitted TAUGHT row")
+        if (row.get("user") != event["question"] or row.get("assistant") != event["narration"]
+                or row.get("origin") != event["source"] or row.get("license") != event["license"]):
+            raise ValueError("self-study ledger row does not match its event metadata")
     question = str(event.get("question") or "").strip()
     narration = str(event.get("narration") or "").strip()
     source = str(event.get("source") or "").strip()
