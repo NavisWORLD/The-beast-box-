@@ -34,3 +34,22 @@ def test_rejects_ambiguous_bare_ordinal_topics():
     assert not is_valid_narration("42d", "The 42d is 42nd is the ordinal form.")
     assert not is_valid_narration("42nd", "The 42nd is an ordinal number.")
     assert is_valid_narration("42d state", "The 42d state is a bounded software state vector.")
+
+
+def test_native_zeref_narration_preserves_natural_wording():
+    from zeref_study_quality import is_valid_zeref_narration, topic_from_prompt
+
+    prompt = "What does moon mean?"
+    answer = "The moon circles Earth and reflects sunlight, so we can see it at night."
+    assert topic_from_prompt(prompt) == "moon"
+    assert is_valid_zeref_narration("moon", answer)
+
+
+def test_native_zeref_narration_rejects_source_copy_and_unsafe_text():
+    from zeref_study_quality import is_valid_zeref_narration
+
+    source = "The moon is Earth's only natural satellite and it orbits our planet every month."
+    copied = "The moon is Earth's only natural satellite and it orbits our planet."
+    assert not is_valid_zeref_narration("moon", copied, source)
+    assert not is_valid_zeref_narration("moon", "The moon is here https://example.com.")
+    assert not is_valid_zeref_narration("moon", "The moon is a natural satellite")
