@@ -64,6 +64,7 @@ from zeref_license_registry import (
     APPETITE_ACCEPTED_LICENSES, STUDY_LICENSES,
     is_approved_study_origin, is_approved_study_source,
 )
+from zeref_study_quality import is_valid_narration
 
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
 # forever-runner checkpoint and adds one Spark step into stage 3. The
@@ -304,6 +305,10 @@ def validate_study_event(event: dict) -> dict:
                     if source_label else is_approved_study_origin(source, license_))
         if not approved:
             raise ValueError("study event source and license do not match the shared registry")
+    if event.get("event_id") and event.get("source_label"):
+        topic = str(event.get("topic") or "").strip()
+        if not topic or not is_valid_narration(topic, narration):
+            raise ValueError("self-study topic or narration failed quality admission")
     return {
         "event_id": str(event.get("event_id") or ""),
         "question": question,
@@ -440,6 +445,8 @@ def initial_state() -> dict:
         "state12": [0.0] * 12,
         "weights": initial_weights(),
         "ledger": [],
+        "consumed_study_event_ids": [],
+        "consumed_study_event_hashes": [],
         "spark_state": None,
         "memory": {
             "visited_nodes": [],
@@ -496,12 +503,27 @@ def run_cycle(state: dict, study_event: dict | None = None,
     if study_event is not None:
         candidate = validate_study_event(study_event)
         event_id = candidate.get("event_id") or ""
-        already_consumed = bool(event_id and event_id == new_state.get("last_study_event_id"))
+        fingerprint = _sha256_obj(candidate)
+        consumed_ids = set(str(x) for x in new_state.get("consumed_study_event_ids", []) if x)
+        consumed_hashes = set(str(x) for x in new_state.get("consumed_study_event_hashes", []) if x)
+        # Migrate older states: every previous study cycle already records
+        # the deterministic fingerprint in payload.study_hash.
+        for prior in new_state.get("ledger", []):
+            payload = prior.get("payload") if isinstance(prior, dict) else None
+            if isinstance(payload, dict) and payload.get("study_hash"):
+                consumed_hashes.add(str(payload["study_hash"]))
+        already_consumed = fingerprint in consumed_hashes or bool(event_id and event_id in consumed_ids)
+        new_state["consumed_study_event_ids"] = sorted(consumed_ids)
+        new_state["consumed_study_event_hashes"] = sorted(consumed_hashes)
         if not already_consumed:
             event = candidate
             mode = "study"
+            consumed_hashes.add(fingerprint)
             if event_id:
+                consumed_ids.add(event_id)
                 new_state["last_study_event_id"] = event_id
+            new_state["consumed_study_event_ids"] = sorted(consumed_ids)
+            new_state["consumed_study_event_hashes"] = sorted(consumed_hashes)
             confusion = event.get("confusion")
             if isinstance(confusion, (int, float)):
                 memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
