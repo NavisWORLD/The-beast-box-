@@ -1,11 +1,12 @@
 # Zeref self-study loop (Cory, 2026-11-22: "build it and merge it, complete eternal Zeref").
 #
-# The fundamentals are functional; this closes the loop WITHOUT a teacher.
 # Each run: prefer a genuinely confused Talk to Zeref turn; otherwise consume
 # a topic already selected by Zeref's own scheduled chooser (never fabricate
-# a confusion event). Search DuckDuckGo (Wikipedia abstract only, no key),
-# narrate the answer into simple original words, validate its sentence structure,
-# screen it against the held-out screen, and append one TAUGHT row plus a hash-chained ledger entry.
+# a confusion event). Fetch a licensed Wikipedia/Wikidata source, then ask the
+# SHA-verified pinned RAWRPHOS checkpoint to explain it in its own words.
+# Preserve the verbatim reply and provenance in the hash-chained diary even
+# when admission fails. Only structurally screened, source-attributed replies
+# become TAUGHT rows and continue through the reviewed landing path.
 # At most one study event
 # per run, cooldown 3600 s, daily budget 12 (all enforced in the module).
 # Fail closed: any error before the writes leaves every file untouched.
@@ -27,6 +28,10 @@ on:
       - 'scripts/zeref_self_study.py'
       - 'scripts/zeref_study_quality.py'
       - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_talk_github.py'
+      - 'models/rawrphos/**'
+      - 'beastbox/guest_hebbian.py'
+      - 'apps/beastbox-cloud/lib/rawrphos-public-pin.json'
       - '.github/workflows/zeref-self-study.yml'
   schedule:
     - cron: '17 0,14,16,18,20,22 * * *'
