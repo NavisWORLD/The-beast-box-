@@ -9,9 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from urllib.parse import urlparse
-
 from zeref_study_quality import is_valid_narration
+from zeref_license_registry import is_approved_study_source
 
 
 def canonical(value: dict) -> str:
@@ -76,23 +75,7 @@ def _valid_taught_entry(entry):
         return False
     if row.get("origin") != source_url or not isinstance(source_url, str):
         return False
-    parsed = urlparse(source_url)
-    if parsed.scheme != "https" or parsed.username or parsed.password:
-        return False
-    if license_name == "CC-BY-SA-4.0":
-        if (parsed.hostname != "en.wikipedia.org"
-                or not parsed.path.startswith("/wiki/")
-                or entry.get("source") not in {
-                    "Wikipedia", "DuckDuckGo instant answer (Wikipedia abstract)"
-                }):
-            return False
-    elif license_name == "CC0-1.0":
-        qid = parsed.path.removeprefix("/wiki/")
-        if (parsed.hostname != "www.wikidata.org" or not qid.startswith("Q")
-                or not qid[1:].isdigit() or qid[1:].startswith("0")
-                or entry.get("source") != "Wikidata"):
-            return False
-    else:
+    if not is_approved_study_source(entry.get("source"), source_url, license_name):
         return False
     return entry.get("status") == "studied"
 
