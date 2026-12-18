@@ -108,3 +108,24 @@ def test_accepts_attributed_native_zeref_narration():
         },
     }
     assert validate_self_study_row(row)
+
+
+def test_rejects_native_rows_without_an_explicit_teacher_pass():
+    row = {
+        "user": "What does moon mean?",
+        "assistant": "The moon circles Earth and reflects sunlight, so we can see it at night.",
+        "label": "TAUGHT",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wikipedia.org/wiki/Moon",
+        "source": "zeref-self-study-taught",
+        "narrator": "pinned-rawrphos",
+        "narration_provenance": {
+            "checkpoint_step": 50864,
+            "checkpoint_sha256": "a" * 64,
+            "release_asset_verified": True,
+            "teacher_model": "smollm2:360m",
+            "teacher_review_passed": False,
+            "source_excerpt": "The Moon is Earth's only natural satellite. It reflects sunlight at night.",
+        },
+    }
+    assert not validate_self_study_row(row)
