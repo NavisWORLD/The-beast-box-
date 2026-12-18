@@ -470,8 +470,10 @@ def test_spark_and_cns_state_continue_across_onyxx_ticks():
     assert state2["cns_state"]["controller"]["step"] == 2
     assert second["her54"]["steps"] == first["her54"]["steps"] + 1
     assert second["experiment"]["parent_experiment_id"] == first["experiment"]["experiment_id"]
-    assert second["experiment"]["learning"]["hebbian_tick"] == second["tick"]
-    assert second["experiment"]["learning"]["hebbian_weight_delta_norm"] > 0
+    assert second["appetite"]["mode"] == "heartbeat"
+    assert second["experiment"]["learning"]["hebbian_tick"] is None
+    assert second["experiment"]["learning"]["hebbian_weight_delta_norm"] is None
+    assert state2["weights"] == state["weights"]
 
 
 def test_heartbeat_ticks_cns_and_physics_without_fabricating_hebbian_learning():

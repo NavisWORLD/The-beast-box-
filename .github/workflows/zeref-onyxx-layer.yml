@@ -8,6 +8,7 @@ on:
       - '.github/workflows/zeref-onyxx-layer.yml'
       - 'scripts/zeref_onyxx_layer.py'
       - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
       - 'scripts/zeref_select_study_event.py'
       - 'scripts/zeref_study_quality.py'
       - 'scripts/zeref_qvm_receipt_bridge.py'
@@ -24,6 +25,8 @@ on:
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
       - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_study_quality.py'
       - 'world/heartbeat_sensorium.py'
       - 'tests/test_zeref_onyxx_meta.py'
       - 'tests/test_zeref_appetite_loop.py'
@@ -74,6 +77,7 @@ jobs:
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
             scripts/zeref_select_study_event.py
             scripts/zeref_study_quality.py
             scripts/zeref_qvm_receipt_bridge.py

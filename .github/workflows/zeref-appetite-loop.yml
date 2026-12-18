@@ -27,6 +27,8 @@ on:
     paths:
       - '.github/workflows/zeref-appetite-loop.yml'
       - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_study_quality.py'
       - 'scripts/zeref_spark_live_bridge.py'
       - 'scripts/zeref_spark_injector.py'
       - 'world/**'
@@ -57,6 +59,8 @@ jobs:
           ref: main
           sparse-checkout: |
             scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
+            scripts/zeref_study_quality.py
             scripts/zeref_select_study_event.py
             scripts/zeref_spark_live_bridge.py
             scripts/zeref_spark_injector.py

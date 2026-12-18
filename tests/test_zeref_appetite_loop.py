@@ -34,7 +34,11 @@ LEDGER_EVENT = {
     "source": "DuckDuckGo instant answer (Wikipedia abstract)",
     "license": "CC-BY-SA-4.0",
     "taught_row": {"user": "What is the fort?",
-                   "assistant": "A fort is a strong place that keeps people safe."},
+                   "assistant": "The fort is a strong place that keeps people safe.",
+                   "label": "TAUGHT", "mode": "chat",
+                   "source": "zeref-self-study-taught",
+                   "origin": "https://en.wikipedia.org/wiki/Fortification",
+                   "license": "CC-BY-SA-4.0"},
     "confusion_before": 0.35,
     "status": "studied",
     "prev": "genesis",
@@ -90,7 +94,7 @@ def test_validate_study_event_flat_and_ledger_shapes():
     assert A.validate_study_event(EVENT)["license"] == "CC-BY-SA-4.0"
     got = A.validate_study_event(LEDGER_EVENT)
     assert got["question"] == "What is the fort?"
-    assert got["narration"] == "A fort is a strong place that keeps people safe."
+    assert got["narration"] == "The fort is a strong place that keeps people safe."
     assert got["source"] == "https://en.wikipedia.org/wiki/Fortification"
 
 
@@ -104,6 +108,19 @@ def test_validate_study_event_rejects_bad_license_and_missing_parts():
         A.validate_study_event(dict(EVENT, source=""))
     with pytest.raises(ValueError):
         A.validate_study_event("not an object")
+
+
+def test_self_study_ledger_event_rejects_bare_dimension_topic():
+    bad = dict(LEDGER_EVENT, topic="42d", question="What is the 42d?",
+               taught_row={"user": "What is the 42d?",
+                           "assistant": "The 42d is 42nd is the ordinal form.",
+                           "label": "TAUGHT", "mode": "chat",
+                           "source": "zeref-self-study-taught",
+                           "origin": "https://en.wikipedia.org/wiki/42nd",
+                           "license": "CC-BY-SA-4.0"},
+               source_url="https://en.wikipedia.org/wiki/42nd")
+    with pytest.raises(ValueError, match="quality admission"):
+        A.validate_study_event(bad)
 
 
 def test_hebbian_step_matches_the_repo_rule():
@@ -292,3 +309,35 @@ def test_consumed_study_event_is_not_replayed():
     assert second["mode"] == "heartbeat"
     assert second["study"] is None
     assert state2["weights"] == weights_after_study
+
+
+def test_consumed_event_stays_consumed_after_another_lesson():
+    first_event = dict(EVENT, event_id="b" * 64)
+    second_event = dict(EVENT, question="What is the sun?", topic="sun",
+                        narration="The sun is a star that gives Earth light.",
+                        event_id="c" * 64)
+    _, state1 = A.run_cycle(A.initial_state(), study_event=first_event)
+    second, state2 = A.run_cycle(state1, study_event=second_event)
+    assert second["mode"] == "study"
+    weights_after_second = json.loads(json.dumps(state2["weights"]))
+
+    third, state3 = A.run_cycle(state2, study_event=first_event)
+    assert third["mode"] == "heartbeat"
+    assert third["study"] is None
+    assert state3["weights"] == weights_after_second
+    assert first_event["event_id"] in state3["consumed_study_event_ids"]
+    assert second_event["event_id"] in state3["consumed_study_event_ids"]
+
+
+def test_legacy_state_migrates_consumed_hashes_from_cycle_ledger():
+    first_event = dict(EVENT, event_id="b" * 64)
+    second_event = dict(EVENT, question="What is the sun?", topic="sun",
+                        narration="The sun is a star that gives Earth light.",
+                        event_id="c" * 64)
+    _, state1 = A.run_cycle(A.initial_state(), study_event=first_event)
+    state1.pop("consumed_study_event_ids", None)
+    state1.pop("consumed_study_event_hashes", None)
+    _, state2 = A.run_cycle(state1, study_event=second_event)
+    replay, _ = A.run_cycle(state2, study_event=first_event)
+    assert replay["mode"] == "heartbeat"
+    assert replay["study"] is None
