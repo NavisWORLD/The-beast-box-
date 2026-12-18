@@ -73,6 +73,7 @@ def test_selector_skips_failed_tail_and_returns_latest_completed_event():
         "question": "What is a fort?",
         "narration": "The fort is a strong place built for protection.",
         "source": "https://en.wikipedia.org/wiki/Fortification",
+        "source_label": "Wikipedia",
         "license": "CC-BY-SA-4.0",
         "topic": "fort",
         "confusion": 0.3,
