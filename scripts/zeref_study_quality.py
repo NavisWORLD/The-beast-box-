@@ -18,9 +18,19 @@ _SECRET = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|https?://\S+)"
 )
 
+# These one-word prompts are too ambiguous to admit as standalone lessons.
+# Keep the raw attempt in the diary, but require a contextual topic such as
+# "Banach space" or "mathematical bound" before a later retry can be taught.
+_AMBIGUOUS_SINGLE_WORD_TOPICS = {"bound", "banach"}
+
 
 def _topic_words(topic: str) -> str:
     return " ".join(_WORD.findall(str(topic or "").lower()))
+
+
+def is_ambiguous_topic(topic: str) -> bool:
+    parts = _topic_words(topic).split()
+    return len(parts) == 1 and parts[0] in _AMBIGUOUS_SINGLE_WORD_TOPICS
 
 
 def topic_from_prompt(prompt: str) -> str:
@@ -49,6 +59,8 @@ def is_valid_narration(topic: str, answer: str) -> bool:
     topic_parts = topic_text.split()
     value = str(answer or "").strip()
     words = _WORD.findall(value.lower())
+    if is_ambiguous_topic(topic):
+        return False
     if len(topic_parts) == 1 and re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d)", topic_parts[0]):
         return False
     if not topic_text or not 4 <= len(words) <= 25:
@@ -76,6 +88,8 @@ def is_valid_zeref_narration(topic: str, answer: str, source: str = "") -> bool:
     topic_text = _topic_words(topic)
     value = str(answer or "").strip()
     words = _WORD.findall(value.lower())
+    if is_ambiguous_topic(topic):
+        return False
     if not topic_text or not 6 <= len(words) <= 40:
         return False
     if not value or not value[0].isupper() or value[-1] not in ".!?":
