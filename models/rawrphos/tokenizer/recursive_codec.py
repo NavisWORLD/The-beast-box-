@@ -89,6 +89,8 @@ class RecursiveByteCodec:
         rules = packet.get("rules")
         symbols = packet.get("symbols")
         original_length = packet.get("original_length")
+        if type(max_rules) is not int or max_rules < 0:
+            raise ValueError("max_rules must be a non-negative integer")
         if not isinstance(rules, list) or len(rules) > max_rules:
             raise ValueError("invalid or excessive composition rules")
         if not isinstance(symbols, list):
@@ -145,7 +147,7 @@ class RecursiveByteCodec:
         max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
         max_rules: int = DEFAULT_MAX_RULES,
     ) -> str:
-        if packet.get("text") is not True:
+        if not isinstance(packet, dict) or packet.get("text") is not True:
             raise ValueError("packet does not declare UTF-8 text")
         return RecursiveByteCodec.decode(
             packet, max_output_bytes=max_output_bytes, max_rules=max_rules
