@@ -60,6 +60,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from zeref_license_registry import (
+    APPETITE_ACCEPTED_LICENSES, STUDY_LICENSES,
+    is_approved_study_origin, is_approved_study_source,
+)
+
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
 # forever-runner checkpoint and adds one Spark step into stage 3. The
 # bridge is optional at import time: if it cannot be imported, the loop
@@ -108,9 +113,8 @@ LIGHT_AMPLITUDE = 0.10
 ACOUSTIC_AMPLITUDE = 0.08
 CLOCK_PERIOD = 24
 
-# Bank rules: accepted open licenses, plus original wording labeled original.
-ACCEPTED_LICENSES = frozenset({"CC-BY-SA-4.0", "CC0-1.0", "PUBLIC-DOMAIN",
-                               "original"})
+# Bank rules are defined in the shared source registry.
+ACCEPTED_LICENSES = APPETITE_ACCEPTED_LICENSES
 
 # Recorded quantum dice (PR #1034, open). One parity bit per recorded shot
 # in phera-ra/QC67_cosmo rev b414724c; Rigetti SIMULATOR shots excluded.
@@ -264,6 +268,7 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
         "question": entry.get("question") or "",
         "narration": narration,
         "source": entry.get("source_url") or entry.get("source") or "",
+        "source_label": entry.get("source") or "",
         "license": entry.get("license") or "",
         "topic": entry.get("topic") or "",
         "confusion": entry.get("confusion_before"),
@@ -293,6 +298,12 @@ def validate_study_event(event: dict) -> dict:
         raise ValueError("study event needs a source")
     if license_ not in ACCEPTED_LICENSES:
         raise ValueError("study event license %r is not accepted" % license_)
+    if license_ in STUDY_LICENSES:
+        source_label = event.get("source_label")
+        approved = (is_approved_study_source(source_label, source, license_)
+                    if source_label else is_approved_study_origin(source, license_))
+        if not approved:
+            raise ValueError("study event source and license do not match the shared registry")
     return {
         "event_id": str(event.get("event_id") or ""),
         "question": question,
