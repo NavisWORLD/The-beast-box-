@@ -8,6 +8,7 @@ teacher-model judgment, not an independent ground-truth label.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -168,6 +169,23 @@ def summarize(entries: list[dict]) -> dict:
     }
 
 
+def verify_ledger(entries: list[dict]) -> bool:
+    """Verify the existing append-only diary chain before publishing metrics."""
+    previous = "genesis"
+    for index, entry in enumerate(entries):
+        if entry.get("prev") != previous:
+            raise ValueError("ledger hash chain broken at entry %d" % index)
+        payload = dict(entry)
+        digest = payload.pop("hash", None)
+        entry_id = payload.pop("id", None)
+        canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if digest != expected or entry_id != expected[:16]:
+            raise ValueError("ledger digest mismatch at entry %d" % index)
+        previous = digest
+    return True
+
+
 def read_jsonl(path: Path) -> list[dict]:
     if not path.is_file():
         return []
@@ -190,7 +208,10 @@ def main(argv=None) -> int:
     parser.add_argument("--ledger", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args(argv)
-    result = summarize(read_jsonl(Path(args.ledger)))
+    entries = read_jsonl(Path(args.ledger))
+    verify_ledger(entries)
+    result = summarize(entries)
+    result["ledger_chain_verified"] = True
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
