@@ -38,7 +38,7 @@ type TurnBase={role:'you'|'beast'|'system';text:string;model?:string;route?:stri
 type ChatTurn=Turn&{role:'you'|'beast'};
 /** System notices (model offline) are shown in the log but never sent to a model or saved as chat. */
 const chatOnly=(l:Turn[]):ChatTurn[]=>l.filter((t):t is ChatTurn=>t.role!=='system');
-type Offline={error:string;help:string[];route:string};
+type Offline={error:string;help:string[];route:string;helpLabel?:string};
 type Prefs={route:Route;ollamaUrl:string;ollamaModel:string;hfModel:string};
 type Status={routes?:Record<string,{configured:boolean|string}>;default?:string};
 type SpeechResult={results:ArrayLike<{0:{transcript:string}}>};
@@ -236,7 +236,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
     // The message stays in the box so Send/Retry works again without reloading.
     const at=Date.now();
     setLog(prev=>[...prev,{role:'you',text:saying,at,id:'failed-'+at+'-you'},{role:'system',text:`${persona.name}'s model is offline (${result.error||'no verified reply'}). No reply was shown as ${persona.name}. Your message is still in the box; tap Retry.`,at,id:'failed-'+at+'-sys'}]);
-    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`,help:[],route:'guest-rawrphos'});return;}
+    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`,help:teaching?connectHelp(route):[],route:'guest-rawrphos',helpLabel:teaching?'Optional teacher setup. This does not affect Zeref\'s pinned RAWRPHØS reply:':undefined});return;}
    const exchangeId=crypto.randomUUID(),at=Date.now();
    const youTurn={role:'you' as const,text:saying,at,id:exchangeId+'-you'};
    const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
@@ -371,7 +371,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   {offline?<div className={styles.offline} role="alert">
    <strong>Model offline: no reply was received</strong>
    <p>{offline.error}</p>
-   {offline.help.length?<><span>How to connect a brain:</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
+   {offline.help.length?<><span>{offline.helpLabel||'How to connect a brain:'}</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
    <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>document.querySelector<HTMLFormElement>('form[data-companion-chat-form]')?.requestSubmit()}>Retry</button>
    {!showBrains&&offline.help.length?<button type="button" className={styles.ghost} onClick={()=>setShowBrains(true)}>Pick another teacher</button>:null}
   </div>:null}
