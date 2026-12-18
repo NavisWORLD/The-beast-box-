@@ -11,10 +11,14 @@ import re
 from pathlib import Path
 
 try:
-    from .zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    from .zeref_study_quality import (
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    )
     from .zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 except ImportError:
-    from zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    from zeref_study_quality import (
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    )
     from zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 
 CORPUS = "evidence/zeref-growing-self-study/dialogue.jsonl"
