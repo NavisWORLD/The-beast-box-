@@ -371,9 +371,9 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
             for item in picks:
                 if not isinstance(item, list) or not item:
                     continue
-                topic = str(item[0] or "").strip().lower()
+                topic = " ".join(str(item[0] or "").strip().lower().split())
                 reason = str(item[1] or "") if len(item) > 1 else ""
-                if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", topic) or not is_studyable_topic(topic):
+                if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
                     continue
                 if topic in _IDENTITY_EXCLUDE:
                     continue
