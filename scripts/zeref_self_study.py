@@ -863,7 +863,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     prompt = (
         "I am studying " + topic + ". Explain " + topic + " in your own words. "
         "Use the source notes as a teacher, include the topic by name, and do not copy a sentence. "
-        "Keep your explanation clear and concise.\\nSource notes: " + excerpt
+        "Keep your explanation clear and concise.\nSource notes: " + excerpt
     )
     result = talk(str(checkpoint), pin, [], prompt, "bb-deada969",
                   seed=None, threads=4, asset_verified=True)
@@ -875,6 +875,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         "release_tag": result["release_tag"],
         "release_asset_sha256": result["release_asset_sha256"],
         "release_asset_verified": result["release_asset_verified"],
+        "source_excerpt": excerpt,
         "seed": result["decoding"]["seed"],
         "prompt_sha256": result["prompt_sha256"],
         "generated_tokens": result["generated_tokens"],
@@ -969,7 +970,9 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     screen = Screen(ROOT, screen_path)
     ok, reason = screen_row(picked["question"], answer, screen, lesson_rows, prior_questions)
     if not ok:
-        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason)
+        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason,
+                            narration=answer if narrator is not None else None,
+                            narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "screen_blocked"
         receipt["why"] = reason
