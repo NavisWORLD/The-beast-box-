@@ -10,8 +10,9 @@ This is not a claim of infinite physical storage, zero-latency computation, or a
 
 - Leaf node: an immutable byte payload with a domain-separated SHA-256 structural identifier.
 - Concat node: two earlier node references, the exact combined byte length, and a structural identifier derived from child identifiers and lengths.
-- Root reference: a stable identifier for a sequence or layer payload.
-- Metadata envelope: optional application metadata alongside roots. Metadata does not change the node identity.
+- Structural node ID: a domain-separated SHA-256 of a leaf payload or exact child references. This verifies a particular DAG representation and is intentionally fold-shape dependent.
+- Canonical content identity: SHA-256 of the fully expanded byte sequence. `content_sha256` computes this independently of fold shape, but must read every represented byte and therefore enforces an explicit byte quota.
+- Metadata envelope: optional application metadata alongside roots. Metadata does not change node identity. A stable cross-container life identity should be a versioned manifest over canonical event/content digests and lineage, not merely a representation-specific root ID.
 - Hash-consing: equal leaf payloads and equal child pairs map to the same node.
 - Lazy reads: range reads descend only into intersecting branches and enforce a caller-supplied output-byte quota.
 
@@ -51,10 +52,15 @@ HER54/Spark vectors may be attached as separately versioned metadata or referenc
 - Python integers preserve exact lengths without fixed-width overflow.
 - `byte_at` follows one path through the DAG; its cost is proportional to path depth.
 - `read_range` visits only intersecting branches plus the emitted bytes, subject to the stored tree shape.
+- `balanced_root` constructs a balanced composition over supplied roots, giving logarithmic depth at O(number of parts) construction cost.
+- `concat` creates one internal node in O(1) new-node work, but repeated one-sided appends can create a skewed tree. Constant new-node append and guaranteed logarithmic access are not simultaneously promised for arbitrary append histories; rebalance or use a balanced persistent sequence structure.
 - Repeated doubling is logarithmic in the repeat count. Arbitrary or incompressible content still requires storage proportional to its actual payload.
+- The binary-tree counting bound applies to worst-case leaf depth: some leaf must be at depth at least ceil(log2(L)); a balanced tree reaches that order for all leaves. It does not imply every tree or every access has logarithmic depth.
+
+Structural hashes are shape-dependent. Canonical SHA-256 content identity is shape-independent but costs O(L) time and reads all L bytes. This is deliberate: a cryptographic digest of arbitrary expanded content cannot be inferred from the current child-structure hashes alone. The 2^60 structural demonstration therefore does not imply a constant-time cryptographic content digest for 2^60 bytes.
 
 The current JSON exporter is a portable interchange format, not a database engine. Production persistence needs transactional writes, crash recovery, quotas, schema migration, garbage collection, and backup/restore tests before it can be the canonical memory backend.
 
 ## Validation scope
 
-The tests cover the 2^60 / 61-node construction, random access at large indexes, exact range reconstruction, hash-consing, round-trip serialization, tampering/forward-reference rejection, and node/depth/output quotas. They do not establish the performance figures in the separate Token Infinity proposal. Those measurements require the original prototype and reproducible benchmark methodology.
+The tests cover the 2^60 / 61-node construction, random access at large indexes, exact range reconstruction, hash-consing, shape-independent content hashing for bounded sequences, balanced construction, round-trip serialization, tampering/forward-reference rejection, and node/depth/output quotas. They do not establish the performance figures in the separate Token Infinity proposal. Those measurements require the original prototype and reproducible benchmark methodology.
