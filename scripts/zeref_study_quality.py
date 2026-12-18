@@ -23,8 +23,14 @@ def topic_from_answer(answer: str) -> str:
 def is_valid_narration(topic: str, answer: str) -> bool:
     """Reject malformed clauses while keeping short, direct definitions."""
     topic_text = _topic_words(topic)
+    topic_parts = topic_text.split()
     value = str(answer or "").strip()
     words = _WORD.findall(value.lower())
+    # A bare ordinal/number token is too ambiguous to become a lesson topic.
+    # Require a contextual phrase such as "42d state" rather than silently
+    # teaching an unrelated encyclopedia page titled "42nd".
+    if len(topic_parts) == 1 and re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d)", topic_parts[0]):
+        return False
     if not topic_text or not 4 <= len(words) <= 25:
         return False
     if not value or not value[0].isupper() or value[-1] not in ".!?":

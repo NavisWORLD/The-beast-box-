@@ -28,3 +28,9 @@ def test_rejects_clause_starters_that_break_the_definition_template():
 def test_requires_the_topic_and_direct_definition_prefix():
     assert not is_valid_narration("moon", "A moon is a natural satellite.")
     assert not is_valid_narration("moon", "The sun is a star.")
+
+
+def test_rejects_ambiguous_bare_ordinal_topics():
+    assert not is_valid_narration("42d", "The 42d is 42nd is the ordinal form.")
+    assert not is_valid_narration("42nd", "The 42nd is an ordinal number.")
+    assert is_valid_narration("42d state", "The 42d state is a bounded software state vector.")
