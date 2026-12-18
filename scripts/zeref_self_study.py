@@ -203,7 +203,7 @@ def is_studyable_topic(topic: str) -> bool:
     value = norm(topic)
     if not value or len(value) > 80:
         return False
-    if any(mark in str(topic) for mark in ("/", "\\\\", "\\n", "\\r")):
+    if any(mark in str(topic) for mark in ("/", "\\", "\n", "\r")):
         return False
     parts = value.split()
     if not parts or any(part in _IDENTITY_EXCLUDE for part in parts):
@@ -287,7 +287,7 @@ def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
 
 
 def score_candidate(confusion: float, gap: float, failure_penalty: float = 0.0) -> float:
-    """Expected-information-gain approximation discounted by decaying topic failures."""
+    """Expected-information-gain APPROXIMATION (posterior entropy is not computed), discounted by decaying topic failures."""
     base = confusion * (0.5 + gap)
     return base / (1.0 + max(0.0, failure_penalty))
 
