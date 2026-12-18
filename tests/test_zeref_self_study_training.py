@@ -104,6 +104,8 @@ def test_accepts_attributed_native_zeref_narration():
             "release_asset_verified": True,
             "teacher_model": "smollm2:360m",
             "teacher_review_passed": True,
+            "teacher_reply": "The moon is a natural satellite.",
+            "teacher_review": "PASS\\nThe explanation is supported.",
             "source_excerpt": "The Moon is Earth's only natural satellite. It reflects sunlight at night.",
         },
     }
@@ -125,6 +127,8 @@ def test_rejects_native_rows_without_an_explicit_teacher_pass():
             "release_asset_verified": True,
             "teacher_model": "smollm2:360m",
             "teacher_review_passed": False,
+            "teacher_reply": "The moon is a natural satellite.",
+            "teacher_review": "FAIL\\nThe explanation is not supported.",
             "source_excerpt": "The Moon is Earth's only natural satellite. It reflects sunlight at night.",
         },
     }
