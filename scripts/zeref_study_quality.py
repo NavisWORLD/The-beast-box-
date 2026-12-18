@@ -76,7 +76,7 @@ def is_valid_zeref_narration(topic: str, answer: str, source: str = "") -> bool:
     topic_text = _topic_words(topic)
     value = str(answer or "").strip()
     words = _WORD.findall(value.lower())
-    if not topic_text or not 4 <= len(words) <= 40:
+    if not topic_text or not 6 <= len(words) <= 40:
         return False
     if not value or not value[0].isupper() or value[-1] not in ".!?":
         return False
