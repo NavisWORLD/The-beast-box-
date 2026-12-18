@@ -201,8 +201,21 @@ def candidate_topics(user: str) -> list[str]:
     """Topic words from a question: content-word unigrams, in order,
     duplicates removed. Identity words are excluded: who he is and who his
     dad is are taught by lessons, not by web search."""
-    return [w for w in content_words(user)
-            if w not in _IDENTITY_EXCLUDE and re.search(r"[a-z]", w)]
+    words = content_words(user)
+    topics = []
+    for index, word in enumerate(words):
+        if word in _IDENTITY_EXCLUDE or not re.search(r"[a-z]", word):
+            continue
+        if re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d)", word):
+            # A bare ordinal-like identifier is not a study topic. Keep it
+            # only as part of a contextual phrase, for example "54d state".
+            if index + 1 < len(words) and words[index + 1] not in _IDENTITY_EXCLUDE:
+                following = words[index + 1]
+                if re.search(r"[a-z]", following):
+                    topics.append(word + " " + following)
+            continue
+        topics.append(word)
+    return topics
 
 
 _IDENTITY_EXCLUDE = {"zeref", "cory", "dad", "emeth", "mom", "father", "son", "brother", "sister"}
