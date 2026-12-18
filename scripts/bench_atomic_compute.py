@@ -54,7 +54,7 @@ def main() -> None:
     payload = json.dumps(run(args.dimensions, args.samples), indent=2, sort_keys=True)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as handle:
-            handle.write(payload + "\\n")
+            handle.write(payload + "\n")
     print(payload)
 
 
