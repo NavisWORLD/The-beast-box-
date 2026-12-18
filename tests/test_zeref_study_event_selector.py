@@ -106,6 +106,31 @@ def test_selector_rejects_malformed_narration_even_with_valid_source():
     assert proc.stdout == ""
 
 
+def test_selector_rejects_bare_dimension_even_when_row_is_taught():
+    bad = {
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "studied",
+        "question": "What is the 42d?",
+        "source_url": "https://en.wikipedia.org/wiki/42nd",
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+        "topic": "42d",
+        "confusion_before": 0.8,
+        "taught_row": {
+            "assistant": "The 42d is 42nd is the ordinal form.",
+            "label": "TAUGHT",
+            "license": "CC-BY-SA-4.0",
+            "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/42nd",
+            "source": "zeref-self-study-taught",
+            "user": "What is the 42d?",
+        },
+    }
+    proc = _run(_chain([bad]))
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+
+
 
 def test_selector_returns_empty_for_verified_ledger_without_taught_rows():
     entries = _chain([{
