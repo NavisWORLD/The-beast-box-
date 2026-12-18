@@ -134,7 +134,7 @@ def summarize(entries: list[dict]) -> dict:
                 else "fail" if latest_provenance.get("teacher_review_passed") is False
                 else "unavailable"
             ),
-            "retention_proxy_first_source": latest_coverage,
+            "revisit_source_term_coverage": latest_coverage,
             "source_term_coverage_delta": delta,
             "review_transition": (
                 "fail_to_pass"
@@ -152,7 +152,7 @@ def summarize(entries: list[dict]) -> dict:
             "growth_is_not_a_single_speaking_counter": True,
             "teacher_review_is_not_ground_truth": True,
             "source_term_coverage_is_lexical_proxy": True,
-            "retention_requires_repeated_same_topic_source_and_checkpoint": True,
+            "blind_recall_is_not_measured": True,
             "pinned_checkpoint_is_never_modified": True,
         },
         "counts": {
