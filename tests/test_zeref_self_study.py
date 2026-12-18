@@ -311,7 +311,7 @@ def test_curiosity_picker_skips_identity_and_previously_attempted_topics(tmp_pat
     curiosity = tmp_path / "chooses.jsonl"
     curiosity.write_text(json.dumps({
         "run_at_utc": "2026-11-22T15:00:00Z",
-        "picks": [["zeref", "identity topic"], ["apple", "first"], ["moon", "second"]],
+        "picks": [["zeref", "identity topic"], ["54d", "dimension only"], ["HER54", "internal code"], ["apple", "first"], ["moon", "second"]],
     }) + "\n")
     picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"])
     assert picked["topic"] == "moon"
