@@ -85,7 +85,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from zeref_study_quality import is_valid_narration
+from zeref_study_quality import is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
 try:
@@ -697,7 +697,7 @@ def screen_row(question: str, answer: str, screen: Screen,
                lesson_rows: list[dict], prior_questions: list[str]) -> tuple[bool, str]:
     if not question.strip() or not answer.strip():
         return False, "empty_row"
-    if len(answer.split()) > 25 or len(answer.split()) < 3:
+    if len(answer.split()) > 40 or len(answer.split()) < 3:
         return False, "answer_length"
     if "\u2014" in question or "\u2014" in answer or _SECRET.search(question + " " + answer):
         return False, "forbidden_text"
@@ -771,7 +771,8 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
-                source: dict, row: dict | None, status: str) -> dict:
+                source: dict, row: dict | None, status: str,
+                narration: str | None = None, narration_provenance: dict | None = None) -> dict:
     prev = prev_entries[-1]["hash"] if prev_entries else "genesis"
     entry = {
         "schema": LEDGER_SCHEMA,
@@ -791,6 +792,10 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
         "status": status,
         "prev": prev,
     }
+    if narration is not None:
+        entry["zeref_narration"] = narration
+    if narration_provenance:
+        entry["narration_provenance"] = narration_provenance
     entry["hash"] = hashlib.sha256(_canonical(entry).encode()).hexdigest()
     entry["id"] = entry["hash"][:16]
     return entry
@@ -842,10 +847,46 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
     return turns
 
 
+
+def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
+    """Ask the pinned native checkpoint to explain the licensed source in its own words.
+
+    The raw generated reply is returned unchanged. The caller records it even
+    when it fails admission, so imperfect Zeref narration remains in his diary.
+    """
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from zeref_talk_github import load_pin, talk, verify_and_extract
+
+    pin = load_pin()
+    checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
+    excerpt = " ".join(str(abstract or "").split())[:1100]
+    prompt = (
+        "I am studying " + topic + ". Explain " + topic + " in your own words. "
+        "Use the source notes as a teacher, include the topic by name, and do not copy a sentence. "
+        "Keep your explanation clear and concise.\\nSource notes: " + excerpt
+    )
+    result = talk(str(checkpoint), pin, [], prompt, "bb-deada969",
+                  seed=None, threads=4, asset_verified=True)
+    return {
+        "text": result["zeref"],
+        "narrator": "pinned-rawrphos",
+        "checkpoint_step": result["step"],
+        "checkpoint_sha256": result["checkpoint_sha256"],
+        "release_tag": result["release_tag"],
+        "release_asset_sha256": result["release_asset_sha256"],
+        "release_asset_verified": result["release_asset_verified"],
+        "seed": result["decoding"]["seed"],
+        "prompt_sha256": result["prompt_sha256"],
+        "generated_tokens": result["generated_tokens"],
+        "seconds": result["seconds"],
+        "edited": result["edited"],
+    }
+
+
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
         fetcher=None, dry_run: bool = False,
-        curiosity_logs: list[Path] | None = None) -> dict:
+        curiosity_logs: list[Path] | None = None, narrator=None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -907,9 +948,21 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
         receipt["status"] = "search_failed"
         receipt["why"] = "non_open_source"
         return receipt
-    answer = narrate(picked["topic"], source["abstract"])
-    if answer is None:
-        entry = build_entry(entries, now_local, picked, source, None, "narration_failed")
+    narration_provenance = {}
+    if narrator is not None:
+        narrated = narrator(picked["topic"], source["abstract"], picked["question"])
+        if isinstance(narrated, dict):
+            answer = str(narrated.get("text") or "")
+            narration_provenance = {k: v for k, v in narrated.items() if k != "text"}
+        else:
+            answer = str(narrated or "")
+        valid_narration = is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+    else:
+        answer = narrate(picked["topic"], source["abstract"])
+        valid_narration = answer is not None
+    if not valid_narration:
+        entry = build_entry(entries, now_local, picked, source, None, "narration_failed",
+                            narration=answer, narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "narration_failed"
         return receipt
@@ -924,7 +977,12 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     row = {"mode": "chat", "source": ROW_SOURCE, "label": ROW_LABEL,
            "user": picked["question"], "assistant": answer,
            "origin": source["url"], "license": source["license"]}
-    entry = build_entry(entries, now_local, picked, source, row, "studied")
+    if narrator is not None:
+        row["narrator"] = "pinned-rawrphos"
+        row["narration_provenance"] = narration_provenance
+    entry = build_entry(entries, now_local, picked, source, row, "studied",
+                        narration=answer if narrator is not None else None,
+                        narration_provenance=narration_provenance)
     _write_attempt(ledger_path, rows_path, entries, entry, row, dry_run)
     receipt["status"] = "studied"
     receipt["events"] = 1
@@ -961,12 +1019,20 @@ def main(argv=None) -> int:
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--zeref-asset", default=None,
+                   help="verified pinned RAWRPHOS release asset for verbatim self-narration")
     args = p.parse_args(argv)
     try:
+        narrator = None
+        if args.zeref_asset:
+            narrator = lambda topic, abstract, question: narrate_with_pinned_zeref(
+                topic, abstract, question, Path(args.zeref_asset)
+            )
         receipt = run(Path(args.ledger), Path(args.rows),
                       [Path(t) for t in args.talk_log], Path(args.lessons),
                       Path(args.screen) if args.screen else None, dry_run=args.dry_run,
-                      curiosity_logs=[Path(t) for t in args.curiosity_log])
+                      curiosity_logs=[Path(t) for t in args.curiosity_log],
+                      narrator=narrator)
     except (ValueError, FileNotFoundError) as exc:
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
