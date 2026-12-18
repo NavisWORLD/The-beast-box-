@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from zeref_study_quality import is_valid_narration
+from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
 
@@ -61,8 +61,39 @@ def _valid_taught_entry(entry):
         return False
     if not isinstance(topic, str) or not topic.strip() or len(topic) > 160:
         return False
-    if (not isinstance(answer, str) or not 3 <= len(answer.split()) <= 25
-            or not is_valid_narration(topic, answer)):
+    if not isinstance(answer, str) or not 3 <= len(answer.split()) <= 40:
+        return False
+    if is_ambiguous_topic(topic):
+        return False
+    narrator = row.get("narrator")
+    if narrator == "pinned-rawrphos":
+        provenance = entry.get("narration_provenance")
+        if not isinstance(provenance, dict) or row.get("narration_provenance") != provenance:
+            return False
+        if provenance.get("narrator") != "pinned-rawrphos":
+            return False
+        if provenance.get("teacher_review_passed") is not True:
+            return False
+        if not isinstance(provenance.get("teacher_model"), str) or not provenance["teacher_model"].strip():
+            return False
+        if provenance.get("release_asset_verified") is not True:
+            return False
+        for digest_name in ("checkpoint_sha256", "release_asset_sha256"):
+            digest = provenance.get(digest_name)
+            if not isinstance(digest, str) or len(digest) != 64:
+                return False
+            try:
+                int(digest, 16)
+            except ValueError:
+                return False
+        if not is_valid_zeref_narration(
+            topic, answer, str(provenance.get("source_excerpt") or "")
+        ):
+            return False
+    elif narrator is None:
+        if not is_valid_narration(topic, answer):
+            return False
+    else:
         return False
     if row.get("label") != "TAUGHT" or row.get("mode") != "chat":
         return False

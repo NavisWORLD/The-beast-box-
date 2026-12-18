@@ -98,3 +98,83 @@ def test_source_label_must_match_the_license_domain():
         selector.canonical(entry).encode("utf-8")
     ).hexdigest()
     assert selector.select_event([entry]) is None
+
+
+def make_native_entry(topic="Banach space", answer=None, review_passed=True):
+    if answer is None:
+        answer = (
+            "Banach space is a mathematical setting where distances come from a norm "
+            "and convergent behavior stays inside the space."
+        )
+    question = "What is a " + topic + "?"
+    source_excerpt = (
+        "A Banach space is a complete normed vector space. "
+        "Every Cauchy sequence converges to a limit in the space."
+    )
+    provenance = {
+        "narrator": "pinned-rawrphos",
+        "teacher_model": "smollm2:360m",
+        "teacher_reply": "PASS\\nThe explanation is supported by the source.",
+        "teacher_review_passed": review_passed,
+        "checkpoint_step": 50864,
+        "checkpoint_sha256": "a" * 64,
+        "release_tag": "zeref-006-cycle-102-8eec342bd24d",
+        "release_asset_sha256": "b" * 64,
+        "release_asset_verified": True,
+        "source_excerpt": source_excerpt,
+        "seed": 123,
+        "run_id": "test-run",
+        "edited": False,
+    }
+    row = {
+        "assistant": answer,
+        "label": "TAUGHT",
+        "license": "CC-BY-SA-4.0",
+        "mode": "chat",
+        "origin": "https://en.wikipedia.org/wiki/Banach_space",
+        "source": "zeref-self-study-taught",
+        "user": question,
+        "narrator": "pinned-rawrphos",
+        "narration_provenance": provenance,
+    }
+    entry = {
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "studied",
+        "question": question,
+        "topic": topic,
+        "source_url": row["origin"],
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+        "taught_row": row,
+        "narration_provenance": provenance,
+        "confusion_before": 0.8,
+        "prev": "genesis",
+    }
+    entry["hash"] = hashlib.sha256(selector.canonical(entry).encode("utf-8")).hexdigest()
+    entry["id"] = entry["hash"][:16]
+    return entry
+
+
+def test_native_zeref_narration_requires_verified_pin_and_teacher_pass():
+    entry = make_native_entry()
+    assert selector.select_event([entry]) is not None
+    rejected = make_native_entry(review_passed=False)
+    assert selector.select_event([rejected]) is None
+
+
+def test_native_zeref_narration_rejects_ambiguous_bare_banach_and_bound():
+    banach = make_native_entry(topic="Banach", answer="Banach is a Polish language surname with several historical uses.")
+    bound = make_native_entry(topic="bound", answer="Bound describes a limit or constraint within a mathematical problem.")
+    assert selector.select_event([banach]) is None
+    assert selector.select_event([bound]) is None
+
+
+def test_native_zeref_narration_rejects_missing_checkpoint_or_asset_proof():
+    entry = make_native_entry()
+    entry["narration_provenance"]["release_asset_verified"] = False
+    entry["taught_row"]["narration_provenance"] = entry["narration_provenance"]
+    entry.pop("hash")
+    entry.pop("id")
+    entry["hash"] = hashlib.sha256(selector.canonical(entry).encode("utf-8")).hexdigest()
+    entry["id"] = entry["hash"][:16]
+    assert selector.select_event([entry]) is None
