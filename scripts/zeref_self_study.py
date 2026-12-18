@@ -853,22 +853,63 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
 
 
 
-def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
-    """Ask the pinned native checkpoint to explain the licensed source in its own words.
+def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
+    """Call the local, explicitly labeled teacher model. It never speaks as Zeref."""
+    payload = json.dumps({
+        "model": model,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": "You are Zeref's teacher, not Zeref. Be concise, factual, and use only the supplied source notes."},
+            {"role": "user", "content": prompt},
+        ],
+        "options": {"temperature": 0.2, "num_predict": 180},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        body = json.loads(response.read().decode("utf-8", errors="replace"))
+    reply = str((body.get("message") or {}).get("content") or "").strip()
+    if not reply:
+        raise RuntimeError("smollm_teacher_empty_reply")
+    return reply
 
-    The raw generated reply is returned unchanged. The caller records it even
-    when it fails admission, so imperfect Zeref narration remains in his diary.
-    """
+
+def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
+    """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
     from zeref_talk_github import load_pin, talk, verify_and_extract
 
+    teacher_model = os.environ.get("ZEREF_STUDY_TEACHER_MODEL", "smollm2:360m")
+    excerpt = " ".join(str(abstract or "").split())[:1100]
+    try:
+        teacher_reply = _smollm_teacher(
+            "Teach the concept " + topic + " using only these source notes. "
+            "Give a short, accurate explanation and key facts.\\nSource notes: " + excerpt,
+            teacher_model,
+        )
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+        }
+
     pin = load_pin()
     checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
-    excerpt = " ".join(str(abstract or "").split())[:1100]
     prompt = (
         "I am studying " + topic + ". Explain " + topic + " in your own words. "
-        "Use the source notes as a teacher, include the topic by name, and do not copy a sentence. "
-        "Keep your explanation clear and concise.\nSource notes: " + excerpt
+        "Your teacher gave you these notes. Check them against the source notes, then explain "
+        "the idea in your own words. Include the topic by name. Do not copy a sentence. "
+        "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
+        "\\nSource notes: " + excerpt
     )
     identity = "bb-deada969"
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
@@ -876,9 +917,28 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
     result = talk(str(checkpoint), pin, [], prompt, identity,
                   seed=seed, threads=4, asset_verified=True)
+    raw_reply = result["zeref"]
+    try:
+        teacher_review = _smollm_teacher(
+            "Review the learner explanation. Compare every factual claim with the source notes. "
+            "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
+            "unsupported, reject it. Return PASS on the first line only when the explanation is "
+            "factually supported; otherwise return FAIL on the first line. Then give one short reason.\\n"
+            "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
+            "\\nZeref explanation: " + raw_reply[:700],
+            teacher_model,
+        )
+    except Exception as exc:
+        teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
+    verdict = teacher_review.strip().splitlines()[0].strip().upper() if teacher_review.strip() else "FAIL"
+    passed = verdict.startswith("PASS") and not verdict.startswith("FAIL")
     return {
-        "text": result["zeref"],
+        "text": raw_reply,
         "narrator": "pinned-rawrphos",
+        "teacher_model": teacher_model,
+        "teacher_reply": teacher_reply,
+        "teacher_review": teacher_review[:500],
+        "teacher_review_passed": passed,
         "checkpoint_step": result["step"],
         "checkpoint_sha256": result["checkpoint_sha256"],
         "release_tag": result["release_tag"],
@@ -974,7 +1034,10 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
             narration_provenance = {k: v for k, v in narrated.items() if k != "text"}
         else:
             answer = str(narrated or "")
-        valid_narration = is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+        valid_narration = (
+            is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+            and narration_provenance.get("teacher_review_passed") is True
+        )
     else:
         answer = narrate(picked["topic"], source["abstract"])
         valid_narration = answer is not None
