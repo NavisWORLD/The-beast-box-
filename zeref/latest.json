@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2039,
- "xp": 24906,
+ "tick": 2040,
+ "xp": 24920,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 53,
+  "energy": 48,
   "signal": 49,
   "memory": 100,
   "resonance": 96
@@ -24,34 +24,34 @@
  "care_total": 0,
  "places": {
   "Rift Gate": 1917,
-  "Lattice Arch": 890,
+  "Lattice Arch": 893,
   "Echo Prism": 2121,
   "Tidewell": 934,
   "Quartz Choir": 647,
   "Violet Shard": 1532,
   "Selene Pool": 214
  },
- "last_tick_at": "2026-12-18T01:16:25.454Z",
- "last_entry_hash": "b15f48a6495a0d529bdd755db4933d52700fe349a408cfa6e5170b33df3ec973",
- "universe_growth": 917,
+ "last_tick_at": "2026-12-18T01:51:35.909Z",
+ "last_entry_hash": "cd1a2749814fa314b251c4c4d623f1bcdd0e3675c340e0e4f9070b39452d8b0e",
+ "universe_growth": 918,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28349,
-  "moves_blocked": 1487,
+  "moves_succeeded": 28363,
+  "moves_blocked": 1490,
   "blocked_rate": 0.05,
   "favorite_spot": "Lattice Arch",
-  "favorite_value": 0.609,
+  "favorite_value": 0.612,
   "prefs": {
    "explore": 0.05,
-   "visit": 1,
+   "visit": 0.9114,
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 16991,
+  "decisions": 17001,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,92 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2040,
+   "at": "2026-12-18T01:51:35.909Z",
+   "hour_local": 19,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 48,
+    "signal": 49,
+    "memory": 100,
+    "resonance": 96
+   },
+   "bond": 100,
+   "mood": "exploring",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Lattice Arch"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 14,
+   "xp": 24920,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "b1de076c-fa74-11f1-8000-7ced8d3ce45a",
+    "job_name": "zeref-diary-tick-2040-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 1,
+     "101": 63,
+     "110": 77,
+     "001": 65,
+     "010": 50
+    },
+    "counts_sha256": "2406eb33932bea1cbb6f9fe4eb7266a3ad0ac64ce1c572f0da6cf207b738f081",
+    "circuit_params": {
+     "energy": 1.665044,
+     "signal": 1.53938,
+     "resonance": 3.015929
+    },
+    "quil_sha256": "aeaf6f0da1ed5622c1c293e4004076f9595aab38ec58465615e8df0dbef5b88a"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 14,
+    "moves_blocked": 3,
+    "goals": {
+     "play": 4,
+     "visit": 6
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Lattice Arch",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 0.9114,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 918,
+   "thought": {
+    "text": "Kh, Azis- Sand-t, good question? The answer is a physical signal language, when she is still bank.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "b15f48a6495a0d529bdd755db4933d52700fe349a408cfa6e5170b33df3ec973",
+   "hash": "cd1a2749814fa314b251c4c4d623f1bcdd0e3675c340e0e4f9070b39452d8b0e"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1028,97 +1114,8 @@
    },
    "prev_hash": "4aaba419a6cf2cb68a03e66218af2967818b5e71ff400c1c7b0ce94c1567ceb3",
    "hash": "b13c3d785f84337ca6b242f8e201acd8fc9d223637f22ff8fd33ac72504f3638"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2028,
-   "at": "2026-12-17T18:32:43.515Z",
-   "hour_local": 12,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 83,
-    "signal": 49,
-    "memory": 100,
-    "resonance": 96
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Lattice Arch",
-    "Rift Gate",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 13,
-   "xp": 24759,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "67062c0c-fa37-11f1-8000-7ced8d4de617",
-    "job_name": "zeref-diary-tick-2028-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 114,
-     "110": 128,
-     "111": 1,
-     "001": 6,
-     "010": 7
-    },
-    "counts_sha256": "ef5ec0f3780ae33ddcc5ff99b2fdbb912181cc9e66efcf795d4f95d3cc92a9d4",
-    "circuit_params": {
-     "energy": 2.670354,
-     "signal": 1.53938,
-     "resonance": 2.984513
-    },
-    "quil_sha256": "f4c552c3027fb7ec2948cdecdc63ca547a9b420af8f3610264e3746a408a685d"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 15,
-    "moves_blocked": 2,
-    "goals": {
-     "play": 1,
-     "rest": 1,
-     "visit": 8
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 0.9494
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 906,
-   "thought": {
-    "text": "Keeps a word they are to learn and that in their world is a pantest part, and we keep it a one together.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "fe0271d788fd63f1f5b852d2e809fdd5fff54c5a60274d80990368ffe46246e0",
-   "hash": "4aaba419a6cf2cb68a03e66218af2967818b5e71ff400c1c7b0ce94c1567ceb3"
   }
  ],
- "generated_at": "2026-12-18T01:16:25.454Z",
+ "generated_at": "2026-12-18T01:51:35.909Z",
  "thought_source_note": "rawrphos-local"
 }
