@@ -102,6 +102,7 @@ def test_accepts_attributed_native_zeref_narration():
             "checkpoint_step": 50864,
             "checkpoint_sha256": "a" * 64,
             "release_asset_verified": True,
+            "source_excerpt": "The Moon is Earth's only natural satellite. It reflects sunlight at night.",
         },
     }
     assert validate_self_study_row(row)
