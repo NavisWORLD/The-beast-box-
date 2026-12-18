@@ -1,6 +1,6 @@
 'use client';
 import Details from './details-toggle';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useBeastSession} from './beast-session';
 import {useCompanion} from './companion-provider';
 import {rememberExchange} from '../lib/companion/adventure.mjs';
@@ -165,8 +165,8 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   :route==='hf-byok'&&!hfKey?{tone:'off',text:'Needs your Hugging Face token'}
   :{tone:'ready',text:'Ready to try · runs on your side'};
 
- async function send(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();
+ async function send(event?:{preventDefault():void}){
+  event?.preventDefault();
   const saying=text.trim();
   if((pending.current&&!pending.current.signal.aborted)||cloudRestoring||!conversationReady||!saying||saying.length>MAX_MESSAGE)return;
   speech.current?.stop();window.speechSynthesis?.cancel();setSpeaking(false);
@@ -363,7 +363,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    <strong>Model offline: no reply was received</strong>
    <p>{offline.error}</p>
    {offline.help.length?<><span>How to connect a brain:</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
-   <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>document.querySelector<HTMLFormElement>('form[data-companion-chat-form]')?.requestSubmit()}>Retry</button>
+   <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>void send()}>Retry</button>
    {!showBrains&&offline.help.length?<button type="button" className={styles.ghost} onClick={()=>setShowBrains(true)}>Pick another teacher</button>:null}
   </div>:null}
 
@@ -382,18 +382,19 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    <p>Voice typing starts only on your tap and may use your browser’s speech service. Speech playback follows your sound settings.</p>
   </details>
   </div>
-  <form data-companion-chat-form className={styles.form} onSubmit={send}>
+  {/* A div prevents native pre-hydration form submission from reloading the page. */}
+  <div data-companion-chat-form className={styles.form} role="form" aria-label={`Message ${persona.name}`}>
    <label htmlFor="beast-talk-input" className={styles.srOnly}>Message to {persona.name}</label>
    <textarea id="beast-talk-input" value={conversationReady?text:''} onChange={e=>editText(e.target.value)} rows={compact?2:3} maxLength={MAX_MESSAGE} disabled={busy||cloudRestoring||!conversationReady}
-    placeholder={`Say something to ${persona.name}…`} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
+    placeholder={`Say something to ${persona.name}…`} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(e);}}}/>
    <div className={styles.actions}>
     <button type="button" className={styles.ghost} onClick={listen} aria-pressed={listening} disabled={busy}>{listening?'Stop':'🎙 Voice'}</button>
     {lastReply?<button type="button" className={styles.ghost} onClick={speak} aria-pressed={speaking}>{speaking?'Stop voice':'🔊 Hear reply'}</button>:null}
     {log.length?<button type="button" className={styles.ghost} onClick={clearLog} disabled={busy}>Clear</button>:null}
     {busy?<button type="button" className={styles.ghost} onClick={cancel}>Cancel</button>:null}
-    <button type="submit" className={styles.send} disabled={busy||cloudRestoring||!conversationReady||!text.trim()}>{busy?'Waiting…':'Send'}</button>
+    <button type="button" onClick={()=>void send()} className={styles.send} disabled={busy||cloudRestoring||!conversationReady||!text.trim()}>{busy?'Waiting…':'Send'}</button>
    </div>
    <small className={styles.count} data-typed-count>{text.length.toLocaleString('en-US')}/{MAX_MESSAGE.toLocaleString('en-US')} ·{text.length>400?` ${persona.name} reads about ${readInfo(text,undefined,lib.ready?500:0).readChars.toLocaleString('en-US')} of these. ·`:''} {retention==='device'?'Saved on this device':'Kept in this tab'} · {persona.name}.</small>
-  </form>
+  </div>
  </section>;
 }
