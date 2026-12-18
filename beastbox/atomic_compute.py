@@ -29,9 +29,9 @@ class LayerSpec:
             raise ValueError("rows must be a positive integer")
         if type(self.columns) is not int or self.columns < 1:
             raise ValueError("columns must be a positive integer")
-        if not math.isfinite(self.scale) or self.scale <= 0:
+        if not isinstance(self.scale, (int, float)) or not math.isfinite(self.scale) or self.scale <= 0:
             raise ValueError("scale must be finite and positive")
-        if self.bits not in SUPPORTED_BITS:
+        if type(self.bits) is not int or self.bits not in SUPPORTED_BITS:
             raise ValueError(f"bits must be one of {SUPPORTED_BITS}")
 
     @property
@@ -49,15 +49,15 @@ class AtomicWeightGenerator:
             raise ValueError("seed must be non-empty bytes or text")
         if algorithm != "blake2b-indexed-v1":
             raise ValueError("unsupported generation algorithm")
-        self._key = hashlib.sha256(b"BEASTBOX:ATOMIC:SEED:v1\\0" + seed).digest()
+        self._key = hashlib.sha256(b"BEASTBOX:ATOMIC:SEED:v1\0" + seed).digest()
         self.algorithm = algorithm
 
     def _bits(self, layer: str, row: int, column: int) -> int:
         if not layer or type(row) is not int or type(column) is not int or row < 0 or column < 0:
             raise ValueError("layer and non-negative integer indices are required")
         message = (
-            b"BEASTBOX:ATOMIC:WEIGHT:v1\\0"
-            + layer.encode("utf-8") + b"\\0"
+            b"BEASTBOX:ATOMIC:WEIGHT:v1\0"
+            + layer.encode("utf-8") + b"\0"
             + row.to_bytes(16, "big") + column.to_bytes(16, "big")
         )
         return int.from_bytes(hashlib.blake2b(message, key=self._key, digest_size=8).digest(), "big")
@@ -65,7 +65,7 @@ class AtomicWeightGenerator:
     def weight_at(self, spec: LayerSpec, row: int, column: int) -> float:
         if not isinstance(spec, LayerSpec):
             raise TypeError("spec must be a LayerSpec")
-        if row < 0 or row >= spec.rows or column < 0 or column >= spec.columns:
+        if type(row) is not int or type(column) is not int or row < 0 or row >= spec.rows or column < 0 or column >= spec.columns:
             raise IndexError("weight index outside layer shape")
         value = self._bits(spec.name, row, column)
         levels = (1 << spec.bits) - 1
