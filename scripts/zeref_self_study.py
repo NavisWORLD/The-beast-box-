@@ -261,6 +261,11 @@ def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None 
         status = str(entry.get("status") or "")
         if not status.startswith(("search_failed", "narration_failed", "screen_blocked")):
             continue
+        provenance = entry.get("narration_provenance") or {}
+        if status.startswith("narration_failed") and provenance.get("narrator") == "pinned-rawrphos":
+            # An imperfect native reply is developmental evidence, not a failed
+            # topic/source. Let Zeref revisit it with a fresh deterministic seed.
+            continue
         if norm(entry.get("topic") or "") != target:
             continue
         stamp = _parse_ts(str(entry.get("ts") or ""))
@@ -865,8 +870,12 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         "Use the source notes as a teacher, include the topic by name, and do not copy a sentence. "
         "Keep your explanation clear and concise.\nSource notes: " + excerpt
     )
-    result = talk(str(checkpoint), pin, [], prompt, "bb-deada969",
-                  seed=None, threads=4, asset_verified=True)
+    identity = "bb-deada969"
+    run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    seed_material = identity + ":" + question + ":" + run_id
+    seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
+    result = talk(str(checkpoint), pin, [], prompt, identity,
+                  seed=seed, threads=4, asset_verified=True)
     return {
         "text": result["zeref"],
         "narrator": "pinned-rawrphos",
@@ -877,6 +886,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         "release_asset_verified": result["release_asset_verified"],
         "source_excerpt": excerpt,
         "seed": result["decoding"]["seed"],
+        "run_id": run_id,
         "prompt_sha256": result["prompt_sha256"],
         "generated_tokens": result["generated_tokens"],
         "seconds": result["seconds"],
@@ -900,7 +910,14 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     # Every attempt is a consumed question. Failed searches and failed
     # narrations remain in the append-only ledger and must not be retried
     # forever from the same stale Talk reply.
-    prior_questions = [e.get("question") or "" for e in entries]
+    prior_questions = [
+        e.get("question") or ""
+        for e in entries
+        if not (
+            str(e.get("status") or "").startswith("narration_failed")
+            and (e.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
+        )
+    ]
     today = now_local.strftime("%Y-%m-%d")
     studied_today = sum(1 for e in entries if e.get("status") == "studied" and e.get("date_chicago") == today)
     if studied_today >= DAILY_MAX:
