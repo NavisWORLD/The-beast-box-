@@ -167,6 +167,50 @@ class TokenInfinityStore:
     ) -> bytes:
         return b"".join(self.iter_range(node_id, start, end, max_output_bytes=max_output_bytes))
 
+    def content_sha256(
+        self,
+        node_id: str,
+        *,
+        max_bytes: int = DEFAULT_MAX_READ_BYTES,
+        chunk_bytes: int = 1024 * 1024,
+    ) -> str:
+        """Return the canonical SHA-256 of expanded bytes, independent of DAG shape.
+
+        This necessarily reads the complete represented sequence. The byte quota
+        prevents a compact DAG from causing an unbounded hashing operation.
+        """
+        root = self._require(node_id)
+        if type(max_bytes) is not int or max_bytes < 0 or root.length > max_bytes:
+            raise ValueError("content hashing exceeds byte limit")
+        if type(chunk_bytes) is not int or chunk_bytes < 1:
+            raise ValueError("chunk_bytes must be a positive integer")
+        digest = hashlib.sha256()
+        for chunk in self.iter_range(node_id, max_output_bytes=max_bytes):
+            for offset in range(0, len(chunk), chunk_bytes):
+                digest.update(chunk[offset:offset + chunk_bytes])
+        return digest.hexdigest()
+
+    def balanced_root(self, parts: Iterable[str]) -> str:
+        """Compose existing roots into a balanced tree for logarithmic-depth reads.
+
+        Creates O(number of parts) internal nodes. It does not claim O(1) work
+        for a balanced append; use concat() when constant new-node cost matters.
+        """
+        level = list(parts)
+        if not level:
+            return self.add_bytes(b"")
+        for node_id in level:
+            self._require(node_id)
+        while len(level) > 1:
+            next_level: list[str] = []
+            for index in range(0, len(level), 2):
+                if index + 1 == len(level):
+                    next_level.append(level[index])
+                else:
+                    next_level.append(self.concat(level[index], level[index + 1]))
+            level = next_level
+        return level[0]
+
     def export_json(self, roots: Iterable[str], *, metadata: dict[str, Any] | None = None) -> str:
         root_ids = list(dict.fromkeys(roots))
         for root in root_ids:
