@@ -1,6 +1,6 @@
 'use client';
 import Details from './details-toggle';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useBeastSession} from './beast-session';
 import {useCompanion} from './companion-provider';
 import {rememberExchange} from '../lib/companion/adventure.mjs';
