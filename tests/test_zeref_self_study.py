@@ -733,3 +733,9 @@ def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_
     assert picked is not None
     assert picked["topic"] == "passenger"
     assert picked["trigger"] == "self_curiosity"
+
+
+def test_study_picker_rejects_ambiguous_bare_topics_but_keeps_contextual_topics():
+    assert not S.is_studyable_topic("bound")
+    assert not S.is_studyable_topic("Banach")
+    assert S.is_studyable_topic("Banach space")
