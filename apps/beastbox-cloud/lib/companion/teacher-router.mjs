@@ -10,7 +10,7 @@ export function messageKind(text){
 }
 const PREFS={
  code:[/coder|code/i,/qwen/i,/gpt-oss/i],
- learning:[/smollm2:360m|smollm2|smol/i,/qwen/i,/gpt-oss/i],
+ learning:[/^smollm2:360m$/i,/qwen/i,/gpt-oss/i],
  reasoning:[/gpt-oss:120b|deepseek|kimi|qwen3/i,/gpt-oss/i],
  long:[/gpt-oss:120b|kimi|deepseek|glm/i,/gpt-oss/i],
  chat:[/gpt-oss:20b|gemma|llama|mini|small/i,/gpt-oss/i]
