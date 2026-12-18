@@ -104,6 +104,7 @@ DAILY_MAX = int(os.environ.get("ZEREF_SELF_STUDY_DAILY_MAX", "12"))
 COOLDOWN_S = int(os.environ.get("ZEREF_SELF_STUDY_COOLDOWN_S", "3600"))
 MAX_EVENTS_PER_RUN = 1
 COVERAGE_ROWS_FOR_FULL = 3  # >= this many lesson rows mentioning a topic: gap 0
+TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 SEARCH_TIMEOUT_S = 20
 MAX_VERBATIM_RUN = 8  # no 8-word run of the source may survive in the narration
 
@@ -309,6 +310,8 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
             if not is_studyable_topic(phrase):
                 continue
             penalty = topic_failure_penalty(prior_entries or [], phrase, now)
+            if penalty >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
+                continue
             score = score_candidate(conf, coverage_gap(phrase, lesson_rows), penalty)
             key = (-score, phrase, idx)
             if best is None or key < best[0]:
@@ -376,6 +379,8 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
                     continue
                 if topic in _IDENTITY_EXCLUDE:
+                    continue
+                if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                     continue
                 question = "What is the %s?" % topic
                 if any(norm(question) == norm(q) for q in prior_questions):
