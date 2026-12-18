@@ -65,7 +65,7 @@ jobs:
           cat > /tmp/screen.py <<'PYEOF'
           import hashlib, json, re, sys
           sys.path.insert(0, "/tmp")
-          from zeref_study_quality import is_valid_narration, topic_from_answer
+          from zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
           from zeref_self_study_training import validate_self_study_row
 
           def normalize(s: str) -> str:
@@ -109,8 +109,12 @@ jobs:
                       skipped["not_taught"] += 1
                       continue
                   answer = row.get("assistant", "")
-                  topic = topic_from_answer(answer)
-                  if not topic or not is_valid_narration(topic, answer) or not validate_self_study_row(row):
+                  topic = topic_from_prompt(row.get("user", "") or row.get("prompt", "")) or topic_from_answer(answer)
+                  if row.get("narrator") == "pinned-rawrphos":
+                      narration_ok = bool(topic and is_valid_zeref_narration(topic, answer))
+                  else:
+                      narration_ok = bool(topic and is_valid_narration(topic, answer))
+                  if not narration_ok or not validate_self_study_row(row):
                       skipped["bad_narration"] += 1
                       continue
                   if line in main_lines:
