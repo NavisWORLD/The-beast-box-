@@ -27,6 +27,7 @@ on:
     paths:
       - 'scripts/zeref_self_study.py'
       - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_growth_metrics.py'
       - 'scripts/zeref_license_registry.py'
       - 'scripts/zeref_talk_github.py'
       - 'models/rawrphos/**'
@@ -152,6 +153,12 @@ jobs:
           while read -r f; do args+=(--talk-log "$f"); done < build/self-study/reply-files.txt
           while IFS= read -r f; do args+=(--curiosity-log "$f"); done < <(find evidence/zeref-chooses-001 -maxdepth 1 -type f -name '*.jsonl' -print 2>/dev/null | sort)
           python scripts/zeref_self_study.py "${args[@]}" | tee build/self-study/receipt.txt
+      - name: Measure Zeref's longitudinal growth
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_growth_metrics.py \
+            --ledger study-data/zeref/self-study-ledger.jsonl \
+            --output study-data/zeref/self-study-growth.json
       - name: Commit and push (append-only)
         run: |
           set -Eeuo pipefail
@@ -172,6 +179,7 @@ jobs:
             build/self-study/reply-files.txt
             study-data/zeref/self-study-ledger.jsonl
             study-data/zeref/self-study-rows.jsonl
+            study-data/zeref/self-study-growth.json
           if-no-files-found: ignore
           retention-days: 90
       - name: Summary
