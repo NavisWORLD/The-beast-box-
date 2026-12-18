@@ -511,6 +511,16 @@ def test_topic_failure_penalty_decays_with_time():
     assert S.topic_failure_penalty(failed, "sun", NOW) == 0.0
 
 
+def test_recently_failed_topic_is_blacklisted_then_recovers():
+    turns = [{"user": "What is the moon?", "assistant": "I don't know"}]
+    failed = [{"status": "search_failed:no_open_abstract", "topic": "moon", "ts": NOW.isoformat()}]
+    assert S.pick_question(turns, [], prior_entries=failed, now=NOW) is None
+    recovered = S.pick_question(turns, [], prior_entries=failed,
+                                now=NOW + timedelta(days=7))
+    assert recovered is not None
+    assert recovered["topic"] == "moon"
+
+
 def test_picker_prefers_learnable_topic_over_recently_failed_topic():
     turns = [
         {"user": "What is the moon?", "assistant": "I don't know"},
