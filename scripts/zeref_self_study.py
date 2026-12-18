@@ -198,28 +198,78 @@ def turn_confusion(user: str, assistant: str) -> tuple[float, list[str]]:
     return max(signals.values()), sorted(signals)
 
 
+def is_studyable_topic(topic: str) -> bool:
+    """Fail closed on identifiers, paths, bare dimensions, and code-like tokens."""
+    value = norm(topic)
+    if not value or len(value) > 80:
+        return False
+    if any(mark in str(topic) for mark in ("/", "\\\\", "\\n", "\\r")):
+        return False
+    parts = value.split()
+    if not parts or any(part in _IDENTITY_EXCLUDE for part in parts):
+        return False
+    dimension_only = re.compile(r"^(?:[0-9]+(?:st|nd|rd|th|d)|[0-9]+ dimensional|dimensional|dimension|dimensions)$")
+    if len(parts) == 1 and dimension_only.fullmatch(parts[0]):
+        return False
+    if len(parts) == 1 and re.fullmatch(r"(?:[a-z]{1,8}[-_]?)?[0-9]{2,}[a-z0-9]*", parts[0]):
+        return False
+    if len(parts) == 1 and re.fullmatch(r"[a-z]{1,8}[0-9]{2,}", parts[0]):
+        return False
+    if any(re.fullmatch(r"(?:pr|issue|run|commit|sha)[-_]?[0-9]+", part) for part in parts):
+        return False
+    return any(re.fullmatch(r"[a-z]{3,}", part) for part in parts)
+
+
 def candidate_topics(user: str) -> list[str]:
-    """Topic words from a question: content-word unigrams, in order,
-    duplicates removed. Identity words are excluded: who he is and who his
-    dad is are taught by lessons, not by web search."""
+    """Extract definable topic candidates, rejecting identifiers before ranking."""
+    raw = str(user or "").strip().lower()
+    if re.search(r"(?:^|\\s)(?:\\.{0,2}/|[a-z0-9_.-]+/[a-z0-9_./-]+)", raw):
+        return []
+    if re.search(r"\\b[a-z0-9_.-]+\\.(?:py|js|json|md|yml|yaml|ts|tsx)\\b", raw):
+        return []
     words = content_words(user)
     topics = []
     for index, word in enumerate(words):
         if word in _IDENTITY_EXCLUDE or not re.search(r"[a-z]", word):
             continue
         if re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d)", word):
-            # A bare ordinal-like identifier is not a study topic. Keep it
-            # only as part of a contextual phrase, for example "54d state".
-            if index + 1 < len(words) and words[index + 1] not in _IDENTITY_EXCLUDE:
-                following = words[index + 1]
-                if re.search(r"[a-z]", following):
-                    topics.append(word + " " + following)
+            if index + 1 < len(words):
+                phrase = word + " " + words[index + 1]
+                if is_studyable_topic(phrase):
+                    topics.append(phrase)
             continue
-        topics.append(word)
-    return topics
+        if is_studyable_topic(word):
+            topics.append(word)
+    return list(dict.fromkeys(topics))
 
 
 _IDENTITY_EXCLUDE = {"zeref", "cory", "dad", "emeth", "mom", "father", "son", "brother", "sister"}
+
+
+def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None = None,
+                          half_life_days: float = 7.0) -> float:
+    """Decaying topic-family penalty from failed attempts; successes are handled by lesson coverage."""
+    target = norm(topic)
+    if not target or half_life_days <= 0:
+        return 0.0
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    penalty = 0.0
+    for entry in entries:
+        status = str(entry.get("status") or "")
+        if not status.startswith(("search_failed", "narration_failed", "screen_blocked")):
+            continue
+        if norm(entry.get("topic") or "") != target:
+            continue
+        stamp = _parse_ts(str(entry.get("ts") or ""))
+        if stamp is None:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        age_days = max(0.0, (reference.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds() / 86400.0)
+        penalty += 0.5 ** (age_days / half_life_days)
+    return round(penalty, 6)
 
 
 def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
@@ -236,16 +286,16 @@ def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
     return 1.0 - (count / COVERAGE_ROWS_FOR_FULL)
 
 
-def score_candidate(confusion: float, gap: float) -> float:
-    """Expected-information-gain APPROXIMATION: confusion times coverage gap,
-    with a 0.5 floor so a strongly confused turn stays study-worthy even on
-    a covered topic. Honest limit: the true posterior entropy reduction is
-    not computed here, because the mouth is never run in this module."""
-    return confusion * (0.5 + gap)
+def score_candidate(confusion: float, gap: float, failure_penalty: float = 0.0) -> float:
+    """Expected-information-gain approximation discounted by decaying topic failures."""
+    base = confusion * (0.5 + gap)
+    return base / (1.0 + max(0.0, failure_penalty))
 
 
 def pick_question(turns: list[dict], lesson_rows: list[dict],
-                  prior_questions: list[str] | None = None) -> dict | None:
+                  prior_questions: list[str] | None = None,
+                  prior_entries: list[dict] | None = None,
+                  now: datetime | None = None) -> dict | None:
     """One question per run: the max-scoring (turn, topic) pair. Ties break
     deterministically by (score desc, phrase, turn index). Previously
     attempted questions are excluded, including failed search/narration attempts."""
@@ -256,7 +306,10 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
         if conf <= 0.0:
             continue
         for phrase in candidate_topics(turn.get("user") or ""):
-            score = score_candidate(conf, coverage_gap(phrase, lesson_rows))
+            if not is_studyable_topic(phrase):
+                continue
+            penalty = topic_failure_penalty(prior_entries or [], phrase, now)
+            score = score_candidate(conf, coverage_gap(phrase, lesson_rows), penalty)
             key = (-score, phrase, idx)
             if best is None or key < best[0]:
                 base_question = "What is the %s?" % phrase
@@ -292,7 +345,8 @@ def window_confusion(turns: list[dict]) -> float:
 
 
 def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
-                            prior_questions: list[str]) -> dict | None:
+                            prior_questions: list[str], prior_entries: list[dict] | None = None,
+                            now: datetime | None = None) -> dict | None:
     """Use Zeref's recorded Zeref-chooses topics when no confused turn exists.
 
     This is a separate curiosity trigger, not synthetic confusion. The chosen
@@ -319,7 +373,7 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                     continue
                 topic = str(item[0] or "").strip().lower()
                 reason = str(item[1] or "") if len(item) > 1 else ""
-                if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", topic):
+                if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", topic) or not is_studyable_topic(topic):
                     continue
                 if topic in _IDENTITY_EXCLUDE:
                     continue
@@ -331,7 +385,11 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 candidates.append((stamp, topic, reason, question))
     if not candidates:
         return None
-    _, topic, reason, question = sorted(candidates, key=lambda item: item[0])[-1]
+    failures = prior_entries or []
+    _, topic, reason, question = sorted(
+        candidates,
+        key=lambda item: (topic_failure_penalty(failures, item[1], now), item[0], item[1]),
+    )[0]
     return {
         "question": question,
         "search_query": question,
@@ -818,9 +876,9 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
-    picked = pick_question(turns, lesson_rows, prior_questions)
+    picked = pick_question(turns, lesson_rows, prior_questions, entries, now_local)
     if picked is None:
-        picked = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions)
+        picked = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
     if picked is None:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
