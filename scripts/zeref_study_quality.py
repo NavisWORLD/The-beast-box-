@@ -9,13 +9,13 @@ import re
 _WORD = re.compile(r"[a-z0-9'-]+", re.I)
 _BAD_PREDICATE_START = re.compile(
     r"^(?:there|it|they|we|you|i|he|she|this|that|these|those|"
-    r"multiple|several|various|many|when|where|why|how|what)\\b"
+    r"multiple|several|various|many|when|where|why|how|what)\b"
 )
-_COPULA_CHAIN = re.compile(r"\\b(?:is|are|was|were)\\s+(?:is|are|was|were)\\b")
+_COPULA_CHAIN = re.compile(r"\b(?:is|are|was|were)\s+(?:is|are|was|were)\b")
 _SECRET = re.compile(
     r"(ghp_|gho_|github_pat_|sk-[a-z0-9]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
-    r"password\\s*[:=]\\s*\\S+|token\\s*[:=]\\s*\\S+|"
-    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|https?://\\S+)"
+    r"password\s*[:=]\s*\S+|token\s*[:=]\s*\S+|"
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|https?://\S+)"
 )
 
 
@@ -27,8 +27,8 @@ def topic_from_prompt(prompt: str) -> str:
     """Recover a study topic from the stable question forms used by the picker."""
     value = str(prompt or "").strip()
     patterns = (
-        r"^What\\s+is\\s+(?:the\\s+)?(.+?)\\s*[?.!]?$",
-        r"^What\\s+does\\s+(.+?)\\s+mean\\s*[?.!]?$",
+        r"^What\s+is\s+(?:the\s+)?(.+?)\s*[?.!]?$",
+        r"^What\s+does\s+(.+?)\s+mean\s*[?.!]?$",
     )
     for pattern in patterns:
         match = re.match(pattern, value, re.I)
@@ -39,7 +39,7 @@ def topic_from_prompt(prompt: str) -> str:
 
 def topic_from_answer(answer: str) -> str:
     """Extract legacy fixed-template topic, if present."""
-    match = re.match(r"^\\s*The\\s+(.+?)\\s+is\\s+.+[.!?]\\s*$", str(answer or ""), re.I)
+    match = re.match(r"^\s*The\s+(.+?)\s+is\s+.+[.!?]\s*$", str(answer or ""), re.I)
     return match.group(1).strip() if match else ""
 
 
@@ -62,7 +62,7 @@ def is_valid_narration(topic: str, answer: str) -> bool:
     predicate = lower[len(prefix):].strip().rstrip(".!?").strip()
     if not predicate or _BAD_PREDICATE_START.match(predicate):
         return False
-    if _COPULA_CHAIN.search(predicate) or re.search(r"\\bthere\\s+(?:is|are|was|were)\\b", predicate):
+    if _COPULA_CHAIN.search(predicate) or re.search(r"\bthere\s+(?:is|are|was|were)\b", predicate):
         return False
     return True
 
