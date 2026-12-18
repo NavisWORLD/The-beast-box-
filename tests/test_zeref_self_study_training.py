@@ -87,3 +87,21 @@ def test_self_study_examples_are_injected_on_a_deterministic_rotation():
     batch = [{"kind": "reading"} for _ in range(8)]
     ensure_self_study_in_batch(batch, [study_a, study_b], step=3, reading=True)
     assert batch[0]["kind"] == "reading"
+
+
+def test_accepts_attributed_native_zeref_narration():
+    row = {
+        "user": "What does moon mean?",
+        "assistant": "The moon circles Earth and reflects sunlight, so we can see it at night.",
+        "label": "TAUGHT",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wikipedia.org/wiki/Moon",
+        "source": "zeref-self-study-taught",
+        "narrator": "pinned-rawrphos",
+        "narration_provenance": {
+            "checkpoint_step": 50864,
+            "checkpoint_sha256": "a" * 64,
+            "release_asset_verified": True,
+        },
+    }
+    assert validate_self_study_row(row)
