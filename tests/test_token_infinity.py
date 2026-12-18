@@ -98,3 +98,30 @@ def test_rejects_invalid_inputs():
         store.byte_at(leaf, 1)
     with pytest.raises(ValueError):
         TokenInfinityStore.from_json("{}")
+
+
+
+def test_content_identity_is_independent_of_fold_shape():
+    store = TokenInfinityStore()
+    a, b, c, d = [store.add_bytes(x) for x in (b"ab", b"cd", b"ef", b"gh")]
+    left_fold = store.concat(store.concat(store.concat(a, b), c), d)
+    balanced = store.concat(store.concat(a, b), store.concat(c, d))
+    assert left_fold != balanced
+    assert store.content_sha256(left_fold) == store.content_sha256(balanced)
+    assert store.read_range(left_fold) == store.read_range(balanced)
+
+
+def test_balanced_root_has_logarithmic_depth():
+    store = TokenInfinityStore()
+    parts = [store.add_bytes(bytes([i % 256])) for i in range(128)]
+    root = store.balanced_root(parts)
+    assert store.length(root) == 128
+    assert store._require(root).depth <= 8
+    assert store.read_range(root) == bytes(i % 256 for i in range(128))
+
+
+def test_content_hash_has_expansion_quota():
+    store = TokenInfinityStore()
+    root = store.repeat(store.add_bytes(b"x"), 1024)
+    with pytest.raises(ValueError):
+        store.content_sha256(root, max_bytes=1023)
