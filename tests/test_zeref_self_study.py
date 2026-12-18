@@ -699,3 +699,13 @@ def test_imperfect_native_reply_is_kept_as_an_attempt_not_erased(tmp_path):
     assert entry["taught_row"] is None
     assert not rows.exists()
     assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_native_narration_failure_does_not_blacklist_its_topic():
+    failed = [{
+        "status": "narration_failed",
+        "topic": "moon",
+        "ts": NOW.isoformat(),
+        "narration_provenance": {"narrator": "pinned-rawrphos"},
+    }]
+    assert S.topic_failure_penalty(failed, "moon", NOW) == 0.0
