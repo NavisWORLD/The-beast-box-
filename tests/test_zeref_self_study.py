@@ -645,3 +645,53 @@ def test_study_ledger_keeps_actual_wikidata_source_label():
     assert entry["source"] == "Wikidata"
     assert entry["license"] == "CC0-1.0"
     assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_pinned_zeref_narration_is_preserved_verbatim_in_the_hash_chained_diary(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    turns = _talk(tmp_path, [{"user": "What is the apple?", "assistant": "I don't know"}])
+    raw_reply = "Apple is a fruit, and it grows on trees."
+    provenance = {
+        "text": raw_reply,
+        "narrator": "pinned-rawrphos",
+        "checkpoint_step": 50864,
+        "checkpoint_sha256": "a" * 64,
+        "release_asset_verified": True,
+        "seed": 123,
+        "edited": False,
+    }
+    receipt = S.run(
+        ledger, rows, [turns], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: APPLE_SOURCE,
+        narrator=lambda topic, abstract, question: provenance,
+    )
+    assert receipt["status"] == "studied"
+    entry = S._load_jsonl(ledger)[0]
+    row = S._load_jsonl(rows)[0]
+    assert entry["zeref_narration"] == raw_reply
+    assert entry["narration_provenance"]["edited"] is False
+    assert row["assistant"] == raw_reply
+    assert row["narrator"] == "pinned-rawrphos"
+    assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_imperfect_native_reply_is_kept_as_an_attempt_not_erased(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    turns = _talk(tmp_path, [{"user": "What is the apple?", "assistant": "I don't know"}])
+    raw_reply = "Apple... maybe fruit?"
+    receipt = S.run(
+        ledger, rows, [turns], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: APPLE_SOURCE,
+        narrator=lambda topic, abstract, question: {
+            "text": raw_reply, "narrator": "pinned-rawrphos",
+            "checkpoint_step": 50864, "edited": False,
+        },
+    )
+    assert receipt["status"] == "narration_failed"
+    entry = S._load_jsonl(ledger)[0]
+    assert entry["zeref_narration"] == raw_reply
+    assert entry["taught_row"] is None
+    assert not rows.exists()
+    assert S.verify_ledger([entry]) == (True, 1)
