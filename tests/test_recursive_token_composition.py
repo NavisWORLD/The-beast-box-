@@ -50,3 +50,11 @@ def test_text_decoder_rejects_binary_packet():
     packet = RecursiveByteCodec.encode(bytes([255]))
     with pytest.raises(ValueError, match="UTF-8 text"):
         RecursiveByteCodec.decode_text(packet)
+
+
+def test_decompression_rejects_invalid_limits_and_packet_types():
+    packet = RecursiveByteCodec.encode("safe")
+    with pytest.raises(ValueError, match="max_rules"):
+        RecursiveByteCodec.decode(packet, max_rules=-1)
+    with pytest.raises(ValueError, match="UTF-8 text"):
+        RecursiveByteCodec.decode_text([])
