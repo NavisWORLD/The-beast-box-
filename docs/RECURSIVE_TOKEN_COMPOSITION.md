@@ -50,3 +50,13 @@ training, or persistent memory. Integration requires separate benchmarks and
 proof that the transport layer preserves existing tokenization and checkpoint
 lineage. The term "token infinity" describes the unbounded family of possible
 compositions, not infinite storage, compute, context, or learned parameters.
+
+## Relationship to the Cosmic Synapse recurrence
+
+The bounded recurrence
+
+\[
+N_{t+1}=\sin(pN_t)
+\]
+
+can be used as a bounded latent-state or gating dynamic in the wider CST/HER54 system. It is not, by itself, a lossless codec: many different inputs can map to the same bounded state, so the original byte sequence cannot generally be recovered from (N_t). The recursive grammar carries the exact reversible information; a bounded CST state may help select, route, or prioritize compositions around it. This keeps mathematical state dynamics separate from the exact decompression contract.
