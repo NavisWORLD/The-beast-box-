@@ -53,6 +53,8 @@ def validate_self_study_row(row: dict) -> bool:
         if (provenance.get("release_asset_verified") is not True
                 or provenance.get("teacher_model") != "smollm2:360m"
                 or provenance.get("teacher_review_passed") is not True
+                or not str(provenance.get("teacher_reply") or "").strip()
+                or not str(provenance.get("teacher_review") or "").strip()
                 or not re.fullmatch(r"[a-f0-9]{64}", checkpoint_sha)
                 or not isinstance(provenance.get("source_excerpt"), str)
                 or not provenance.get("source_excerpt")):
