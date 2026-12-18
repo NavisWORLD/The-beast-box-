@@ -358,16 +358,18 @@ def window_confusion(turns: list[dict]) -> float:
 def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                             prior_questions: list[str], prior_entries: list[dict] | None = None,
                             now: datetime | None = None) -> dict | None:
-    """Use Zeref's recorded Zeref-chooses topics when no confused turn exists.
+    """Use Zeref's recorded chooser topics, preferring topics with source admission.
 
-    This is a separate curiosity trigger, not synthetic confusion. The chosen
-    topic and reason are read from the append-only chooser log; the usual
-    source, narration, licence, duplicate and held-out checks still apply.
+    If a chooser file includes per-topic kept_for_lessons decisions, topics
+    explicitly rejected by that source screen are skipped. Older chooser files
+    without those decisions remain readable. This is a curiosity trigger, not
+    synthetic confusion.
     """
     candidates = []
     for path in paths:
         if not path.is_file():
             continue
+        records = []
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -375,7 +377,15 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 record = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            picks = record.get("picks") if isinstance(record, dict) else None
+            if isinstance(record, dict):
+                records.append(record)
+        source_decisions = {
+            norm(record.get("topic") or ""): record.get("kept_for_lessons") is True
+            for record in records
+            if str(record.get("topic") or "").strip() and "kept_for_lessons" in record
+        }
+        for record in records:
+            picks = record.get("picks")
             if not isinstance(picks, list):
                 continue
             stamp = str(record.get("run_at_utc") or "")
@@ -387,6 +397,8 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
                     continue
                 if topic in _IDENTITY_EXCLUDE:
+                    continue
+                if topic in source_decisions and not source_decisions[topic]:
                     continue
                 if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                     continue
