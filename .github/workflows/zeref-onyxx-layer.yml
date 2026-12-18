@@ -162,6 +162,38 @@ jobs:
             for i in 1 2 3; do git push -q origin HEAD:zeref-onyxx-layer && exit 0; sleep 5; git pull -q --rebase origin zeref-onyxx-layer || true; done
             exit 1
           fi
+      - name: Verify remote append-only read-back
+        if: success()
+        run: |
+          set -Eeuo pipefail
+          git -C onyxx-data fetch --quiet origin zeref-onyxx-layer
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-latest.json > build/onyxx/readback-latest.json
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-meta.json > build/onyxx/readback-meta.json
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-cycles.jsonl > build/onyxx/readback-cycles.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          local = json.loads(Path("build/onyxx/record.json").read_text())
+          latest = json.loads(Path("build/onyxx/readback-latest.json").read_text())
+          meta = json.loads(Path("build/onyxx/readback-meta.json").read_text())
+          lines = [line for line in Path("build/onyxx/readback-cycles.jsonl").read_text().splitlines() if line.strip()]
+          if not lines:
+              raise SystemExit("remote Onyxx ledger is empty")
+          tail = json.loads(lines[-1])
+          for key in ("schema", "tick", "mode", "chain_seq", "chain_head"):
+              if latest.get(key) != local.get(key):
+                  raise SystemExit(f"remote latest mismatch for {key}")
+          if tail.get("tick") != local.get("tick") or tail.get("chain_head") != local.get("chain_head"):
+              raise SystemExit("remote ledger tail does not match the cycle")
+          ledger = tail.get("onyxx_ledger") or {}
+          if meta.get("tick") != local.get("tick") or meta.get("chain_head") != local.get("chain_head"):
+              raise SystemExit("remote live metadata does not match the cycle")
+          if meta.get("ledger", {}).get("record_hash") != ledger.get("record_hash"):
+              raise SystemExit("remote metadata and ledger record hashes differ")
+          if meta.get("ledger", {}).get("verified") is not True:
+              raise SystemExit("remote metadata does not attest verified ledger")
+          print(f"ONYXX_REMOTE_READBACK_PASS tick={local['tick']} chain_seq={local['chain_seq']} record_hash={ledger['record_hash']}")
+          PY
       - name: Keep the receipt
         if: always()
         uses: actions/upload-artifact@v4
