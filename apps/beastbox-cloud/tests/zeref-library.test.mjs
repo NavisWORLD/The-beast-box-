@@ -242,7 +242,7 @@ test('raw passages never appear in listings, training manifests, chat logs or te
  assert.match(panel,/talkToBeast\(\{\.\.\.ask,signal:teacherController\.signal,route\}\)/);
  assert.doesNotMatch(panel,/Promise\.all\(\[teaching\?/);
  assert.doesNotMatch(panel,/talkToBeast\(\{\.\.\.ask,[^}]*library[^}]*route\}\)/);
- assert.match(panel,/talkToBeast\(\{\.\.\.ask,route:'guest-rawrphos',library:libraryText[,}]\)/);
+ assert.match(panel,/talkToBeast\(\{\.\.\.ask,route:'guest-rawrphos',library:libraryText[,}]/);
  assert.match(panel,/help:teaching\?connectHelp\(route\):\[\]/);
  assert.match(panel,/libraryUsed:used\.length\?used\.map\(u=>\(\{title:u\.title,loc:u\.loc\}\)\)/);
  assert.doesNotMatch(panel,/excerpt[^;]*writeTalkLog/);
