@@ -25,15 +25,15 @@ a confused turn is observed. The question is the one that most reduces his
 uncertainty, scored by expected information gain, approximated as confusion
 times coverage gap (how thinly the topic is covered in the lessons he already
 trains on); the approximation is honest and documented at score_candidate,
-because the true posterior entropy reduction is not computed here: the mouth
-is never run in this module. Search is a sense, not a brain: DuckDuckGo and Wikipedia are tried first,
-then Wikidata descriptions under CC0 when those endpoints are unavailable. The fetched text is NEVER passed into his context or chain: it is
-narrated into simple original words by a fixed template, then checked for a
-complete definition and malformed clause starts as well as no 8-word verbatim run. Awareness is
-defined operationally and measured, never claimed as a feeling: calibration
-(he says he does not know exactly when he does not know) and self-sufficiency
-(the fraction of his own questions he can answer from his own chain). Both
-are numbers computed from the ledger, not properties asserted here.
+because true posterior entropy reduction is not computed here. The mouth is
+run after source retrieval: SmolLM2 provides a separately labeled teacher
+lesson, then the SHA-verified pinned RAWRPHOS checkpoint generates Zeref's own
+reply. SmolLM2 reviews that reply against the source. The original reply is
+never rewritten; imperfect attempts remain in the hash-chained diary.
+Awareness is defined operationally and measured, never claimed as a feeling:
+calibration (he says he does not know exactly when he does not know) and
+self-sufficiency (the fraction of his own questions he can answer from his own
+chain). Both are numbers computed from the ledger, not properties asserted here.
 
 Pacing guard (mandatory, no override): at most ONE study event per run,
 a cooldown between events (default 3600 s), and a daily budget cap
@@ -45,9 +45,11 @@ are built fully in memory, staged to temp files, then atomically renamed.
 Failed attempts are recorded as complete receipt entries (status
 search_failed / narration_failed / screen_blocked) with no taught row; they
 do not consume the daily budget. A pacing-guard skip writes nothing at all.
-A search with no openly licensed abstract, a narration that cannot be made
-original, or a row that fails the held-out screen is a recorded no-study,
-not a partial row. Nothing here writes to his pinned mind or the pin: taught
+A search with no openly licensed abstract, unavailable teacher/inference,
+an unsupported explanation, or a row that fails the held-out screen is a
+recorded no-study attempt, not a partial TAUGHT row. Native narration failures
+remain eligible for a later retry with a fresh run seed. Nothing here writes
+to his pinned mind or the pin: taught
 rows go to the data branch and join the mix only through the normal landing
 path, never a shortcut.
 
@@ -67,6 +69,7 @@ Usage:
   python scripts/zeref_self_study.py --ledger LEDGER.jsonl --rows ROWS.jsonl
       [--talk-log TURNS.jsonl ...] [--curiosity-log CHOOSER.jsonl ...]
       [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      --zeref-asset build/zeref-self-study/asset/<release-tag>.tar.gz
       [--screen apps/beastbox-cloud/lib/zeref/heldout-screen.json] [--dry-run]
 Stdout is one ZEREF_SELF_STUDY=<receipt json> line. No reply text is printed.
 """
@@ -1114,7 +1117,7 @@ def main(argv=None) -> int:
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--zeref-asset", default=None,
+    p.add_argument("--zeref-asset", required=True,
                    help="verified pinned RAWRPHOS release asset for verbatim self-narration")
     args = p.parse_args(argv)
     try:
