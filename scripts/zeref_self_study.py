@@ -386,10 +386,9 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
     if not candidates:
         return None
     failures = prior_entries or []
-    _, topic, reason, question = sorted(
-        candidates,
-        key=lambda item: (topic_failure_penalty(failures, item[1], now), item[0], item[1]),
-    )[0]
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    candidates.sort(key=lambda item: topic_failure_penalty(failures, item[1], now))
+    _, topic, reason, question = candidates[0]
     return {
         "question": question,
         "search_query": question,
