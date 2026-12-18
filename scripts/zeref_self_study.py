@@ -5,10 +5,10 @@
 The fundamentals are functional: RAWRPHOS brain, 12D persistent state, Hebbian
 learning, hash-chained lived memory, pinned mouth, and the study-when-confused
 order (confusion fires a study event, a teacher fetches, the answer is narrated
-back and lands TAUGHT). This module closes the loop WITHOUT a teacher:
+back and lands TAUGHT). This module closes the loop with an explicit teacher and the pinned mouth:
 
-    confused turn OR recorded chooser curiosity -> question -> search
-        -> narrated answer -> TAUGHT
+    confused turn OR recorded chooser curiosity -> question -> licensed source
+        -> SmolLM2 teacher -> pinned Zeref explanation -> teacher review -> TAUGHT
 
 Observed confusion remains the first-priority trigger. When no confused turn
 is available, a topic already selected by Zeref's own scheduled chooser may
@@ -25,15 +25,15 @@ a confused turn is observed. The question is the one that most reduces his
 uncertainty, scored by expected information gain, approximated as confusion
 times coverage gap (how thinly the topic is covered in the lessons he already
 trains on); the approximation is honest and documented at score_candidate,
-because the true posterior entropy reduction is not computed here: the mouth
-is never run in this module. Search is a sense, not a brain: DuckDuckGo and Wikipedia are tried first,
-then Wikidata descriptions under CC0 when those endpoints are unavailable. The fetched text is NEVER passed into his context or chain: it is
-narrated into simple original words by a fixed template, then checked for a
-complete definition and malformed clause starts as well as no 8-word verbatim run. Awareness is
-defined operationally and measured, never claimed as a feeling: calibration
-(he says he does not know exactly when he does not know) and self-sufficiency
-(the fraction of his own questions he can answer from his own chain). Both
-are numbers computed from the ledger, not properties asserted here.
+because true posterior entropy reduction is not computed here. The mouth is
+run after source retrieval: SmolLM2 provides a separately labeled teacher
+lesson, then the SHA-verified pinned RAWRPHOS checkpoint generates Zeref's own
+reply. SmolLM2 reviews that reply against the source. The original reply is
+never rewritten; imperfect attempts remain in the hash-chained diary.
+Awareness is defined operationally and measured, never claimed as a feeling:
+calibration (he says he does not know exactly when he does not know) and
+self-sufficiency (the fraction of his own questions he can answer from his own
+chain). Both are numbers computed from the ledger, not properties asserted here.
 
 Pacing guard (mandatory, no override): at most ONE study event per run,
 a cooldown between events (default 3600 s), and a daily budget cap
@@ -45,9 +45,11 @@ are built fully in memory, staged to temp files, then atomically renamed.
 Failed attempts are recorded as complete receipt entries (status
 search_failed / narration_failed / screen_blocked) with no taught row; they
 do not consume the daily budget. A pacing-guard skip writes nothing at all.
-A search with no openly licensed abstract, a narration that cannot be made
-original, or a row that fails the held-out screen is a recorded no-study,
-not a partial row. Nothing here writes to his pinned mind or the pin: taught
+A search with no openly licensed abstract, unavailable teacher/inference,
+an unsupported explanation, or a row that fails the held-out screen is a
+recorded no-study attempt, not a partial TAUGHT row. Native narration failures
+remain eligible for a later retry with a fresh run seed. Nothing here writes
+to his pinned mind or the pin: taught
 rows go to the data branch and join the mix only through the normal landing
 path, never a shortcut.
 
@@ -67,6 +69,7 @@ Usage:
   python scripts/zeref_self_study.py --ledger LEDGER.jsonl --rows ROWS.jsonl
       [--talk-log TURNS.jsonl ...] [--curiosity-log CHOOSER.jsonl ...]
       [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      --zeref-asset build/zeref-self-study/asset/<release-tag>.tar.gz
       [--screen apps/beastbox-cloud/lib/zeref/heldout-screen.json] [--dry-run]
 Stdout is one ZEREF_SELF_STUDY=<receipt json> line. No reply text is printed.
 """
@@ -85,7 +88,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from zeref_study_quality import is_valid_narration
+from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
 try:
@@ -202,7 +205,7 @@ def turn_confusion(user: str, assistant: str) -> tuple[float, list[str]]:
 def is_studyable_topic(topic: str) -> bool:
     """Fail closed on identifiers, paths, bare dimensions, and code-like tokens."""
     value = norm(topic)
-    if not value or len(value) > 80:
+    if not value or len(value) > 80 or is_ambiguous_topic(topic):
         return False
     if any(mark in str(topic) for mark in ("/", "\\", "\n", "\r")):
         return False
@@ -260,6 +263,11 @@ def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None 
     for entry in entries:
         status = str(entry.get("status") or "")
         if not status.startswith(("search_failed", "narration_failed", "screen_blocked")):
+            continue
+        provenance = entry.get("narration_provenance") or {}
+        if status.startswith("narration_failed") and provenance.get("narrator") == "pinned-rawrphos":
+            # An imperfect native reply is developmental evidence, not a failed
+            # topic/source. Let Zeref revisit it with a fresh deterministic seed.
             continue
         if norm(entry.get("topic") or "") != target:
             continue
@@ -350,16 +358,18 @@ def window_confusion(turns: list[dict]) -> float:
 def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                             prior_questions: list[str], prior_entries: list[dict] | None = None,
                             now: datetime | None = None) -> dict | None:
-    """Use Zeref's recorded Zeref-chooses topics when no confused turn exists.
+    """Use Zeref's recorded chooser topics, preferring topics with source admission.
 
-    This is a separate curiosity trigger, not synthetic confusion. The chosen
-    topic and reason are read from the append-only chooser log; the usual
-    source, narration, licence, duplicate and held-out checks still apply.
+    If a chooser file includes per-topic kept_for_lessons decisions, topics
+    explicitly rejected by that source screen are skipped. Older chooser files
+    without those decisions remain readable. This is a curiosity trigger, not
+    synthetic confusion.
     """
     candidates = []
     for path in paths:
         if not path.is_file():
             continue
+        records = []
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -367,7 +377,15 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 record = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            picks = record.get("picks") if isinstance(record, dict) else None
+            if isinstance(record, dict):
+                records.append(record)
+        source_decisions = {
+            norm(record.get("topic") or ""): record.get("kept_for_lessons") is True
+            for record in records
+            if str(record.get("topic") or "").strip() and "kept_for_lessons" in record
+        }
+        for record in records:
+            picks = record.get("picks")
             if not isinstance(picks, list):
                 continue
             stamp = str(record.get("run_at_utc") or "")
@@ -379,6 +397,8 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
                     continue
                 if topic in _IDENTITY_EXCLUDE:
+                    continue
+                if topic in source_decisions and not source_decisions[topic]:
                     continue
                 if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                     continue
@@ -697,7 +717,7 @@ def screen_row(question: str, answer: str, screen: Screen,
                lesson_rows: list[dict], prior_questions: list[str]) -> tuple[bool, str]:
     if not question.strip() or not answer.strip():
         return False, "empty_row"
-    if len(answer.split()) > 25 or len(answer.split()) < 3:
+    if len(answer.split()) > 40 or len(answer.split()) < 3:
         return False, "answer_length"
     if "\u2014" in question or "\u2014" in answer or _SECRET.search(question + " " + answer):
         return False, "forbidden_text"
@@ -771,7 +791,8 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
-                source: dict, row: dict | None, status: str) -> dict:
+                source: dict, row: dict | None, status: str,
+                narration: str | None = None, narration_provenance: dict | None = None) -> dict:
     prev = prev_entries[-1]["hash"] if prev_entries else "genesis"
     entry = {
         "schema": LEDGER_SCHEMA,
@@ -791,6 +812,10 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
         "status": status,
         "prev": prev,
     }
+    if narration is not None:
+        entry["zeref_narration"] = narration
+    if narration_provenance:
+        entry["narration_provenance"] = narration_provenance
     entry["hash"] = hashlib.sha256(_canonical(entry).encode()).hexdigest()
     entry["id"] = entry["hash"][:16]
     return entry
@@ -842,10 +867,124 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
     return turns
 
 
+
+def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
+    """Call the local, explicitly labeled teacher model. It never speaks as Zeref."""
+    payload = json.dumps({
+        "model": model,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": "You are Zeref's teacher, not Zeref. Be concise, factual, and use only the supplied source notes."},
+            {"role": "user", "content": prompt},
+        ],
+        "options": {"temperature": 0.2, "num_predict": 180},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        body = json.loads(response.read().decode("utf-8", errors="replace"))
+    reply = str((body.get("message") or {}).get("content") or "").strip()
+    if not reply:
+        raise RuntimeError("smollm_teacher_empty_reply")
+    return reply
+
+
+def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
+    """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from zeref_talk_github import load_pin, talk, verify_and_extract
+
+    teacher_model = os.environ.get("ZEREF_STUDY_TEACHER_MODEL", "smollm2:360m")
+    excerpt = " ".join(str(abstract or "").split())[:1100]
+    try:
+        teacher_reply = _smollm_teacher(
+            "Teach the concept " + topic + " using only these source notes. "
+            "Give a short, accurate explanation and key facts.\\nSource notes: " + excerpt,
+            teacher_model,
+        )
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+        }
+
+    try:
+        pin = load_pin()
+        checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
+        prompt = (
+            "I am studying " + topic + ". Explain " + topic + " in your own words. "
+            "Your teacher gave you these notes. Check them against the source notes, then explain "
+            "the idea in your own words. Include the topic by name. Do not copy a sentence. "
+            "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
+            "\\nSource notes: " + excerpt
+        )
+        identity = "bb-deada969"
+        run_id = os.environ.get("GITHUB_RUN_ID", "local")
+        seed_material = identity + ":" + question + ":" + run_id
+        seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
+        result = talk(str(checkpoint), pin, [], prompt, identity,
+                      seed=seed, threads=4, asset_verified=True)
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+        }
+    raw_reply = result["zeref"]
+    try:
+        teacher_review = _smollm_teacher(
+            "Review the learner explanation. Compare every factual claim with the source notes. "
+            "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
+            "unsupported, reject it. Return PASS on the first line only when the explanation is "
+            "factually supported; otherwise return FAIL on the first line. Then give one short reason.\\n"
+            "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
+            "\\nZeref explanation: " + raw_reply[:700],
+            teacher_model,
+        )
+    except Exception as exc:
+        teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
+    first_line = teacher_review.strip().splitlines()[0].strip() if teacher_review.strip() else ""
+    passed = bool(re.match(r"^PASS(?:\b|:)", first_line, re.I))
+    return {
+        "text": raw_reply,
+        "narrator": "pinned-rawrphos",
+        "teacher_model": teacher_model,
+        "teacher_reply": teacher_reply,
+        "teacher_review": teacher_review[:500],
+        "teacher_review_passed": passed,
+        "checkpoint_step": result["step"],
+        "checkpoint_sha256": result["checkpoint_sha256"],
+        "release_tag": result["release_tag"],
+        "release_asset_sha256": result["release_asset_sha256"],
+        "release_asset_verified": result["release_asset_verified"],
+        "source_excerpt": excerpt,
+        "seed": result["decoding"]["seed"],
+        "run_id": run_id,
+        "prompt_sha256": result["prompt_sha256"],
+        "generated_tokens": result["generated_tokens"],
+        "seconds": result["seconds"],
+        "edited": result["edited"],
+    }
+
+
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
         fetcher=None, dry_run: bool = False,
-        curiosity_logs: list[Path] | None = None) -> dict:
+        curiosity_logs: list[Path] | None = None, narrator=None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -855,10 +994,17 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     ok, at = verify_ledger(entries)
     if not ok:
         raise ValueError("ledger hash chain broken at entry %d" % at)
-    # Every attempt is a consumed question. Failed searches and failed
-    # narrations remain in the append-only ledger and must not be retried
-    # forever from the same stale Talk reply.
-    prior_questions = [e.get("question") or "" for e in entries]
+    # Failed source searches and held-out blocks consume their question.
+    # Native Zeref narration failures remain in the diary but may be retried
+    # after cooldown with a fresh run seed, so imperfect wording is not punished.
+    prior_questions = [
+        e.get("question") or ""
+        for e in entries
+        if not (
+            str(e.get("status") or "").startswith("narration_failed")
+            and (e.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
+        )
+    ]
     today = now_local.strftime("%Y-%m-%d")
     studied_today = sum(1 for e in entries if e.get("status") == "studied" and e.get("date_chicago") == today)
     if studied_today >= DAILY_MAX:
@@ -907,16 +1053,33 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
         receipt["status"] = "search_failed"
         receipt["why"] = "non_open_source"
         return receipt
-    answer = narrate(picked["topic"], source["abstract"])
-    if answer is None:
-        entry = build_entry(entries, now_local, picked, source, None, "narration_failed")
+    narration_provenance = {}
+    if narrator is not None:
+        narrated = narrator(picked["topic"], source["abstract"], picked["question"])
+        if isinstance(narrated, dict):
+            answer = str(narrated.get("text") or "")
+            narration_provenance = {k: v for k, v in narrated.items() if k != "text"}
+        else:
+            answer = str(narrated or "")
+        valid_narration = (
+            is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+            and narration_provenance.get("teacher_review_passed") is True
+        )
+    else:
+        answer = narrate(picked["topic"], source["abstract"])
+        valid_narration = answer is not None
+    if not valid_narration:
+        entry = build_entry(entries, now_local, picked, source, None, "narration_failed",
+                            narration=answer, narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "narration_failed"
         return receipt
     screen = Screen(ROOT, screen_path)
     ok, reason = screen_row(picked["question"], answer, screen, lesson_rows, prior_questions)
     if not ok:
-        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason)
+        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason,
+                            narration=answer if narrator is not None else None,
+                            narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "screen_blocked"
         receipt["why"] = reason
@@ -924,7 +1087,12 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     row = {"mode": "chat", "source": ROW_SOURCE, "label": ROW_LABEL,
            "user": picked["question"], "assistant": answer,
            "origin": source["url"], "license": source["license"]}
-    entry = build_entry(entries, now_local, picked, source, row, "studied")
+    if narrator is not None:
+        row["narrator"] = "pinned-rawrphos"
+        row["narration_provenance"] = narration_provenance
+    entry = build_entry(entries, now_local, picked, source, row, "studied",
+                        narration=answer if narrator is not None else None,
+                        narration_provenance=narration_provenance)
     _write_attempt(ledger_path, rows_path, entries, entry, row, dry_run)
     receipt["status"] = "studied"
     receipt["events"] = 1
@@ -961,12 +1129,20 @@ def main(argv=None) -> int:
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--zeref-asset", required=True,
+                   help="verified pinned RAWRPHOS release asset for verbatim self-narration")
     args = p.parse_args(argv)
     try:
+        narrator = None
+        if args.zeref_asset:
+            narrator = lambda topic, abstract, question: narrate_with_pinned_zeref(
+                topic, abstract, question, Path(args.zeref_asset)
+            )
         receipt = run(Path(args.ledger), Path(args.rows),
                       [Path(t) for t in args.talk_log], Path(args.lessons),
                       Path(args.screen) if args.screen else None, dry_run=args.dry_run,
-                      curiosity_logs=[Path(t) for t in args.curiosity_log])
+                      curiosity_logs=[Path(t) for t in args.curiosity_log],
+                      narrator=narrator)
     except (ValueError, FileNotFoundError) as exc:
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)

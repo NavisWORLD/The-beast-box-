@@ -11,10 +11,14 @@ import re
 from pathlib import Path
 
 try:
-    from .zeref_study_quality import is_valid_narration, topic_from_answer
+    from .zeref_study_quality import (
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    )
     from .zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 except ImportError:
-    from zeref_study_quality import is_valid_narration, topic_from_answer
+    from zeref_study_quality import (
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+    )
     from zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 
 CORPUS = "evidence/zeref-growing-self-study/dialogue.jsonl"
@@ -40,7 +44,24 @@ def validate_self_study_row(row: dict) -> bool:
     answer_words = _WORD.findall(answer)
     if not 3 <= len(prompt_words) <= 80 or not 6 <= len(answer_words) <= 40:
         return False
-    topic = topic_from_answer(answer)
+    topic = topic_from_prompt(prompt) or topic_from_answer(answer)
+    if row.get("narrator") == "pinned-rawrphos":
+        provenance = row.get("narration_provenance")
+        if not isinstance(provenance, dict):
+            return False
+        checkpoint_sha = str(provenance.get("checkpoint_sha256") or "")
+        if (provenance.get("release_asset_verified") is not True
+                or provenance.get("teacher_model") != "smollm2:360m"
+                or provenance.get("teacher_review_passed") is not True
+                or not str(provenance.get("teacher_reply") or "").strip()
+                or not str(provenance.get("teacher_review") or "").strip()
+                or not re.fullmatch(r"[a-f0-9]{64}", checkpoint_sha)
+                or not isinstance(provenance.get("source_excerpt"), str)
+                or not provenance.get("source_excerpt")):
+            return False
+        return bool(topic and is_valid_zeref_narration(
+            topic, answer, provenance["source_excerpt"]
+        ))
     return bool(topic and is_valid_narration(topic, answer))
 
 
