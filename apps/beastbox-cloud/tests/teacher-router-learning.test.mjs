@@ -35,3 +35,13 @@ test('preferred model allowlist remains respected for learning',()=>{
  });
  assert.equal(result.order[0],'qwen3:8b');
 });
+
+test('other SmolLM sizes do not masquerade as the 360M teacher',()=>{
+ const models=['smollm2:1.7b','smollm:135m','qwen3:8b','gpt-oss:20b'];
+ const result=pickTeachers('Teach Zeref a lesson about recurrence.',models,{
+  fallback:'gpt-oss:20b',
+  random:()=>0
+ });
+ assert.equal(result.order[0],'qwen3:8b');
+ assert.ok(!result.order.includes('smollm2:360m'));
+});
