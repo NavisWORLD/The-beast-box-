@@ -658,6 +658,7 @@ def test_pinned_zeref_narration_is_preserved_verbatim_in_the_hash_chained_diary(
         "checkpoint_step": 50864,
         "checkpoint_sha256": "a" * 64,
         "release_asset_verified": True,
+        "source_excerpt": APPLE_ABSTRACT,
         "seed": 123,
         "edited": False,
     }
@@ -687,6 +688,9 @@ def test_imperfect_native_reply_is_kept_as_an_attempt_not_erased(tmp_path):
         narrator=lambda topic, abstract, question: {
             "text": raw_reply, "narrator": "pinned-rawrphos",
             "checkpoint_step": 50864, "edited": False,
+            "release_asset_verified": True,
+            "checkpoint_sha256": "a" * 64,
+            "source_excerpt": APPLE_ABSTRACT,
         },
     )
     assert receipt["status"] == "narration_failed"
