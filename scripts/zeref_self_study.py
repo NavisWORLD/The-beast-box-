@@ -223,9 +223,9 @@ def is_studyable_topic(topic: str) -> bool:
 def candidate_topics(user: str) -> list[str]:
     """Extract definable topic candidates, rejecting identifiers before ranking."""
     raw = str(user or "").strip().lower()
-    if re.search(r"(?:^|\\s)(?:\\.{0,2}/|[a-z0-9_.-]+/[a-z0-9_./-]+)", raw):
+    if re.search(r"(?:^|[ \t])(?:[.]{1,2}/|[a-z0-9_.-]+/[a-z0-9_./-]+)", raw):
         return []
-    if re.search(r"\\b[a-z0-9_.-]+\\.(?:py|js|json|md|yml|yaml|ts|tsx)\\b", raw):
+    if re.search(r"(?:^|[^a-z0-9_.-])[a-z0-9_.-]+[.](?:py|js|json|md|yml|yaml|ts|tsx)(?:$|[^a-z0-9])", raw):
         return []
     words = content_words(user)
     topics = []
