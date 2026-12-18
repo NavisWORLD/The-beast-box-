@@ -67,3 +67,14 @@ def test_different_checkpoint_or_source_does_not_claim_comparable_growth():
     second = _entry("moon", "The moon reflects sunlight at night.", "The moon reflects sunlight.", True, "two", checkpoint="b" * 64)
     result = summarize([first, second])
     assert result["counts"]["comparable_topic_trajectories"] == 0
+
+
+def test_growth_metrics_refuse_a_broken_or_unhashed_ledger():
+    import pytest
+    from zeref_growth_metrics import verify_ledger
+
+    with pytest.raises(ValueError, match="hash chain broken"):
+        verify_ledger([{"id": "bad", "prev": "wrong"}])
+    with pytest.raises(ValueError, match="digest mismatch"):
+        verify_ledger([{"id": "bad", "prev": "genesis", "hash": "bad"}])
+    assert verify_ledger([]) is True
