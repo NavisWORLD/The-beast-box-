@@ -11,10 +11,10 @@ import re
 from pathlib import Path
 
 try:
-    from .zeref_study_quality import is_valid_narration, topic_from_answer
+    from .zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
     from .zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 except ImportError:
-    from zeref_study_quality import is_valid_narration, topic_from_answer
+    from zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
     from zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 
 CORPUS = "evidence/zeref-growing-self-study/dialogue.jsonl"
@@ -40,7 +40,9 @@ def validate_self_study_row(row: dict) -> bool:
     answer_words = _WORD.findall(answer)
     if not 3 <= len(prompt_words) <= 80 or not 6 <= len(answer_words) <= 40:
         return False
-    topic = topic_from_answer(answer)
+    topic = topic_from_prompt(prompt) or topic_from_answer(answer)
+    if row.get("narrator") == "pinned-rawrphos":
+        return bool(topic and is_valid_zeref_narration(topic, answer))
     return bool(topic and is_valid_narration(topic, answer))
 
 
