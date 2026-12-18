@@ -111,7 +111,10 @@ jobs:
                   answer = row.get("assistant", "")
                   topic = topic_from_prompt(row.get("user", "") or row.get("prompt", "")) or topic_from_answer(answer)
                   if row.get("narrator") == "pinned-rawrphos":
-                      narration_ok = bool(topic and is_valid_zeref_narration(topic, answer))
+                      provenance = row.get("narration_provenance") or {}
+                      narration_ok = bool(topic and is_valid_zeref_narration(
+                          topic, answer, provenance.get("source_excerpt", "")
+                      ))
                   else:
                       narration_ok = bool(topic and is_valid_narration(topic, answer))
                   if not narration_ok or not validate_self_study_row(row):
