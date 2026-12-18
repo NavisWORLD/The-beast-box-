@@ -476,6 +476,10 @@ def test_no_em_dashes_anywhere_the_module_emits(tmp_path):
 
 def test_candidate_topics_excludes_numeric_identifiers():
     assert "307350000" not in S.candidate_topics("What is 307350000?")
+    assert "54d" not in S.candidate_topics("What is the 54d?")
+    contextual = S.candidate_topics("What is a 54d state?")
+    assert "54d" not in contextual
+    assert "54d state" in contextual
     assert "moon" in S.candidate_topics("What is the moon?")
 
 
