@@ -1,0 +1,46 @@
+name: Zeref teacher learner offline integration proof
+on:
+  push:
+    branches:
+      - fix/zeref-ollama-teacher-observability
+    paths:
+      - apps/beastbox-cloud/scripts/idle-teacher-lessons.mjs
+      - apps/beastbox-cloud/scripts/teacher-loop-mock-proof.mjs
+      - apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs
+      - .github/workflows/zeref-teacher-loop-mock-proof.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - apps/beastbox-cloud/scripts/idle-teacher-lessons.mjs
+      - apps/beastbox-cloud/scripts/teacher-loop-mock-proof.mjs
+      - apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs
+      - .github/workflows/zeref-teacher-loop-mock-proof.yml
+permissions:
+  contents: read
+concurrency:
+  group: zeref-teacher-loop-offline-proof
+  cancel-in-progress: false
+jobs:
+  teacher-loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: apps/beastbox-cloud
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise teacher generation, screening, approved pair and Zeref lesson persistence
+        run: node scripts/teacher-loop-mock-proof.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zeref-teacher-loop-offline-proof-${{ github.run_id }}
+          path: apps/beastbox-cloud/build/teacher-loop-proof/receipt.json
+          if-no-files-found: error
+          retention-days: 7
