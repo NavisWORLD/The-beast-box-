@@ -902,21 +902,33 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "edited": False,
         }
 
-    pin = load_pin()
-    checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
-    prompt = (
-        "I am studying " + topic + ". Explain " + topic + " in your own words. "
-        "Your teacher gave you these notes. Check them against the source notes, then explain "
-        "the idea in your own words. Include the topic by name. Do not copy a sentence. "
-        "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
-        "\\nSource notes: " + excerpt
-    )
-    identity = "bb-deada969"
-    run_id = os.environ.get("GITHUB_RUN_ID", "local")
-    seed_material = identity + ":" + question + ":" + run_id
-    seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
-    result = talk(str(checkpoint), pin, [], prompt, identity,
-                  seed=seed, threads=4, asset_verified=True)
+    try:
+        pin = load_pin()
+        checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
+        prompt = (
+            "I am studying " + topic + ". Explain " + topic + " in your own words. "
+            "Your teacher gave you these notes. Check them against the source notes, then explain "
+            "the idea in your own words. Include the topic by name. Do not copy a sentence. "
+            "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
+            "\\nSource notes: " + excerpt
+        )
+        identity = "bb-deada969"
+        run_id = os.environ.get("GITHUB_RUN_ID", "local")
+        seed_material = identity + ":" + question + ":" + run_id
+        seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
+        result = talk(str(checkpoint), pin, [], prompt, identity,
+                      seed=seed, threads=4, asset_verified=True)
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+        }
     raw_reply = result["zeref"]
     try:
         teacher_review = _smollm_teacher(
