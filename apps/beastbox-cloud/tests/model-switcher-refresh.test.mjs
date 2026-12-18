@@ -7,7 +7,8 @@ const modelSwitcher = await readFile(new URL('components/model-switcher.tsx', ro
 const studio = await readFile(new URL('components/studio.tsx', root), 'utf8');
 
 test('model catalog requests are bounded and superseded requests are cancelled', () => {
-  assert.match(modelSwitcher, /setTimeout\(\(\)=>controller\.abort\(\),12000\)/);
+  assert.match(modelSwitcher, /timeoutMs=12000/);
+  assert.match(modelSwitcher, /controller\.signal,90000/);
   assert.match(modelSwitcher, /catalogRequest\.current\?\.abort\(\)/);
   assert.match(modelSwitcher, /hfRequest\.current\?\.abort\(\)/);
   assert.match(modelSwitcher, /switchRequest\.current\?\.abort\(\)/);
