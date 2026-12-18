@@ -20,9 +20,9 @@ type Inventory={
  inference_attested:false;model_invoked:false;
 };
 
-async function bridge(method:'GET'|'POST',endpoint:'models'|'model-inventory'|'hf-model-inventory',payload?:Record<string,unknown>,signal?:AbortSignal):Promise<Record<string,unknown>>{
+async function bridge(method:'GET'|'POST',endpoint:'models'|'model-inventory'|'hf-model-inventory',payload?:Record<string,unknown>,signal?:AbortSignal,timeoutMs=12000):Promise<Record<string,unknown>>{
  const controller=new AbortController();
- const timeout=window.setTimeout(()=>controller.abort(),12000);
+ const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  const forwardAbort=()=>controller.abort();
  if(signal?.aborted)controller.abort();
  else signal?.addEventListener('abort',forwardAbort,{once:true});
@@ -135,7 +135,7 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
   try {
    const result=await bridge('POST','models',{
     choice,...(model?{model}:{}),...(remote?{spend_approved:true}:{})
-   },controller.signal);
+   },controller.signal,90000);
    if(controller.signal.aborted)return;
    const selected=typeof result.model==='string'?result.model:
     model||catalog?.choices.find(option=>option.choice===choice)?.model||choice;
