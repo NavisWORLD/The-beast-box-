@@ -36,6 +36,25 @@ def test_rejects_ambiguous_bare_ordinal_topics():
     assert is_valid_narration("42d state", "The 42d state is a bounded software state vector.")
 
 
+def test_rejects_ambiguous_bound_and_banach_rows_in_both_narration_paths():
+    from zeref_study_quality import is_ambiguous_topic, is_valid_zeref_narration
+
+    assert is_ambiguous_topic("bound")
+    assert is_ambiguous_topic("Banach")
+    assert not is_valid_narration("bound", "The bound is a 1996 film directed.")
+    assert not is_valid_narration("Banach", "The Banach is a Polish-language surname.")
+    assert not is_valid_zeref_narration(
+        "bound", "The bound is a 1996 film directed and released in theaters."
+    )
+    assert not is_valid_zeref_narration(
+        "Banach", "Banach is a Polish-language surname used by many families."
+    )
+    assert not is_ambiguous_topic("Banach space")
+    assert is_valid_narration(
+        "Banach space", "The Banach space is a complete normed vector space."
+    )
+
+
 def test_native_zeref_narration_preserves_natural_wording():
     from zeref_study_quality import is_valid_zeref_narration, topic_from_prompt
 
