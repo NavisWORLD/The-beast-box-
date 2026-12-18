@@ -91,6 +91,7 @@ def select_event(entries):
         "question": entry["question"],
         "narration": row["assistant"],
         "source": entry["source_url"],
+        "source_label": entry["source"],
         "license": entry["license"],
         "topic": entry["topic"],
         "confusion": entry.get("confusion_before"),
