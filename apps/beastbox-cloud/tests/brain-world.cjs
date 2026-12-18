@@ -88,7 +88,7 @@ async function checkRooms(page){
   dialog=await openSharedChat(page);
   // Representative keyboard geometry, not a physical iPhone keyboard test.
   await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,value:300});Object.defineProperty(visualViewport,'offsetTop',{configurable:true,value:90});visualViewport.dispatchEvent(new Event('resize'));});
-  await expect.poll(()=>dialog.locator('form').evaluate(node=>{const r=node.getBoundingClientRect();return r.top>=90&&r.bottom<=390;})).toBe(true);
+  await expect.poll(()=>dialog.locator('[data-companion-chat-form]').evaluate(node=>{const r=node.getBoundingClientRect();return r.top>=90&&r.bottom<=390;})).toBe(true);
   assert.ok(await dialog.locator('[aria-label^="Conversation with"]').evaluate(node=>node.getBoundingClientRect().height)>=40,'keyboard leaves scrollable conversation space');
   if(process.env.BEAST_EVIDENCE_DIR){await fs.mkdir(process.env.BEAST_EVIDENCE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.BEAST_EVIDENCE_DIR,'react-keyboard-390.png')});}
   await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'));});
