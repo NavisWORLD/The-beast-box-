@@ -930,8 +930,8 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         )
     except Exception as exc:
         teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
-    verdict = teacher_review.strip().splitlines()[0].strip().upper() if teacher_review.strip() else "FAIL"
-    passed = verdict.startswith("PASS") and not verdict.startswith("FAIL")
+    verdict = teacher_review.strip().splitlines()[0].strip().upper().split()
+    passed = bool(verdict and verdict[0] == "PASS")
     return {
         "text": raw_reply,
         "narrator": "pinned-rawrphos",
