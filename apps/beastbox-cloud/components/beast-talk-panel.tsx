@@ -210,27 +210,32 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    }
    const ask={persona,history:chatOnly(log),text:saying,shareHistory,observation,context:[worldLine,knownGameContext(session,gameBridge?.key),shareGrowth?growthModelContext(growth):''].filter(Boolean).join('\n'),signal:controller.signal,
     ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:hfKey,model:prefs.hfModel,spendConfirmed:spend}};
-   // Teacher design: any non-RAWRPHOS brain is a TEACHER. RAWRPHOS still writes the
-   // Beast's own reply; the teacher's answer is shown separately and labeled.
+   // Teacher models are optional training assistants, never part of the reply critical path.
+   // Give the teacher its own bounded request so a slow or offline provider cannot delay RAWRPHOS.
    const teaching=isTeacherRoute(route);
-   // Cory (2026-10-16): chat is ALWAYS Zeref's own RAWRPHOS voice. Teachers run in the
-   // background only to make distillation lessons; their text is never shown.
-   const [teacherResult,result]=await Promise.all([teaching?talkToBeast({...ask,route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos',library:libraryText,remember:persona.source==='zeref'&&remember})]);
+   if(teaching){
+    const teacherController=new AbortController();
+    const teacherTimeout=window.setTimeout(()=>teacherController.abort(),30000);
+    void talkToBeast({...ask,signal:teacherController.signal,route}).then(teacherResult=>{
+     if(!teacherController.signal.aborted&&personaKey.current===forKey&&privateSelection.current===forSelection&&
+        teacherResult?.ok&&teacherResult.route!=='shared-ollama'){
+      recordTeacherPair(saying,{text:teacherResult.reply,label:TEACHER_LABEL[teacherResult.route]||teacherResult.label,model:teacherResult.model,route:teacherResult.route});
+     }
+    }).catch(()=>{/* Teacher failure never blocks the pinned Beast reply. */})
+     .finally(()=>window.clearTimeout(teacherTimeout));
+   }
+   // The pinned RAWRPHOS request alone determines the visible Beast reply.
+   const result=await talkToBeast({...ask,route:'guest-rawrphos',library:libraryText,remember:persona.source==='zeref'&&remember});
    if(pending.current!==controller||controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
-   if(teacherResult&&teacherResult.ok&&teacherResult.route!=='shared-ollama')recordTeacherPair(saying,{text:teacherResult.reply,label:TEACHER_LABEL[teacherResult.route]||teacherResult.label,model:teacherResult.model,route:teacherResult.route});
-   // A teacher that couldn't connect is reported honestly (with setup help) but never blocks Zeref's own reply.
-   const teacherDown=teacherResult&&!teacherResult.ok?{error:'Teacher not connected: '+teacherResult.error,help:teacherResult.help,route:teacherResult.route}:null;
    if(!result.ok){
     // Honest, visible, in the conversation: no reply was produced and nothing is shown as Zeref's voice.
     // The message stays in the box so Send/Retry works again without reloading.
     const at=Date.now();
     setLog(prev=>[...prev,{role:'you',text:saying,at,id:'failed-'+at+'-you'},{role:'system',text:`${persona.name}'s model is offline (${result.error||'no verified reply'}). No reply was shown as ${persona.name}. Your message is still in the box; tap Retry.`,at,id:'failed-'+at+'-sys'}]);
-    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`+(teacherDown?' '+teacherDown.error:''),help:teacherDown?.help||[],route:'guest-rawrphos'});return;}
-   if(teacherDown)setOffline(teacherDown);
+    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`,help:[],route:'guest-rawrphos'});return;}
    const exchangeId=crypto.randomUUID(),at=Date.now();
-   const coachedBy=teacherResult&&teacherResult.ok?TEACHER_LABEL[teacherResult.route]||teacherResult.label:undefined;
    const youTurn={role:'you' as const,text:saying,at,id:exchangeId+'-you'};
-   const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',coachedBy,read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
+   const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
    setLog(next);setNotes(used.length?{id:exchangeId+'-beast',items:used}:null);writeTalkLog(storage.current,forKey,chatOnly(next));setVerifiedAt(result.ok?result.at:at);editText('');
    if(visitorId&&storage.current){const prior=growth?.beastKey===forKey?growth:freshGrowth(visitorId,forKey);const updated=advanceVisitorGrowth(prior,{text:saying,reply:result.reply,verified:true});writeVisitorGrowth(storage.current,updated);setGrowth(updated);}
    if(boundForCloud){try{privateQueue.current?.enqueue({...boundForCloud,exchange:{eventId:exchangeId,text:saying,reply:result.reply,provider:result.route,model:result.model,at}});}catch(error){setCloudStatus((error instanceof Error?error.message:'Private queue unavailable.')+' The completed reply remains in local storage.');}}
