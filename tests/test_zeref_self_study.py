@@ -352,6 +352,47 @@ def test_non_wikipedia_source_is_refused(tmp_path):
     assert not rows.exists()
 
 
+def test_wikidata_cc0_fallback_is_admitted_into_study_rows(tmp_path):
+    source = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    receipt, ledger, rows = _run(
+        tmp_path,
+        [{"user": "What is napping?", "assistant": "I don't know"}],
+        fetcher=lambda q: source,
+    )
+    assert receipt["status"] == "studied"
+    assert receipt["license"] == "CC0-1.0"
+    taught = S._load_jsonl(rows)
+    assert len(taught) == 1
+    assert taught[0]["label"] == "TAUGHT"
+    assert taught[0]["origin"] == source["url"]
+    assert taught[0]["license"] == "CC0-1.0"
+    entries = S._load_jsonl(ledger)
+    assert entries[-1]["source"] == "Wikidata"
+    assert S.verify_ledger(entries) == (True, len(entries))
+
+
+def test_wikidata_cc0_requires_canonical_entity_url(tmp_path):
+    bad = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/not-a-qid",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    receipt, _, rows = _run(
+        tmp_path,
+        [{"user": "What is napping?", "assistant": "I don't know"}],
+        fetcher=lambda q: bad,
+    )
+    assert receipt["status"] == "search_failed"
+    assert receipt["why"] == "non_open_source"
+    assert not rows.exists()
+
+
 def test_narration_failure_writes_no_row(tmp_path):
     long_abstract = {"abstract": ("The moon is the only natural satellite that orbits the Earth every month "
                                   "and lights the night sky for all of us."),
