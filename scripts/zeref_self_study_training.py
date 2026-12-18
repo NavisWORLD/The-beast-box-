@@ -42,7 +42,18 @@ def validate_self_study_row(row: dict) -> bool:
         return False
     topic = topic_from_prompt(prompt) or topic_from_answer(answer)
     if row.get("narrator") == "pinned-rawrphos":
-        return bool(topic and is_valid_zeref_narration(topic, answer))
+        provenance = row.get("narration_provenance")
+        if not isinstance(provenance, dict):
+            return False
+        checkpoint_sha = str(provenance.get("checkpoint_sha256") or "")
+        if (provenance.get("release_asset_verified") is not True
+                or not re.fullmatch(r"[a-f0-9]{64}", checkpoint_sha)
+                or not isinstance(provenance.get("source_excerpt"), str)
+                or not provenance.get("source_excerpt")):
+            return False
+        return bool(topic and is_valid_zeref_narration(
+            topic, answer, provenance["source_excerpt"]
+        ))
     return bool(topic and is_valid_narration(topic, answer))
 
 
