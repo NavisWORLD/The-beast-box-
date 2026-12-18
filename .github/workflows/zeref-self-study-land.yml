@@ -26,6 +26,7 @@ on:
       - '.github/workflows/zeref-self-study-land.yml'
       - 'scripts/zeref_study_quality.py'
       - 'scripts/zeref_self_study_training.py'
+      - 'scripts/zeref_license_registry.py'
   workflow_run:
     workflows: ["Zeref self-study loop"]
     types: [completed]
@@ -54,6 +55,7 @@ jobs:
           git show origin/main:evidence/zeref-self-study/heldout-hashes.json > /tmp/heldout-hashes.json
           git show origin/main:scripts/zeref_study_quality.py > /tmp/zeref_study_quality.py
           git show origin/main:scripts/zeref_self_study_training.py > /tmp/zeref_self_study_training.py
+          git show origin/main:scripts/zeref_license_registry.py > /tmp/zeref_license_registry.py
           wc -l /tmp/dialogue-main.jsonl
           python3 -c "import json; d=json.load(open('/tmp/heldout-hashes.json')); print('heldout hashes:', len(d['hashes']), 'oracle:', d['oracle_sha256'][:16], '...')"
 
