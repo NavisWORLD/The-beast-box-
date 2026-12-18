@@ -88,7 +88,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from zeref_study_quality import is_valid_narration, is_valid_zeref_narration
+from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
 try:
@@ -205,7 +205,7 @@ def turn_confusion(user: str, assistant: str) -> tuple[float, list[str]]:
 def is_studyable_topic(topic: str) -> bool:
     """Fail closed on identifiers, paths, bare dimensions, and code-like tokens."""
     value = norm(topic)
-    if not value or len(value) > 80:
+    if not value or len(value) > 80 or is_ambiguous_topic(topic):
         return False
     if any(mark in str(topic) for mark in ("/", "\\", "\n", "\r")):
         return False
