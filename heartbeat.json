@@ -17,14 +17,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.394207, -0.303229, 0.279023, -0.256864, 0.417259, -0.363408, 0.2",
-  "ZEREF_006_CANDIDATE={\"best_in_cycle\": {\"best_in_cycle_chat_nll\": 3.4448757112026214, \"best_in_cycle_step\": 224}, \"chat_a_nll\": 3.4448757112026214, \"elapsed_s\": 3217.1, \"index\": 3, \"lr\": 5e-05, \"lr_min_fraction\": 0.5, \"seed\": 117556136276222, \"skipped_batches\": 28}",
-  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.432971339225769, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.432971339225769, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2, 3], \"control\": \"finished\"}",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.432971339225769, \"of\": 4, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"f2d3819ef0f6dac90a67c216bf26a4f8296bcca1007e70e8cc5f65d1777e08b8\", \"drop\": 0.5, \"first_tick\": 76915, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 77515, \"pairing\": \"by training-step time, not by meaning (no owner sens"
  ],
- "log_bytes": 558331,
- "mem_available_mb": 14908,
+ "log_bytes": 559628,
+ "mem_available_mb": 13769,
  "run_id": "50233375401",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797587579.9719577
+ "trainer_rss_mb": 1205,
+ "ts": 1797587646.4685302
 }
