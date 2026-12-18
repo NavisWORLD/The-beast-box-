@@ -493,6 +493,35 @@ def test_pick_question_skips_questions_already_attempted():
     assert picked["topic"] == "sun"
 
 
+def test_topic_admission_rejects_dimensions_codes_paths_and_internal_ids():
+    for value in ("54d", "12d", "54th", "HER54", "X12", "bb-deada969", "1193"):
+        assert not S.is_studyable_topic(value), value
+    assert S.is_studyable_topic("54d state")
+    assert "54d" not in S.candidate_topics("What is the 54d?")
+    assert "54d state" in S.candidate_topics("What is a 54d state?")
+    assert S.candidate_topics("Explain scripts/zeref_self_study.py") == []
+
+
+def test_topic_failure_penalty_decays_with_time():
+    failed = [{"status": "narration_failed", "topic": "moon", "ts": NOW.isoformat()}]
+    fresh = S.topic_failure_penalty(failed, "moon", NOW)
+    decayed = S.topic_failure_penalty(failed, "moon", NOW + timedelta(days=7))
+    assert fresh == 1.0
+    assert decayed == 0.5
+    assert S.topic_failure_penalty(failed, "sun", NOW) == 0.0
+
+
+def test_picker_prefers_learnable_topic_over_recently_failed_topic():
+    turns = [
+        {"user": "What is the moon?", "assistant": "I don't know"},
+        {"user": "What is the sun?", "assistant": "I don't know"},
+    ]
+    failed = [{"status": "search_failed:no_open_abstract", "topic": "moon", "ts": NOW.isoformat()}]
+    picked = S.pick_question(turns, [], prior_entries=failed, now=NOW)
+    assert picked is not None
+    assert picked["topic"] == "sun"
+
+
 def test_narration_rejects_broken_existential_clause():
     abstract = "The napping is there are multiple different types."
     assert S.narrate("napping", abstract) is None
