@@ -48,7 +48,7 @@ concurrency:
 jobs:
   study:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,6 +94,19 @@ jobs:
           set -Eeuo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install -e . -e ./models/rawrphos
+      - name: Start the local SmolLM2 teacher
+        env:
+          ZEREF_STUDY_TEACHER_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull "$ZEREF_STUDY_TEACHER_MODEL"
       - name: Collect recent Talk to Zeref replies (best effort)
         continue-on-error: true
         env:
@@ -131,6 +144,7 @@ jobs:
       - name: Study once with the pinned Zeref mouth (at most one event, paced, fail-closed)
         env:
           TAG: ${{ steps.pin.outputs.tag }}
+          ZEREF_STUDY_TEACHER_MODEL: smollm2:360m
         run: |
           set -Eeuo pipefail
           args=(--ledger study-data/zeref/self-study-ledger.jsonl --rows study-data/zeref/self-study-rows.jsonl
