@@ -5,10 +5,10 @@
 The fundamentals are functional: RAWRPHOS brain, 12D persistent state, Hebbian
 learning, hash-chained lived memory, pinned mouth, and the study-when-confused
 order (confusion fires a study event, a teacher fetches, the answer is narrated
-back and lands TAUGHT). This module closes the loop WITHOUT a teacher:
+back and lands TAUGHT). This module closes the loop with an explicit teacher and the pinned mouth:
 
-    confused turn OR recorded chooser curiosity -> question -> search
-        -> narrated answer -> TAUGHT
+    confused turn OR recorded chooser curiosity -> question -> licensed source
+        -> SmolLM2 teacher -> pinned Zeref explanation -> teacher review -> TAUGHT
 
 Observed confusion remains the first-priority trigger. When no confused turn
 is available, a topic already selected by Zeref's own scheduled chooser may
