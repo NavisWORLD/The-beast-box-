@@ -715,3 +715,21 @@ def test_native_narration_failure_does_not_blacklist_its_topic():
         "narration_provenance": {"narrator": "pinned-rawrphos"},
     }]
     assert S.topic_failure_penalty(failed, "moon", NOW) == 0.0
+
+
+def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_path):
+    curiosity = tmp_path / "chooses.jsonl"
+    records = [
+        {
+            "run_at_utc": "2026-12-18T05:54:12Z",
+            "picks": [["lost", "frequent word"], ["cosmos", "frequent word"], ["passenger", "frequent word"]],
+        },
+        {"topic": "lost", "kept_for_lessons": False, "url": None},
+        {"topic": "cosmos", "kept_for_lessons": False, "url": "https://simple.wikipedia.org/wiki/Universe"},
+        {"topic": "passenger", "kept_for_lessons": True, "url": "https://en.wikipedia.org/wiki/Passenger"},
+    ]
+    curiosity.write_text("".join(json.dumps(row) + "\n" for row in records))
+    picked = S.pick_curiosity_question([curiosity], [], [])
+    assert picked is not None
+    assert picked["topic"] == "passenger"
+    assert picked["trigger"] == "self_curiosity"
