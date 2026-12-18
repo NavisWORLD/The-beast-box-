@@ -967,9 +967,9 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     ok, at = verify_ledger(entries)
     if not ok:
         raise ValueError("ledger hash chain broken at entry %d" % at)
-    # Every attempt is a consumed question. Failed searches and failed
-    # narrations remain in the append-only ledger and must not be retried
-    # forever from the same stale Talk reply.
+    # Failed source searches and held-out blocks consume their question.
+    # Native Zeref narration failures remain in the diary but may be retried
+    # after cooldown with a fresh run seed, so imperfect wording is not punished.
     prior_questions = [
         e.get("question") or ""
         for e in entries
