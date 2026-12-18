@@ -80,7 +80,7 @@ def is_valid_zeref_narration(topic: str, answer: str, source: str = "") -> bool:
         return False
     if not value or not value[0].isupper() or value[-1] not in ".!?":
         return False
-    if _SECRET.search(value) or "—" in value or "http" in value.lower():
+    if _SECRET.search(value) or "\\u2014" in value or "http" in value.lower():
         return False
     topic_tokens = topic_text.split()
     answer_tokens = [w.lower() for w in _WORD.findall(value)]
