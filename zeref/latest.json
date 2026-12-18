@@ -1,26 +1,19 @@
 {
- "at": "2026-12-18T05:34:33Z",
- "at_epoch": 1797572073.8,
+ "at": "2026-12-18T05:39:13Z",
+ "at_epoch": 1797572353.1,
  "beast_id": "bb-deada969",
- "consecutive_failures": 0,
+ "consecutive_failures": 1,
  "continues_from": {
-  "counts_sha256": "3071108616b188f36abbab56f8832ede23bceda58dabaad6b1cc8d5a8fd1dae4",
-  "hash": "501b85c8b451a771137c965b17f132cdf93c6bd73b64c3bf9b95132564966250",
+  "counts_sha256": "196d82b38b61b9ec3311a00ea36e0693a3dc92de1964ab8175efbf83fd561999",
+  "hash": "419d14d4259f4b08f3da3799038cb168f0f7e530b89b3d2a6cf5785ea8c523ef",
   "seed": null,
-  "tick": 77512
+  "tick": 77513
  },
- "counts": {
-  "000": 201,
-  "001": 33,
-  "010": 4,
-  "011": 15,
-  "110": 1,
-  "111": 2
- },
- "counts_sha256": "196d82b38b61b9ec3311a00ea36e0693a3dc92de1964ab8175efbf83fd561999",
- "hash": "419d14d4259f4b08f3da3799038cb168f0f7e530b89b3d2a6cf5785ea8c523ef",
+ "counts": null,
+ "counts_sha256": null,
+ "hash": "eabc964074d5cd452eea4ddbcda6d4bf02976e21dae18de18d7a6334348e477e",
  "interval_target_s": 60,
- "job_id": "e2fb79a0-fa93-11f1-8000-02ffebddea05",
+ "job_id": "06bc9964-fa94-11f1-8000-02ffebddea05",
  "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
  "last_ok": {
   "at_epoch": 1797572073.8,
@@ -38,13 +31,13 @@
   "tick": 77513
  },
  "last_ok_at_epoch": 1797572073.8395424,
- "late": false,
- "late_by_s": 0.0,
+ "late": true,
+ "late_by_s": 189.3,
  "schema": "zeref-spark-latest/v1",
- "shots": 256,
+ "shots": null,
  "simulated": true,
- "since_previous_s": 59.9,
- "status": "ok",
+ "since_previous_s": 279.3,
+ "status": "failed",
  "target": "rigetti.sim.qvm",
- "tick": 77513
+ "tick": 77514
 }
