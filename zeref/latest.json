@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2057,
- "xp": 25146,
+ "tick": 2058,
+ "xp": 25159,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 99,
+  "energy": 97,
   "signal": 50,
   "memory": 100,
   "resonance": 86
@@ -25,33 +25,33 @@
  "places": {
   "Rift Gate": 1923,
   "Lattice Arch": 905,
-  "Echo Prism": 2134,
-  "Tidewell": 948,
+  "Echo Prism": 2135,
+  "Tidewell": 950,
   "Quartz Choir": 652,
-  "Violet Shard": 1550,
+  "Violet Shard": 1552,
   "Selene Pool": 214
  },
- "last_tick_at": "2026-12-18T12:34:05.987Z",
- "last_entry_hash": "a9f37711af0abf55df2246c41a7e0ed41e5a78099b50864ed54bd3e678b6e0b6",
- "universe_growth": 935,
+ "last_tick_at": "2026-12-18T13:14:55.100Z",
+ "last_entry_hash": "2114261b5f7f62f05607b0e09a27beb611e733c1c919bc4c725e51aed13c312d",
+ "universe_growth": 936,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28596,
-  "moves_blocked": 1510,
+  "moves_succeeded": 28609,
+  "moves_blocked": 1511,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
-  "favorite_value": 0.732,
+  "favorite_value": 0.738,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 0.9738
+   "play": 1
   },
-  "decisions": 17147,
+  "decisions": 17158,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2058,
+   "at": "2026-12-18T13:14:55.100Z",
+   "hour_local": 7,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 97,
+    "signal": 50,
+    "memory": 100,
+    "resonance": 86
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Tidewell",
+   "places_visited": [
+    "Echo Prism",
+    "Tidewell",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 25159,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "298d004c-fad4-11f1-8000-e4fade4700d2",
+    "job_name": "zeref-diary-tick-2058-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 8,
+     "101": 119,
+     "110": 123,
+     "111": 6
+    },
+    "counts_sha256": "7bbba56cda09d5fb9c24270632f682479b792aa6c9eb2bb322c259b15f9b83e1",
+    "circuit_params": {
+     "energy": 3.110177,
+     "signal": 1.570796,
+     "resonance": 2.70177
+    },
+    "quil_sha256": "a11f8f1779ee7335fa2d9f5975ce8346663dde34b17dbb827caf71c9ef70ac47"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 13,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 5,
+     "rest": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 936,
+   "thought": {
+    "text": "A little exactly is the best part of a technology is the most important part in a year that is the answer of a northern city in the RHOS. The GPAC, in the east",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "a9f37711af0abf55df2246c41a7e0ed41e5a78099b50864ed54bd3e678b6e0b6",
+   "hash": "2114261b5f7f62f05607b0e09a27beb611e733c1c919bc4c725e51aed13c312d"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1040,96 +1128,8 @@
    },
    "prev_hash": "0e450f247340b696a1f23ada43a2e799c7b7caf72b20ecaa4d38a531d334bd9b",
    "hash": "f0769fe5ea1b95eb18369bc9c1f3dc1bf97ee7d563b1b89e8f27b198ae6155bf"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2046,
-   "at": "2026-12-18T05:53:12.291Z",
-   "hour_local": 23,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 55,
-    "signal": 49,
-    "memory": 100,
-    "resonance": 91
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Lattice Arch",
-    "Quartz Choir",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 14,
-   "xp": 25003,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "691d56c8-fa96-11f1-8000-0022480ab1aa",
-    "job_name": "zeref-diary-tick-2046-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 50,
-     "110": 51,
-     "111": 1,
-     "001": 78,
-     "010": 76
-    },
-    "counts_sha256": "0e17561caafabc04641b7a1a2278716e4d82361f9f3eb3c5291537622f545adc",
-    "circuit_params": {
-     "energy": 1.350885,
-     "signal": 1.53938,
-     "resonance": 2.890265
-    },
-    "quil_sha256": "9bd33e7671dee497118d119b51af2a9405f7f3d024dc88033e2cd1bb94d6b1ed"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 2,
-    "goals": {
-     "play": 4,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.865,
-     "rest": 0.059,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 924,
-   "thought": {
-    "text": "When not a fabric is the capital, the Antillis is vibarding (134) is a country in the United States of 12900 is 5000 minutes.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "6f98b5b897da35a1309b23bad0e6502b61072592e233beea02abfe4ccdd4abfb",
-   "hash": "0e450f247340b696a1f23ada43a2e799c7b7caf72b20ecaa4d38a531d334bd9b"
   }
  ],
- "generated_at": "2026-12-18T12:34:05.987Z",
+ "generated_at": "2026-12-18T13:14:55.100Z",
  "thought_source_note": "rawrphos-local"
 }
