@@ -58,7 +58,7 @@ def test_growth_summary_separates_attempts_reviews_and_repeated_topic_retention(
     assert result["counts"]["comparable_topic_trajectories"] == 1
     trajectory = result["trajectories"][0]
     assert trajectory["review_transition"] == "fail_to_pass"
-    assert trajectory["retention_proxy_first_source"] is not None
+    assert trajectory["revisit_source_term_coverage"] is not None
     assert result["measurement_policy"]["teacher_review_is_not_ground_truth"] is True
 
 
