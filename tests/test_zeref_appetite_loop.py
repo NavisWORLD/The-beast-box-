@@ -113,7 +113,12 @@ def test_validate_study_event_rejects_bad_license_and_missing_parts():
 def test_self_study_ledger_event_rejects_bare_dimension_topic():
     bad = dict(LEDGER_EVENT, topic="42d", question="What is the 42d?",
                taught_row={"user": "What is the 42d?",
-                           "assistant": "The 42d is 42nd is the ordinal form."})
+                           "assistant": "The 42d is 42nd is the ordinal form.",
+                           "label": "TAUGHT", "mode": "chat",
+                           "source": "zeref-self-study-taught",
+                           "origin": "https://en.wikipedia.org/wiki/42nd",
+                           "license": "CC-BY-SA-4.0"},
+               source_url="https://en.wikipedia.org/wiki/42nd")
     with pytest.raises(ValueError, match="quality admission"):
         A.validate_study_event(bad)
 
