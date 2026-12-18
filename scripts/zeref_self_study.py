@@ -86,6 +86,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from zeref_study_quality import is_valid_narration
+from zeref_license_registry import is_approved_study_source
 
 try:
     from zoneinfo import ZoneInfo
@@ -835,29 +836,10 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
         receipt["status"] = "search_failed"
         receipt["why"] = str(exc)
         return receipt
-    source_name = str(source.get("source") or "").strip().lower()
+    source_name = str(source.get("source") or "").strip()
     source_url = str(source.get("url") or "").strip()
     license_name = str(source.get("license") or "").strip()
-    parsed_source = urllib.parse.urlparse(source_url)
-    wikipedia_ok = (
-        source_name in {"wikipedia", "duckduckgo instant answer (wikipedia abstract)"}
-        and license_name == "CC-BY-SA-4.0"
-        and parsed_source.scheme == "https"
-        and parsed_source.hostname == "en.wikipedia.org"
-        and parsed_source.path.startswith("/wiki/")
-        and not parsed_source.username
-        and not parsed_source.password
-    )
-    wikidata_ok = (
-        source_name == "wikidata"
-        and license_name == "CC0-1.0"
-        and parsed_source.scheme == "https"
-        and parsed_source.hostname == "www.wikidata.org"
-        and re.fullmatch(r"/wiki/Q[1-9][0-9]*", parsed_source.path) is not None
-        and not parsed_source.username
-        and not parsed_source.password
-    )
-    if not (wikipedia_ok or wikidata_ok):
+    if not is_approved_study_source(source_name, source_url, license_name):
         entry = build_entry(entries, now_local, picked, source, None, "search_failed:non_open_source")
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "search_failed"

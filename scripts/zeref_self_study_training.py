@@ -12,19 +12,13 @@ from pathlib import Path
 
 try:
     from .zeref_study_quality import is_valid_narration, topic_from_answer
+    from .zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 except ImportError:
     from zeref_study_quality import is_valid_narration, topic_from_answer
+    from zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 
 CORPUS = "evidence/zeref-growing-self-study/dialogue.jsonl"
-ALLOWED_LICENSES = {
-    "CC-BY-SA-4.0",
-    "CC-BY-4.0",
-    "CC0-1.0",
-    "CC-BY-SA-3.0",
-    "CC-BY-3.0",
-    "CC-BY-2.5",
-    "Public domain",
-}
+ALLOWED_LICENSES = STUDY_LICENSES
 _WORD = re.compile(r"[a-z0-9'-]+", re.I)
 
 
@@ -38,7 +32,9 @@ def validate_self_study_row(row: dict) -> bool:
     license_name = str(row.get("license") or "").strip()
     if not prompt or not answer or not origin.startswith("https://"):
         return False
-    if license_name not in ALLOWED_LICENSES:
+    if (license_name not in ALLOWED_LICENSES
+            or row.get("source") != "zeref-self-study-taught"
+            or not is_approved_study_origin(origin, license_name)):
         return False
     prompt_words = _WORD.findall(prompt)
     answer_words = _WORD.findall(answer)
