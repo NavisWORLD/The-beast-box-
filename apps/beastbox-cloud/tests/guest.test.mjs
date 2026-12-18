@@ -14,6 +14,7 @@ test('anonymous guest is a distinct bounded route, not owner session or bridge p
  assert.match(source,/createHmac\('sha256',secret\)/);
  assert.match(source,/new URL\('\/api\/guest-local',process\.env\.BEASTBOX_CLOUD_BRIDGE_URL!\)/);
  assert.match(source,/result\.memory_used!==false\|\|result\.owner_tools_used!==false/);
+ assert.match(source,/parameter_count/);
  assert.doesNotMatch(owner,/['"]guest-local['"]/);
  assert.doesNotMatch(source,/\/api\/bridge\/chat|\/api\/connections|\/api\/memory|\/api\/models|localStorage|sessionStorage/);
 });

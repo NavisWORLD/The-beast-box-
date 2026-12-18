@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 import argparse, copy, hashlib, json, math, sys
+from collections import Counter
 from pathlib import Path
 import torch
 HERE = Path(__file__).resolve().parent
@@ -17,7 +18,9 @@ sys.path.insert(0, str(HERE))
 from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
 from zeref_lessons import lessons
 from zeref_growth_quality import compare_nll, round_seed
-from zeref_self_study_training import ensure_self_study_in_batch, load_approved_rows
+from zeref_growth_governance import (build_data_card, canonical_sha256, count_parameters,
+                                     exposure_histogram, sample_capped_batch, trust_tier)
+from zeref_self_study_training import load_approved_rows
 import zeref_world_rows
 
 ROOT = HERE.parent
@@ -132,6 +135,8 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     torch.manual_seed(seed)
     chat, read = load_rows(tok, gate_filter(), root, world)
     if not chat: raise SystemExit("no chat rows")
+    data_card = build_data_card(chat + read)
+    parameter_count = count_parameters(model)
     self_study_rows = [r for r in read if r["kind"] == "self-study"]
     base = model.base_parameters(); hebb = model.hebbian_parameters()
     anchor = [p.detach().clone() for p in base]
@@ -150,13 +155,16 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     a0, b0 = gate_sets(tok); before = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     g = torch.Generator().manual_seed(seed)
     log, losses = [], []
+    round_exposures = (Counter(), Counter(), Counter())
+    pool_states = {"chat": round_exposures, "reading": round_exposures}
     for n in range(updates):
         f = MIN_FRAC + (1 - MIN_FRAC) * .5 * (1 + math.cos(math.pi * n / updates))
         for gi, grp in enumerate(opt.param_groups): grp["lr"] = (HEBB_LR if gi == 1 else LR) * f
         reading = bool(read) and n % 2 == 1
         pool = read if reading else chat
-        batch = [pool[int(torch.randint(len(pool), (1,), generator=g))] for _ in range(BATCH)]
-        batch = ensure_self_study_in_batch(batch, self_study_rows, n + 1, reading)
+        exposure_state = pool_states["reading" if reading else "chat"]
+        target_exposures = updates * BATCH
+        batch = sample_capped_batch(pool, *exposure_state, g, BATCH, target_exposures)
         x, y, m = collate(batch)
         opt.zero_grad(set_to_none=True)
         loss = model(x, targets=y, attention_mask=m)["loss"]
@@ -166,7 +174,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
         total.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.); opt.step()
         losses.append(float(loss.detach()))
         for r in batch:
-            log.append({"step": n + 1, "kind": r["kind"], "source": r["source"], "license": r["license"],
+            log.append({"step": n + 1, "kind": r["kind"], "tier": trust_tier(r), "source": r["source"], "license": r["license"],
                         "revision_id": r.get("revision_id"), "row_sha256": r["row_sha256"]})
     candidate_after = {"set_a_nll": pair_nll(model, a0), "set_b_nll": pair_nll(model, b0)}
     candidate_weight_delta = parameter_delta_for_round()
@@ -181,6 +189,7 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     meta = {k: pmeta[k] for k in ("qbeast_id", "canonical_lineage_root_sha256") if k in pmeta}
     meta.update({"schema": "zeref-growing-v1", "branch": BRANCH, "label": "Growing Zeref · not the pin",
+                 "parameter_count_from_tensor_shapes": parameter_count,
                  "production_promoted": False, "is_public_pin": False, "gated": False,
                  "growing_number": number, "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
                  "training_steps": int(pmeta.get("training_steps") or 0) + (updates if accepted else 0), "round_updates": updates,
@@ -191,12 +200,36 @@ def train(parent_dir, out_dir, updates=UPDATES, root=ROOT, number=1, parent_tag=
                  "round_data_and_dropout": seed, "round_seed_rule": "sha256(v11|round|parent_checkpoint_sha256)[:12 hex]"}})
     saved = save_checkpoint(out / "accepted-checkpoint", model, tok, meta,
                             {"optimizer": opt.state_dict(), "rng": rng_state(), "data_rng": g.get_state()})
+    exposure = exposure_histogram(log)
+    (out / "data-card.json").write_text(json.dumps(data_card, indent=2, sort_keys=True) + "\n")
+    (out / "exposure-histogram.json").write_text(json.dumps(exposure, indent=2, sort_keys=True) + "\n")
+    checkpoint_files = {}
+    for artifact in sorted((out / "accepted-checkpoint").rglob("*")):
+        if artifact.is_file():
+            checkpoint_files[str(artifact.relative_to(out / "accepted-checkpoint"))] = sha(artifact.read_bytes())
+    snapshot = {
+        "schema": "zeref-growth-snapshot-phase1/v1",
+        "parent_checkpoint_sha256": psha,
+        "candidate_checkpoint_sha256": saved["checkpoint_sha256"],
+        "parameter_count_from_tensor_shapes": parameter_count,
+        "data_card_sha256": data_card["card_sha256"],
+        "exposure_histogram_sha256": canonical_sha256(exposure),
+        "row_manifest_sha256": data_card["row_manifest_sha256"],
+        "checkpoint_artifact_sha256": checkpoint_files,
+        "production_promoted": False,
+        "is_public_pin": False,
+    }
+    snapshot["snapshot_sha256"] = canonical_sha256(snapshot)
+    (out / "snapshot-manifest.json").write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
     (out / "rows-log.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in log))
     report = {"schema": "zeref-growing-report-v1", "label": "Growing Zeref · not the pin", "number": number,
               "checkpoint_sha256": saved["checkpoint_sha256"], "parent_checkpoint_sha256": psha, "parent_tag": parent_tag,
               "training_steps": meta["training_steps"], "updates": updates, "chat_rows": len(chat), "reading_rows": len(read),
               "self_study_rows": len(self_study_rows),
               "self_study_training_examples": sum(r["kind"] == "self-study" for r in log),
+              "parameter_count_from_tensor_shapes": parameter_count,
+              "data_card": data_card, "data_card_sha256": data_card["card_sha256"],
+              "exposure_histogram": exposure, "snapshot_manifest": snapshot,
               "world_rows": sum(r["kind"] == "world-now" for r in read),
               "loss_first16": sum(losses[:16]) / max(1, len(losses[:16])), "loss_last16": sum(losses[-16:]) / max(1, len(losses[-16:])),
               "before": before, "after": candidate_after, "candidate_after": candidate_after, "accepted_after": accepted_after,
