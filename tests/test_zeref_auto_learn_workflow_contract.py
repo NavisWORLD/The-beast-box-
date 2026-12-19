@@ -14,6 +14,12 @@ def test_auto_learn_calls_the_self_study_workflow():
     self_study = SELF_STUDY.read_text(encoding="utf-8")
     assert "uses: ./.github/workflows/zeref-self-study.yml" in auto_learn
     assert "workflow_call:" in self_study
-    # No copied study steps may creep back into the caller.
-    assert "scripts/zeref_self_study.py" not in auto_learn
-    assert "--zeref-asset" not in auto_learn
+    # No copied study steps may creep back into the caller. Comments may
+    # name the script for history; executable lines may not run it.
+    executable = "\n".join(
+        line for line in auto_learn.splitlines()
+        if not line.lstrip().startswith("#")
+    )
+    assert "scripts/zeref_self_study.py" not in executable
+    assert "--zeref-asset" not in executable
+    assert "runs-on:" not in executable
