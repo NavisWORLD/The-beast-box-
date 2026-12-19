@@ -518,7 +518,13 @@ def fetch_abstract(query: str, opener=None) -> dict:
             continue
         if norm(label) != norm(topic) and norm(match_text) != norm(topic):
             continue
-        if not description or "disambiguation page" in description.lower():
+        description_lower = description.lower()
+        if not description or "disambiguation page" in description_lower:
+            continue
+        # A bare concept question should not silently resolve to a namesake.
+        # This avoids teaching a surname when the learner asked about a common noun.
+        if (not re.search(r"\\b(?:surname|family name|given name|last name|first name)\\b", topic, re.I)
+                and re.search(r"\\b(?:surname|family name|given name)\\b", description_lower)):
             continue
         if len(description.split()) > 20:
             description = " ".join(description.split()[:20])
@@ -893,6 +899,12 @@ def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
     return reply
 
 
+def _teacher_review_passed(review: str) -> bool:
+    """Accept only an exact PASS verdict, never a prompt echo or explanation."""
+    first_line = str(review or "").strip().splitlines()[0].strip() if str(review or "").strip() else ""
+    return first_line.upper() == "PASS"
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -950,7 +962,8 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "Review the learner explanation. Compare every factual claim with the source notes. "
             "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
             "unsupported, reject it. Return PASS on the first line only when the explanation is "
-            "factually supported; otherwise return FAIL on the first line. Then give one short reason.\\n"
+            "factually supported. Your first line must be exactly PASS or exactly FAIL, with no other words. "
+            "Then give one short reason.\\n"
             "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
             "\\nZeref explanation: " + raw_reply[:700],
             teacher_model,
