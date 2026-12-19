@@ -17,6 +17,8 @@ smoke_artifact() {
   "$venv_dir/bin/python" -m pip install --disable-pip-version-check "$artifact"
   mkdir "$run_dir"
   cd "$run_dir"
+  "$venv_dir/bin/beastbox" setup --config "$run_dir/beastbox.json" > "$run_dir/setup-receipt.json"
+  "$venv_dir/bin/python" -c "import json; r=json.load(open('$run_dir/setup-receipt.json')); assert r['status'] == 'ready', r; print('first-run setup passed')"
   "$venv_dir/bin/python" -c "import beastbox, pathlib; p=pathlib.Path(beastbox.__file__).resolve(); v=pathlib.Path('$venv_dir').resolve(); assert p.is_relative_to(v), (p, v); assert not p.is_relative_to(pathlib.Path('$root').resolve()), p; print(beastbox.__version__, p)"
   "$venv_dir/bin/python" -m beastbox --help >/dev/null
   "$venv_dir/bin/python" -m beastbox runtime init --data-dir "$run_dir/state" >/dev/null

@@ -1,6 +1,13 @@
 name: Zeref idle teachers
 # Cory's Ollama teachers generate lessons while Zeref is idle. Key: ZEREFS_TEACHERS secret.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-idle-teachers.yml'
+      - 'apps/beastbox-cloud/lib/companion/teacher-router.mjs'
+      - 'apps/beastbox-cloud/scripts/idle-teacher-lessons.mjs'
+      - 'apps/beastbox-cloud/tests/teacher-router-learning.test.mjs'
   schedule:
     - cron: '41 */4 * * *'
   workflow_dispatch:

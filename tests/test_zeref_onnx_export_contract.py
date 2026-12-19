@@ -23,6 +23,30 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "CHUNK = 45 * 1024 * 1024" in SRC
     assert "return 0 if ok == len(GREEDY_CASES) else 1" in SRC
     assert "REPETITION_PENALTY" in SRC and "NO_REPEAT_NGRAM" in SRC
+    assert 'input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]' in SRC
+    assert 'kwargs["condition54"] = condition54' in SRC
+    assert "conditioned_logit_delta <= 0" in SRC
+    assert "onnx_probe = sess.run(None, onnx_probe_inputs)[0]" in SRC
+    assert "onnx_probe.shape != torch_probe.shape" in SRC
+    assert "logits.ndim != 2" in SRC
+    assert "return logits.astype(np.float32)" in SRC
+    assert '"path": "cond54_direct"' in SRC
+    assert "condition54_weight_receipt" in SRC
+    assert "direct_weight_std" in SRC
+    assert "direct_weight_spectral_norm" in SRC
+    assert "trained_steps" in SRC
+    assert '"cond_in.weight" in group' in SRC
+    assert '"optimizer_group_param_names"' in SRC
+    assert '"cycle_optimizer_updates"' in SRC
+    assert '"kept_training_steps_total"' in SRC
+    assert '"direct_optimizer_provenance": "passed"' in SRC
+    assert "1e-4 <= dispersion <= 2.0" in SRC
+    assert "condition54_step_receipts" in SRC
+    assert '"prefill_seq_gt_1"' in SRC
+    assert 'f"decode_step_{step}"' in SRC
+    assert '"c54_hash"' in SRC and '"max_logit_shift"' in SRC
+    assert '"per_token_dynamic": True' in SRC
+    assert "state_update_contract" in SRC
 
 
 def test_recorded_manifest_provenance():

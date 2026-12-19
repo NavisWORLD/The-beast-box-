@@ -15,6 +15,7 @@ from .gauntlet import CONDITIONS, run_condition, run_matrix
 from .hf import fetch_public_assets, info as hf_info
 from .ibm_shard import recover_required_state, submit_required_state, write_receipt
 from .memory import ReconciliationMemory
+from .installer import prepare_install
 from .providers import LocalOllamaProvider, ReferenceTextProvider
 from .quantum import majority_decode, retrieve_counts, submit_real
 from .runtime import CosmosRuntime
@@ -47,6 +48,12 @@ def main() -> int:
 
     init = sub.add_parser("init", help="create local owner-controlled runtime directories/config")
     init.add_argument("--config", type=Path, default=Path("beastbox.json"))
+
+    setup = sub.add_parser("setup", help="safely prepare a local install and run first diagnostics")
+    setup.add_argument("--config", type=Path, default=Path("beastbox.json"))
+    setup.add_argument("--provider", choices=["reference", "ollama"], default="reference")
+    setup.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    setup.add_argument("--model")
 
     doctor = sub.add_parser("doctor", help="check local runtime and optional libraries")
     doctor.add_argument("--ollama-url", default="http://127.0.0.1:11434")
@@ -173,6 +180,15 @@ def main() -> int:
     if ecosystem_result is not None:
         return ecosystem_result
 
+    if args.cmd == "setup":
+        result = prepare_install(
+            args.config,
+            provider=args.provider,
+            ollama_url=args.ollama_url,
+            model=args.model,
+        )
+        _print(result)
+        return 0 if result["status"] == "ready" else 1
     if args.cmd == "init":
         cfg = RuntimeConfig.load(args.config)
         for path in (Path(cfg.data_dir), Path(cfg.evidence_dir), Path(cfg.proposals_dir)):
