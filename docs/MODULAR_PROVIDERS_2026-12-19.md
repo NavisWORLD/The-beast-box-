@@ -10,7 +10,7 @@ Local free models default (SmolLM2 shelf, Apache-2.0, no key), Ollama
 local endpoint, Ollama cloud with user key, OpenAI-compatible with user
 key, custom endpoint. Interface: list models, load, generate streaming,
 cancel. Page implementation `docs/onyxx-providers.mjs` in the Pages
-repo; backend mirror `beastbox/providers.py` here.
+repo; backend mirror `beastbox/model_providers.py` here.
 
 Privacy: keys live only in the user's browser local storage on their
 device (page) or environment (backend), sent only to the chosen
