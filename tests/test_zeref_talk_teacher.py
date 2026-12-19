@@ -171,3 +171,20 @@ def test_example_echo_rejected_and_prompt_has_no_placeholders():
     built = tt.build_teacher_prompt(RESULT)
     assert "<2 to 5 words>" not in built["prompt"]
     assert "never angle brackets" in built["prompt"]
+
+
+def test_repair_retry_after_echo_reply():
+    # Proof run 50537938060: teacher echoed Zeref reply, unparseable.
+    calls = []
+
+    def call(prompt):
+        calls.append(prompt)
+        if prompt.startswith("Review this lesson"):
+            return "PASS\nSupported."
+        if len(calls) == 1:
+            return '"It was the real number of ordering with 33."'
+        return LESSON
+
+    receipt = tt.run_teacher(RESULT, teacher=call, hebbian_fn=fake_hebbian)
+    assert receipt["status"] == "admitted"
+    assert receipt["teacher_attempts"] == 2
