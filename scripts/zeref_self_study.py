@@ -23,8 +23,9 @@ fragment, leaks quiz scaffolding, degenerates into repetition, or answers off
 topic). Confusion C(t) is the windowed mean of those signs. Study fires when
 a confused turn is observed. The question is the one that most reduces his
 uncertainty, scored by expected information gain, approximated as confusion
-times coverage gap (how thinly the topic is covered in the lessons he already
-trains on); the approximation is honest and documented at score_candidate,
+times novelty (coverage gap in the lessons he already trains on, discounted
+by decaying familiarity from prior ledger exposures to the same or a closely
+related topic); the approximation is honest and documented at score_candidate,
 because true posterior entropy reduction is not computed here. The mouth is
 run after source retrieval: SmolLM2 provides a separately labeled teacher
 lesson, then the SHA-verified pinned RAWRPHOS checkpoint generates Zeref's own
@@ -77,6 +78,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import hashlib
 import json
 import os
@@ -114,6 +116,13 @@ TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 # other failure, or one hard topic wins every run forever (blocker,
 # 2026-12-18/19: four narration failures, penalty pinned at 0.0).
 PINNED_NARRATION_FREE_RETRIES = 2
+NOVELTY_SCHEMA = "zeref-novelty/v1"
+# Familiarity is not a lifetime ban. A studied topic is strongly familiar at
+# first, then the discount halves every 30 days so a later revisit can become
+# novel again. Failed attempts teach less, so they carry a smaller weight and
+# a 7 day half-life; the separate failure penalty still guards hard topics.
+STUDIED_FAMILIARITY_HALF_LIFE_DAYS = 30.0
+ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS = 7.0
 SEARCH_TIMEOUT_S = 20
 MAX_VERBATIM_RUN = 8  # no 8-word run of the source may survive in the narration
 
@@ -308,9 +317,118 @@ def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
     return 1.0 - (count / COVERAGE_ROWS_FOR_FULL)
 
 
-def score_candidate(confusion: float, gap: float, failure_penalty: float = 0.0) -> float:
-    """Expected-information-gain APPROXIMATION (posterior entropy is not computed), discounted by decaying topic failures."""
-    base = confusion * (0.5 + gap)
+def _topic_similarity(left: str, right: str) -> float:
+    """Deterministic topic-family similarity in [0, 1].
+
+    Exact and contained phrases are strongest. Single-word spelling variants
+    (assume/assumed, analytic/analyzed) count as related, but only after a
+    conservative similarity threshold so unrelated words stay unrelated.
+    """
+    a = norm(left)
+    b = norm(right)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    a_words = set(a.split())
+    b_words = set(b.split())
+    overlap = len(a_words & b_words)
+    similarity = jaccard(a_words, b_words)
+    if overlap:
+        containment = overlap / min(len(a_words), len(b_words))
+        similarity = max(similarity, 0.85 * containment)
+    if len(a_words) == 1 and len(b_words) == 1:
+        ratio = difflib.SequenceMatcher(None, a, b).ratio()
+        if ratio >= 0.65:
+            similarity = max(similarity, (ratio - 0.65) / 0.35)
+    return round(min(1.0, max(0.0, similarity)), 6)
+
+
+def topic_novelty(topic: str, lesson_rows: list[dict],
+                  prior_entries: list[dict] | None = None,
+                  now: datetime | None = None) -> dict:
+    """Novelty receipt for one candidate topic.
+
+    novelty = coverage_gap / (1 + familiarity)
+
+    Coverage gap is the lesson-bank fact. Familiarity is the decaying ledger
+    exposure to this topic family: studied entries weigh 1.0 with a 30 day
+    half-life, search/screen failures weigh 0.5 with a 7 day half-life, and
+    narration failures weigh 0.15 because an unlearned topic is still mostly
+    novel. The receipt is written into the hash-chained ledger and the run
+    receipt, so the reason a topic won is recomputable later.
+    """
+    gap = coverage_gap(topic, lesson_rows)
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    familiarity = 0.0
+    studied_matches = 0
+    attempt_matches = 0
+    nearest_topic = None
+    nearest_similarity = 0.0
+    nearest_status = None
+    for entry in prior_entries or []:
+        prior_topic = str(entry.get("topic") or "")
+        similarity = _topic_similarity(topic, prior_topic)
+        if similarity < 0.2:
+            continue
+        status = str(entry.get("status") or "")
+        if status == "studied":
+            weight = 1.0
+            half_life = STUDIED_FAMILIARITY_HALF_LIFE_DAYS
+            studied_matches += 1
+        elif status.startswith(("search_failed", "screen_blocked")):
+            weight = 0.5
+            half_life = ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS
+            attempt_matches += 1
+        elif status.startswith("narration_failed"):
+            weight = 0.15
+            half_life = ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS
+            attempt_matches += 1
+        else:
+            continue
+        stamp = _parse_ts(str(entry.get("ts") or ""))
+        if stamp is None:
+            age_days = 0.0
+        else:
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age_days = max(
+                0.0,
+                (reference.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds() / 86400.0,
+            )
+        familiarity += weight * similarity * (0.5 ** (age_days / half_life))
+        if similarity > nearest_similarity:
+            nearest_topic = prior_topic
+            nearest_similarity = similarity
+            nearest_status = status
+    novelty = gap / (1.0 + familiarity)
+    return {
+        "schema": NOVELTY_SCHEMA,
+        "novelty": round(novelty, 6),
+        "coverage_gap": round(gap, 6),
+        "familiarity": round(familiarity, 6),
+        "prior_studied_matches": studied_matches,
+        "prior_attempt_matches": attempt_matches,
+        "nearest_prior_topic": nearest_topic,
+        "nearest_prior_similarity": round(nearest_similarity, 6),
+        "nearest_prior_status": nearest_status,
+        "studied_familiarity_half_life_days": STUDIED_FAMILIARITY_HALF_LIFE_DAYS,
+        "attempt_familiarity_half_life_days": ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS,
+    }
+
+
+def score_candidate(confusion: float, novelty: float, failure_penalty: float = 0.0) -> float:
+    """Expected-information-gain APPROXIMATION (posterior entropy is not computed).
+
+    Confusion is necessary, novelty is the multiplier that separates a new
+    confused topic from a familiar one, and decaying topic failures discount
+    the result. The 0.25 floor keeps a fully familiar confused topic possible
+    without letting it beat a genuinely novel topic at the same confusion.
+    """
+    bounded_novelty = min(1.0, max(0.0, float(novelty)))
+    base = confusion * (0.25 + 1.25 * bounded_novelty)
     return base / (1.0 + max(0.0, failure_penalty))
 
 
@@ -318,23 +436,28 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
                   prior_questions: list[str] | None = None,
                   prior_entries: list[dict] | None = None,
                   now: datetime | None = None) -> dict | None:
-    """One question per run: the max-scoring (turn, topic) pair. Ties break
-    deterministically by (score desc, phrase, turn index). Previously
-    attempted questions are excluded, including failed search/narration attempts."""
+    """One question per run: the max-scoring (turn, topic) pair.
+
+    Novelty is part of the score, not a label added afterward. Remaining ties
+    break by novelty, confusion, newest turn, then topic order in that turn,
+    never by alphabetical accident. Previously attempted questions are
+    excluded, including failed search/narration attempts.
+    """
     attempted = {norm(q) for q in (prior_questions or []) if str(q or "").strip()}
     best = None
     for idx, turn in enumerate(turns):
         conf, signals = turn_confusion(turn.get("user") or "", turn.get("assistant") or "")
         if conf <= 0.0:
             continue
-        for phrase in candidate_topics(turn.get("user") or ""):
+        for topic_index, phrase in enumerate(candidate_topics(turn.get("user") or "")):
             if not is_studyable_topic(phrase):
                 continue
             penalty = topic_failure_penalty(prior_entries or [], phrase, now)
             if penalty >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                 continue
-            score = score_candidate(conf, coverage_gap(phrase, lesson_rows), penalty)
-            key = (-score, phrase, idx)
+            novelty = topic_novelty(phrase, lesson_rows, prior_entries or [], now)
+            score = score_candidate(conf, novelty["novelty"], penalty)
+            key = (-score, -novelty["novelty"], -conf, -idx, topic_index, phrase)
             if best is None or key < best[0]:
                 base_question = "What is the %s?" % phrase
                 alternate_question = "What does %s mean?" % phrase
@@ -354,6 +477,11 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
                     "signals": signals,
                     "turn_index": idx,
                     "score": round(score, 4),
+                    "novelty": novelty["novelty"],
+                    "coverage_gap": novelty["coverage_gap"],
+                    "familiarity": novelty["familiarity"],
+                    "failure_penalty": penalty,
+                    "novelty_receipt": novelty,
                 })
     if best is None:
         return None
@@ -420,20 +548,29 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                     continue
                 if any(norm(question) == norm(row.get("user") or "") for row in lesson_rows):
                     continue
-                candidates.append((stamp, topic, reason, question))
+                novelty = topic_novelty(topic, lesson_rows, prior_entries or [], now)
+                penalty = topic_failure_penalty(prior_entries or [], topic, now)
+                stamp_value = _parse_ts(stamp)
+                stamp_sort = stamp_value.timestamp() if stamp_value is not None else 0.0
+                candidates.append((stamp, topic, reason, question, novelty, penalty, stamp_sort))
     if not candidates:
         return None
-    failures = prior_entries or []
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    candidates.sort(key=lambda item: topic_failure_penalty(failures, item[1], now))
-    _, topic, reason, question = candidates[0]
+    # Curiosity proposes; novelty ranks. A familiar chooser topic no longer
+    # wins just because it was recorded most recently.
+    candidates.sort(key=lambda item: (-item[4]["novelty"], item[5], -item[6], item[1]))
+    _, topic, reason, question, novelty, penalty, _ = candidates[0]
     return {
         "question": question,
         "search_query": question,
         "topic": topic,
         "confusion": None,
         "signals": ["self_curiosity"],
-        "score": 1.0,
+        "score": novelty["novelty"],
+        "novelty": novelty["novelty"],
+        "coverage_gap": novelty["coverage_gap"],
+        "familiarity": novelty["familiarity"],
+        "failure_penalty": penalty,
+        "novelty_receipt": novelty,
         "trigger": "self_curiosity",
         "curiosity_reason": reason[:240],
     }
@@ -855,6 +992,7 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
         "license": source.get("license") or "none",
         "taught_row": row,
         "confusion_after": "unmeasured",
+        "novelty": picked.get("novelty_receipt"),
         "status": status,
         "prev": prev,
     }
@@ -1089,6 +1227,10 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["question"] = picked["question"]
     receipt["topic"] = picked["topic"]
     receipt["score"] = picked["score"]
+    receipt["novelty"] = picked.get("novelty")
+    receipt["coverage_gap"] = picked.get("coverage_gap")
+    receipt["familiarity"] = picked.get("familiarity")
+    receipt["failure_penalty"] = picked.get("failure_penalty")
     try:
         source = (fetcher or fetch_abstract)(picked["search_query"])
     except SearchError as exc:
