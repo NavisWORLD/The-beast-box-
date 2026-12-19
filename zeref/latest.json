@@ -10,29 +10,29 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2108,
- "xp": 25815,
+ "tick": 2109,
+ "xp": 25825,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 77,
-  "signal": 50,
+  "energy": 72,
+  "signal": 48,
   "memory": 100,
-  "resonance": 89
+  "resonance": 91
  },
  "bond": 100,
  "care_total": 0,
  "places": {
   "Rift Gate": 1979,
-  "Lattice Arch": 937,
-  "Echo Prism": 2189,
+  "Lattice Arch": 939,
+  "Echo Prism": 2190,
   "Tidewell": 975,
-  "Quartz Choir": 664,
+  "Quartz Choir": 665,
   "Violet Shard": 1589,
   "Selene Pool": 216
  },
- "last_tick_at": "2026-12-19T21:17:01.169Z",
- "last_entry_hash": "653df2678dddc63197093b1734849a3f028cc5cbf1496252c8ea48f20be0faba",
+ "last_tick_at": "2026-12-19T21:57:18.441Z",
+ "last_entry_hash": "b42c602eac6e317459992c4108608831e77cf65667ccd638ae1e4c77875c66df",
  "universe_growth": 986,
  "combos_total": 480,
  "next_stage": null,
@@ -40,18 +40,18 @@
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29387,
-  "moves_blocked": 1552,
+  "moves_succeeded": 29410,
+  "moves_blocked": 1554,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
-  "favorite_value": 0.745,
+  "favorite_value": 0.638,
   "prefs": {
    "explore": 0.05,
-   "visit": 1,
+   "visit": 0.9325,
    "rest": 0.05,
-   "play": 0.937
+   "play": 0.874
   },
-  "decisions": 17601,
+  "decisions": 17609,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,79 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2109,
+   "at": "2026-12-19T21:57:18.441Z",
+   "hour_local": 15,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 72,
+    "signal": 48,
+    "memory": 100,
+    "resonance": 91
+   },
+   "bond": 100,
+   "mood": "floaty",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Echo Prism",
+    "Lattice Arch",
+    "Quartz Choir"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 10,
+   "xp": 25825,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "deterministic-fallback",
+    "simulated": false,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "c4dd5dd2-fbe5-11f1-8000-00224877ab2f",
+    "error": "TimeoutError: The wait time has exceeded 240 seconds."
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 23,
+    "moves_blocked": 2,
+    "goals": {
+     "explore": 1,
+     "play": 1,
+     "visit": 6
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 0.9325,
+     "rest": 0.05,
+     "play": 0.874
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "thought": {
+    "text": "Burnis is the best thing to start is.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "653df2678dddc63197093b1734849a3f028cc5cbf1496252c8ea48f20be0faba",
+   "hash": "b42c602eac6e317459992c4108608831e77cf65667ccd638ae1e4c77875c66df"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1054,95 +1127,8 @@
    },
    "prev_hash": "c51708b3296fde2521f69a25c8bf49a15b10c747c524dff0bafcbac64103cb28",
    "hash": "72a0bd3a4b8736a3f914b966b2d5e911d5b48e579bdaa3865d83d0c5b2f0e3fb"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2097,
-   "at": "2026-12-19T14:30:44.660Z",
-   "hour_local": 8,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 95,
-    "signal": 51,
-    "memory": 100,
-    "resonance": 87
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 479,
-   "xp_gain": 12,
-   "xp": 25669,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "e75b4592-fba7-11f1-8000-000d3a597736",
-    "job_name": "zeref-diary-tick-2097-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 4,
-     "101": 127,
-     "110": 123,
-     "111": 2
-    },
-    "counts_sha256": "b6848a3f1fb818e4b0f027e06859dd12c9a296c56a3428939010f29f09ffd52f",
-    "circuit_params": {
-     "energy": 3.047345,
-     "signal": 1.602212,
-     "resonance": 2.733186
-    },
-    "quil_sha256": "b009b81249b361b8126cbb6554893987e4a73abf2b0a7a580e34b90dffa11056"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 13,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 4,
-     "visit": 4
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 975,
-   "thought": {
-    "text": "Oh, I will be a little kind of money, even if you keep the world clean. It's a place in your own, you should not see it, so I don't look as.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "dc6d24eaab76ccfeb3e61f481681c8eb00d036a3521d872929bd1ac5ddeb4796",
-   "hash": "c51708b3296fde2521f69a25c8bf49a15b10c747c524dff0bafcbac64103cb28"
   }
  ],
- "generated_at": "2026-12-19T21:17:01.169Z",
+ "generated_at": "2026-12-19T21:57:18.441Z",
  "thought_source_note": "rawrphos-local"
 }
