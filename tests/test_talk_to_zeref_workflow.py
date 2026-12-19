@@ -1,7 +1,8 @@
 """Contract for the Talk to Zeref GitHub workflow (Cory, 2026-11-20).
 
 Zeref's reply comes only from the pinned checkpoint, verbatim. Owner-only on issues.
-No secrets, no fallback text, no senses or state12, no writes to the pin or gates.
+No secrets, no fallback text, no owner private state, no writes to the pin or
+gates. Senses are labelled SIMULATED from the Onyxx record (2026-12-19 wiring).
 """
 import importlib.util
 import re
@@ -53,7 +54,10 @@ def test_workflow_uses_pin_and_no_secrets_or_writes():
 def test_script_has_no_fallback_and_honest_label():
     src = SCRIPT.read_text(encoding="utf-8")
     m = _mod()
-    assert "SIMULATED/none" in m.LABEL and "LOCAL run of pinned checkpoint" in m.LABEL
+    assert "LOCAL run of pinned checkpoint" in m.LABEL and "{senses_label}" in m.LABEL
+    labelled = m.LABEL.format(step=50864, sha="8eec342bd24d", where="GitHub runner",
+                              senses_label="senses SIMULATED from Onyxx tick 99")
+    assert "SIMULATED" in labelled and "50864" in labelled
     assert "nothing was substituted" in m.EMPTY_NOTE
     code = src.split('"""', 2)[2]  # skip the module docstring, which names what is NOT used
     for banned in ("openai", "anthropic", "state12", "identity.json", "conscious", "fallback ="):
