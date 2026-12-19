@@ -92,6 +92,8 @@ jobs:
             scripts/zeref_spark_live_bridge.py
             scripts/zeref_onyxx_meta.py
             scripts/zeref_onyxx_publish.py
+            scripts/zeref_spark_receipt_bridge.py
+            scripts/zeref_state_sync.py
             beastbox
             world/her54_oscillator.py
             world/spark_sensor.py
@@ -146,8 +148,21 @@ jobs:
         id: cycle
         run: |
           set -Eeuo pipefail
+          if git fetch --quiet --depth 1 origin zeref-appetite-loop; then
+            git show origin/zeref-appetite-loop:zeref/appetite-state.json > build/onyxx/appetite-state.json || true
+          fi
+          if [ -f onyxx-data/zeref/onyxx-state.json ]; then
+            python3 scripts/zeref_state_sync.py --a onyxx-data/zeref/onyxx-state.json --b build/onyxx/appetite-state.json --out build/onyxx/merged-state.json || true
+          fi
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/onyxx/her54-receipt.json || true
+          if [ -s build/onyxx/her54-receipt.json ]; then
+            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/onyxx/her54-receipt.json --out build/onyxx/spark-receipt.json || true
+          fi
           args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
-          if [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
+          if [ -s build/onyxx/merged-state.json ]; then args+=(--state-in build/onyxx/merged-state.json);
+          elif [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
+          if [ -s build/onyxx/spark-receipt.json ]; then args+=(--spark-receipt build/onyxx/spark-receipt.json); fi
+          if [ -f onyxx-data/zeref/sensor-inbox.json ]; then args+=(--onyxx-sensors onyxx-data/zeref/sensor-inbox.json); fi
           if [ -s build/onyxx/study-event.json ]; then args+=(--study-event build/onyxx/study-event.json); fi
           if [ -s build/onyxx/qvm-receipt.json ]; then args+=(--qvm-receipt build/onyxx/qvm-receipt.json); fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
