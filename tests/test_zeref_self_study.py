@@ -661,7 +661,7 @@ def test_pinned_zeref_narration_is_preserved_verbatim_in_the_hash_chained_diary(
         "teacher_model": "smollm2:360m",
         "teacher_review_passed": True,
         "teacher_reply": "An apple is a fruit.",
-        "teacher_review": "PASS\\nThe answer is supported.",
+        "teacher_review": "PASS\nThe answer is supported.",
         "source_excerpt": APPLE_ABSTRACT,
         "seed": 123,
         "edited": False,
@@ -739,3 +739,45 @@ def test_study_picker_rejects_ambiguous_bare_topics_but_keeps_contextual_topics(
     assert not S.is_studyable_topic("bound")
     assert not S.is_studyable_topic("Banach")
     assert S.is_studyable_topic("Banach space")
+
+
+def test_teacher_review_requires_an_exact_first_line_verdict():
+    assert S._teacher_review_passed("PASS\nThe explanation is supported.") is True
+    assert S._teacher_review_passed("pass\nSupported.") is True
+    assert S._teacher_review_passed("Pass on the first line only when supported.") is False
+    assert S._teacher_review_passed("PASS: supported") is False
+    assert S._teacher_review_passed("FAIL\nUnsupported.") is False
+    assert S._teacher_review_passed("") is False
+
+
+def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "wikipedia.org/api/rest_v1" in request.full_url:
+            return Response({"type": "standard", "extract": "Blocker is a family name.",
+                             "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Blocker"}}})
+        return Response({"search": [{"id": "Q16803045", "label": "Blocker",
+                                      "description": "family name",
+                                      "match": {"text": "Blocker"}}]})
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is the blocker?", opener=opener)
+    assert len(calls) == 3
+    assert "wikidata.org/w/api.php" in calls[-1]

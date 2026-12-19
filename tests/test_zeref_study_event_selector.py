@@ -25,12 +25,15 @@ def _chain(rows):
     return result
 
 
-def _run(entries, raw_override=None):
+def _run(entries, raw_override=None, state_path=None):
     raw = raw_override if raw_override is not None else "\n".join(
         json.dumps(x, ensure_ascii=False) for x in entries
     ) + ("\n" if entries else "")
+    command = [sys.executable, str(SELECTOR)]
+    if state_path is not None:
+        command.extend(["--state-file", str(state_path)])
     return subprocess.run(
-        [sys.executable, str(SELECTOR)], input=raw, text=True,
+        command, input=raw, text=True,
         capture_output=True, check=False,
     )
 
@@ -172,3 +175,115 @@ def test_selector_rejects_broken_link_and_malformed_json():
     assert proc.returncode == 2 and proc.stdout == ""
     proc = _run([], raw_override='{"broken":\n')
     assert proc.returncode == 2 and proc.stdout == ""
+
+
+def test_selector_skips_already_consumed_newest_event_and_returns_previous_unconsumed(tmp_path):
+    first = {
+        "schema": "zeref-self-study-ledger/v1",
+        "status": "studied",
+        "question": "What is a fort?",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+        "topic": "fort",
+        "confusion_before": 0.3,
+        "taught_row": {
+            "assistant": "The fort is a strong place built for protection.",
+            "label": "TAUGHT", "license": "CC-BY-SA-4.0", "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Fortification",
+            "source": "zeref-self-study-taught", "user": "What is a fort?",
+        },
+    }
+    second = {
+        **first,
+        "question": "What is a moon?",
+        "source_url": "https://en.wikipedia.org/wiki/Moon",
+        "topic": "moon",
+        "taught_row": {
+            **first["taught_row"],
+            "assistant": "The moon is Earth's natural satellite.",
+            "origin": "https://en.wikipedia.org/wiki/Moon",
+            "user": "What is a moon?",
+        },
+    }
+    entries = _chain([first, second])
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"consumed_study_event_ids": [entries[1]["hash"]]}))
+    proc = _run(entries, state_path=state)
+    assert proc.returncode == 0, proc.stderr
+    event = json.loads(proc.stdout)
+    assert event["event_id"] == entries[0]["hash"]
+    assert event["topic"] == "fort"
+
+
+def test_selector_returns_empty_when_all_eligible_events_were_consumed(tmp_path):
+    taught = {
+        "schema": "zeref-self-study-ledger/v1", "status": "studied",
+        "question": "What is a fort?",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "Wikipedia", "license": "CC-BY-SA-4.0", "topic": "fort",
+        "confusion_before": 0.3,
+        "taught_row": {
+            "assistant": "The fort is a strong place built for protection.",
+            "label": "TAUGHT", "license": "CC-BY-SA-4.0", "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Fortification",
+            "source": "zeref-self-study-taught", "user": "What is a fort?",
+        },
+    }
+    entries = _chain([taught])
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"consumed_study_event_ids": [entries[0]["hash"]]}))
+    proc = _run(entries, state_path=state)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+
+
+def test_selector_fails_closed_on_malformed_consumed_state(tmp_path):
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"consumed_study_event_ids": "not-a-list"}))
+    proc = _run([], state_path=state)
+    assert proc.returncode == 2
+    assert proc.stdout == ""
+    assert "consumed_study_event_ids" in proc.stderr
+
+
+def test_selector_skips_event_consumed_by_legacy_fingerprint_only(tmp_path):
+    taught = {
+        "schema": "zeref-self-study-ledger/v1", "status": "studied",
+        "question": "What is a fort?",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "Wikipedia", "license": "CC-BY-SA-4.0", "topic": "fort",
+        "confusion_before": 0.3,
+        "taught_row": {
+            "assistant": "The fort is a strong place built for protection.",
+            "label": "TAUGHT", "license": "CC-BY-SA-4.0", "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Fortification",
+            "source": "zeref-self-study-taught", "user": "What is a fort?",
+        },
+    }
+    entry = _chain([taught])[0]
+    event = {
+        "event_id": entry["hash"],
+        "question": entry["question"],
+        "narration": entry["taught_row"]["assistant"],
+        "source": entry["source_url"],
+        "license": entry["license"],
+        "topic": entry["topic"],
+        "confusion": entry["confusion_before"],
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(event, sort_keys=True, ensure_ascii=False,
+                   separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"consumed_study_event_hashes": [fingerprint]}))
+    proc = _run([entry], state_path=state)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+
+
+def test_appetite_and_onyxx_workflows_pass_their_own_consumption_state():
+    appetite = (ROOT / ".github" / "workflows" / "zeref-appetite-loop.yml").read_text(encoding="utf-8")
+    onyxx = (ROOT / ".github" / "workflows" / "zeref-onyxx-layer.yml").read_text(encoding="utf-8")
+    assert "--state-file appetite-data/zeref/appetite-state.json" in appetite
+    assert "--state-file onyxx-data/zeref/onyxx-state.json" in onyxx

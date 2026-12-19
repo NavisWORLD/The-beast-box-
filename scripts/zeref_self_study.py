@@ -484,7 +484,17 @@ def fetch_abstract(query: str, opener=None) -> dict:
             urls = summary.get("content_urls") or {}
             desktop = urls.get("desktop") or {}
             link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-            if abstract and page_type != "disambiguation" and link:
+            name_description = re.search(
+                r"\b(?:is|was|are|refers to)\s+(?:a|the)\s+(?:family name|surname|given name)\b",
+                abstract, flags=re.IGNORECASE,
+            )
+            explicit_name_query = re.search(
+                r"\b(?:surname|family name|given name|last name|first name)\b",
+                topic, flags=re.IGNORECASE,
+            )
+            if (abstract and page_type == "standard"
+                    and link.startswith("https://en.wikipedia.org/wiki/")
+                    and not (name_description and not explicit_name_query)):
                 return {"abstract": abstract, "url": link, "source": "Wikipedia",
                         "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
@@ -518,7 +528,13 @@ def fetch_abstract(query: str, opener=None) -> dict:
             continue
         if norm(label) != norm(topic) and norm(match_text) != norm(topic):
             continue
-        if not description or "disambiguation page" in description.lower():
+        description_lower = description.lower()
+        if not description or "disambiguation page" in description_lower:
+            continue
+        # A bare concept question should not silently resolve to a namesake.
+        # This avoids teaching a surname when the learner asked about a common noun.
+        if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
+                and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
             continue
         if len(description.split()) > 20:
             description = " ".join(description.split()[:20])
@@ -893,6 +909,12 @@ def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
     return reply
 
 
+def _teacher_review_passed(review: str) -> bool:
+    """Accept only an exact PASS verdict, never a prompt echo or explanation."""
+    first_line = str(review or "").strip().splitlines()[0].strip() if str(review or "").strip() else ""
+    return first_line.upper() == "PASS"
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -949,16 +971,15 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         teacher_review = _smollm_teacher(
             "Review the learner explanation. Compare every factual claim with the source notes. "
             "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
-            "unsupported, reject it. Return PASS on the first line only when the explanation is "
-            "factually supported; otherwise return FAIL on the first line. Then give one short reason.\\n"
+            "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
+            "Use PASS only when the explanation is factually supported. Then give one short reason.\\n"
             "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
             "\\nZeref explanation: " + raw_reply[:700],
             teacher_model,
         )
     except Exception as exc:
         teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
-    first_line = teacher_review.strip().splitlines()[0].strip() if teacher_review.strip() else ""
-    passed = bool(re.match(r"^PASS(?:\b|:)", first_line, re.I))
+    passed = _teacher_review_passed(teacher_review)
     return {
         "text": raw_reply,
         "narrator": "pinned-rawrphos",

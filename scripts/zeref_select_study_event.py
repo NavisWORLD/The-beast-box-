@@ -6,9 +6,11 @@ malformed line, broken previous-hash link, or digest mismatch fails closed.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
+from pathlib import Path
 from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
@@ -111,11 +113,7 @@ def _valid_taught_entry(entry):
     return entry.get("status") == "studied"
 
 
-def select_event(entries):
-    eligible = [entry for entry in entries if _valid_taught_entry(entry)]
-    if not eligible:
-        return None
-    entry = eligible[-1]
+def _event_for_entry(entry):
     row = entry["taught_row"]
     return {
         "event_id": entry["hash"],
@@ -128,10 +126,53 @@ def select_event(entries):
         "confusion": entry.get("confusion_before"),
     }
 
+
+def select_event(entries, consumed_ids=(), consumed_hashes=()):
+    """Return the newest eligible TAUGHT event not already consumed by this layer."""
+    consumed = {str(value) for value in consumed_ids if str(value)}
+    consumed_fingerprints = {str(value) for value in consumed_hashes if str(value)}
+    for entry in reversed(entries):
+        if not _valid_taught_entry(entry) or entry.get("hash") in consumed:
+            continue
+        event = _event_for_entry(entry)
+        # Appetite hashes the normalized result of validate_study_event().
+        # That normalized shape omits source_label and strips the text fields.
+        consumed_shape = {
+            "event_id": str(event.get("event_id") or ""),
+            "question": str(event.get("question") or "").strip(),
+            "narration": str(event.get("narration") or "").strip(),
+            "source": str(event.get("source") or "").strip(),
+            "license": str(event.get("license") or "").strip(),
+            "topic": str(event.get("topic") or ""),
+            "confusion": event.get("confusion"),
+        }
+        fingerprint = hashlib.sha256(canonical(consumed_shape).encode("utf-8")).hexdigest()
+        if fingerprint in consumed_fingerprints:
+            continue
+        return event
+    return None
+
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--state-file", type=Path,
+                        help="optional layer state containing consumed_study_event_ids")
+    args = parser.parse_args()
     try:
+        consumed_ids = []
+        if args.state_file and args.state_file.exists():
+            state = json.loads(args.state_file.read_text(encoding="utf-8"))
+            if not isinstance(state, dict):
+                raise ValueError("layer state must be a JSON object")
+            consumed_ids = state.get("consumed_study_event_ids", [])
+            consumed_hashes = state.get("consumed_study_event_hashes", [])
+            if not isinstance(consumed_ids, list) or any(not isinstance(value, str) for value in consumed_ids):
+                raise ValueError("layer state consumed_study_event_ids must be a string list")
+            if not isinstance(consumed_hashes, list) or any(not isinstance(value, str) for value in consumed_hashes):
+                raise ValueError("layer state consumed_study_event_hashes must be a string list")
+        else:
+            consumed_hashes = []
         entries = verified_entries(sys.stdin)
-        event = select_event(entries)
+        event = select_event(entries, consumed_ids, consumed_hashes)
     except ValueError as exc:
         sys.stderr.write("self-study ledger rejected: %s\n" % exc)
         return 2

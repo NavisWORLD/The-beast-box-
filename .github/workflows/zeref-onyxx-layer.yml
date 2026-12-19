@@ -15,6 +15,10 @@ on:
       - 'scripts/zeref_spark_live_bridge.py'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'tests/test_zeref_study_event_selector.py'
+      - 'tests/test_zeref_self_study.py'
       - 'world/her54_oscillator.py'
       - 'world/spark_sensor.py'
       - 'world/heartbeat_sensorium.py'
@@ -64,7 +68,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -121,7 +125,7 @@ jobs:
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
           : > build/onyxx/study-event.json
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/onyxx/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file onyxx-data/zeref/onyxx-state.json > build/onyxx/study-event.json
           echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
       - name: Fetch and verify the latest diary QVM receipt
         run: |
