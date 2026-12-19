@@ -24,8 +24,11 @@
 name: Zeref auto learn
 
 on:
-  schedule:
-    - cron: '17 0,14,16,18,20,22 * * *'
+  # No schedule here on purpose (2026-12-19): zeref-self-study.yml now
+  # fires its own identical cron (proven run 50523459964), so scheduling
+  # both made two study attempts race every slot and the loser burned a
+  # runner on a cooldown skip. One clock, one attempt. This file stays
+  # the manual dispatch entry point into the same reusable definition.
   workflow_dispatch:
 
 permissions:
