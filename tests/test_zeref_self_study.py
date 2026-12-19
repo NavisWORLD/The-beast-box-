@@ -581,10 +581,13 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
         )
 
     result = S.fetch_abstract("What is napping?", opener=opener)
-    assert len(calls) == 3
+    # Simple English and Wiktionary are tried before Wikidata now; every
+    # earlier source is unreachable in this fake, Wikidata still lands.
     assert "duckduckgo.com" in calls[0]
     assert "wikipedia.org/api/rest_v1" in calls[1]
-    assert "wikidata.org/w/api.php" in calls[2]
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("en.wiktionary.org" in call for call in calls)
+    assert "wikidata.org/w/api.php" in calls[-1]
     assert result == {
         "abstract": "napping is a short period of sleep.",
         "url": "https://www.wikidata.org/wiki/Q123",
@@ -818,10 +821,12 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is the blocker?", opener=opener)
-    assert len(calls) == 5
-    assert "wikidata.org/w/api.php" in calls[2]
-    assert "en.wikipedia.org/w/api.php" in calls[3]
-    assert "page/summary/Blocker" in calls[4]
+    # Every lane rejects the surname: exact, Simple English, Wiktionary,
+    # Wikidata, and search. Order changed, rejection did not.
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("wikidata.org/w/api.php" in call for call in calls)
+    assert "en.wikipedia.org/w/api.php" in calls[-2]
+    assert "page/summary/Blocker" in calls[-1]
 
 
 def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
@@ -860,9 +865,8 @@ def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is banach?", opener=opener)
-    assert len(calls) == 5
-    assert "en.wikipedia.org/w/api.php" in calls[3]
-    assert "page/summary/Banach" in calls[4]
+    assert "en.wikipedia.org/w/api.php" in calls[-2]
+    assert "page/summary/Banach" in calls[-1]
 
 
 def test_explicit_surname_question_is_allowed():
@@ -1023,8 +1027,9 @@ def test_wikipedia_search_fallback_resolves_topic_variant_after_exact_misses():
         return Response({"search": []})
 
     result = S.fetch_abstract("What does alternating mean?", opener=opener)
-    assert "wikidata.org/w/api.php" in calls[2]
-    assert "en.wikipedia.org/w/api.php" in calls[3]
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("wikidata.org/w/api.php" in call for call in calls)
+    assert "en.wikipedia.org/w/api.php" in calls[-3]
     assert result["url"] == "https://en.wikipedia.org/wiki/Alternation"
     assert result["license"] == "CC-BY-SA-4.0"
 
