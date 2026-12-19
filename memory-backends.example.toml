@@ -1,0 +1,19 @@
+# Example only. Copy to a user-owned config file outside the repository.
+# Never commit real credentials.
+
+[memory]
+mode = "public_only" # public_only | local | azure | hybrid
+
+[public]
+path = "memory/public-corpus"
+read_only = true
+
+[local]
+# path = "~/.beastbox/memory"
+
+[azure]
+# endpoint = "https://<your-account>.blob.core.windows.net"
+# container = "<your-container>"
+# credential_env = "BEAST_AZURE_STORAGE_CONNECTION_STRING"
+# Prefer managed identity or scoped credentials where available.
+# Do not put secrets directly in this file.

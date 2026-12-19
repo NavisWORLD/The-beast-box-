@@ -45,13 +45,14 @@ export async function POST(request:Request){
    // Content-free 502 reason code + bridge request id (bridge/reason_codes.py); shape-checked, never free text.
    ...(typeof r.reason==='string'&&/^[A-Za-z0-9_:]{1,64}$/.test(r.reason)?{reason:r.reason}:{}),...(typeof r.request_id==='string'&&/^[0-9a-f]{12}$/.test(r.request_id)?{request_id:r.request_id}:{})});
   if(r.schema!=='beastbox-guest-growing-v1'||r.model!=='rawrphos-native'||r.is_public_pin!==false||r.label!==GROWING_LABEL||
-     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PUBLIC_PIN.checkpoint_sha256||typeof r.reply!=='string'||r.reply.length>6000||
+     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PUBLIC_PIN.checkpoint_sha256||
+     typeof r.parameter_count!=='number'||!Number.isSafeInteger(r.parameter_count)||r.parameter_count<1||typeof r.reply!=='string'||r.reply.length>6000||
      typeof r.tag!=='string'||!/^zeref-growing-\d{3,}$/.test(r.tag))
    return safeJson(502,{error:'Unverified growing model response'});
   environmentIsNotCanonical(item.environment);
   const lived=mouthReceipt(r.lived_state,{exchangeId:await mintExchangeId('guest',identity,text),scope:'guest',spokenBy:'growing'});
   return safeJson(200,{label:GROWING_LABEL,is_public_pin:false,gated:false,model:'rawrphos-native',tag:r.tag,step:r.step,
-   checkpoint_sha256:r.checkpoint_sha256,reply:r.reply,hebbian:r.hebbian===true,guest_stateless:true,
+   checkpoint_sha256:r.checkpoint_sha256,parameter_count:r.parameter_count,reply:r.reply,hebbian:r.hebbian===true,guest_stateless:true,
    ...selfMemoryReceipt(sentMemory&&r.memory_used===true,mem.memory_read,(mem as any).origins,(mem as any).screens),
    ...(lived?{lived_state:lived}:{})});
  }catch{return safeJson(502,{error:'Growing Zeref unavailable or timed out',label:GROWING_LABEL});}
