@@ -182,7 +182,7 @@ def test_repair_retry_after_echo_reply():
         if prompt.startswith("Review this lesson"):
             return "PASS\nSupported."
         if len(calls) == 1:
-            return '"It was the real number of ordering with 33."'
+            return RESULT["zeref"].strip()  # echo, not a lesson
         return LESSON
 
     receipt = tt.run_teacher(RESULT, teacher=call, hebbian_fn=fake_hebbian)
