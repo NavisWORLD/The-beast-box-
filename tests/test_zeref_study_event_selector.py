@@ -281,3 +281,10 @@ def test_selector_skips_event_consumed_by_legacy_fingerprint_only(tmp_path):
     proc = _run([entry], state_path=state)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == ""
+
+
+def test_appetite_and_onyxx_workflows_pass_their_own_consumption_state():
+    appetite = (ROOT / ".github" / "workflows" / "zeref-appetite-loop.yml").read_text(encoding="utf-8")
+    onyxx = (ROOT / ".github" / "workflows" / "zeref-onyxx-layer.yml").read_text(encoding="utf-8")
+    assert "--state-file appetite-data/zeref/appetite-state.json" in appetite
+    assert "--state-file onyxx-data/zeref/onyxx-state.json" in onyxx
