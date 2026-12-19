@@ -201,6 +201,44 @@ def parse_lesson(text: str) -> dict | None:
     return fields
 
 
+_DOOR_TOPIC_QUESTION = {
+    "names_herself": ("who Zeref is", "Who are you, Zeref?"),
+    "knows_cory": ("Cory her person", "Who is Cory?"),
+    "answers_senses": ("what she senses", "What do you sense right now?"),
+    "recalls_secret_word": ("remembering secret word",
+                            "What was the secret word?"),
+    "arithmetic": ("adding small numbers", "What is 2 + 2?"),
+    "says_what_she_is": ("what Zeref is", "What are you?"),
+    "asks_question_back": ("asking questions back",
+                           "Can you ask me a question?"),
+}
+
+
+def fallback_lesson(raw: str, door_failures: list[str],
+                    zeref_reply: str = "") -> dict | None:
+    """Proof runs: SmolLM2 often writes the lesson sentence without the
+    three-line shape. Code supplies topic and question deterministically
+    from the failed door check; the teacher supplies only lesson text.
+    Quality screen and PASS review still gate admission."""
+    text = " ".join(str(raw or "").split()).strip().strip('"')
+    if not text or "\n" in str(raw or "").strip():
+        # Multi-line non-format output stays unparseable, fail closed.
+        lines = [ln for ln in str(raw or "").splitlines() if ln.strip()]
+        if len(lines) != 1:
+            return None
+        text = lines[0].strip().strip('"')
+    if not (LESSON_MIN_WORDS <= len(_WORD.findall(text)) <= LESSON_MAX_WORDS):
+        return None
+    # Echoing her reply back is not a lesson (proof run 50537938060).
+    norm = lambda s: " ".join(_WORD.findall(str(s or "").lower()))
+    if norm(text) and norm(text) == norm(zeref_reply):
+        return None
+    topic, question = _DOOR_TOPIC_QUESTION.get(
+        door_failures[0] if door_failures else "",
+        ("learning from talk", "What did you learn?"))
+    return {"topic": topic, "question": question, "lesson": text}
+
+
 def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
     topic, question, text = lesson["topic"], lesson["question"], lesson["lesson"]
     words = _WORD.findall(text)
@@ -383,7 +421,8 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         except Exception as exc:  # timeout, ollama down, empty: honest skip
             receipt["teacher_error"] = type(exc).__name__ + ":" + str(exc)[:160]
             return receipt
-        candidate = parse_lesson(raw)
+        candidate = parse_lesson(raw) or fallback_lesson(
+            raw, built["door_failures"], str(result.get("zeref") or ""))
         if candidate is not None:
             ok_try, _ = lesson_quality_ok(candidate)
             if ok_try:
