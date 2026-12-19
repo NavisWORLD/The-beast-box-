@@ -59,3 +59,23 @@ test('every idle-teacher prompt is explicitly routed as a learning task',()=>{
   assert.equal(messageKind('Teach Zeref: '+form),'learning',form);
  }
 });
+
+import {teacherAttemptOrder,teacherFailureScope} from '../lib/companion/teacher-router.mjs';
+
+test('attempt order walks past dead models so the fallback is reachable',()=>{
+ const order=['qwen3-coder:480b','qwen3-vl:235b','qwen3-next:80b','gpt-oss:20b'];
+ const dead=new Set(['qwen3-coder:480b','qwen3-vl:235b','qwen3-next:80b']);
+ assert.deepEqual(teacherAttemptOrder(order,{dead}),['gpt-oss:20b']);
+});
+
+test('attempt order dedupes and stays bounded per lesson',()=>{
+ const order=['a','a','b','c','d','e','f','g','h','i'];
+ assert.deepEqual(teacherAttemptOrder(order,{max:3}),['a','b','c']);
+ assert.deepEqual(teacherAttemptOrder([],{}),[]);
+ assert.deepEqual(teacherAttemptOrder(null,{}),[]);
+});
+
+test('only a rejected key stops the whole teacher run',()=>{
+ assert.equal(teacherFailureScope(401),'account');
+ for(const status of [402,403,404,429,500,503])assert.equal(teacherFailureScope(status),'model',String(status));
+});
