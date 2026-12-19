@@ -1,11 +1,11 @@
 {
   "counts": {
     "comparable_topic_trajectories": 2,
-    "ledger_entries": 49,
-    "native_attempts": 4,
-    "teacher_review_pass_rate": 0.5,
+    "ledger_entries": 50,
+    "native_attempts": 5,
+    "teacher_review_pass_rate": 0.4,
     "teacher_review_passes": 2,
-    "teacher_reviews": 4
+    "teacher_reviews": 5
   },
   "latest_attempts": [
     {
@@ -59,6 +59,19 @@
       "timestamp": "2026-12-19T17:17:28.496683Z",
       "topic": "blocker",
       "word_count": 16
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "e483084dbd871c19",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://www.wikidata.org/wiki/Q410943",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-19T18:20:02.256050Z",
+      "topic": "blocker",
+      "word_count": 17
     }
   ],
   "ledger_chain_verified": true,
@@ -83,7 +96,7 @@
       "topic": "blocker"
     },
     {
-      "attempts": 2,
+      "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "first_review": "fail",
       "latest_review": "fail",
