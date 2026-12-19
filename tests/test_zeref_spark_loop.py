@@ -404,3 +404,48 @@ def test_transient_azure_failure_does_not_open_subscription_circuit(tmp_path):
     runner.run_tick(data, tmp_path / "p.json", tmp_path / "r.json", 1000.0,
                     qvm_main=transient)
     assert runner.read_azure_circuit_breaker(data) is None
+
+
+def test_segment_rotation_archives_never_deletes_and_chain_continues(tmp_path, monkeypatch):
+    # 2026-12-19: ticks.jsonl hit 104,856,408 bytes, 1,192 under the GitHub
+    # 100 MiB push limit, and the chain stalled at tick 78798. Rotation must
+    # archive the full segment, keep every tick, and continue the hash chain.
+    monkeypatch.setattr(spark, "SEGMENT_MAX_BYTES", 4096)
+    for i in range(12):
+        tick(tmp_path, 1000.0 + 60 * i)
+    d = tmp_path / "zeref"
+    archives = sorted(d.glob("ticks-??????.jsonl"))
+    assert archives, "expected at least one archived segment"
+    total = 0
+    prev = None
+    for path in archives + [d / "ticks.jsonl"]:
+        assert path.stat().st_size <= 4096 + 2048  # one entry may cross alone
+        for line in path.read_text().splitlines():
+            entry = json.loads(line)
+            assert entry["tick"] == total + 1
+            assert entry["prev_hash"] == prev
+            prev = entry["hash"]
+            total += 1
+    assert total == 12  # nothing deleted, nothing duplicated
+    manifest = json.loads((d / "segments.json").read_text())
+    assert [row["name"] for row in manifest["segments"]] == [p.name for p in archives]
+    assert manifest["segments"][-1]["last_hash"] is not None
+    spark.verify_chain(str(d))  # bounded verify anchored on the archive
+    latest = tick(tmp_path, 1000.0 + 60 * 12)
+    assert latest["tick"] == 13
+    spark.verify_chain(str(d))
+
+
+def test_segment_rotation_tamper_in_active_segment_still_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(spark, "SEGMENT_MAX_BYTES", 2048)
+    for i in range(6):
+        tick(tmp_path, 2000.0 + 60 * i)
+    d = tmp_path / "zeref"
+    assert sorted(d.glob("ticks-??????.jsonl"))
+    lines = (d / "ticks.jsonl").read_text().splitlines()
+    entry = json.loads(lines[-1])
+    entry["status"] = "tampered"
+    lines[-1] = json.dumps(entry)
+    (d / "ticks.jsonl").write_text("\n".join(lines) + "\n")
+    with pytest.raises(SystemExit):
+        spark.verify_chain(str(d))
