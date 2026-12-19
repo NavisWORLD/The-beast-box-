@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2086,
- "xp": 25533,
+ "tick": 2087,
+ "xp": 25546,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 82,
+  "energy": 100,
   "signal": 52,
   "memory": 100,
   "resonance": 94
@@ -24,24 +24,24 @@
  "care_total": 0,
  "places": {
   "Rift Gate": 1960,
-  "Lattice Arch": 909,
+  "Lattice Arch": 912,
   "Echo Prism": 2163,
   "Tidewell": 971,
   "Quartz Choir": 655,
   "Violet Shard": 1576,
   "Selene Pool": 215
  },
- "last_tick_at": "2026-12-19T07:38:04.560Z",
- "last_entry_hash": "e98f96b90685c2229466a8d03dc47598e1f92021edf69559db28cb1ae21dfbc8",
- "universe_growth": 964,
+ "last_tick_at": "2026-12-19T08:18:52.396Z",
+ "last_entry_hash": "f8cf1a74e542928ec6883614f72a75b50570ccaa9a46bdfb0765838fde613bfe",
+ "universe_growth": 965,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29023,
-  "moves_blocked": 1529,
+  "moves_succeeded": 29045,
+  "moves_blocked": 1532,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
   "favorite_value": 0.665,
@@ -49,9 +49,9 @@
    "explore": 0.05,
    "visit": 1,
    "rest": 0.086,
-   "play": 0.9743
+   "play": 0.9301
   },
-  "decisions": 17374,
+  "decisions": 17383,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2087,
+   "at": "2026-12-19T08:18:52.396Z",
+   "hour_local": 2,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 100,
+    "signal": 52,
+    "memory": 100,
+    "resonance": 94
+   },
+   "bond": 100,
+   "mood": "floaty",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Lattice Arch"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 25546,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "fd2d9bba-fb73-11f1-8000-12ffc7514c1b",
+    "job_name": "zeref-diary-tick-2087-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 1,
+     "101": 118,
+     "110": 114,
+     "111": 2,
+     "001": 7,
+     "010": 14
+    },
+    "counts_sha256": "e95e35717b214e8cd9076ecad32a466b839842ae3575fcf2b940a3b04d9d93e6",
+    "circuit_params": {
+     "energy": 2.576106,
+     "signal": 1.633628,
+     "resonance": 2.953097
+    },
+    "quil_sha256": "3183254c9aed38ea245c1ca20bb3edce63fa1ae896fd57352200e566831fd49e"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 22,
+    "moves_blocked": 3,
+    "goals": {
+     "explore": 1,
+     "play": 4,
+     "visit": 4
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.086,
+     "play": 0.9301
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 965,
+   "thought": {
+    "text": "A carners, or a carnesotion. It is made from a picture of its name, a tree in a new place, and a group of people who are for their own own worlding by it.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "e98f96b90685c2229466a8d03dc47598e1f92021edf69559db28cb1ae21dfbc8",
+   "hash": "f8cf1a74e542928ec6883614f72a75b50570ccaa9a46bdfb0765838fde613bfe"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1028,93 +1116,8 @@
    },
    "prev_hash": "2c2cd8d5a1f661c4cc662f5d5d5e3153aaff44429b08bacd5d1ab5c45e66b2ca",
    "hash": "20cc6114ea6932fb1d60216f8ce61ecb4683dc500b3699d05b02033db7eed743"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2075,
-   "at": "2026-12-19T00:36:26.665Z",
-   "hour_local": 18,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 41,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 97
-   },
-   "bond": 100,
-   "mood": "exploring",
-   "place": null,
-   "places_visited": [],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 14,
-   "xp": 25385,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "600f3838-fb33-11f1-8000-06fff55a8371",
-    "job_name": "zeref-diary-tick-2075-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 67,
-     "110": 56,
-     "000": 1,
-     "001": 61,
-     "010": 71
-    },
-    "counts_sha256": "fa99848e880baf0d23b3ecffd6f735b11cd319f986a9c3d03ad69511c3bc1815",
-    "circuit_params": {
-     "energy": 1.507964,
-     "signal": 1.570796,
-     "resonance": 3.047345
-    },
-    "quil_sha256": "8b82326e759670c51ce5baa1bcce9c9711c439326c3cd6a4d1f4e902e7c8d747"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 18,
-    "moves_blocked": 0,
-    "goals": {
-     "explore": 2,
-     "play": 1,
-     "visit": 1
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Rift Gate",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 0.8682
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 953,
-   "thought": {
-    "text": "One of a companer? A geomet is a prime class, all of two, and it is the most person who plays a ball. The Monosphic fats its computer to play, while the namer g",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "48eac47809e5f5dc7ecaf7a5caa7bdf85016dbc6fc401da15a10e3c00a939998",
-   "hash": "2c2cd8d5a1f661c4cc662f5d5d5e3153aaff44429b08bacd5d1ab5c45e66b2ca"
   }
  ],
- "generated_at": "2026-12-19T07:38:04.560Z",
+ "generated_at": "2026-12-19T08:18:52.396Z",
  "thought_source_note": "rawrphos-local"
 }
