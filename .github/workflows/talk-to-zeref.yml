@@ -6,6 +6,11 @@
 # latest Onyxx cycle on the data branch, and dyn12 rides into the mouth as
 # condition54 when the pin declares it. No owner private state12 is read; the
 # guest door is untouched. Reads the pin; never writes the pin, gates or flags.
+# Teacher while talking (2026-12-19): after her reply is posted, a labelled
+# SmolLM2 teacher reads the turn plus her logic and writes one bounded,
+# PASS-gated lesson to the data-only branch zeref-talk-lessons, with a
+# receipted Hebbian fast-weight step. Talk is never blocked on the teacher;
+# a teacher failure is an honest skip receipt. Teachers never speak as her.
 name: Talk to Zeref
 
 on:
@@ -26,11 +31,17 @@ on:
         default: "on"
         type: choice
         options: ["on", "off"]
+      teacher:
+        description: "Teacher learns from the completed turn after the reply; off skips the lesson"
+        required: false
+        default: "on"
+        type: choice
+        options: ["on", "off"]
   issue_comment:
     types: [created]
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 concurrency:
@@ -155,11 +166,86 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
         run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/reply.md
+      - name: Start the local SmolLM2 teacher (after the reply, never blocking talk)
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        env:
+          ZEREF_TALK_TEACHER_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull "$ZEREF_TALK_TEACHER_MODEL"
+      - name: Check out (or create) the data-only talk-lessons branch
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-talk-teacher[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          else
+            mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote"
+            mkdir -p apps/beastbox-cloud zeref
+            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
+            printf '# Zeref talk lessons (data only)\n\nAppend-only, hash-chained teacher-while-talking ledger (zeref/talk-lessons-ledger.jsonl), PASS-gated TAUGHT rows (zeref/talk-lessons-rows.jsonl), and carried Hebbian fast weights (zeref/talk-hebbian-state.json) written by .github/workflows/talk-to-zeref.yml on main. Rows join training only through the reviewed landing path. Deploys are disabled for this branch.\n' > README.md
+          fi
+      - name: Teacher learns from the completed turn
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        env:
+          ZEREF_TALK_TEACHER_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_talk_teacher.py \
+            --reply-json build/zeref-talk/reply.json \
+            --ledger talk-data/zeref/talk-lessons-ledger.jsonl \
+            --rows talk-data/zeref/talk-lessons-rows.jsonl \
+            --state talk-data/zeref/talk-hebbian-state.json \
+            --out-receipt build/zeref-talk/teacher-receipt.json \
+            --out-note build/zeref-talk/teacher-note.md \
+            --timeout 45 | tee build/zeref-talk/teacher-receipt.txt
+          {
+            echo "### Teacher while talking"
+            echo
+            cat build/zeref-talk/teacher-note.md 2>/dev/null || echo "No admitted lesson this turn; see teacher receipt artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit and push talk lessons (append-only)
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          cd talk-data
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -q -m "zeref talk teacher: $(date -u +%F) [skip ci]"
+            for i in 1 2 3; do git push -q origin HEAD:zeref-talk-lessons && exit 0; sleep 5; git pull -q --rebase origin zeref-talk-lessons || true; done
+            exit 1
+          fi
+      - name: Post the labelled teacher note to the issue
+        if: github.event_name == 'issue_comment' && hashFiles('build/zeref-talk/teacher-note.md') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/teacher-note.md
       - name: Keep the receipt
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: zeref-talk-${{ github.run_id }}
-          path: build/zeref-talk/reply.*
+          path: |
+            build/zeref-talk/reply.*
+            build/zeref-talk/teacher-*
           if-no-files-found: ignore
           retention-days: 90
