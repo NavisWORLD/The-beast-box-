@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from scripts.zeref_world_graduate import graduate_world_chain
@@ -93,3 +95,37 @@ def test_graduation_pipeline_is_idempotent_and_screens_heldout(tmp_path):
     assert cursor.read_bytes() == cursor_bytes
     assert staged.read_bytes() == staged_bytes
     assert prov.read_bytes() == prov_bytes
+
+
+def test_graduation_cli_imports_from_outside_repository_root(tmp_path):
+    script = REPO / "scripts" / "zeref_world_graduate.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_empty_chain_noop_does_not_create_output_files(tmp_path):
+    """A clean no-op must not leave absent cursor or staged files to git add."""
+    chain = tmp_path / "empty.jsonl"
+    chain.write_text("", encoding="utf-8")
+    cursor = tmp_path / "graduated_hashes.json"
+    staged = tmp_path / "staged_taught_rows.jsonl"
+    provenance = tmp_path / "staged_taught_provenance.jsonl"
+
+    result = graduate_world_chain(chain, set(), cursor, staged, provenance)
+
+    assert result == {
+        "graduated": 0,
+        "blocked": 0,
+        "skipped": 0,
+        "staged_rows": 0,
+        "cursor_size": 0,
+        "changed": False,
+    }
+    assert not cursor.exists()
+    assert not staged.exists()
+    assert not provenance.exists()

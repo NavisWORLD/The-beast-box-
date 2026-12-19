@@ -49,9 +49,19 @@ def asset_url(tag: str) -> str:
 
 
 def fetch_bytes(url: str, timeout: int = 120) -> bytes:
+    """Fetch a pinned release asset, retrying transient network failures only."""
     request = urllib.request.Request(url, headers={"User-Agent": "beastbox-zeref-promote-pin"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt == 2:
+                break
+            time.sleep(2 ** attempt)
+    raise PromotePinError("promoted release asset download failed after 3 attempts") from last_error
 
 
 def fetch_health(url: str = BRIDGE_HEALTH_URL) -> dict:

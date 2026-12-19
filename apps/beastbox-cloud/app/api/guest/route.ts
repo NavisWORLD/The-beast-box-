@@ -18,7 +18,7 @@ const MODEL_ID=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/;
 const GROWING_LABEL='Growing Zeref · not the pin';
 // Two minds, one voice (Cory 2026-10-31): the growing branch drafts beside the pin. Its draft is checked the same way
 // /api/guest-growing checks it; any failure just leaves the gated draft alone (growing = ABSENT, null).
-async function growingDraft(text:string,identity:string):Promise<{reply:string;tag:string;checkpoint_sha256:string;lived_state?:unknown}|null>{
+async function growingDraft(text:string,identity:string):Promise<{reply:string;tag:string;checkpoint_sha256:string;parameter_count:number;lived_state?:unknown}|null>{
  try{
   const res=await fetch(new URL('/api/guest-growing',process.env.BEASTBOX_CLOUD_BRIDGE_URL!),{method:'POST',redirect:'error',cache:'no-store',
    headers:{Authorization:'Bearer '+process.env.BEASTBOX_CLOUD_BRIDGE_TOKEN!,'Content-Type':'application/json'},
@@ -26,9 +26,10 @@ async function growingDraft(text:string,identity:string):Promise<{reply:string;t
   if(!res.ok)return null;
   const r=await boundedJson(res,16000) as Record<string,unknown>;
   if(!r||r.schema!=='beastbox-guest-growing-v1'||r.model!=='rawrphos-native'||r.is_public_pin!==false||r.label!==GROWING_LABEL||
-     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PIN_SHA||typeof r.reply!=='string'||r.reply.length>6000||
+     typeof r.checkpoint_sha256!=='string'||r.checkpoint_sha256===PIN_SHA||
+     typeof r.parameter_count!=='number'||!Number.isSafeInteger(r.parameter_count)||r.parameter_count<1||typeof r.reply!=='string'||r.reply.length>6000||
      typeof r.tag!=='string'||!/^zeref-growing-\d{3,}$/.test(r.tag))return null;
-  return {reply:r.reply,tag:r.tag,checkpoint_sha256:r.checkpoint_sha256,
+  return {reply:r.reply,tag:r.tag,checkpoint_sha256:r.checkpoint_sha256,parameter_count:r.parameter_count,
    ...(r.lived_state!==undefined?{lived_state:r.lived_state}:{})};
  }catch{return null;}
 }
@@ -123,7 +124,8 @@ export async function POST(request:Request){
    }
    if(result.schema!=='beastbox-guest-local-v1'||result.model!=='rawrphos-native'||
       result.step!==PIN_STEP||result.checkpoint_sha256!==PIN_SHA||result.memory_used!==false||result.owner_tools_used!==false||
-      result.provider_key_shared!==false||typeof result.reply!=='string'||result.reply.length>6000)
+      result.provider_key_shared!==false||typeof result.parameter_count!=='number'||!Number.isSafeInteger(result.parameter_count)||result.parameter_count<1||
+      typeof result.reply!=='string'||result.reply.length>6000)
     return safeJson(502,{error:'Unverified guest model response'});
    // Sequential, not parallel: the bridge runs one guest inference at a time (a parallel draft got 429 busy).
    const growing=await growingDraft(text,identity);
@@ -131,10 +133,10 @@ export async function POST(request:Request){
    const lived=speakLived({exchangeId,gated:result.lived_state,growing:growing?growing.lived_state:undefined,
     chosen:voice.chosen,growingFailed:growing===null});
    return safeJson(200,{provider:'rawrphos-local',model:'rawrphos-native',
-    step:PIN_STEP,checkpoint_sha256:PIN_SHA,reply:voice.reply||result.reply,
+    step:PIN_STEP,checkpoint_sha256:PIN_SHA,parameter_count:result.parameter_count,reply:voice.reply||result.reply,
     one_voice:{schema:ONE_VOICE_SCHEMA,rule:ONE_VOICE_RULE,spoken_by:voice.chosen,scores:voice.scores,
-     minds:[{role:'gated',label:'GATED (reviewed pin)',step:PIN_STEP,checkpoint_sha256:PIN_SHA},
-      {role:'growing',label:'NOT GATED (growing branch)',tag:growing?growing.tag:null,checkpoint_sha256:growing?growing.checkpoint_sha256:null,drafted:growing!==null}]},
+     minds:[{role:'gated',label:'GATED (reviewed pin)',step:PIN_STEP,checkpoint_sha256:PIN_SHA,parameter_count:result.parameter_count},
+      {role:'growing',label:'NOT GATED (growing branch)',tag:growing?growing.tag:null,checkpoint_sha256:growing?growing.checkpoint_sha256:null,parameter_count:growing?growing.parameter_count:null,drafted:growing!==null}]},
     hebbian:result.hebbian===true,state_mode:result.state_mode==='tri'||result.state_mode==='dyn12'?result.state_mode:null,
     guest_stateless:true,prompt_chars:sent.length,
     ...(result.routing&&typeof result.routing==='object'&&!Array.isArray(result.routing)?{routing:result.routing}:{}),

@@ -144,13 +144,15 @@ def growing_infer(root: Path, payload: dict, *, exchange_id: str | None = None) 
             raw = r.read(16001)
         if len(raw) > 16000: return 502, {"error": "Native response too large", "reason": "oversize"}
         result = json.loads(raw)
-        if result.get("model") != "rawrphos-native" or result.get("checkpoint_sha256") != info["checkpoint_sha256"]:
+        if (result.get("model") != "rawrphos-native" or result.get("checkpoint_sha256") != info["checkpoint_sha256"]
+                or ("parameter_count" in result and (type(result["parameter_count"]) is not int or result["parameter_count"] < 1))):
             return 502, {"error": "Growing model identity check failed", "reason": "identity_fail"}
         text = result["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip() or len(text) > 6000:
             return 502, {"error": "Native response was empty or invalid", "reason": "empty_reply"}
         return 200, {"schema": SCHEMA, "label": LABEL, "model": "rawrphos-native", "tag": info["tag"], "step": info["step"],
-                     "checkpoint_sha256": info["checkpoint_sha256"], "reply": text, "is_public_pin": False, "gated": False,
+                     "checkpoint_sha256": info["checkpoint_sha256"], "parameter_count": result.get("parameter_count"),
+                     "reply": text, "is_public_pin": False, "gated": False,
                      "memory_used": False, "owner_tools_used": False, "provider_key_shared": False,
                      "hebbian": result.get("hebbian") is True,
                      # True only when his memory field actually reached the model's prompt.
