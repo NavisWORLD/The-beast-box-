@@ -45,3 +45,17 @@ test('other SmolLM sizes do not masquerade as the 360M teacher',()=>{
  assert.equal(result.order[0],'qwen3:8b');
  assert.ok(!result.order.includes('smollm2:360m'));
 });
+
+test('every idle-teacher prompt is explicitly routed as a learning task',()=>{
+ const forms=[
+  'What is the moon?',
+  'Explain water to a curious little creature in two sentences.',
+  'Why does gravity matter?',
+  'Say something kind about friendship.',
+  'How does light work?',
+  'Tell me one fun fact about stars.'
+ ];
+ for(const form of forms){
+  assert.equal(messageKind('Teach Zeref: '+form),'learning',form);
+ }
+});

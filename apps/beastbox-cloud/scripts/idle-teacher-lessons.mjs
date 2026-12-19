@@ -30,7 +30,7 @@ try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'B
 console.log('teacher models available:',names.length||'(fallback only)');
 const day=new Date().toISOString().slice(0,10);let stored=0;const used={};
 for(let i=0;i<cap;i++){
- const prompt=clean(GRID[(slot*cap+i)%GRID.length],MAX_PROMPT);
+ const prompt=clean('Teach Zeref: '+GRID[(slot*cap+i)%GRID.length],MAX_PROMPT);
  const plan=pickTeachers(prompt,names,{preferred:process.env.BEASTBOX_SHARED_OLLAMA_MODELS||'',fallback:'gpt-oss:20b'});
  let reply='',taught='';const tried=[];
  for(const m of plan.order.slice(0,3)){tried.push(m);
