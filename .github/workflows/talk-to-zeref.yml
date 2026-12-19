@@ -61,7 +61,7 @@ jobs:
           PY
       - name: Cache the pinned checkpoint (keyed by its sha256)
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/zeref-talk/asset
           key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}

@@ -71,7 +71,7 @@ jobs:
           PY
       - name: Cache the pinned checkpoint asset
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/zeref-self-study/asset
           key: zeref-self-study-pin-${{ steps.pin.outputs.asset_sha }}
