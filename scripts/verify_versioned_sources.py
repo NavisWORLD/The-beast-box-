@@ -12,7 +12,7 @@ from beastbox.versioning import VersionIntegrityError, verify_versioned_sources
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--git-anchor", action="store_true", help="also verify original Git anchor objects")
+    parser.add_argument("--git-anchor", action="store_true", help="also verify original Git anchor objects; the workflow must fetch the pinned historical commit")
     args = parser.parse_args()
     try:
         result = verify_versioned_sources(args.root, verify_git_anchor=args.git_anchor)

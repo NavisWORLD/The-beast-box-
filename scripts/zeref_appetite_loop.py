@@ -60,6 +60,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from zeref_license_registry import (
+    APPETITE_ACCEPTED_LICENSES, STUDY_LICENSES,
+    is_approved_study_origin, is_approved_study_source,
+)
+from zeref_study_quality import is_valid_narration
+
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
 # forever-runner checkpoint and adds one Spark step into stage 3. The
 # bridge is optional at import time: if it cannot be imported, the loop
@@ -108,9 +114,8 @@ LIGHT_AMPLITUDE = 0.10
 ACOUSTIC_AMPLITUDE = 0.08
 CLOCK_PERIOD = 24
 
-# Bank rules: accepted open licenses, plus original wording labeled original.
-ACCEPTED_LICENSES = frozenset({"CC-BY-SA-4.0", "CC0-1.0", "PUBLIC-DOMAIN",
-                               "original"})
+# Bank rules are defined in the shared source registry.
+ACCEPTED_LICENSES = APPETITE_ACCEPTED_LICENSES
 
 # Recorded quantum dice (PR #1034, open). One parity bit per recorded shot
 # in phera-ra/QC67_cosmo rev b414724c; Rigetti SIMULATOR shots excluded.
@@ -154,17 +159,8 @@ def ambient_fields(tick: int, baseline: dict | None = None) -> dict[str, float]:
     offset, so even standing still produces genuine physical wave
     differentials. Same construction as world/sensorium_bridge.py.
     """
-    base = baseline or {}
-    phase = 2.0 * math.pi * int(tick) / CLOCK_PERIOD
-    out = {}
-    for ch in FIELD_CHANNELS:
-        v = float(base.get(ch, 0.0))
-        if ch == "light_flux":
-            v += LIGHT_AMPLITUDE * math.sin(phase)
-        elif ch == "acoustic_energy":
-            v += ACOUSTIC_AMPLITUDE * math.cos(phase)
-        out[ch] = min(1.0, max(0.0, v))
-    return out
+    from world.heartbeat_sensorium import heartbeat_fields
+    return heartbeat_fields(int(tick), baseline)
 
 
 def _compute_condition54_local(prev_fields, curr_fields, prev_prev_fields,
@@ -264,12 +260,16 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
     taught_row (the narrated TAUGHT row), source, license, topic,
     confusion_before. The narration is the taught row's assistant text.
     """
+    if entry.get("status") != "studied":
+        raise ValueError("study ledger entry is not a completed study")
     row = entry.get("taught_row") or {}
     narration = row.get("assistant") or entry.get("narration") or ""
     return {
+        "event_id": entry.get("hash"),
         "question": entry.get("question") or "",
         "narration": narration,
         "source": entry.get("source_url") or entry.get("source") or "",
+        "source_label": entry.get("source") or "",
         "license": entry.get("license") or "",
         "topic": entry.get("topic") or "",
         "confusion": entry.get("confusion_before"),
@@ -285,8 +285,19 @@ def validate_study_event(event: dict) -> dict:
     """
     if not isinstance(event, dict):
         raise ValueError("study event must be an object")
-    if isinstance(event.get("taught_row"), dict) or "search_query" in event:
-        event = study_event_from_ledger_entry(event)
+    is_ledger_entry = isinstance(event.get("taught_row"), dict) or "search_query" in event
+    if is_ledger_entry:
+        raw_entry = event
+        event = study_event_from_ledger_entry(raw_entry)
+        row = raw_entry.get("taught_row")
+        if not isinstance(row, dict):
+            raise ValueError("self-study ledger entry needs a TAUGHT row")
+        if (row.get("label") != "TAUGHT" or row.get("mode") != "chat"
+                or row.get("source") != "zeref-self-study-taught"):
+            raise ValueError("self-study ledger row is not an admitted TAUGHT row")
+        if (row.get("user") != event["question"] or row.get("assistant") != event["narration"]
+                or row.get("origin") != event["source"] or row.get("license") != event["license"]):
+            raise ValueError("self-study ledger row does not match its event metadata")
     question = str(event.get("question") or "").strip()
     narration = str(event.get("narration") or "").strip()
     source = str(event.get("source") or "").strip()
@@ -299,7 +310,18 @@ def validate_study_event(event: dict) -> dict:
         raise ValueError("study event needs a source")
     if license_ not in ACCEPTED_LICENSES:
         raise ValueError("study event license %r is not accepted" % license_)
+    if license_ in STUDY_LICENSES:
+        source_label = event.get("source_label")
+        approved = (is_approved_study_source(source_label, source, license_)
+                    if source_label else is_approved_study_origin(source, license_))
+        if not approved:
+            raise ValueError("study event source and license do not match the shared registry")
+    if event.get("event_id") and event.get("source_label"):
+        topic = str(event.get("topic") or "").strip()
+        if not topic or not is_valid_narration(topic, narration):
+            raise ValueError("self-study topic or narration failed quality admission")
     return {
+        "event_id": str(event.get("event_id") or ""),
         "question": question,
         "narration": narration,
         "source": source,
@@ -333,6 +355,18 @@ def _weight_delta_norm(old, new) -> float:
         for j in range(12):
             diff = float(new[i][j]) - float(old[i][j])
             total += diff * diff
+    return math.sqrt(total)
+
+
+def _weight_frobenius_norm(weights) -> float:
+    """Frobenius norm of the 12 by 12 persistent fast-weight matrix."""
+    total = 0.0
+    for row in weights:
+        for value in row:
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError("Hebbian weights must be finite")
+            total += number * number
     return math.sqrt(total)
 
 
@@ -422,6 +456,8 @@ def initial_state() -> dict:
         "state12": [0.0] * 12,
         "weights": initial_weights(),
         "ledger": [],
+        "consumed_study_event_ids": [],
+        "consumed_study_event_hashes": [],
         "spark_state": None,
         "memory": {
             "visited_nodes": [],
@@ -476,11 +512,32 @@ def run_cycle(state: dict, study_event: dict | None = None,
     mode = "heartbeat"
     event = None
     if study_event is not None:
-        event = validate_study_event(study_event)
-        mode = "study"
-        confusion = event.get("confusion")
-        if isinstance(confusion, (int, float)):
-            memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
+        candidate = validate_study_event(study_event)
+        event_id = candidate.get("event_id") or ""
+        fingerprint = _sha256_obj(candidate)
+        consumed_ids = set(str(x) for x in new_state.get("consumed_study_event_ids", []) if x)
+        consumed_hashes = set(str(x) for x in new_state.get("consumed_study_event_hashes", []) if x)
+        # Migrate older states: every previous study cycle already records
+        # the deterministic fingerprint in payload.study_hash.
+        for prior in new_state.get("ledger", []):
+            payload = prior.get("payload") if isinstance(prior, dict) else None
+            if isinstance(payload, dict) and payload.get("study_hash"):
+                consumed_hashes.add(str(payload["study_hash"]))
+        already_consumed = fingerprint in consumed_hashes or bool(event_id and event_id in consumed_ids)
+        new_state["consumed_study_event_ids"] = sorted(consumed_ids)
+        new_state["consumed_study_event_hashes"] = sorted(consumed_hashes)
+        if not already_consumed:
+            event = candidate
+            mode = "study"
+            consumed_hashes.add(fingerprint)
+            if event_id:
+                consumed_ids.add(event_id)
+                new_state["last_study_event_id"] = event_id
+            new_state["consumed_study_event_ids"] = sorted(consumed_ids)
+            new_state["consumed_study_event_hashes"] = sorted(consumed_hashes)
+            confusion = event.get("confusion")
+            if isinstance(confusion, (int, float)):
+                memory["confusion_residual"] = min(1.0, max(0.0, float(confusion)))
 
     # Stage 3: differential loops. Ambient fields come from the closed-form
     # clock (period 24 ticks), so the loop runs with no world yet; real node
@@ -577,6 +634,11 @@ def run_cycle(state: dict, study_event: dict | None = None,
     # feed means f is exactly 1, the plain lived-hebb-v1 rule.
     hebb_rule = None
     hebb_spark = None
+    hebb_factor = None
+    hebb_dt_eff = None
+    hebb_weight_delta_norm = None
+    hebb_weight_norm_before = None
+    hebb_weight_norm_after = None
     weights = new_state.get("weights")
     if mode == "study":
         if spark_amplitude is not None:
@@ -584,12 +646,17 @@ def run_cycle(state: dict, study_event: dict | None = None,
             factor = spark_rate_factor(spark_amplitude)
         else:
             factor = 1.0
+        hebb_factor = factor
         old_weights = weights
+        hebb_weight_norm_before = _weight_frobenius_norm(old_weights)
         stepped = hebbian_step(state12, weights, event["narration"],
                                HEBB_DT, tick, spark_factor=factor)
         state12 = stepped["state12"]
         weights = stepped["weights"]
         hebb_rule = stepped["rule"]
+        hebb_dt_eff = stepped["dt_eff"]
+        hebb_weight_delta_norm = _weight_delta_norm(old_weights, weights)
+        hebb_weight_norm_after = _weight_frobenius_norm(weights)
         if spark_amplitude is not None:
             hebb_spark = {
                 "applied": True,
@@ -599,7 +666,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 "factor": factor,
                 "dt": HEBB_DT,
                 "dt_eff": stepped["dt_eff"],
-                "weight_delta_norm": _weight_delta_norm(old_weights, weights),
+                "weight_delta_norm": hebb_weight_delta_norm,
                 "rule": hebb_rule,
             }
 
@@ -611,11 +678,24 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "study_hash": _sha256_obj(event) if event is not None else None,
+        "condition54": [float(x) for x in condition54],
         "rms_12d": rms_12d,
         "rms_42d": rms_42d,
         "m42": m42,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
+        "hebbian": {
+            "applied": mode == "study",
+            "tick": tick if mode == "study" else None,
+            "rule": hebb_rule,
+            "factor": hebb_factor,
+            "dt": HEBB_DT if mode == "study" else None,
+            "dt_eff": hebb_dt_eff,
+            "weight_delta_norm": hebb_weight_delta_norm,
+            "weight_norm_before": hebb_weight_norm_before,
+            "weight_norm_after": hebb_weight_norm_after,
+            "weights_sha256": _sha256_obj(weights),
+        },
         "weights_hash": _sha256_obj(weights),
     }
     ledger = new_state.get("ledger") or []
@@ -647,17 +727,21 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "heart_seed_sha256": HEART_SEED_SHA256,
+        "condition54": [float(x) for x in condition54],
         "study": {
             "question": event["question"],
             "topic": event["topic"],
             "source": event["source"],
             "license": event["license"],
+            "event_id": event.get("event_id") or None,
+            "event_sha256": payload["study_hash"],
         } if event is not None else None,
         "rms_12d": rms_12d,
         "rms_42d": rms_42d,
         "m42": m42,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
+        "hebbian": payload["hebbian"],
         "chain_head": entry["hash"],
         "chain_seq": entry["seq"],
         "chain_verified": True,

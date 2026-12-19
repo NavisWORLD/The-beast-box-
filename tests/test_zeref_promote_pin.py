@@ -148,6 +148,25 @@ def test_checked_in_pin_matches_the_live_bridge_fingerprint(tmp_path):
     assert_gate_record(pin, report)
 
 
+def test_fetch_bytes_retries_transient_network_failures(monkeypatch):
+    mod = load()
+    attempts = {"count": 0}
+
+    def flaky_open(_request, timeout):
+        assert timeout == 7
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise TimeoutError("temporary TLS handshake timeout")
+        return io.BytesIO(b"verified-release-bytes")
+
+    sleeps = []
+    monkeypatch.setattr(mod.urllib.request, "urlopen", flaky_open)
+    monkeypatch.setattr(mod.time, "sleep", sleeps.append)
+    assert mod.fetch_bytes("https://example.invalid/release", timeout=7) == b"verified-release-bytes"
+    assert attempts["count"] == 3
+    assert sleeps == [1, 2]
+
+
 def test_check_cli_passes_on_the_repo():
     ran = subprocess.run([sys.executable, str(SCRIPT), "--check"], cwd=ROOT, capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr

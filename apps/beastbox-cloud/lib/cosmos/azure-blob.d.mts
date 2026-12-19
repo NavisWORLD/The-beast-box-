@@ -1,5 +1,14 @@
-export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string};
+export type InvalidCredential={slot:string;kind:string;errorCode:string;shape?:ConnectionStringShape};
+export type ConnectionStringShape={lengthBucket:'<20'|'20-99'|'100-199'|'200+';startsWithDefaultEndpointsProtocol:boolean;containsAccountName:boolean;containsAccountKey:boolean;containsSharedAccessSignature:boolean;containsSig:boolean;startsWithHttps:boolean;startsWithJson:boolean;containsWhitespaceOrNewline:boolean;base64AlphabetOnly:boolean;semicolonCountBucket:'0'|'1-2'|'3+'};
+export type ConnectionStringClassification=ConnectionStringShape & {kind:string;errorCode:string|null};
+export type StorageConfig={mode:'key'|'sas';containerUrl:string;account?:string;key?:string;sas?:string;container?:string;accountSas?:boolean;fallbacks?:StorageConfig[];invalidCredentials?:InvalidCredential[]};
+export function classifyConnectionString(value?:string):ConnectionStringClassification;
+export function resolveStorage(env?:Record<string,string|undefined>):{candidates:StorageConfig[];invalid:InvalidCredential[]};
 export function storageConfig(env?:Record<string,string|undefined>):StorageConfig|null;
+export function storageConfigs(env?:Record<string,string|undefined>):StorageConfig[];
+export function storageConfigDiagnostics(env?:Record<string,string|undefined>):{candidates:StorageConfig[];invalid:InvalidCredential[]};
+export function primaryStorageConfig(env?:Record<string,string|undefined>):StorageConfig|null;
+export function storagePeerConfig(peer:'beastcosmos'|'azurequantumb0ab'|'cosmosq95dn3zbxi',env?:Record<string,string|undefined>):(StorageConfig & {peer:string})|null;
 export function ensureContainer(cfg:StorageConfig):Promise<boolean>;
 export function getBlob(cfg:StorageConfig,name:string):Promise<{text:string;etag:string|null}|null>;
 export function putBlob(cfg:StorageConfig,name:string,text:string,o?:{contentType?:string;ifNoneMatch?:string;ifMatch?:string}):Promise<string|null>;

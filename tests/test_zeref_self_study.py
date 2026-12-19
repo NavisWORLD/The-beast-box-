@@ -102,6 +102,72 @@ def test_pick_question_returns_none_when_nothing_confused():
     assert S.pick_question(turns, []) is None
 
 
+# ---------------------------------------------------------------- source resolution
+
+
+def test_wikipedia_summary_fallback_when_duckduckgo_has_no_abstract():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        return Response({
+            "type": "standard",
+            "extract": "A corner is a point where two edges meet.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Corner"}},
+        })
+
+    result = S.fetch_abstract("What is the corner?", opener=opener)
+    assert len(calls) == 2
+    assert "duckduckgo.com" in calls[0]
+    assert "wikipedia.org/api/rest_v1/page/summary/Corner" in calls[1]
+    assert result == {
+        "abstract": "A corner is a point where two edges meet.",
+        "url": "https://en.wikipedia.org/wiki/Corner",
+        "source": "Wikipedia",
+        "license": "CC-BY-SA-4.0",
+    }
+
+
+def test_wikipedia_summary_fallback_rejects_disambiguation_pages():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        return Response({
+            "type": "disambiguation",
+                "extract": "Several meanings are possible.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Ending"}},
+        })
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is the ending?", opener=opener)
+
+
 # ---------------------------------------------------------------- narration
 
 
@@ -215,6 +281,44 @@ def test_no_confusion_writes_nothing(tmp_path):
     assert not ledger.exists() and not rows.exists()
 
 
+def test_recorded_zeref_curiosity_triggers_study_without_faking_confusion(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    curiosity = tmp_path / "chooses.jsonl"
+    curiosity.write_text(json.dumps({
+        "run_at_utc": "2026-11-22T15:00:00Z",
+        "picks": [["apple", "it appeared in Zeref's own chooser output"]],
+    }) + "\n")
+    receipt = S.run(ledger, rows, [], _lessons(tmp_path), _screen_file(tmp_path),
+                    now=NOW, fetcher=lambda q: APPLE_SOURCE,
+                    curiosity_logs=[curiosity])
+    assert receipt["status"] == "studied"
+    assert receipt["study_trigger"] == "self_curiosity"
+    assert receipt["turns_seen"] == 0
+    assert receipt["confusion_before"] == 0.0
+    assert receipt["question"] == "What is the apple?"
+    entries = S._load_jsonl(ledger)
+    assert len(entries) == 1
+    assert entries[0]["study_trigger"] == "self_curiosity"
+    assert entries[0]["confusion_before"] is None
+    assert entries[0]["confusion_signals"] == ["self_curiosity"]
+    assert entries[0]["taught_row"]["label"] == "TAUGHT"
+    assert S.verify_ledger(entries) == (True, 1)
+    assert len(S._load_jsonl(rows)) == 1
+
+
+def test_curiosity_picker_skips_identity_and_previously_attempted_topics(tmp_path):
+    curiosity = tmp_path / "chooses.jsonl"
+    curiosity.write_text(json.dumps({
+        "run_at_utc": "2026-11-22T15:00:00Z",
+        "picks": [["zeref", "identity topic"], ["54d", "dimension only"], ["HER54", "internal code"], ["apple", "first"], ["moon", "second"]],
+    }) + "\n")
+    picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"])
+    assert picked["topic"] == "moon"
+    assert picked["trigger"] == "self_curiosity"
+    assert picked["confusion"] is None
+
+
 def test_confused_but_only_identity_words_is_no_studyable_topic(tmp_path):
     receipt, ledger, rows = _run(tmp_path, [{"user": "Who am I to you?", "assistant": "I don't know"}],
                                  fetcher=lambda q: APPLE_SOURCE)
@@ -245,6 +349,47 @@ def test_non_wikipedia_source_is_refused(tmp_path):
     receipt, _, rows = _run(tmp_path, [{"user": "What is the apple?", "assistant": "I don't know"}],
                             fetcher=lambda q: other)
     assert receipt["status"] == "search_failed" and receipt["why"] == "non_open_source"
+    assert not rows.exists()
+
+
+def test_wikidata_cc0_fallback_is_admitted_into_study_rows(tmp_path):
+    source = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    receipt, ledger, rows = _run(
+        tmp_path,
+        [{"user": "What is napping?", "assistant": "I don't know"}],
+        fetcher=lambda q: source,
+    )
+    assert receipt["status"] == "studied"
+    assert receipt["license"] == "CC0-1.0"
+    taught = S._load_jsonl(rows)
+    assert len(taught) == 1
+    assert taught[0]["label"] == "TAUGHT"
+    assert taught[0]["origin"] == source["url"]
+    assert taught[0]["license"] == "CC0-1.0"
+    entries = S._load_jsonl(ledger)
+    assert entries[-1]["source"] == "Wikidata"
+    assert S.verify_ledger(entries) == (True, len(entries))
+
+
+def test_wikidata_cc0_requires_canonical_entity_url(tmp_path):
+    bad = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/not-a-qid",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    receipt, _, rows = _run(
+        tmp_path,
+        [{"user": "What is napping?", "assistant": "I don't know"}],
+        fetcher=lambda q: bad,
+    )
+    assert receipt["status"] == "search_failed"
+    assert receipt["why"] == "non_open_source"
     assert not rows.exists()
 
 
@@ -327,3 +472,411 @@ def test_no_em_dashes_anywhere_the_module_emits(tmp_path):
         assert "\u2014" not in path.read_text()
     assert "\u2014" not in json.dumps(receipt)
     assert "\u2014" not in (ROOT / "scripts" / "zeref_self_study.py").read_text()
+
+
+def test_candidate_topics_excludes_numeric_identifiers():
+    assert "307350000" not in S.candidate_topics("What is 307350000?")
+    assert "54d" not in S.candidate_topics("What is the 54d?")
+    contextual = S.candidate_topics("What is a 54d state?")
+    assert "54d" not in contextual
+    assert "54d state" in contextual
+    assert "moon" in S.candidate_topics("What is the moon?")
+
+
+def test_pick_question_skips_questions_already_attempted():
+    turns = [
+        {"user": "What is the moon?", "assistant": "I don't know"},
+        {"user": "What is the sun?", "assistant": "I don't know"},
+    ]
+    picked = S.pick_question(turns, [], prior_questions=["What is the moon?"])
+    assert picked is not None
+    assert picked["topic"] == "sun"
+
+
+def test_topic_admission_rejects_dimensions_codes_paths_and_internal_ids():
+    for value in ("54d", "12d", "54th", "HER54", "X12", "bb-deada969", "1193"):
+        assert not S.is_studyable_topic(value), value
+    assert S.is_studyable_topic("54d state")
+    assert "54d" not in S.candidate_topics("What is the 54d?")
+    assert "54d state" in S.candidate_topics("What is a 54d state?")
+    assert S.candidate_topics("Explain scripts/zeref_self_study.py") == []
+
+
+def test_topic_failure_penalty_decays_with_time():
+    failed = [{"status": "narration_failed", "topic": "moon", "ts": NOW.isoformat()}]
+    fresh = S.topic_failure_penalty(failed, "moon", NOW)
+    decayed = S.topic_failure_penalty(failed, "moon", NOW + timedelta(days=7))
+    assert fresh == 1.0
+    assert decayed == 0.5
+    assert S.topic_failure_penalty(failed, "sun", NOW) == 0.0
+
+
+def test_recently_failed_topic_is_blacklisted_then_recovers():
+    turns = [{"user": "What is the moon?", "assistant": "I don't know"}]
+    failed = [{"status": "search_failed:no_open_abstract", "topic": "moon", "ts": NOW.isoformat()}]
+    assert S.pick_question(turns, [], prior_entries=failed, now=NOW) is None
+    recovered = S.pick_question(turns, [], prior_entries=failed,
+                                now=NOW + timedelta(days=7))
+    assert recovered is not None
+    assert recovered["topic"] == "moon"
+
+
+def test_picker_prefers_learnable_topic_over_recently_failed_topic():
+    turns = [
+        {"user": "What is the moon?", "assistant": "I don't know"},
+        {"user": "What is the sun?", "assistant": "I don't know"},
+    ]
+    failed = [{"status": "search_failed:no_open_abstract", "topic": "moon", "ts": NOW.isoformat()}]
+    picked = S.pick_question(turns, [], prior_entries=failed, now=NOW)
+    assert picked is not None
+    assert picked["topic"] == "sun"
+
+
+def test_narration_rejects_broken_existential_clause():
+    abstract = "The napping is there are multiple different types."
+    assert S.narrate("napping", abstract) is None
+
+
+
+def test_narration_finds_definition_after_introductory_context():
+    abstract = (
+        "In logic and philosophy, an argument is a series of statements, "
+        "some of which are intended to support a conclusion."
+    )
+    answer = S.narrate("argument", abstract)
+    assert answer == "The argument is a series of statements."
+    assert S._verbatim_run(answer, abstract) is None
+
+
+
+def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "wikidata.org" in request.full_url:
+            return Response({
+                "search": [{
+                    "id": "Q123",
+                    "label": "Napping",
+                    "match": {"text": "napping"},
+                    "description": "short period of sleep",
+                }]
+            })
+        raise S.urllib.error.HTTPError(
+            request.full_url, 403, "Forbidden", {}, None
+        )
+
+    result = S.fetch_abstract("What is napping?", opener=opener)
+    assert len(calls) == 3
+    assert "duckduckgo.com" in calls[0]
+    assert "wikipedia.org/api/rest_v1" in calls[1]
+    assert "wikidata.org/w/api.php" in calls[2]
+    assert result == {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    assert S.narrate("napping", result["abstract"]) == (
+        "The napping is a short period of sleep."
+    )
+
+
+def test_wikidata_fallback_accepts_what_does_mean_question_form():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        if "duckduckgo.com" in request.full_url:
+            return Response({})
+        if "wikipedia.org" in request.full_url:
+            return Response({"type": "disambiguation"})
+        return Response({"search": [{
+            "id": "Q123",
+            "label": "Napping",
+            "match": {"text": "napping"},
+            "description": "short period of sleep",
+        }]})
+
+    result = S.fetch_abstract("What does napping mean?", opener=opener)
+    assert result["license"] == "CC0-1.0"
+    assert result["url"] == "https://www.wikidata.org/wiki/Q123"
+
+
+def test_study_ledger_keeps_actual_wikidata_source_label():
+    picked = {
+        "question": "What is the napping?",
+        "search_query": "What is the napping?",
+        "topic": "napping",
+        "confusion": 0.8,
+        "signals": ["fragment"],
+    }
+    source = {
+        "abstract": "napping is a short period of sleep.",
+        "url": "https://www.wikidata.org/wiki/Q123",
+        "source": "Wikidata",
+        "license": "CC0-1.0",
+    }
+    entry = S.build_entry([], NOW, picked, source, None, "studied")
+    assert entry["source"] == "Wikidata"
+    assert entry["license"] == "CC0-1.0"
+    assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_pinned_zeref_narration_is_preserved_verbatim_in_the_hash_chained_diary(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    turns = _talk(tmp_path, [{"user": "What is the apple?", "assistant": "I don't know"}])
+    raw_reply = "Apple is a fruit, and it grows on trees."
+    provenance = {
+        "text": raw_reply,
+        "narrator": "pinned-rawrphos",
+        "checkpoint_step": 50864,
+        "checkpoint_sha256": "a" * 64,
+        "release_asset_verified": True,
+        "teacher_model": "smollm2:360m",
+        "teacher_review_passed": True,
+        "teacher_reply": "An apple is a fruit.",
+        "teacher_review": "PASS\nThe answer is supported.",
+        "source_excerpt": APPLE_ABSTRACT,
+        "seed": 123,
+        "edited": False,
+    }
+    receipt = S.run(
+        ledger, rows, [turns], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: APPLE_SOURCE,
+        narrator=lambda topic, abstract, question: provenance,
+    )
+    assert receipt["status"] == "studied"
+    entry = S._load_jsonl(ledger)[0]
+    row = S._load_jsonl(rows)[0]
+    assert entry["zeref_narration"] == raw_reply
+    assert entry["narration_provenance"]["edited"] is False
+    assert row["assistant"] == raw_reply
+    assert row["narrator"] == "pinned-rawrphos"
+    assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_imperfect_native_reply_is_kept_as_an_attempt_not_erased(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    turns = _talk(tmp_path, [{"user": "What is the apple?", "assistant": "I don't know"}])
+    raw_reply = "Apple... maybe fruit?"
+    receipt = S.run(
+        ledger, rows, [turns], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: APPLE_SOURCE,
+        narrator=lambda topic, abstract, question: {
+            "text": raw_reply, "narrator": "pinned-rawrphos",
+            "checkpoint_step": 50864, "edited": False,
+            "release_asset_verified": True,
+            "teacher_model": "smollm2:360m",
+            "teacher_review_passed": False,
+            "checkpoint_sha256": "a" * 64,
+            "source_excerpt": APPLE_ABSTRACT,
+        },
+    )
+    assert receipt["status"] == "narration_failed"
+    entry = S._load_jsonl(ledger)[0]
+    assert entry["zeref_narration"] == raw_reply
+    assert entry["taught_row"] is None
+    assert not rows.exists()
+    assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_native_narration_failure_does_not_blacklist_its_topic():
+    failed = [{
+        "status": "narration_failed",
+        "topic": "moon",
+        "ts": NOW.isoformat(),
+        "narration_provenance": {"narrator": "pinned-rawrphos"},
+    }]
+    assert S.topic_failure_penalty(failed, "moon", NOW) == 0.0
+
+
+def _pinned_failure(topic, when):
+    return {
+        "status": "narration_failed",
+        "topic": topic,
+        "ts": when.isoformat(),
+        "narration_provenance": {"narrator": "pinned-rawrphos"},
+    }
+
+
+def test_pinned_narration_retries_are_bounded_then_count_toward_penalty():
+    # Regression guard for the stuck blocker topic (2026-12-18/19): every
+    # pinned narration failure was exempt, so penalty stayed 0.0 and the
+    # same topic won every run. Free retries stay, but they are bounded.
+    free = [_pinned_failure("blocker", NOW) for _ in range(S.PINNED_NARRATION_FREE_RETRIES)]
+    assert S.topic_failure_penalty(free, "blocker", NOW) == 0.0
+    exhausted = free + [_pinned_failure("blocker", NOW)]
+    assert S.topic_failure_penalty(exhausted, "blocker", NOW) == 1.0
+    assert S.topic_failure_penalty(exhausted, "blocker", NOW) >= S.TOPIC_FAILURE_BLACKLIST_THRESHOLD
+
+
+def test_picker_moves_to_next_topic_after_pinned_retries_exhausted():
+    turns = [
+        {"user": "What is the blocker?", "assistant": "I don't know"},
+        {"user": "What is the moon?", "assistant": "I don't know"},
+    ]
+    failed = [_pinned_failure("blocker", NOW) for _ in range(4)]
+    picked = S.pick_question(turns, [], prior_entries=failed, now=NOW)
+    assert picked is not None
+    assert picked["topic"] == "moon"
+    # The block decays: a week later the counted failures halve below the
+    # threshold and the topic is studyable again.
+    later = S.pick_question(turns[:1], [], prior_entries=failed,
+                            now=NOW + timedelta(days=14))
+    assert later is not None
+    assert later["topic"] == "blocker"
+
+
+def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_path):
+    curiosity = tmp_path / "chooses.jsonl"
+    records = [
+        {
+            "run_at_utc": "2026-12-18T05:54:12Z",
+            "picks": [["lost", "frequent word"], ["cosmos", "frequent word"], ["passenger", "frequent word"]],
+        },
+        {"topic": "lost", "kept_for_lessons": False, "url": None},
+        {"topic": "cosmos", "kept_for_lessons": False, "url": "https://simple.wikipedia.org/wiki/Universe"},
+        {"topic": "passenger", "kept_for_lessons": True, "url": "https://en.wikipedia.org/wiki/Passenger"},
+    ]
+    curiosity.write_text("".join(json.dumps(row) + "\n" for row in records))
+    picked = S.pick_curiosity_question([curiosity], [], [])
+    assert picked is not None
+    assert picked["topic"] == "passenger"
+    assert picked["trigger"] == "self_curiosity"
+
+
+def test_study_picker_rejects_ambiguous_bare_topics_but_keeps_contextual_topics():
+    assert not S.is_studyable_topic("bound")
+    assert not S.is_studyable_topic("Banach")
+    assert S.is_studyable_topic("Banach space")
+
+
+def test_teacher_review_requires_an_exact_first_line_verdict():
+    assert S._teacher_review_passed("PASS\nThe explanation is supported.") is True
+    assert S._teacher_review_passed("pass\nSupported.") is True
+    assert S._teacher_review_passed("Pass on the first line only when supported.") is False
+    assert S._teacher_review_passed("PASS: supported") is False
+    assert S._teacher_review_passed("FAIL\nUnsupported.") is False
+    assert S._teacher_review_passed("") is False
+
+
+def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "wikipedia.org/api/rest_v1" in request.full_url:
+            return Response({"type": "standard", "extract": "Blocker is a family name.",
+                             "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Blocker"}}})
+        return Response({"search": [{"id": "Q16803045", "label": "Blocker",
+                                      "description": "family name",
+                                      "match": {"text": "Blocker"}}]})
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is the blocker?", opener=opener)
+    assert len(calls) == 3
+    assert "wikidata.org/w/api.php" in calls[-1]
+
+
+def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({
+                "AbstractText": "Banach is a Polish-language surname.",
+                "AbstractSource": "Wikipedia",
+                "AbstractURL": "https://en.wikipedia.org/wiki/Banach",
+            })
+        if "wikipedia.org/api/rest_v1" in request.full_url:
+            return Response({"type": "standard",
+                             "extract": "Banach is an English surname.",
+                             "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Banach"}}})
+        return Response({"search": [{"id": "Q1", "label": "Banach",
+                                      "description": "surname",
+                                      "match": {"text": "Banach"}}]})
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is banach?", opener=opener)
+    assert len(calls) == 3
+
+
+def test_explicit_surname_question_is_allowed():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        return Response({
+            "AbstractText": "Banach is a Polish-language surname.",
+            "AbstractSource": "Wikipedia",
+            "AbstractURL": "https://en.wikipedia.org/wiki/Banach",
+        })
+
+    result = S.fetch_abstract("What surname is Banach?", opener=opener)
+    assert result["url"] == "https://en.wikipedia.org/wiki/Banach"

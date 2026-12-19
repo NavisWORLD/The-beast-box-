@@ -7,7 +7,7 @@ const key = Buffer.alloc(64, 17).toString('base64');
 const env = extra => ({
   BEASTBOX_BLOB_PROBE_APPROVAL: 'YES_ISOLATED_CREATE_READ_DELETE',
   GITHUB_RUN_ID: '38123456789', GITHUB_RUN_ATTEMPT: '1',
-  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://auditacct.blob.core.windows.net/beast-cosmos?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
+  AZURE_STORAGE_CONTAINER_SAS_URL: 'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature',
   ...extra,
 });
 const run = async options => {
@@ -20,7 +20,7 @@ const run = async options => {
 function blobService({uncertainWrite=false, changedReadback=false, deleteDenied=false, conflict=false}={}) {
   const blobs = new Map(), requests = []; let writes=0, readsAfterWrite=0;
   return {blobs, requests, fetch: async (url, options) => {
-    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beast-cosmos/'.length));
+    const u=new URL(url), name=decodeURIComponent(u.pathname.slice('/beastbox/'.length));
     requests.push({url:u, ...options});
     const h=Object.fromEntries(Object.entries(options.headers).map(([k,v])=>[k.toLowerCase(),v]));
     if(options.method==='GET') {
@@ -72,7 +72,7 @@ test('approval and numeric run identity are required before any access',async()=
 
 test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes',async()=>{
   const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
-  for(const url of [good.replace('https:','http:'),good.replace('auditacct.blob.core.windows.net','attacker.invalid'),
+  for(const url of [good.replace('https:','http:'),good.replace('azurequantumb0ab.blob.core.windows.net','attacker.invalid'),
     good.replace('sp=rcwdl','sp=rcwl'),good.replace('2099-01-01','2000-01-01'),good.replace('sr=c','sr=b')]) {
     const storage=blobService();const receipt=await withBlob(storage,{env:env({AZURE_STORAGE_CONTAINER_SAS_URL:url})});
     assert.equal(receipt.status,'BLOCKED');assert.equal(storage.requests.length,0);
@@ -83,8 +83,8 @@ test('unsafe URLs, expired SAS and missing cleanup permission refuse all writes'
 test('wrong SAS URL shape produces actionable, credential-free diagnostics with no network traffic',async()=>{
  const good=env().AZURE_STORAGE_CONTAINER_SAS_URL;
  const cases=[
-  [good.replace('/beast-cosmos?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
-  [good.replace('/beast-cosmos?', '/another-container?'), 'AZURE_CONTAINER_NAME_MISMATCH'],
+  [good.replace('/beastbox?', '/?'), 'AZURE_CONTAINER_PATH_MISSING'],
+  [good.replace('/beastbox?', '/another-container?'), 'CONTAINER_SAS_TARGET_MISMATCH'],
   [good.replace('sr=c', 'ss=b&srt=sco'), 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED'],
  ];
  for(const [url,reason] of cases){
@@ -108,7 +108,7 @@ test('isolated synthetic object is byte-verified, conditionally deleted, and rea
   const write=storage.requests.find(r=>r.method==='PUT');
   const del=storage.requests.find(r=>r.method==='DELETE');
   assert.equal(write.headers['If-None-Match'],'*');assert.equal(del.headers['If-Match'],'"owned"');
-  assert.ok(storage.requests.every(r=>r.url.pathname==='/beast-cosmos/'+receipt.object_name));
+  assert.ok(storage.requests.every(r=>r.url.pathname==='/beastbox/'+receipt.object_name));
   assert.ok(storage.requests.every(r=>r.redirect==='error'));
   assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
@@ -141,10 +141,60 @@ test('delete rejection is a cleanup failure with sanitized Azure status and code
   assert.equal(storage.blobs.size,1);assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
 });
 
+test('primary account-key credentials are recognized by the isolated probe',async()=>{
+  const storage=blobService();
+  const receipt=await withBlob(storage,{env:env({
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    AZURE_STORAGE_ACCOUNT_NAME:'azurequantumb0ab',
+    AZURE_STORAGE_ACCOUNT_KEY:key,
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.credential_mode,'key');
+  assert.equal(receipt.credentials.AZURE_STORAGE_ACCOUNT_KEY,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(!JSON.stringify(receipt).includes(key));
+});
+
+test('probe refuses account-SAS fallback after primary account-key auth failure',async()=>{
+  const previous=globalThis.fetch;
+  const requests=[];
+  globalThis.fetch=async(url,options)=>{
+    const parsed=new URL(url);requests.push(parsed);
+    if(options.headers.Authorization)return new Response('<Code>AuthenticationFailed</Code>',{status:403});
+    return new Response('',{status:404});
+  };
+  try{
+    const receipt=await run({env:env({
+      AZURE_STORAGE_ACCOUNT_NAME:'azurequantumb0ab',
+      AZURE_STORAGE_ACCOUNT_KEY:key,
+      AZURE_STORAGE_SAS_TOKEN:'sv=2021-08-06&ss=b&srt=sco&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=account-wide-test',
+      AZURE_STORAGE_CONTAINER_SAS_URL:'',
+    })});
+    assert.equal(receipt.status,'BLOCKED');
+    assert.equal(receipt.reason,'READ_PREFLIGHT_REJECTED');
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].searchParams.has('sig'),false);
+  }finally{globalThis.fetch=previous;}
+});
+
+test('legacy raw container SAS in the connection-string slot is safely scoped and usable',async()=>{
+  const storage=blobService();
+  const token='sv=2021-08-06&sr=c&sp=rcwdl&se=2099-01-01T00%3A00%3A00Z&sig=private-test-signature';
+  const receipt=await withBlob(storage,{env:env({
+    AZURE_STORAGE_CONNECTION_STRING:token,
+    AZURE_STORAGE_CONTAINER_SAS_URL:'',
+  })});
+  assert.equal(receipt.status,'PASSED');
+  assert.equal(receipt.credential_mode,'sas');
+  assert.equal(receipt.credentials.AZURE_STORAGE_CONNECTION_STRING,true);
+  assert.equal(storage.blobs.size,0);
+  assert.ok(!JSON.stringify(receipt).includes('private-test-signature'));
+});
+
 test('existing connection-string credentials use the same isolated lifecycle without exposing key',async()=>{
   const storage=blobService();const receipt=await withBlob(storage,{env:env({
     AZURE_STORAGE_CONTAINER_SAS_URL:'',
-    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=auditacct;AccountKey=${key};EndpointSuffix=core.windows.net`,
+    AZURE_STORAGE_CONNECTION_STRING:`DefaultEndpointsProtocol=https;AccountName=azurequantumb0ab;AccountKey=${key};EndpointSuffix=core.windows.net`,
   })});
   assert.equal(receipt.status,'PASSED');assert.equal(receipt.credential_mode,'key');
   assert.equal(receipt.credentials.AZURE_STORAGE_CONNECTION_STRING,true);assert.equal(storage.blobs.size,0);

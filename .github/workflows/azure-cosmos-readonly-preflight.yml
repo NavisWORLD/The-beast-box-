@@ -21,8 +21,8 @@ jobs:
     steps:
       - name: Verify Cosmos DB endpoint authentication without writes
         env:
-          AZURE_COSMOS_ENDPOINT: ${{ secrets.AZURE_COSMOS_ENDPOINT }}
-          AZURE_COSMOS_KEY: ${{ secrets.AZURE_COSMOS_KEY }}
+          AZURE_COSMOS_ENDPOINT: ${{ secrets.NAVI_COSMOS_ENDPOINT || secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: ${{ secrets.NAVI_COSMOS_KEY || secrets.AZURE_COSMOS_KEY }}
         run: |
           node --input-type=module <<'NODE'
           import { createHmac } from 'node:crypto';

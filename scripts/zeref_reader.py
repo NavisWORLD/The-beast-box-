@@ -201,6 +201,7 @@ def keep_filter():
     gate = world_gate_prompts()
     return lambda r: (r["license"] in ALLOWED_LICENSES and r["source"].startswith("https://")
                       and not SECRET.search(r["title"] + " " + r["text"])
+                      and not re.search(r"\bAI\b|\bLLM\b", r["title"] + " " + r["text"])
                       and not world_overlaps(f"What is {r['title']}?", gate)
                       and not any(world_overlaps(s, gate) for s in re.split(r"(?<=[.!?])\s+", r["text"])))
 

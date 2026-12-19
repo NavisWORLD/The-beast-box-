@@ -166,6 +166,7 @@ def reading():
         for r in read_jsonl(f):
             # His own sight/reflection notes and Teacher-on-X narration are growing-branch lessons, not licensed passages.
             if r.get("license") not in READ_LICENSES: continue
+            if re.search(r"\bAI\b|\bLLM\b", r.get("title", "") + " " + r.get("text", "")): continue
             out.append(entry(f"read-{len(out)+1:05d}", "world", "passage", r["title"], r["text"], r["source"],
                              license=r["license"], author=r["author"], license_url=r["license_url"],
                              revision_id=r["revision_id"], sha256=r["sha256"], read_on=f.stem))

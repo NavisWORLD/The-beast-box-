@@ -238,8 +238,12 @@ test('raw passages never appear in listings, training manifests, chat logs or te
  await setTraining(store,doc.id,true);
  assert.equal(JSON.stringify(await trainingManifest(store)).includes(PRIVATE),false);
  const panel=read('../components/beast-talk-panel.tsx');
- // passages are held in memory state only, and are passed to RAWRPHØS only (not to the teacher call)
- assert.match(panel,/talkToBeast\(\{\.\.\.ask,route,?\}\)/);assert.match(panel,/talkToBeast\(\{\.\.\.ask,route:'guest-rawrphos',library:libraryText[,}]/);
+ // Teacher requests are independent, bounded, and never block the pinned RAWRPHOS reply.
+ assert.match(panel,/talkToBeast\(\{\.\.\.ask,signal:teacherController\.signal,route\}\)/);
+ assert.doesNotMatch(panel,/Promise\.all\(\[teaching\?/);
+ assert.doesNotMatch(panel,/talkToBeast\(\{\.\.\.ask,[^}]*library[^}]*route\}\)/);
+ assert.match(panel,/talkToBeast\(\{\.\.\.ask,route:'guest-rawrphos',library:libraryText[,}]/);
+ assert.match(panel,/help:teaching\?connectHelp\(route\):\[\]/);
  assert.match(panel,/libraryUsed:used\.length\?used\.map\(u=>\(\{title:u\.title,loc:u\.loc\}\)\)/);
  assert.doesNotMatch(panel,/excerpt[^;]*writeTalkLog/);
 });

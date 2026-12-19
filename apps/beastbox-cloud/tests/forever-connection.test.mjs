@@ -7,7 +7,7 @@ import {appendExchange,appendGuestEvent,bridgeIdentityForThread,composeContinuit
  isThreadId,newThreadId,readThread,readZerefModel,shapeLiveness,GUESTBOOK_DIR} from '../lib/cosmos/forever-store.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-// In-memory stand-in for the Blob REST API (same fake as beast-cosmos-autonomy.test.mjs).
+// In-memory stand-in for the Blob REST API (same fake as beastbox-autonomy.test.mjs).
 function fakeBlobFetch(){
  const blobs=new Map();let n=0;
  return {blobs,fetch:async(url,{method,headers,body})=>{
@@ -23,7 +23,7 @@ function fakeBlobFetch(){
   const etag='"e'+(++n)+'"';blobs.set(name,{text:String(body??''),etag});return new Response('',{status:201,headers:{etag}});
  }};
 }
-const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
 const AT='2026-10-28T21:00:00.000Z';
 
 test('guestbook: thread round-trip is server-written, guest-origin, training-excluded',async()=>{

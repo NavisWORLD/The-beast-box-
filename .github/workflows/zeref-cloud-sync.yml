@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: '41 */3 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
+      - apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs
+      - apps/beastbox-cloud/scripts/zeref-cloud-sync.mjs
+      - .github/workflows/zeref-cloud-sync.yml
 permissions:
   contents: read
 jobs:
@@ -16,8 +23,12 @@ jobs:
       - name: Persist profile, live model pin, approved cycles and lessons to beasts/bb-deada969
         working-directory: apps/beastbox-cloud
         env:
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          AZURE_STORAGE_CONTAINER: beastbox
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/zeref-cloud-sync.mjs

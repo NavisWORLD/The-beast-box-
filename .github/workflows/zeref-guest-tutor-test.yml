@@ -1,0 +1,111 @@
+name: Zeref guest tutor test
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/zeref-guest-tutor-test.yml'
+      - 'apps/beastbox-cloud/scripts/zeref-guest-tutor-test.mjs'
+      - 'apps/beastbox-cloud/tests/zeref-guest-tutor-selection.test.mjs'
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue to receive the tutor report"
+        required: true
+        default: "1134"
+        type: string
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: zeref-guest-tutor-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  validate-selection:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/beastbox-cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test uniform selection without credentials or network
+        run: node --test tests/zeref-guest-tutor-selection.test.mjs
+
+  guest-tutor:
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login == github.repository_owner) ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' &&
+       !github.event.issue.pull_request &&
+       contains(github.event.issue.labels.*.name, 'talk-to-zeref') &&
+       github.event.comment.author_association == 'OWNER' &&
+       github.event.comment.user.login == github.repository_owner &&
+       startsWith(github.event.comment.body, '/guest-tutor'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify uniform random model selection
+        working-directory: apps/beastbox-cloud
+        run: node --test tests/zeref-guest-tutor-selection.test.mjs
+      - name: Install Ollama for local inference
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama-serve.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Download a small open-weight model
+        env:
+          OLLAMA_MODEL: qwen2.5:0.5b
+        run: ollama pull "$OLLAMA_MODEL"
+      - name: Run the downloaded local guest model
+        working-directory: apps/beastbox-cloud
+        env:
+          OLLAMA_HOST: http://127.0.0.1:11434
+          OLLAMA_MODEL: qwen2.5:0.5b
+          GUEST_TUTOR_REPORT: guest-tutor-report.json
+        run: node scripts/zeref-guest-tutor-test.mjs
+      - name: Publish exact result to issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number || '1134' }}
+        run: gh issue comment "$ISSUE_NUMBER" --body-file apps/beastbox-cloud/guest-tutor-report.md
+      - name: Upload machine-readable provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-guest-tutor-${{ github.run_id }}
+          path: |
+            apps/beastbox-cloud/guest-tutor-report.json
+            apps/beastbox-cloud/guest-tutor-report.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Fail closed when the guest lesson is missing or mathematically rejected
+        if: always()
+        working-directory: apps/beastbox-cloud
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const report = JSON.parse(readFileSync("guest-tutor-report.json", "utf8"));
+            if (!report.response) {
+              console.error(report.error || "Guest tutor returned no response.");
+              process.exit(1);
+            }
+          '
