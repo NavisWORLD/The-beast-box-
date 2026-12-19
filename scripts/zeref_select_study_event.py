@@ -113,15 +113,7 @@ def _valid_taught_entry(entry):
     return entry.get("status") == "studied"
 
 
-def select_event(entries, consumed_ids=()):
-    """Return the newest eligible TAUGHT event not already consumed by this layer."""
-    consumed = {str(value) for value in consumed_ids if str(value)}
-    for entry in reversed(entries):
-        if entry.get("hash") in consumed or not _valid_taught_entry(entry):
-            continue
-        break
-    else:
-        return None
+def _event_for_entry(entry):
     row = entry["taught_row"]
     return {
         "event_id": entry["hash"],
@@ -133,6 +125,21 @@ def select_event(entries, consumed_ids=()):
         "topic": entry["topic"],
         "confusion": entry.get("confusion_before"),
     }
+
+
+def select_event(entries, consumed_ids=(), consumed_hashes=()):
+    """Return the newest eligible TAUGHT event not already consumed by this layer."""
+    consumed = {str(value) for value in consumed_ids if str(value)}
+    consumed_fingerprints = {str(value) for value in consumed_hashes if str(value)}
+    for entry in reversed(entries):
+        if not _valid_taught_entry(entry) or entry.get("hash") in consumed:
+            continue
+        event = _event_for_entry(entry)
+        fingerprint = hashlib.sha256(canonical(event).encode("utf-8")).hexdigest()
+        if fingerprint in consumed_fingerprints:
+            continue
+        return event
+    return None
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -146,10 +153,15 @@ def main() -> int:
             if not isinstance(state, dict):
                 raise ValueError("layer state must be a JSON object")
             consumed_ids = state.get("consumed_study_event_ids", [])
+            consumed_hashes = state.get("consumed_study_event_hashes", [])
             if not isinstance(consumed_ids, list) or any(not isinstance(value, str) for value in consumed_ids):
                 raise ValueError("layer state consumed_study_event_ids must be a string list")
+            if not isinstance(consumed_hashes, list) or any(not isinstance(value, str) for value in consumed_hashes):
+                raise ValueError("layer state consumed_study_event_hashes must be a string list")
+        else:
+            consumed_hashes = []
         entries = verified_entries(sys.stdin)
-        event = select_event(entries, consumed_ids)
+        event = select_event(entries, consumed_ids, consumed_hashes)
     except ValueError as exc:
         sys.stderr.write("self-study ledger rejected: %s\n" % exc)
         return 2
