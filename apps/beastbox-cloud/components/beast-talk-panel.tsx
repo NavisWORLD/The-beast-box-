@@ -1,6 +1,6 @@
 'use client';
 import Details from './details-toggle';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useBeastSession} from './beast-session';
 import {useCompanion} from './companion-provider';
 import {rememberExchange} from '../lib/companion/adventure.mjs';
@@ -38,7 +38,7 @@ type TurnBase={role:'you'|'beast'|'system';text:string;model?:string;route?:stri
 type ChatTurn=Turn&{role:'you'|'beast'};
 /** System notices (model offline) are shown in the log but never sent to a model or saved as chat. */
 const chatOnly=(l:Turn[]):ChatTurn[]=>l.filter((t):t is ChatTurn=>t.role!=='system');
-type Offline={error:string;help:string[];route:string};
+type Offline={error:string;help:string[];route:string;helpLabel?:string};
 type Prefs={route:Route;ollamaUrl:string;ollamaModel:string;hfModel:string};
 type Status={routes?:Record<string,{configured:boolean|string}>;default?:string};
 type SpeechResult={results:ArrayLike<{0:{transcript:string}}>};
@@ -54,7 +54,7 @@ const time=(at?:number)=>at?new Date(at).toLocaleTimeString([], {hour:'numeric',
  * The visitor's own Beast frames every message; the chosen brain only voices it.
  * Replies appear only after a successful, verified request.
  */
-type PanelProps={onState?:(state:TalkState)=>void;compact?:boolean;title?:string;surface?:'panel';gameBridge?:GameChatBridge|null};
+type PanelProps={onState?:(state:TalkState)=>void;compact?:boolean;title?:string;surface?:'panel';gameBridge?:GameChatBridge|null;inline?:boolean};
 const TEACHER_LABEL:Record<string,string>={'shared-ollama':'Ollama','guest-rawrphos':'Beast Box free host','connected-brain-bay':'Brain Bay','local-ollama':'My local Ollama','hf-byok':'My Hugging Face key'};
 export default function BeastTalkPanel(props:PanelProps){
  const {session}=useBeastSession(),{profile}=useCompanion();
@@ -63,7 +63,7 @@ export default function BeastTalkPanel(props:PanelProps){
  if(props.surface==='panel')return <BeastTalkContent {...props}/>;
  return <button type="button" className={styles.openChat} aria-controls="beast-chat-overlay" onClick={event=>window.dispatchEvent(new CustomEvent('beastbox:open-chat',{detail:{opener:event.currentTarget}}))}>{props.title||`Talk to ${persona.name}`}</button>;
 }
-function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
+function BeastTalkContent({onState,compact=false,title,gameBridge,inline=false}:PanelProps){
  const {ready,session,change}=useBeastSession();
  const {profile}=useCompanion();
  const {persona,companion,target,choose}=useTalkPersona(session?.beast||null,profile);
@@ -165,8 +165,8 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   :route==='hf-byok'&&!hfKey?{tone:'off',text:'Needs your Hugging Face token'}
   :{tone:'ready',text:'Ready to try · runs on your side'};
 
- async function send(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();
+ async function send(event?:{preventDefault():void}){
+  event?.preventDefault();
   const saying=text.trim();
   if((pending.current&&!pending.current.signal.aborted)||cloudRestoring||!conversationReady||!saying||saying.length>MAX_MESSAGE)return;
   speech.current?.stop();window.speechSynthesis?.cancel();setSpeaking(false);
@@ -210,27 +210,36 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    }
    const ask={persona,history:chatOnly(log),text:saying,shareHistory,observation,context:[worldLine,knownGameContext(session,gameBridge?.key),shareGrowth?growthModelContext(growth):''].filter(Boolean).join('\n'),signal:controller.signal,
     ollama:{url:prefs.ollamaUrl,model:prefs.ollamaModel},hf:{key:hfKey,model:prefs.hfModel,spendConfirmed:spend}};
-   // Teacher design: any non-RAWRPHOS brain is a TEACHER. RAWRPHOS still writes the
-   // Beast's own reply; the teacher's answer is shown separately and labeled.
+   // Teacher models are optional training assistants, never part of the reply critical path.
    const teaching=isTeacherRoute(route);
-   // Cory (2026-10-16): chat is ALWAYS Zeref's own RAWRPHOS voice. Teachers run in the
-   // background only to make distillation lessons; their text is never shown.
-   const [teacherResult,result]=await Promise.all([teaching?talkToBeast({...ask,route}).catch(()=>null):Promise.resolve(null),talkToBeast({...ask,route:'guest-rawrphos',library:libraryText,remember:persona.source==='zeref'&&remember})]);
+   if(teaching){
+    const teacherController=new AbortController();
+    const abortTeacher=()=>teacherController.abort();
+    controller.signal.addEventListener('abort',abortTeacher,{once:true});
+    const teacherTimeout=window.setTimeout(abortTeacher,30000);
+    void talkToBeast({...ask,signal:teacherController.signal,route}).then(teacherResult=>{
+     if(!teacherController.signal.aborted&&personaKey.current===forKey&&privateSelection.current===forSelection&&
+        teacherResult?.ok&&teacherResult.route!=='shared-ollama'){
+      recordTeacherPair(saying,{text:teacherResult.reply,label:TEACHER_LABEL[teacherResult.route]||teacherResult.label,model:teacherResult.model,route:teacherResult.route});
+     }
+    }).catch(()=>{/* Teacher failure never blocks the pinned Beast reply. */})
+     .finally(()=>{
+      window.clearTimeout(teacherTimeout);
+      controller.signal.removeEventListener('abort',abortTeacher);
+     });
+   }
+   // The pinned RAWRPHOS request alone determines the visible Beast reply.
+   const result=await talkToBeast({...ask,route:'guest-rawrphos',library:libraryText,remember:persona.source==='zeref'&&remember});
    if(pending.current!==controller||controller.signal.aborted||personaKey.current!==forKey||privateSelection.current!==forSelection)return;
-   if(teacherResult&&teacherResult.ok&&teacherResult.route!=='shared-ollama')recordTeacherPair(saying,{text:teacherResult.reply,label:TEACHER_LABEL[teacherResult.route]||teacherResult.label,model:teacherResult.model,route:teacherResult.route});
-   // A teacher that couldn't connect is reported honestly (with setup help) but never blocks Zeref's own reply.
-   const teacherDown=teacherResult&&!teacherResult.ok?{error:'Teacher not connected: '+teacherResult.error,help:teacherResult.help,route:teacherResult.route}:null;
    if(!result.ok){
     // Honest, visible, in the conversation: no reply was produced and nothing is shown as Zeref's voice.
     // The message stays in the box so Send/Retry works again without reloading.
     const at=Date.now();
     setLog(prev=>[...prev,{role:'you',text:saying,at,id:'failed-'+at+'-you'},{role:'system',text:`${persona.name}'s model is offline (${result.error||'no verified reply'}). No reply was shown as ${persona.name}. Your message is still in the box; tap Retry.`,at,id:'failed-'+at+'-sys'}]);
-    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`+(teacherDown?' '+teacherDown.error:''),help:teacherDown?.help||[],route:'guest-rawrphos'});return;}
-   if(teacherDown)setOffline(teacherDown);
+    setOffline({error:`${persona.name}'s verified RAWRPHØS model did not answer: ${result.error||'no verified reply'}`,help:teaching?connectHelp(route):[],route:'guest-rawrphos',helpLabel:teaching?'Optional teacher setup. This does not affect the pinned RAWRPHØS reply:':undefined});return;}
    const exchangeId=crypto.randomUUID(),at=Date.now();
-   const coachedBy=teacherResult&&teacherResult.ok?TEACHER_LABEL[teacherResult.route]||teacherResult.label:undefined;
    const youTurn={role:'you' as const,text:saying,at,id:exchangeId+'-you'};
-   const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',coachedBy,read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
+   const next=[...log.filter(t=>!String(t.id||'').startsWith('failed-')),youTurn,{role:'beast' as const,text:result.reply,model:result.model,route:result.route,at:result.at,id:exchangeId+'-beast',read:result.read?{readChars:result.read.readChars,totalChars:result.read.totalChars,extracted:result.read.extracted,note:result.read.note}:undefined,libraryUsed:used.length?used.map(u=>({title:u.title,loc:u.loc})):undefined,bank:bankUsed.length?bankUsed:undefined,stillLearning:persona.source==='zeref'&&bankOn&&isStillLearningReply(result.reply)?true:undefined}];
    setLog(next);setNotes(used.length?{id:exchangeId+'-beast',items:used}:null);writeTalkLog(storage.current,forKey,chatOnly(next));setVerifiedAt(result.ok?result.at:at);editText('');
    if(visitorId&&storage.current){const prior=growth?.beastKey===forKey?growth:freshGrowth(visitorId,forKey);const updated=advanceVisitorGrowth(prior,{text:saying,reply:result.reply,verified:true});writeVisitorGrowth(storage.current,updated);setGrowth(updated);}
    if(boundForCloud){try{privateQueue.current?.enqueue({...boundForCloud,exchange:{eventId:exchangeId,text:saying,reply:result.reply,provider:result.route,model:result.model,at}});}catch(error){setCloudStatus((error instanceof Error?error.message:'Private queue unavailable.')+' The completed reply remains in local storage.');}}
@@ -281,7 +290,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   const r=speakSeeded(line,voiceProfile(persona.key||ZEREF_VOICE_SEED),{volume:audioState.volume,onend:()=>setSpeaking(false)});setSpeaking(r.ok);
  }
 
- return <section className={styles.panel} data-compact={compact||undefined} data-overlay data-talk-state={state} data-talk-route={route} aria-label={`Talk to ${persona.name}`}>
+ return <section className={styles.panel} data-compact={compact||undefined} data-overlay data-inline={inline||undefined} data-talk-state={state} data-talk-route={route} aria-label={`Talk to ${persona.name}`}>
   <div className={styles.body}>
   <header className={styles.who}>
    <div className={styles.avatar} aria-hidden="true">{persona.source==='zeref'?'🌙':persona.source==='spark'?'🐣':'✦'}</div>
@@ -362,8 +371,8 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   {offline?<div className={styles.offline} role="alert">
    <strong>Model offline: no reply was received</strong>
    <p>{offline.error}</p>
-   {offline.help.length?<><span>How to connect a brain:</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
-   <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>document.querySelector<HTMLFormElement>('form[data-companion-chat-form]')?.requestSubmit()}>Retry</button>
+   {offline.help.length?<><span>{offline.helpLabel||'How to connect a brain:'}</span><ul>{offline.help.map(line=><li key={line}>{line}</li>)}</ul></>:null}
+   <button type="button" className={styles.ghost} data-chat-retry disabled={busy||!text.trim()} onClick={()=>void send()}>Retry</button>
    {!showBrains&&offline.help.length?<button type="button" className={styles.ghost} onClick={()=>setShowBrains(true)}>Pick another teacher</button>:null}
   </div>:null}
 
@@ -382,18 +391,19 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
    <p>Voice typing starts only on your tap and may use your browser’s speech service. Speech playback follows your sound settings.</p>
   </details>
   </div>
-  <form data-companion-chat-form className={styles.form} onSubmit={send}>
+  {/* A div prevents native pre-hydration form submission from reloading the page. */}
+  <div data-companion-chat-form className={styles.form} role="form" aria-label={`Message ${persona.name}`}>
    <label htmlFor="beast-talk-input" className={styles.srOnly}>Message to {persona.name}</label>
    <textarea id="beast-talk-input" value={conversationReady?text:''} onChange={e=>editText(e.target.value)} rows={compact?2:3} maxLength={MAX_MESSAGE} disabled={busy||cloudRestoring||!conversationReady}
-    placeholder={`Say something to ${persona.name}…`} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
+    placeholder={`Say something to ${persona.name}…`} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(e);}}}/>
    <div className={styles.actions}>
     <button type="button" className={styles.ghost} onClick={listen} aria-pressed={listening} disabled={busy}>{listening?'Stop':'🎙 Voice'}</button>
     {lastReply?<button type="button" className={styles.ghost} onClick={speak} aria-pressed={speaking}>{speaking?'Stop voice':'🔊 Hear reply'}</button>:null}
     {log.length?<button type="button" className={styles.ghost} onClick={clearLog} disabled={busy}>Clear</button>:null}
     {busy?<button type="button" className={styles.ghost} onClick={cancel}>Cancel</button>:null}
-    <button type="submit" className={styles.send} disabled={busy||cloudRestoring||!conversationReady||!text.trim()}>{busy?'Waiting…':'Send'}</button>
+    <button type="button" onClick={()=>void send()} className={styles.send} disabled={busy||cloudRestoring||!conversationReady||!text.trim()}>{busy?'Waiting…':'Send'}</button>
    </div>
    <small className={styles.count} data-typed-count>{text.length.toLocaleString('en-US')}/{MAX_MESSAGE.toLocaleString('en-US')} ·{text.length>400?` ${persona.name} reads about ${readInfo(text,undefined,lib.ready?500:0).readChars.toLocaleString('en-US')} of these. ·`:''} {retention==='device'?'Saved on this device':'Kept in this tab'} · {persona.name}.</small>
-  </form>
+  </div>
  </section>;
 }

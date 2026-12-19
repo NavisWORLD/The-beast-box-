@@ -67,6 +67,8 @@ if str(_SCRIPTS) not in sys.path:
 
 import zeref_appetite_loop as _loop  # noqa: E402
 
+from world.heartbeat_sensorium import heartbeat_receipt as _heartbeat_sensor_receipt
+
 try:
     from world.her54_oscillator import HER54Engine as _HER54Engine
 except Exception as _her54_import_error:  # pragma: no cover - surfaced by the cycle
@@ -616,6 +618,13 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, field_overrides=overrides or None)
 
+    # Simulate any channel not supplied by an opted-in measured browser feed.
+    simulated_channels = [
+        channel for channel in _loop.FIELD_CHANNELS if channel not in overrides
+    ]
+    sensor_simulation = _heartbeat_sensor_receipt(
+        record["tick"], simulated_channels=simulated_channels)
+
     # Run the deployed 54D Spark recurrence on the Appetite condition.
     # Its persistent state is independent from the external live-runner feed.
     world_spark, spark_state = run_world_spark_bridge(
@@ -680,6 +689,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "world_spark_steps": world_spark["info"]["steps"],
             "sensor_summary_sha256": onyxx.get("sensor_summary_hash"),
             "sensor_channels": active_sensor_channels,
+            "sensor_simulation_sha256": _canonical_hash(sensor_simulation),
+            "simulated_sensor_channels": sensor_simulation["channels"],
             "spark_live_step": (
                 (record.get("spark_live") or {}).get("step")
             ),
@@ -753,6 +764,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,
+        "sensor_simulation": sensor_simulation,
         "chain_head": record["chain_head"],
         "chain_seq": record["chain_seq"],
         "chain_verified": True,

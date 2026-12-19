@@ -14,6 +14,25 @@ export function selectRandomModel(models, pickIndex = () => 0) {
   return names[index];
 }
 
+export function evaluateTutorResponse(value) {
+  const text = String(value ?? '').toLowerCase();
+  const checks = {
+    sineBound: /sin/.test(text) && (/\[-1\s*,\s*1\]/.test(text) || /between -1 and 1/.test(text)),
+    derivative: /derivative/.test(text) && /cos\s*\(/.test(text) && /\bp\b/.test(text),
+    pBelowOne: /p\s*<\s*1/.test(text) && /contraction/.test(text),
+    pEqualsOne: /p\s*=\s*1/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /contraction/.test(text),
+    pAboveOne: /(p\s*>\s*1|\|p\|\s*>\s*1)/.test(text) && /(not|no|cannot|does not|doesn't)/.test(text) && /global/.test(text),
+    varyingInputCounterexample: /b[_\s{]*t/.test(text) && /alternat/.test(text) && /pi\s*\/\s*2/.test(text) && /(-1|minus one)/.test(text) && /(not converg|does not converg|nonconverg)/.test(text)
+  };
+  const missing = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);
+  const rejectedClaims = [
+    /boundedness.{0,100}(equivalent|implies).{0,60}converg/,
+    /\|n[_\s{]*\{?t\+1\}?\s*-\s*n[_\s{]*t\|.{0,40}<.{0,30}\|n[_\s{]*\{?t\+1\}?\s*-\s*n[_\s{]*t\|/,
+    /bounded.{0,80}means.{0,50}convergent/
+  ].some(pattern => pattern.test(text));
+  return {accepted: missing.length === 0 && !rejectedClaims, missing, rejectedClaims, checks};
+}
+
 const assignment = `Explain the difference between bounded dynamics, contraction, and convergence for
 N_(t+1) = sin(p N_t + b_t).
 Distinguish p < 1, p = 1, and p > 1. Explain the derivative-based contraction condition,
@@ -69,6 +88,8 @@ async function main() {
     if (!response.ok) throw new Error('Local model request returned HTTP ' + response.status + ': ' + safe(body?.error || response.statusText));
     report.response = safe(body?.message?.content || body?.response || '');
     if (!report.response) throw new Error('The local model returned an empty response.');
+    report.quality = evaluateTutorResponse(report.response);
+    report.lesson_accepted = report.quality.accepted;
   } catch (error) {
     report.error = safe(error?.message || error);
   }
@@ -83,7 +104,10 @@ async function main() {
     '- Selected model: ' + (report.selected_model || 'none'),
     '- Catalog HTTP: ' + (report.catalog_http_status ?? 'not attempted'),
     '- Tutor HTTP: ' + (report.request_http_status ?? 'not attempted'),
-    '- Result: ' + (report.response ? 'response received' : 'no tutor response'),
+    '- Result: ' + (report.response ? 'candidate response received' : 'no tutor response'),
+    '- Lesson quality: ' + (report.lesson_accepted ? 'ACCEPTED' : 'REJECTED'),
+    '- Missing checks: ' + (report.quality?.missing?.join(', ') || 'none'),
+    '- Rejected claims detected: ' + Boolean(report.quality?.rejectedClaims),
     '',
     report.response ? '### Guest model response\n\n' + report.response : '### Exact blocker\n\n' + (report.error || 'No response returned.'),
     '',

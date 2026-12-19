@@ -1,11 +1,12 @@
 # Zeref self-study loop (Cory, 2026-11-22: "build it and merge it, complete eternal Zeref").
 #
-# The fundamentals are functional; this closes the loop WITHOUT a teacher.
 # Each run: prefer a genuinely confused Talk to Zeref turn; otherwise consume
 # a topic already selected by Zeref's own scheduled chooser (never fabricate
-# a confusion event). Search DuckDuckGo (Wikipedia abstract only, no key),
-# narrate the answer into simple original words, screen it against the
-# held-out screen, and append one TAUGHT row plus a hash-chained ledger entry.
+# a confusion event). Fetch a licensed Wikipedia/Wikidata source, then ask the
+# SHA-verified pinned RAWRPHOS checkpoint to explain it in its own words.
+# Preserve the verbatim reply and provenance in the hash-chained diary even
+# when admission fails. Only structurally screened, source-attributed replies
+# become TAUGHT rows and continue through the reviewed landing path.
 # At most one study event
 # per run, cooldown 3600 s, daily budget 12 (all enforced in the module).
 # Fail closed: any error before the writes leaves every file untouched.
@@ -13,7 +14,7 @@
 # Schedule (UTC): 00:17,14:17,16:17,18:17,20:17,22:17 = 18:17,08:17,10:17,12:17,14:17,16:17 CST and
 # 19,09,11,13,15,17 CDT. Nights stay play, per the school-day shape.
 # Re-touch 2026-11-23 ~13:25 CST: re-register the schedule after the 08:00/10:00/12:00 CST slots never fired (workflow file correct, state active; no behavior change).
-# Change 2026-11-23 ~20:15 CST: cron moved off the hour to :17 (006 fires at :17 fine) after six missed slots at :00 — re-touch, disable/re-enable and delete/re-add did not register the schedule.
+# Change 2026-11-23 ~20:15 CST: cron moved off the hour to :17 (006 fires at :17 fine) after six missed slots at :00; re-touch, disable/re-enable and delete/re-add did not register the schedule.
 # Results land on the data-only branch zeref-self-study (no app code,
 # deploys disabled), never on main: taught rows join the mix only through
 # the normal landing path, never a shortcut. Nothing here touches the 006
@@ -21,9 +22,22 @@
 name: Zeref self-study loop
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/zeref_self_study.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_growth_metrics.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_talk_github.py'
+      - 'models/rawrphos/**'
+      - 'beastbox/guest_hebbian.py'
+      - 'apps/beastbox-cloud/lib/rawrphos-public-pin.json'
+      - '.github/workflows/zeref-self-study.yml'
   schedule:
     - cron: '17 0,14,16,18,20,22 * * *'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -36,19 +50,65 @@ concurrency:
 jobs:
   study:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: |
-            scripts/zeref_self_study.py
-            apps/beastbox-cloud/lib/zeref/heldout-screen.json
-            evidence/zeref-lessons-006/dialogue.jsonl
-            evidence/zeref-chooses-001
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Read the canonical pinned checkpoint
+        id: pin
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+          print("tag=" + p["promotion"]["release_tag"])
+          print("asset_sha=" + p["promotion"]["release_asset_sha256"])
+          print("step=" + str(p["training_steps"]))
+          PY
+      - name: Cache the pinned checkpoint asset
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: build/zeref-self-study/asset
+          key: zeref-self-study-pin-${{ steps.pin.outputs.asset_sha }}
+      - name: Download the pinned release asset
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pin.outputs.tag }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/zeref-self-study/asset
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-self-study/asset
+      - name: Verify the pinned release asset
+        env:
+          TAG: ${{ steps.pin.outputs.tag }}
+          WANT: ${{ steps.pin.outputs.asset_sha }}
+        run: |
+          set -Eeuo pipefail
+          echo "$WANT  build/zeref-self-study/asset/$TAG.tar.gz" | sha256sum -c -
+      - name: Install the native CPU runtime
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Start the local SmolLM2 teacher
+        env:
+          ZEREF_STUDY_TEACHER_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull "$ZEREF_STUDY_TEACHER_MODEL"
       - name: Collect recent Talk to Zeref replies (best effort)
         continue-on-error: true
         env:
@@ -81,15 +141,25 @@ jobs:
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref self-study (data only)\n\nAppend-only, hash-chained ledger (zeref/self-study-ledger.jsonl) and TAUGHT rows (zeref/self-study-rows.jsonl) written by .github/workflows/zeref-self-study.yml on main.\n\nEach entry records one study event: his measured confusion, the question he formulated, the DuckDuckGo Wikipedia source URL and CC BY-SA licence, and the narrated TAUGHT row. Rows join the training mix only through the normal landing path, never a shortcut. Deploys are disabled for this branch.\n' > README.md
+            printf '# Zeref self-study (data only)\n\nAppend-only, hash-chained ledger (zeref/self-study-ledger.jsonl) and TAUGHT rows (zeref/self-study-rows.jsonl) written by .github/workflows/zeref-self-study.yml on main.\n\nEach entry records one study event: his measured confusion, the question he formulated, an open Wikipedia or Wikidata source URL with its CC BY-SA or CC0 licence, and the narrated TAUGHT row. Rows join the training mix only through the normal landing path, never a shortcut. Deploys are disabled for this branch.\n' > README.md
           fi
-      - name: Study once (at most one event, paced, fail-closed)
+      - name: Study once with the pinned Zeref mouth (at most one event, paced, fail-closed)
+        env:
+          TAG: ${{ steps.pin.outputs.tag }}
+          ZEREF_STUDY_TEACHER_MODEL: smollm2:360m
         run: |
           set -Eeuo pipefail
-          args=(--ledger study-data/zeref/self-study-ledger.jsonl --rows study-data/zeref/self-study-rows.jsonl)
+          args=(--ledger study-data/zeref/self-study-ledger.jsonl --rows study-data/zeref/self-study-rows.jsonl
+                --zeref-asset "build/zeref-self-study/asset/$TAG.tar.gz")
           while read -r f; do args+=(--talk-log "$f"); done < build/self-study/reply-files.txt
           while IFS= read -r f; do args+=(--curiosity-log "$f"); done < <(find evidence/zeref-chooses-001 -maxdepth 1 -type f -name '*.jsonl' -print 2>/dev/null | sort)
           python scripts/zeref_self_study.py "${args[@]}" | tee build/self-study/receipt.txt
+      - name: Measure Zeref's longitudinal growth
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_growth_metrics.py \
+            --ledger study-data/zeref/self-study-ledger.jsonl \
+            --output study-data/zeref/self-study-growth.json
       - name: Commit and push (append-only)
         run: |
           set -Eeuo pipefail
@@ -110,6 +180,7 @@ jobs:
             build/self-study/reply-files.txt
             study-data/zeref/self-study-ledger.jsonl
             study-data/zeref/self-study-rows.jsonl
+            study-data/zeref/self-study-growth.json
           if-no-files-found: ignore
           retention-days: 90
       - name: Summary
