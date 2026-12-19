@@ -39,7 +39,10 @@ on:
     types: [completed]
   schedule:
     # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
-    - cron: '17 14,16,18,20,22,0 * * *'
+    # Offset 30 min after the study slot so the heartbeat fallback does
+    # not race the study run it should consume; workflow_run above is
+    # the primary path and fires on study completion.
+    - cron: '47 14,16,18,20,22,0 * * *'
   workflow_dispatch:
 
 permissions:

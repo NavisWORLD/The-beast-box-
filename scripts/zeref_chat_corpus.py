@@ -104,7 +104,8 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-lessons-004/dialogue.jsonl",0.35,1),
  ("evidence/zeref-lessons-005/dialogue.jsonl",0.18,1),  # 2026-10-25 grade 3-6 English/math/world lessons (authored; heldout.jsonl never loaded; deduped vs Gate v2 sets A and B)
  ("evidence/zeref-lessons-006/dialogue.jsonl",0.60,1),
- ("evidence/zeref-lessons-007/dialogue.jsonl",0.05,1)]  # 2026-12-16 beginner prime-number lesson pairs, reviewed and separate from held-out evaluation.  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
+ ("evidence/zeref-lessons-007/dialogue.jsonl",0.05,1),
+ ("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,3)]  # 2026-12-19 self-study TAUGHT rows (teacher-reviewed, source-licensed, heldout-screened at landing) join the 006 mix so her own lessons teach the pinned mouth through the gate; validated rows only, see extra_slice  # 2026-12-16 beginner prime-number lesson pairs, reviewed and separate from held-out evaluation.  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
 #  # 008: short simple Q&A (local free teacher, behind the scenes; gate/held disjoint)  # 007: canon-only identity/home rows; held prompts excluded
 # Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
 # (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
@@ -121,10 +122,16 @@ def extra_slice(path,frac,repeat,base_rows,held):
  from zeref_teacher_distill import persona_style,SECRET
  out=[]
  for r in map(json.loads,p.read_text().splitlines()):
+  if path=="evidence/zeref-growing-self-study/dialogue.jsonl":
+   # Self-study rows enter training only as complete TAUGHT records:
+   # label, supported license, and source origin all required. Anything
+   # else in the file is skipped, never trained on.
+   from zeref_self_study_training import validate_self_study_row
+   if not validate_self_study_row(r):continue
   q=r["user"].strip();a=persona_style(r["assistant"].strip())
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
-  for k in("lyrics_source","song","numbers"):
+  for k in("lyrics_source","song","numbers","label","license","origin"):
    if k in r:row[k]=r[k]
   out+=[row]*repeat
  cap=int(base_rows*frac/(1-frac))
