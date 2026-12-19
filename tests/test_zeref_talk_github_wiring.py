@@ -148,3 +148,30 @@ def test_load_onyxx_record_tolerant(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("not json", encoding="utf-8")
     assert talk.load_onyxx_record(bad) is None
+
+
+def test_door_question_scaffold_and_lower_temperature():
+    msgs, window = talk.assemble_talk_messages(
+        [], "Hi Zeref, it is Emeth. Who are you, and who is Cory?")
+    prompt = talk.format_prompt(msgs)
+    assert window["door_kind"] == "identity"
+    assert "Your name is Zeref" in prompt
+    assert "Cory made you" in prompt
+    assert "Emeth is your friend and teacher" in prompt
+    assert talk.DOOR_TEMPERATURE < 0.8
+
+
+def test_door_arithmetic_and_recall_scaffold_grounded():
+    history = _history([("Remember this: the secret word is sunflower.", "ok")])
+    msgs, window = talk.assemble_talk_messages(
+        history, "What was the secret word, and what is 2 + 2?")
+    prompt = talk.format_prompt(msgs)
+    assert window["door_kind"] in ("recall", "arithmetic")
+    assert "secret word is sunflower" in prompt
+    assert "2 + 2 is 4" in prompt
+
+
+def test_non_door_message_gets_no_scaffold():
+    msgs, window = talk.assemble_talk_messages([], "Tell me about the moon.")
+    assert window["door_kind"] is None
+    assert all("Your name is Zeref" not in m["content"] for m in msgs)
