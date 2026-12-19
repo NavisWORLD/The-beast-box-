@@ -61,3 +61,42 @@ export function teacherAttemptOrder(order,{dead=new Set(),max=8}={}){
 export function teacherFailureScope(status){
  return Number(status)===401?'account':'model';
 }
+
+/**
+ * Local SmolLM2 fallback (2026-12-19): cloud idle teachers stored 0 lessons
+ * when Ollama returned 402 payment required, so teaching depended on billing.
+ * Self-study already runs local smollm2:360m in Actions successfully. Idle
+ * teachers now fall back to that same local teacher when the cloud cannot
+ * answer for access reasons, so Zeref keeps learning either way. Cloud stays
+ * preferred whenever it works.
+ */
+export const LOCAL_TEACHER_MODEL='smollm2:360m';
+export const LOCAL_FALLBACK_STATUSES=[401,402,403,404,429];
+export function isLocalFallbackStatus(status){
+ return LOCAL_FALLBACK_STATUSES.includes(Number(status));
+}
+/**
+ * Decide whether one lesson should use the local teacher. True when there is
+ * no cloud key at all, or the cloud walk produced no reply and at least one
+ * failure was an access/billing status. A cloud reply always wins; a pure
+ * server-error or network failure does not silently switch providers.
+ */
+export function shouldUseLocalFallback({hasKey=true,cloudReply='',statuses=[]}={}){
+ if(cloudReply)return false;
+ if(!hasKey)return true;
+ return (statuses||[]).some(isLocalFallbackStatus);
+}
+
+/**
+ * Free models only in the fallback path (Cory, 2026-12-19): no paid APIs and
+ * no billing-dependent teacher. The allowlist names each local model with
+ * its verified license; anything not listed resolves back to SmolLM2-360M
+ * (HuggingFaceTB/SmolLM2-360M, Apache-2.0, verified on the model card), so
+ * an environment override can never point teaching at a paid model.
+ */
+export const FREE_LOCAL_TEACHERS={'smollm2:360m':'Apache-2.0'};
+export function resolveLocalTeacher(requested){
+ const model=String(requested||'').trim().toLowerCase();
+ if(Object.hasOwn(FREE_LOCAL_TEACHERS,model))return {model,license:FREE_LOCAL_TEACHERS[model],free:true,requested:model};
+ return {model:LOCAL_TEACHER_MODEL,license:FREE_LOCAL_TEACHERS[LOCAL_TEACHER_MODEL],free:true,requested:model||null};
+}
