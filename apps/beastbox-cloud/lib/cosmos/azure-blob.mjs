@@ -470,7 +470,14 @@ export async function ensureContainer(cfg){
  if(creator){
   const createCfg={...creator,fallbacks:candidates.filter(candidate=>candidate!==creator)};
   const res=await call(createCfg,'PUT','',{query:'restype=container'});
-  if(res.ok||res.status===409)return true;
+  if(res.ok)return true;
+  if(res.status===409){
+   const error=await fail(res,'create container');
+   // Azure returns 409 for several conflict conditions. Only the explicit
+   // ContainerAlreadyExists race proves the requested container is present.
+   if(error.code==='ContainerAlreadyExists')return true;
+   throw error;
+  }
   throw await fail(res,'create container');
  }
  // Do not treat a container SAS as proof that its target exists. Verify the
