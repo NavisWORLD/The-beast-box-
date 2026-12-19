@@ -150,3 +150,14 @@ def test_workflow_teacher_runs_after_reply_and_never_blocks_talk():
     assert "zeref_talk_teacher.py" in wf
     assert "smollm2:360m" in wf
     assert "zeref-talk-lessons" in wf
+
+
+def test_placeholder_echo_from_proof_run_rejected():
+    # Verbatim from proof run 50535286689: teacher echoed the template and
+    # review said PASS. Quality screen must reject it regardless.
+    lesson = {"topic": "<2 to 5 words>",
+              "question": "<one short question Cory might ask again>",
+              "lesson": "<what Zeref learns to say, 4 to 25 words, simple "
+                        "warm voice, one sentence, no em dash, no links>"}
+    ok, reason = tt.lesson_quality_ok(lesson)
+    assert ok is False and reason == "placeholder_echo"
