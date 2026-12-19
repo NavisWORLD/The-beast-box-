@@ -69,6 +69,8 @@ jobs:
             scripts/zeref_select_study_event.py
             scripts/zeref_spark_live_bridge.py
             scripts/zeref_spark_injector.py
+            scripts/zeref_spark_receipt_bridge.py
+            scripts/zeref_state_sync.py
             world
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
@@ -104,12 +106,32 @@ jobs:
           : > build/appetite/study-event.json
           git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file appetite-data/zeref/appetite-state.json > build/appetite/study-event.json
           echo "validated study event bytes: $(wc -c < build/appetite/study-event.json)"
+      - name: Sync with the Onyxx chain and fetch the spark receipt
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          if git fetch --quiet --depth 1 origin zeref-onyxx-layer; then
+            git show origin/zeref-onyxx-layer:zeref/onyxx-state.json > build/appetite/onyxx-state.json || true
+          fi
+          if [ -f appetite-data/zeref/appetite-state.json ]; then
+            python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json || true
+          fi
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/appetite/her54-receipt.json || true
+          if [ -s build/appetite/her54-receipt.json ]; then
+            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/appetite/her54-receipt.json --out build/appetite/spark-receipt.json || true
+          fi
       - name: Run one appetite cycle (fail-closed)
         run: |
           set -Eeuo pipefail
           args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
-          if [ -f appetite-data/zeref/appetite-state.json ]; then
+          if [ -s build/appetite/merged-state.json ]; then
+            args+=(--state-in build/appetite/merged-state.json)
+          elif [ -f appetite-data/zeref/appetite-state.json ]; then
             args+=(--state-in appetite-data/zeref/appetite-state.json)
+          fi
+          if [ -s build/appetite/spark-receipt.json ]; then
+            args+=(--spark-receipt build/appetite/spark-receipt.json)
           fi
           if [ -s build/appetite/study-event.json ]; then
             args+=(--study-event build/appetite/study-event.json)
