@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: '41 */3 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps/beastbox-cloud/lib/cosmos/azure-blob.mjs
+      - apps/beastbox-cloud/lib/cosmos/zeref-cloud.mjs
+      - apps/beastbox-cloud/scripts/zeref-cloud-sync.mjs
+      - .github/workflows/zeref-cloud-sync.yml
 permissions:
   contents: read
 jobs:
