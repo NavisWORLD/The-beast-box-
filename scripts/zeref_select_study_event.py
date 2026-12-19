@@ -7,8 +7,10 @@ malformed line, broken previous-hash link, or digest mismatch fails closed.
 from __future__ import annotations
 
 import hashlib
+import argparse
 import json
 import sys
+from pathlib import Path
 from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
 
@@ -111,11 +113,15 @@ def _valid_taught_entry(entry):
     return entry.get("status") == "studied"
 
 
-def select_event(entries):
-    eligible = [entry for entry in entries if _valid_taught_entry(entry)]
-    if not eligible:
+def select_event(entries, consumed_ids=()):
+    """Return the newest eligible TAUGHT event not already consumed by this layer."""
+    consumed = {str(value) for value in consumed_ids if str(value)}
+    for entry in reversed(entries):
+        if entry.get("hash") in consumed or not _valid_taught_entry(entry):
+            continue
+        break
+    else:
         return None
-    entry = eligible[-1]
     row = entry["taught_row"]
     return {
         "event_id": entry["hash"],
@@ -129,9 +135,21 @@ def select_event(entries):
     }
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--state-file", type=Path,
+                        help="optional layer state containing consumed_study_event_ids")
+    args = parser.parse_args()
     try:
+        consumed_ids = []
+        if args.state_file and args.state_file.exists():
+            state = json.loads(args.state_file.read_text(encoding="utf-8"))
+            if not isinstance(state, dict):
+                raise ValueError("layer state must be a JSON object")
+            consumed_ids = state.get("consumed_study_event_ids", [])
+            if not isinstance(consumed_ids, list) or any(not isinstance(value, str) for value in consumed_ids):
+                raise ValueError("layer state consumed_study_event_ids must be a string list")
         entries = verified_entries(sys.stdin)
-        event = select_event(entries)
+        event = select_event(entries, consumed_ids)
     except ValueError as exc:
         sys.stderr.write("self-study ledger rejected: %s\n" % exc)
         return 2
