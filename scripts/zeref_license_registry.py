@@ -20,6 +20,16 @@ STUDY_SOURCE_REGISTRY = {
         "host": "en.wikipedia.org",
         "path_prefix": "/wiki/",
     },
+    "simple english wikipedia": {
+        "license": "CC-BY-SA-4.0",
+        "host": "simple.wikipedia.org",
+        "path_prefix": "/wiki/",
+    },
+    "wiktionary": {
+        "license": "CC-BY-SA-4.0",
+        "host": "en.wiktionary.org",
+        "path_prefix": "/wiki/",
+    },
     "wikidata": {
         "license": "CC0-1.0",
         "host": "www.wikidata.org",
@@ -46,7 +56,7 @@ def _safe_https_url(url: str):
 
 
 def is_approved_study_origin(url: str, license_name: str) -> bool:
-    """Validate a canonical Wikipedia or Wikidata URL and its exact license."""
+    """Validate a canonical open-source URL and its exact license."""
     parsed = _safe_https_url(url)
     if parsed is None:
         return False
