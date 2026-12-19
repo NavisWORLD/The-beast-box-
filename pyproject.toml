@@ -8,7 +8,8 @@ version = "0.7.1"
 description = "Local-first COSMOS/CST runtime: memory, state control, model adapters, provenance. IBM Quantum is optional and not required."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "NavisWORLD"}]
 keywords = ["ai", "local-llm", "memory", "provenance", "cst", "cosmos", "runtime"]
 classifiers = [
@@ -16,7 +17,6 @@ classifiers = [
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: OS Independent",
 ]
 dependencies = []
@@ -51,8 +51,9 @@ beastbox-muse = "beastbox_muse.cli:main"
 include-package-data = false
 
 [tool.setuptools.package-data]
-beastbox = ["ui_theme.css", "cosmic_layout.css"]
-beastbox_muse = ["muse_browser.js"]
+beastbox = ["ui_theme.css", "cosmic_layout.css", "routing.json"]
+"beastbox.companion_local" = ["README.md", "examples/*", "requirements-train.txt"]
+beastbox_muse = ["muse_browser.js", "fixtures/*.json"]
 
 [tool.setuptools.packages.find]
 where = [".", "packages/beastbox-muse/src"]

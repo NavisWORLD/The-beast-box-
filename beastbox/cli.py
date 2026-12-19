@@ -202,7 +202,7 @@ def main() -> int:
         _print({
             "steps": [
                 "python -m venv .venv",
-                "pip install -e .",
+                "pip install git+https://github.com/NavisWORLD/The-beast-box-.git",
                 "beastbox init",
                 "beastbox doctor",
                 "cosmic.cypher-cli models scan-ollama",
