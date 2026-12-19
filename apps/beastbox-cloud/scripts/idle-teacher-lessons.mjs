@@ -3,15 +3,19 @@
 // Azure lessons. Teachers are NOT Zeref's voice; training gates still decide promotion.
 // Key: ZEREFS_TEACHERS (never printed). Cap: IDLE_TEACHER_CAP per run (default 24).
 import {randomUUID} from 'node:crypto';
+import {writeFileSync,mkdirSync} from 'node:fs';
+import {dirname} from 'node:path';
 import {storageConfig,putBlob} from '../lib/cosmos/azure-blob.mjs';
 import {storeLesson} from '../lib/cosmos/zeref-cloud.mjs';
 import {screenText,clean,MAX_PROMPT,MAX_REPLY} from '../lib/companion/teacher-distill.mjs';
 import {pickTeachers} from '../lib/companion/teacher-router.mjs';
 import {seededStream} from '../lib/seeded-stream.mjs';const __rs=seededStream('scripts/idle-teacher-lessons.mjs');
+const receiptPath=process.env.IDLE_TEACHER_RECEIPT||'build/idle-teacher-receipt.json';
+const writeReceipt=(status,extra={})=>{const receipt={schema:'zeref-idle-teacher-receipt/v1',status,ts:new Date().toISOString(),...extra};try{mkdirSync(dirname(receiptPath),{recursive:true});writeFileSync(receiptPath,JSON.stringify(receipt,null,1)+'\n');}catch{}console.log(JSON.stringify(receipt));return receipt;};
 const key=process.env.ZEREFS_TEACHERS;
-if(!key){console.log('ZEREFS_TEACHERS not set; skipping.');process.exit(0);}
+if(!key){writeReceipt('skipped:no_teacher_key');process.exit(0);}
 const cfg=storageConfig();
-if(!cfg){console.log('Azure storage not configured; skipping.');process.exit(0);}
+if(!cfg){writeReceipt('skipped:no_azure_storage');process.exit(0);}
 const cap=Math.max(1,Math.min(60,Number(process.env.IDLE_TEACHER_CAP)||24));
 const TOPICS=['the moon','water','stars','friendship','being kind','rain','music','cats','dragons','sleep','colors','the ocean','wind','light and shadow','gravity','trees','being brave','saying sorry','sharing','quantum entanglement','numbers','dreams','home','learning','patience'];
 const FORMS=['What is {t}?','Explain {t} to a curious little creature in two sentences.','Why does {t} matter?','Say something kind about {t}.','How does {t} work?','Tell me one fun fact about {t}.'];
@@ -45,4 +49,4 @@ for(let i=0;i<cap;i++){
  const ok=await putBlob(cfg,`teacher-distill/approved/${day}/${id}.json`,JSON.stringify(record),{ifNoneMatch:'*'}).catch(()=>null);
  if(ok){stored++;used[taught]=(used[taught]||0)+1;await storeLesson(cfg,record).catch(()=>false);}
 }
-console.log(JSON.stringify({stored,cap,models_used:used}));
+writeReceipt(stored>0?'taught':'no_lessons_stored',{stored,cap,models_available:names.length,models_used:used});
