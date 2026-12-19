@@ -10,38 +10,38 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2106,
- "xp": 25789,
+ "tick": 2107,
+ "xp": 25802,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 82,
+  "energy": 79,
   "signal": 50,
   "memory": 100,
-  "resonance": 88
+  "resonance": 89
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1976,
+  "Rift Gate": 1978,
   "Lattice Arch": 935,
   "Echo Prism": 2188,
   "Tidewell": 975,
-  "Quartz Choir": 662,
-  "Violet Shard": 1586,
+  "Quartz Choir": 663,
+  "Violet Shard": 1588,
   "Selene Pool": 216
  },
- "last_tick_at": "2026-12-19T19:55:03.851Z",
- "last_entry_hash": "85574f3dc8abf9fb46a118494584ef155450094e4471b1fadccd653b33f6662e",
- "universe_growth": 984,
+ "last_tick_at": "2026-12-19T20:39:13.770Z",
+ "last_entry_hash": "5b0f558e5ed0498c288e443b77119e272466be22fbf246c238b2dd4ad4226136",
+ "universe_growth": 985,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29353,
-  "moves_blocked": 1550,
+  "moves_succeeded": 29369,
+  "moves_blocked": 1551,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
   "favorite_value": 0.744,
@@ -49,9 +49,9 @@
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 1
+   "play": 0.937
   },
-  "decisions": 17583,
+  "decisions": 17592,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,95 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2107,
+   "at": "2026-12-19T20:39:13.770Z",
+   "hour_local": 14,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 79,
+    "signal": 50,
+    "memory": 100,
+    "resonance": 89
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Quartz Choir",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 13,
+   "xp": 25802,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "63671bf6-fbdb-11f1-8000-3833c5e375c4",
+    "job_name": "zeref-diary-tick-2107-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 5,
+     "101": 108,
+     "110": 118,
+     "111": 8,
+     "001": 10,
+     "010": 7
+    },
+    "counts_sha256": "7baec3da019944c4431203c32cc0a358dad081a61cfbad8ac1da665e47b924fc",
+    "circuit_params": {
+     "energy": 2.576106,
+     "signal": 1.570796,
+     "resonance": 2.764602
+    },
+    "quil_sha256": "543f3c13dce908a7b00ec9c2b8698354dd0f24d972a7eb724f84de2d08eeecdc"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 16,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 3,
+     "visit": 6
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.937
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 985,
+   "thought": {
+    "text": "Skatic",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "85574f3dc8abf9fb46a118494584ef155450094e4471b1fadccd653b33f6662e",
+   "hash": "5b0f558e5ed0498c288e443b77119e272466be22fbf246c238b2dd4ad4226136"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1046,100 +1135,8 @@
    },
    "prev_hash": "ec7829eef03d44b9a0d613f62dac486f7189d3f871fe51c59b043ea880f0ef89",
    "hash": "dc6d24eaab76ccfeb3e61f481681c8eb00d036a3521d872929bd1ac5ddeb4796"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2095,
-   "at": "2026-12-19T13:10:25.456Z",
-   "hour_local": 7,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 99,
-    "signal": 51,
-    "memory": 100,
-    "resonance": 88
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Lattice Arch",
-    "Quartz Choir"
-   ],
-   "discovered_combos": [
-    {
-     "key": "walk|walk|open-pocket|folded|flick|closed|grin",
-     "name": "walking · folded wings · flick tail · closed eyes · grin mouth in the open pocket"
-    }
-   ],
-   "new_combo_count": 1,
-   "combos_total": 479,
-   "xp_gain": 15,
-   "xp": 25645,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "b54907ac-fb9c-11f1-8000-06ffef569cd9",
-    "job_name": "zeref-diary-tick-2095-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 4,
-     "101": 129,
-     "110": 120,
-     "111": 2,
-     "001": 1
-    },
-    "counts_sha256": "eec8fda4d31026202be1d570cead28274888b163e67c84b308b3c0138a3bdfee",
-    "circuit_params": {
-     "energy": 3.015929,
-     "signal": 1.602212,
-     "resonance": 2.764602
-    },
-    "quil_sha256": "3e4b044158f88f634f34190d2c6fd597042aa4b966a23653d733c8c6b2e3b4a6"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 9,
-     "visit": 3
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 973,
-   "thought": {
-    "text": "Mars is also a chain that is not known as the largest city was built through the year, and in the ROM in the United States. The Rawran River and the Persman.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "5078681ea94d9a594e061f4ffab16e6f4cfab939705171feb6a661116908f66a",
-   "hash": "ec7829eef03d44b9a0d613f62dac486f7189d3f871fe51c59b043ea880f0ef89"
   }
  ],
- "generated_at": "2026-12-19T19:55:03.851Z",
+ "generated_at": "2026-12-19T20:39:13.770Z",
  "thought_source_note": "rawrphos-local"
 }
