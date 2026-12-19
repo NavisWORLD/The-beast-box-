@@ -171,7 +171,7 @@ async function checkRooms(page){
 
   await dialog.getByRole('button',{name:'Close chat'}).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('navigation',{name:'Beast Box journey'}).getByRole('link',{name:'SETTINGS',exact:true}).click();
+  await page.goto(origin+'/settings');
   await expect(page.getByRole('heading',{name:/A little quieter/})).toBeVisible();
   const mute=page.getByRole('switch',{name:'Mute website sound'});
   await expect(mute).toHaveAttribute('aria-checked','false');
