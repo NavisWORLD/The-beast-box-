@@ -23,3 +23,7 @@ def test_auto_learn_calls_the_self_study_workflow():
     assert "scripts/zeref_self_study.py" not in executable
     assert "--zeref-asset" not in executable
     assert "runs-on:" not in executable
+    # Sharing the called workflow's concurrency group deadlocks the
+    # reusable call at startup (run 50516050563, zero jobs).
+    assert "group: zeref-auto-learn" in executable
+    assert "group: zeref-self-study" in self_study
