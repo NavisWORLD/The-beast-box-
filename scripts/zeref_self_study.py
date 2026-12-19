@@ -470,12 +470,17 @@ def _is_name_description(abstract: str, query: str) -> bool:
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
-    """Fetch an open definition from Wikipedia, then Wikidata if needed.
+    """Fetch an open definition, preferring exact sources over search.
 
-    Wikipedia summaries retain their CC BY-SA source and URL. If both
-    DuckDuckGo and Wikipedia are unreachable, Wikidata's entity search is
-    used as a CC0 fallback. Disambiguation, missing descriptions, and
-    malformed entity identifiers fail closed.
+    Order: DuckDuckGo's Wikipedia abstract, an exact Wikipedia REST title
+    for simple "What is ..." / "What does ... mean" questions, Wikidata's
+    exact-label CC0 entity, then Wikipedia's public search API as a last
+    resort for ordinary question phrasing and topic variants (for example
+    "alternating" resolving to the Alternation article). Only standard
+    Wikipedia article summaries are accepted from search, and every source
+    keeps the surname guard: a bare concept question never resolves to a
+    surname or family name article, while an explicit surname question
+    still passes. Disambiguation pages and missing extracts fail closed.
     """
     open_fn = opener or urllib.request.urlopen
     headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational agent)"}
@@ -499,88 +504,128 @@ def fetch_abstract(query: str, opener=None) -> dict:
             json.JSONDecodeError):
         pass
 
+    def read_summary(title: str) -> dict | None:
+        title = str(title or "").strip()
+        if not title or len(title) > 120:
+            return None
+        summary_url = (
+            "https://en.wikipedia.org/api/rest_v1/page/summary/"
+            + urllib.parse.quote(title.replace(" ", "_"), safe="")
+        )
+        summary_req = urllib.request.Request(summary_url, headers=headers)
+        try:
+            with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                json.JSONDecodeError):
+            return None
+        if not isinstance(summary, dict):
+            return None
+        abstract = (summary.get("extract") or "").strip()
+        page_type = str(summary.get("type") or "").lower()
+        urls = summary.get("content_urls")
+        desktop = urls.get("desktop") if isinstance(urls, dict) else None
+        desktop = desktop if isinstance(desktop, dict) else {}
+        link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+        if (not abstract or page_type != "standard"
+                or not link.startswith("https://en.wikipedia.org/wiki/")
+                or _is_name_description(abstract, query)):
+            return None
+        return {"abstract": abstract, "url": link, "source": "Wikipedia",
+                "license": "CC-BY-SA-4.0"}
+
     match = re.match(
         r"^\s*what\s+(?:is\s+(?:the\s+)?(.+?)|does\s+(.+?)\s+mean)[?!.]*\s*$",
         str(query), flags=re.IGNORECASE,
     )
-    if not match:
-        raise SearchError("no_open_abstract")
-    topic = (match.group(1) or match.group(2)).strip()
-    title = topic.replace(" ", "_")
-    title = title[:1].upper() + title[1:]
-    if not title or len(title) > 80:
-        raise SearchError("no_open_abstract")
+    topic = (match.group(1) or match.group(2)).strip() if match else None
+    if topic:
+        # Wikipedia page titles conventionally capitalize the first character.
+        exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
+        if exact is not None:
+            return exact
 
-    summary_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
-    summary_req = urllib.request.Request(summary_url, headers=headers)
-    try:
-        with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
-            summary = json.loads(resp.read().decode("utf-8", errors="replace"))
-        if isinstance(summary, dict):
-            abstract = (summary.get("extract") or "").strip()
-            page_type = str(summary.get("type") or "").lower()
-            urls = summary.get("content_urls") or {}
-            desktop = urls.get("desktop") or {}
-            link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-            if (abstract and page_type == "standard"
-                    and link.startswith("https://en.wikipedia.org/wiki/")
-                    and not _is_name_description(abstract, query)):
-                return {"abstract": abstract, "url": link, "source": "Wikipedia",
-                        "license": "CC-BY-SA-4.0"}
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
-            json.JSONDecodeError):
-        pass
+    wikidata_error = None
+    if topic:
+        wikidata_url = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "wbsearchentities", "search": topic, "language": "en",
+            "format": "json", "limit": 5,
+        })
+        wikidata_req = urllib.request.Request(wikidata_url, headers=headers)
+        try:
+            with open_fn(wikidata_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                json.JSONDecodeError) as exc:
+            payload = None
+            wikidata_error = exc
+        candidates = payload.get("search") if isinstance(payload, dict) else None
+        if isinstance(candidates, list):
+            for item in candidates:
+                if not isinstance(item, dict):
+                    continue
+                qid = str(item.get("id") or "")
+                label = str(item.get("label") or "")
+                match_data = item.get("match")
+                match_text = str(match_data.get("text") or "") if isinstance(match_data, dict) else ""
+                description = " ".join(str(item.get("description") or "").split())
+                if not re.fullmatch(r"Q[1-9][0-9]*", qid):
+                    continue
+                if norm(label) != norm(topic) and norm(match_text) != norm(topic):
+                    continue
+                description_lower = description.lower()
+                if not description or "disambiguation page" in description_lower:
+                    continue
+                # A bare concept question should not silently resolve to a namesake.
+                # This avoids teaching a surname when the learner asked about a common noun.
+                if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
+                        and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
+                    continue
+                if len(description.split()) > 20:
+                    description = " ".join(description.split()[:20])
+                definition = description.rstrip(". ")
+                if not definition:
+                    continue
+                if not re.match(r"^(?:a|an|the)\s", definition, flags=re.IGNORECASE):
+                    first_word = definition.split()[0]
+                    article = "an" if first_word[:1].lower() in "aeiou" else "a"
+                    definition = article + " " + definition
+                return {
+                    "abstract": "%s is %s." % (topic, definition),
+                    "url": "https://www.wikidata.org/wiki/" + qid,
+                    "source": "Wikidata",
+                    "license": "CC0-1.0",
+                }
 
-    wikidata_url = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
-        "action": "wbsearchentities", "search": topic, "language": "en",
-        "format": "json", "limit": 5,
+    # Last resort, ported from PR #1148: Wikipedia search resolves ordinary
+    # question phrasing and topic variants that no exact title or exact
+    # Wikidata label matched. Each hit still has to pass read_summary, so
+    # the standard-article, Wikipedia URL, and surname guards all apply,
+    # and a rejected surname hit falls through to the next candidate.
+    search_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "list": "search", "srsearch": str(query),
+        "format": "json", "utf8": "1", "srlimit": "5",
     })
-    wikidata_req = urllib.request.Request(wikidata_url, headers=headers)
+    search_req = urllib.request.Request(search_url, headers=headers)
     try:
-        with open_fn(wikidata_req, timeout=SEARCH_TIMEOUT_S) as resp:
-            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        with open_fn(search_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            result = json.loads(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
             json.JSONDecodeError) as exc:
-        raise SearchError("open_sources_unreachable:" + type(exc).__name__) from exc
-
-    candidates = payload.get("search") if isinstance(payload, dict) else None
-    if not isinstance(candidates, list):
-        raise SearchError("no_open_abstract")
-    for item in candidates:
-        if not isinstance(item, dict):
-            continue
-        qid = str(item.get("id") or "")
-        label = str(item.get("label") or "")
-        match_data = item.get("match")
-        match_text = str(match_data.get("text") or "") if isinstance(match_data, dict) else ""
-        description = " ".join(str(item.get("description") or "").split())
-        if not re.fullmatch(r"Q[1-9][0-9]*", qid):
-            continue
-        if norm(label) != norm(topic) and norm(match_text) != norm(topic):
-            continue
-        description_lower = description.lower()
-        if not description or "disambiguation page" in description_lower:
-            continue
-        # A bare concept question should not silently resolve to a namesake.
-        # This avoids teaching a surname when the learner asked about a common noun.
-        if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
-                and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
-            continue
-        if len(description.split()) > 20:
-            description = " ".join(description.split()[:20])
-        definition = description.rstrip(". ")
-        if not definition:
-            continue
-        if not re.match(r"^(?:a|an|the)\s", definition, flags=re.IGNORECASE):
-            first_word = definition.split()[0]
-            article = "an" if first_word[:1].lower() in "aeiou" else "a"
-            definition = article + " " + definition
-        return {
-            "abstract": "%s is %s." % (topic, definition),
-            "url": "https://www.wikidata.org/wiki/" + qid,
-            "source": "Wikidata",
-            "license": "CC0-1.0",
-        }
+        if wikidata_error is not None:
+            raise SearchError(
+                "open_sources_unreachable:" + type(wikidata_error).__name__
+            ) from exc
+        raise SearchError("wikipedia_search_unreachable:" + type(exc).__name__) from exc
+    query_block = result.get("query") if isinstance(result, dict) else None
+    matches = query_block.get("search") if isinstance(query_block, dict) else None
+    if isinstance(matches, list):
+        for item in matches:
+            if not isinstance(item, dict):
+                continue
+            resolved = read_summary(item.get("title") or "")
+            if resolved is not None:
+                return resolved
     raise SearchError("no_open_abstract")
 
 
