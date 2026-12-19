@@ -31,3 +31,33 @@ export function pickTeachers(text,available,{preferred="",fallback="gpt-oss:20b"
  if(!ranked.includes(fallback))ranked.push(fallback);
  return {kind,order:ranked,explored};
 }
+
+/**
+ * Which models one lesson may attempt, in ranked order. The old idle loop
+ * tried only order.slice(0, 3): when the first three ranked teachers all
+ * failed (for example subscription-only cloud models), the gpt-oss fallback
+ * ranked below them was never reached and every lesson silently stored
+ * nothing. Walk the full ranked order instead, skipping models already
+ * known dead this run, bounded per lesson so one prompt cannot burn the
+ * whole catalog.
+ */
+export function teacherAttemptOrder(order,{dead=new Set(),max=8}={}){
+ const seen=new Set();const out=[];
+ for(const m of order||[]){
+  if(!m||seen.has(m)||dead.has(m))continue;
+  seen.add(m);out.push(m);
+  if(out.length>=Math.max(1,max))break;
+ }
+ return out;
+}
+
+/**
+ * Scope of a teacher HTTP failure. 401 means the key itself is rejected, so
+ * no model will answer and the run should stop and say so. Payment (402),
+ * permission (403), missing model (404), rate limit (429) and server errors
+ * can be specific to one model or plan tier, so the walk continues to the
+ * next ranked teacher and the receipt records the status per model.
+ */
+export function teacherFailureScope(status){
+ return Number(status)===401?'account':'model';
+}
