@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2076,
- "xp": 25399,
+ "tick": 2077,
+ "xp": 25412,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 33,
-  "signal": 50,
+  "energy": 24,
+  "signal": 51,
   "memory": 100,
-  "resonance": 98
+  "resonance": 97
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1949,
+  "Rift Gate": 1950,
   "Lattice Arch": 908,
-  "Echo Prism": 2151,
-  "Tidewell": 961,
+  "Echo Prism": 2152,
+  "Tidewell": 963,
   "Quartz Choir": 655,
-  "Violet Shard": 1570,
+  "Violet Shard": 1571,
   "Selene Pool": 215
  },
- "last_tick_at": "2026-12-19T01:14:15.032Z",
- "last_entry_hash": "20cc6114ea6932fb1d60216f8ce61ecb4683dc500b3699d05b02033db7eed743",
- "universe_growth": 954,
+ "last_tick_at": "2026-12-19T01:54:30.462Z",
+ "last_entry_hash": "3e16bd37991872a4ae3b06f1429e6174e2ed1edc9f7cd23beed1d60dd4aac270",
+ "universe_growth": 955,
  "combos_total": 478,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 28898,
+  "moves_succeeded": 28910,
   "moves_blocked": 1526,
   "blocked_rate": 0.05,
   "favorite_spot": "Rift Gate",
-  "favorite_value": 0.616,
+  "favorite_value": 0.617,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
    "play": 0.8326
   },
-  "decisions": 17309,
+  "decisions": 17315,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2077,
+   "at": "2026-12-19T01:54:30.462Z",
+   "hour_local": 19,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 24,
+    "signal": 51,
+    "memory": 100,
+    "resonance": 97
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Tidewell",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Tidewell",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 478,
+   "xp_gain": 13,
+   "xp": 25412,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "4860e30c-fb3e-11f1-8000-6045bd8035a8",
+    "job_name": "zeref-diary-tick-2077-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 23,
+     "110": 34,
+     "001": 81,
+     "010": 118
+    },
+    "counts_sha256": "b961739c2d50641174e6d5b5d45889867beba749624ad295a6b58382e398889d",
+    "circuit_params": {
+     "energy": 1.036726,
+     "signal": 1.570796,
+     "resonance": 3.078761
+    },
+    "quil_sha256": "7baae223aff44f8bb0fbe8ec5207f3344485867d9788962bb28f6fed9129ce4f"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 12,
+    "moves_blocked": 0,
+    "goals": {
+     "rest": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Rift Gate",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.8326
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 955,
+   "thought": {
+    "text": "The answer is 88,000.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "20cc6114ea6932fb1d60216f8ce61ecb4683dc500b3699d05b02033db7eed743",
+   "hash": "3e16bd37991872a4ae3b06f1429e6174e2ed1edc9f7cd23beed1d60dd4aac270"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1045,97 +1133,8 @@
    },
    "prev_hash": "0ee913e36b7363a1c0d94071e77a66bf641cf6f48749ed1d452d080785cf6dd0",
    "hash": "8086fc7d652440089d8b8aea7c2f670237813b0598755e4add8050458c760109"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2065,
-   "at": "2026-12-18T17:53:03.758Z",
-   "hour_local": 11,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 83,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 90
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Quartz Choir",
-    "Rift Gate"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 478,
-   "xp_gain": 13,
-   "xp": 25249,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "05d63912-fafb-11f1-8000-002248ac91a3",
-    "job_name": "zeref-diary-tick-2065-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 5,
-     "101": 110,
-     "110": 119,
-     "111": 5,
-     "001": 10,
-     "010": 7
-    },
-    "counts_sha256": "61d2d38d85d6a1df068c297168da779ab215545c692661df25cbc49bcbc457e7",
-    "circuit_params": {
-     "energy": 2.670354,
-     "signal": 1.570796,
-     "resonance": 2.827433
-    },
-    "quil_sha256": "ccb874cf853adf85f5531ccad76ab38782eaeba37a367603d16027e45a37efb1"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 16,
-    "moves_blocked": 1,
-    "goals": {
-     "play": 4,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Violet Shard",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 0.9745
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 943,
-   "thought": {
-    "text": "A teles means a real repronial is the best question of a country. A dust, we should use it as the real delary parts of filos or den or cleids.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "47b66723dee7d1529cfac683bf20d47164a4d021e7d7da8a26094b3d29c31b2c",
-   "hash": "0ee913e36b7363a1c0d94071e77a66bf641cf6f48749ed1d452d080785cf6dd0"
   }
  ],
- "generated_at": "2026-12-19T01:14:15.032Z",
+ "generated_at": "2026-12-19T01:54:30.462Z",
  "thought_source_note": "rawrphos-local"
 }
