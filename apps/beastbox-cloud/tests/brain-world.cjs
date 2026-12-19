@@ -58,8 +58,8 @@ async function checkRooms(page){
   await route.abort('connectionrefused');
  });
  try{
-  await page.goto(origin+'/brain-bay');
-  await expect(page.getByRole('heading',{name:/Swap the brain/})).toBeVisible();
+  // The global overlay is exercised from the home room. Brain Bay now owns an inline panel.
+  await page.goto(origin+'/');
   // No saved Beast: open the actual shared chat first; passive page load must not infer.
   let dialog=await openSharedChat(page);
   // Compact modal deliberately hides the longer explanatory subtitle. It is
@@ -205,6 +205,14 @@ async function checkRooms(page){
   for(const pathname of ['/settings','/brain-bay']){
    await page.goto(origin+pathname);
    await expect(page.getByRole('navigation',{name:'Universe rooms'})).toBeVisible();
+   if(pathname==='/brain-bay'){
+    const inline=page.locator('[data-brain-bay-inline-chat="true"]');
+    await expect(inline).toBeVisible();
+    await expect(inline.locator('[data-chat-identity][data-chat-qbeast="bb-deada969"]')).toBeVisible();
+    await expect(inline.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
+    await expect(inline.locator('[data-companion-chat-form]')).toBeVisible();
+    await expect(page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]')).toHaveCount(0);
+   }
    for(const width of [320,375,390,430,1280]){
     await page.setViewportSize({width,height:844});
     await checkRooms(page);
