@@ -628,6 +628,7 @@ def fetch_abstract(query: str, opener=None) -> dict:
                 return resolved
     raise SearchError("no_open_abstract")
 
+
 # ---------------------------------------------------------------- narration
 
 
