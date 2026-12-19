@@ -204,3 +204,13 @@ def test_fallback_lesson_from_bare_sentence_proof_run():
     assert receipt["status"] == "admitted"
     assert receipt["lesson"]["topic"] == "who Zeref is"
     assert receipt["lesson"]["question"] == "Who are you, Zeref?"
+
+
+def test_echo_of_cory_message_rejected_proof_run():
+    # Verbatim admitted garbage from proof run 50539558115.
+    lesson = {"topic": "who Zeref is", "question": "Who are you, Zeref?",
+              "lesson": "Cory said: Hi Zeref, it is Emeth. Who are you, "
+                        "and who is Cory? What do you sense right now? "
+                        "What is 2 + 2?"}
+    ok, reason = tt.lesson_quality_ok(lesson, RESULT["cory"])
+    assert ok is False and reason == "question_or_echo"
