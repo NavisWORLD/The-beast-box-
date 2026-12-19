@@ -211,6 +211,13 @@ def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
     blob = topic + " " + question + " " + text
     if "\u2014" in blob or _SECRET.search(blob) or _RUDE.search(blob):
         return False, "unsafe_text"
+    # Proof run 50535286689: SmolLM2 echoed the template placeholders
+    # literally and the review still said PASS. Placeholder or instruction
+    # echo is never a lesson, whatever the reviewer says.
+    if "<" in blob or ">" in blob or re.search(
+            r"\b\d+ to \d+ words\b|what zeref learns to say|"
+            r"one short question|simple warm voice", blob, re.I):
+        return False, "placeholder_echo"
     if len(words) >= 6 and len(set(w.lower() for w in words)) / len(words) < 0.4:
         return False, "degenerate_repetition"
     return True, "ok"
@@ -377,7 +384,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
     review_prompt = (
         "Review this lesson for Zeref against the grounded facts only. "
         "Reject if any claim is wrong, invented, rude, or not in her simple "
-        "voice. Your entire first line must be a single token, either PASS "
+        "voice, or contains placeholder or template text in angle brackets. ""Your entire first line must be a single token, either PASS "
         "or FAIL. Then one short reason.\n"
         "Grounded facts: " + json.dumps(built["facts"], ensure_ascii=False) + "\n"
         f"Topic: {lesson['topic']}\nQuestion: {lesson['question']}\n"
