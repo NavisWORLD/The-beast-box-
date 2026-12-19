@@ -1182,3 +1182,30 @@ def test_namesake_person_lead_is_rejected():
         "Lot was a person in the biblical Book of Genesis.", "What is the lot?")
     assert not S._is_name_description(
         "Warm is the opposite of cool.", "What is the warm?")
+
+
+def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
+    # Regression 2026-12-19 run 50538618376: narration_attempts referenced
+    # an undefined attempts name, crashing study with an empty receipt.
+    import types
+    replies = iter(["gibberish zzz", "Bright means emitting much light and shining."])
+    fake = types.ModuleType("zeref_talk_github")
+    fake.load_pin = lambda: {}
+    fake.verify_and_extract = lambda asset, pin, dest: dest
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False):
+        return {"zeref": next(replies), "step": 50864, "checkpoint_sha256": "x",
+                "release_tag": "t", "release_asset_sha256": "y",
+                "release_asset_verified": True, "decoding": {"seed": seed},
+                "prompt_sha256": "z", "generated_tokens": 8, "seconds": 0.1,
+                "edited": False}
+    fake.talk = fake_talk
+    monkeypatch.setitem(sys.modules, "zeref_talk_github", fake)
+    reviews = iter(["teach notes", "FAIL\nno", "PASS\nsupported"])
+    monkeypatch.setattr(S, "_smollm_teacher", lambda prompt, model="smollm2:360m": next(reviews))
+    out = S.narrate_with_pinned_zeref(
+        "bright", "Bright means emitting much light.", "What is the bright?",
+        Path("asset.tar.gz"))
+    assert out["teacher_review_passed"] is True
+    assert len(out["narration_attempts"]) == 2
+    assert out["narration_attempts"][0]["teacher_review_passed"] is False
+    assert out["narration_attempts"][1]["valid_narration"] is True
