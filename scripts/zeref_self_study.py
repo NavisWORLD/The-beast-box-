@@ -108,6 +108,12 @@ COOLDOWN_S = int(os.environ.get("ZEREF_SELF_STUDY_COOLDOWN_S", "3600"))
 MAX_EVENTS_PER_RUN = 1
 COVERAGE_ROWS_FOR_FULL = 3  # >= this many lesson rows mentioning a topic: gap 0
 TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
+# A pinned-mouth narration failure is developmental evidence, so the first
+# few attempts on a topic are free retries with a fresh seed. The allowance
+# is bounded: past it, failures count toward the decaying penalty like any
+# other failure, or one hard topic wins every run forever (blocker,
+# 2026-12-18/19: four narration failures, penalty pinned at 0.0).
+PINNED_NARRATION_FREE_RETRIES = 2
 SEARCH_TIMEOUT_S = 20
 MAX_VERBATIM_RUN = 8  # no 8-word run of the source may survive in the narration
 
@@ -259,15 +265,22 @@ def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None 
     reference = now or datetime.now(timezone.utc)
     if reference.tzinfo is None:
         reference = reference.replace(tzinfo=timezone.utc)
+    # The earliest pinned-mouth narration failures on this topic are free
+    # retries (see PINNED_NARRATION_FREE_RETRIES); later ones count.
+    pinned_failures = [
+        entry for entry in entries
+        if str(entry.get("status") or "").startswith("narration_failed")
+        and (entry.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
+        and norm(entry.get("topic") or "") == target
+    ]
+    pinned_failures.sort(key=lambda e: str(e.get("ts") or ""))
+    free_retries = {id(e) for e in pinned_failures[:PINNED_NARRATION_FREE_RETRIES]}
     penalty = 0.0
     for entry in entries:
         status = str(entry.get("status") or "")
         if not status.startswith(("search_failed", "narration_failed", "screen_blocked")):
             continue
-        provenance = entry.get("narration_provenance") or {}
-        if status.startswith("narration_failed") and provenance.get("narrator") == "pinned-rawrphos":
-            # An imperfect native reply is developmental evidence, not a failed
-            # topic/source. Let Zeref revisit it with a fresh deterministic seed.
+        if id(entry) in free_retries:
             continue
         if norm(entry.get("topic") or "") != target:
             continue
@@ -1033,8 +1046,10 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     if not ok:
         raise ValueError("ledger hash chain broken at entry %d" % at)
     # Failed source searches and held-out blocks consume their question.
-    # Native Zeref narration failures remain in the diary but may be retried
-    # after cooldown with a fresh run seed, so imperfect wording is not punished.
+    # Native Zeref narration failures remain in the diary and may be retried
+    # after cooldown with a fresh run seed, so imperfect wording is not
+    # punished at once; topic_failure_penalty bounds those retries so one
+    # hard topic cannot burn every run.
     prior_questions = [
         e.get("question") or ""
         for e in entries
