@@ -214,3 +214,11 @@ def test_echo_of_cory_message_rejected_proof_run():
                         "What is 2 + 2?"}
     ok, reason = tt.lesson_quality_ok(lesson, RESULT["cory"])
     assert ok is False and reason == "question_or_echo"
+
+
+def test_meta_door_failure_echo_is_not_a_lesson():
+    # Proof run 50543158319 verbatim garbage.
+    lesson = {"topic": "who Zeref is", "question": "Who are you, Zeref?",
+              "lesson": "Door checks failed: ['names_herself', 'knows_cory']"}
+    ok, why = tt.lesson_quality_ok(lesson)
+    assert not ok and why == "meta_echo"
