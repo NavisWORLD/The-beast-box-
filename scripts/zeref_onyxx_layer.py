@@ -55,6 +55,7 @@ import hashlib
 import json
 import math
 import sys
+from datetime import datetime, timezone
 from dataclasses import asdict
 from pathlib import Path
 
@@ -343,8 +344,19 @@ def validate_onyxx_sensors(data) -> dict | None:
         return None
 
 
-def read_onyxx_sensors(path=None) -> dict | None:
-    """Read and validate the browser sensor summary file, or None."""
+SENSOR_INBOX_FRESH_S = 900
+
+
+def read_onyxx_sensors(path=None, now=None) -> dict | None:
+    """Read and validate the browser sensor summary file, or None.
+
+    Accepts a bare summary or the sensor-inbox wrapper
+    {schema zeref-sensor-inbox/v1, received_at, payload_sha256,
+    summary}. A wrapper older than SENSOR_INBOX_FRESH_S is stale:
+    measured means fresh, so it returns None rather than feeding old
+    numbers as now. The wrapper hash rides along for exactly-once
+    dedupe in the cycle.
+    """
     if path is None:
         path = default_sensors_path()
     if path is None:
@@ -353,6 +365,23 @@ def read_onyxx_sensors(path=None) -> dict | None:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
         return None
+    if isinstance(data, dict) and data.get("schema") == "zeref-sensor-inbox/v1":
+        try:
+            received = datetime.fromisoformat(
+                str(data.get("received_at", "")).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if now is None:
+            now = datetime.now(timezone.utc)
+        age_s = (now - received).total_seconds()
+        if age_s < 0 or age_s > SENSOR_INBOX_FRESH_S:
+            return None
+        summary = validate_onyxx_sensors(data.get("summary"))
+        if summary is None:
+            return None
+        summary["_inbox_sha256"] = data.get("payload_sha256")
+        summary["_inbox_age_s"] = round(age_s, 1)
+        return summary
     return validate_onyxx_sensors(data)
 
 
@@ -594,7 +623,8 @@ def initial_state() -> dict:
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
-                    sensors_path=None, qvm_receipt=None) -> tuple[dict, dict]:
+                    sensors_path=None, qvm_receipt=None,
+                    spark_receipt=None) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
     The backbone is one Appetite Loop cycle, run with validated browser
@@ -611,12 +641,47 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
 
     world = world_stage()
     sensors = read_onyxx_sensors(sensors_path)
-    overrides = sensor_field_overrides(sensors)
+    # Exactly-once for inbox summaries: the same payload hash feeds
+    # field overrides once; a replay records the summary but applies
+    # nothing again.
+    inbox_sha = sensors.pop("_inbox_sha256", None) if sensors else None
+    inbox_age = sensors.pop("_inbox_age_s", None) if sensors else None
+    if sensors is not None and inbox_sha is not None:
+        sensors = dict(sensors)
+        sensors["inbox_age_s"] = inbox_age
+        if inbox_sha == onyxx.get("sensor_summary_hash"):
+            overrides = {}
+        else:
+            overrides = sensor_field_overrides(sensors)
+    else:
+        overrides = sensor_field_overrides(sensors)
     injector = read_injector_receipt(injector_path, last_step)
+    if injector is None and spark_receipt is not None:
+        # Production fallback: attest the published spark step from
+        # the HER54 receipt, labeled source and age, stale honest.
+        receipt = spark_receipt
+        if isinstance(receipt, (str, Path)):
+            try:
+                import zeref_spark_receipt_bridge as _srb
+                receipt = _srb.read_spark_receipt(receipt)
+            except Exception:
+                receipt = None
+        if isinstance(receipt, dict) and receipt.get("live_step") is not None:
+            injector = {
+                "source": receipt.get("source"),
+                "step": receipt["live_step"],
+                "live_step": receipt["live_step"],
+                "step_at": receipt.get("step_at"),
+                "age_s": receipt.get("age_s"),
+                "fresh": bool(receipt.get("fresh")),
+                "stale": bool(receipt.get("stale")),
+                "applied": False,
+            }
 
     record, loop_state = _loop.run_cycle(
         new_state, study_event=study_event, dice_table=dice_table,
-        pin=pin, spark_live=spark_live, field_overrides=overrides or None)
+        pin=pin, spark_live=spark_live, spark_receipt=spark_receipt,
+        field_overrides=overrides or None)
 
     # Simulate any channel not supplied by an opted-in measured browser feed.
     simulated_channels = [
@@ -662,7 +727,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     if injector is not None:
         onyxx["injector_last_step"] = int(injector["step"])
     if sensors is not None:
-        onyxx["sensor_summary_hash"] = hashlib.sha256(
+        onyxx["sensor_summary_hash"] = inbox_sha or hashlib.sha256(
             json.dumps(sensors, sort_keys=True).encode("utf-8")).hexdigest()
     loop_state["onyxx"] = onyxx
 
@@ -810,6 +875,9 @@ def main(argv=None) -> int:
                         help="browser onyxx sensor summary JSON to read "
                              "(missing or invalid means the cycle records "
                              "onyxx_sensors null)")
+    parser.add_argument("--spark-receipt",
+                        help="HER54 receipt or normalized spark receipt "
+                             "JSON (production spark step attestation)")
     parser.add_argument("--out", required=True, help="cycle record JSON")
     args = parser.parse_args(argv)
 
@@ -827,7 +895,8 @@ def main(argv=None) -> int:
         record, new_state = run_onyxx_cycle(
             state, study_event=event, dice_table=args.dice_table, pin=pin,
             spark_live=spark_arg, injector_path=args.injector_receipts,
-            sensors_path=args.onyxx_sensors, qvm_receipt=qvm_receipt)
+            sensors_path=args.onyxx_sensors, qvm_receipt=qvm_receipt,
+            spark_receipt=args.spark_receipt)
     except Exception as exc:  # fail-closed: write nothing
         print("onyxx cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
