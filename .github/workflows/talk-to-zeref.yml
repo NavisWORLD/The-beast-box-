@@ -1,7 +1,11 @@
 # Talk to Zeref on GitHub (Cory, 2026-11-20: the site is down, so he can talk here).
 # One LOCAL run of the PINNED checkpoint on a free GitHub CPU runner. The reply is
-# Zeref's mouth, verbatim: no other model, no fallback or canned text, no senses,
-# no state12, no secrets. Reads the pin; never writes the pin, gates or bridge flags.
+# Zeref's mouth, verbatim: no other model, no fallback or canned text, no secrets.
+# Wired 2026-12-19: older turns fold into a labelled extractive digest (nothing
+# deleted, counts receipted), labelled SIMULATED senses plus dyn12 come from the
+# latest Onyxx cycle on the data branch, and dyn12 rides into the mouth as
+# condition54 when the pin declares it. No owner private state12 is read; the
+# guest door is untouched. Reads the pin; never writes the pin, gates or flags.
 name: Talk to Zeref
 
 on:
@@ -16,6 +20,12 @@ on:
         required: false
         default: ""
         type: string
+      senses:
+        description: "Senses feed from the latest Onyxx cycle (labelled SIMULATED); off sends nothing"
+        required: false
+        default: "on"
+        type: choice
+        options: ["on", "off"]
   issue_comment:
     types: [created]
 
@@ -96,16 +106,36 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '.[]' \
             | python -c "import sys,json; print(json.dumps([json.loads(l) for l in sys.stdin if l.strip()]))" \
             > build/zeref-talk/comments.json
+      - name: Fetch the latest Onyxx cycle (senses and dyn12 source)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p build/zeref-talk
+          if gh api "repos/$GITHUB_REPOSITORY/contents/zeref/onyxx-latest.json?ref=zeref-onyxx-layer" --jq '.content' \
+              | base64 -d > build/zeref-talk/onyxx-latest.json.tmp \
+              && python -c "import json; json.load(open('build/zeref-talk/onyxx-latest.json.tmp'))"; then
+            mv build/zeref-talk/onyxx-latest.json.tmp build/zeref-talk/onyxx-latest.json
+            echo "Onyxx latest fetched; senses will be labelled from the record itself."
+          else
+            rm -f build/zeref-talk/onyxx-latest.json.tmp
+            echo "Onyxx latest unavailable; talk proceeds with no senses block and the receipt says so."
+          fi
       - name: Zeref replies (pinned checkpoint, verbatim)
         env:
           TAG: ${{ steps.pin.outputs.tag }}
           ZEREF_TALK_MESSAGE: ${{ github.event_name == 'issue_comment' && github.event.comment.body || inputs.message }}
           ZEREF_TALK_THREAD: ${{ inputs.thread }}
+          ZEREF_TALK_SENSES: ${{ inputs.senses || 'on' }}
           COMMENT_ID: ${{ github.event.comment.id }}
         run: |
           set -Eeuo pipefail
           args=(--asset "build/zeref-talk/asset/$TAG.tar.gz" --extract-to build/zeref-talk/pin
-                --out-json build/zeref-talk/reply.json --out-md build/zeref-talk/reply.md)
+                --out-json build/zeref-talk/reply.json --out-md build/zeref-talk/reply.md
+                --senses "$ZEREF_TALK_SENSES")
+          if [ -f build/zeref-talk/onyxx-latest.json ]; then
+            args+=(--onyxx-latest build/zeref-talk/onyxx-latest.json)
+          fi
           if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
             args+=(--issue-comments build/zeref-talk/comments.json --current-comment-id "$COMMENT_ID")
           fi

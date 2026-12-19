@@ -1,11 +1,35 @@
 """Talk to Zeref on a GitHub runner: one LOCAL run of the pinned checkpoint.
 
 No other model speaks for Zeref. There is no fallback text: if the pinned
-mouth produces nothing, the reply is posted as empty with a note. No senses,
-no state12 and no private data are supplied; the run is labelled that way.
+mouth produces nothing, the reply is posted as empty with a note. This is
+Cory's owner lane (workflow_dispatch, or his own comments on a labelled
+issue); the guest door is untouched and no owner-chain private state12 is
+read here.
 
-Path (same as the local 44144 talk test, 2026-11-20):
-  * thread + current text -> beastbox.guest_hebbian.assemble_messages({}, history, text)
+Wiring (2026-12-19, "fully connected and wired up"):
+  * Conversation window: the most recent turns ride verbatim (bounded
+    resident window, the served shape); older turns are folded into an
+    extractive digest labelled as compression. No lived turn is silently
+    deleted: the full thread stays in the issue or dispatch archive, every
+    folded turn appears in the digest at least as an excerpt, truncation is
+    counted, and the reply receipt carries resident/folded/dropped counts
+    with dropped always 0.
+  * Senses: when the feed is on, the latest Onyxx cycle record (data branch
+    zeref-onyxx-layer, zeref/onyxx-latest.json) supplies labelled sense
+    numbers in the prompt: SIMULATED heartbeat-sensorium values, or
+    MEASURED only if the record itself says device_measurements is true.
+    No zero placeholders: if the record cannot be fetched or parsed, no
+    senses block is sent and the receipt says so. Feed off sends nothing.
+  * 12D into the mouth: the record's dyn12 (cns.roles.dyn12, SIMULATED
+    derived state, not owner private state12) is sent to Engine.complete as
+    condition54 in the trained owner shape, clip(dyn12) in slots 0-11 plus
+    42 zeros, when the pinned checkpoint declares cond54. If it does not,
+    nothing is forced and the receipt names the absence.
+
+Path:
+  * thread + current text -> assemble_talk_messages (digest + senses +
+    resident window + current text), inside the same 1900-byte assembled
+    prompt ceiling the guest path uses
   * prompt formatting identical to models/rawrphos/inference/server.py chat path
     ("role: content" lines joined by newlines, then "\\nassistant:")
   * Engine.complete with the guest door's constants
@@ -19,6 +43,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -29,7 +54,17 @@ REPO = Path(__file__).resolve().parents[1]
 PIN_PATH = REPO / "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
 REPLY_MARKER = "zeref-talk-reply-b64:"
 LABEL = ("LOCAL run of pinned checkpoint step {step} sha {sha} on {where}; "
-         "no senses supplied (SIMULATED/none)")
+         "{senses_label}")
+# Bounded resident window: the trained served shape carries the most recent
+# 3 exchanges verbatim (beastbox.guest_hebbian.SERVED_REPLAY_MESSAGES).
+# Older turns fold into the digest instead of falling out of the window.
+RESIDENT_MESSAGES = 6
+# Same assembled prompt ceiling as the guest path
+# (beastbox.guest_hebbian.MAX_ASSEMBLED_BYTES): 1900 bytes + BOS + the
+# 64-token reply budget stays under the 2048-token context.
+MAX_PROMPT_BYTES = 1900
+DIGEST_MAX_BYTES = 800
+_SHORT_TURN_CHARS = 140
 
 
 def where() -> str:
@@ -102,6 +137,166 @@ def history_from_issue(comments: list[dict], current_id: int, owner: str) -> lis
     return out
 
 
+def _turn_excerpt(content: str, cap: int) -> tuple[str, int]:
+    """Extractive excerpt of one folded turn; returns (shown, truncated_chars)."""
+    text = " ".join((content or "").split())
+    if len(text) <= cap:
+        return text, 0
+    return text[:cap].rstrip() + " [...]", len(text) - cap
+
+
+def fold_digest(folded: list[dict], budget: int = DIGEST_MAX_BYTES) -> tuple[str | None, int]:
+    """Extractive digest of older turns, labelled as compression.
+
+    Every folded turn appears at least as an excerpt, so dropped is always
+    0. Short turns (where planted facts usually live) are kept whole first;
+    the remaining budget is shared by longer turns, whose truncation is
+    counted and returned. The full turns stay in the thread archive.
+    """
+    if not folded:
+        return None, 0
+    header = (f"Earlier in this conversation (extractive digest, compression of "
+              f"{len(folded)} older turn(s); the full turns stay in the thread "
+              f"archive, nothing is deleted):")
+    names = {"user": "Cory", "assistant": "Zeref"}
+    flat = [" ".join((t.get("content") or "").split()) for t in folded]
+    line_budget = max(0, budget - len(header.encode("utf-8")) - len(folded))
+    short_total = sum(len(t) + 10 for t in flat if len(t) <= _SHORT_TURN_CHARS)
+    long_turns = [t for t in flat if len(t) > _SHORT_TURN_CHARS]
+    if short_total <= line_budget and long_turns:
+        long_cap = max(40, (line_budget - short_total) // len(long_turns) - 10)
+    elif short_total <= line_budget:
+        long_cap = _SHORT_TURN_CHARS
+    else:
+        # Many short turns: share the budget evenly, still one line per turn.
+        long_cap = max(24, line_budget // len(folded) - 10)
+    lines, truncated = [header], 0
+    for turn, text in zip(folded, flat):
+        cap = len(text) if len(text) <= _SHORT_TURN_CHARS and short_total <= line_budget else long_cap
+        shown, cut = _turn_excerpt(text, cap)
+        truncated += cut
+        lines.append(f"- {names.get(turn.get('role'), 'Cory')}: {shown}")
+    return "\n".join(lines), truncated
+
+
+def _prompt_bytes(messages: list[dict]) -> int:
+    joined = "\n".join(f"{m['role']}: {m['content']}" for m in messages) + "\nassistant:"
+    return len(joined.encode("utf-8", "surrogatepass"))
+
+
+def assemble_talk_messages(history: list[dict], text: str,
+                           senses_block: str | None = None) -> tuple[list[dict], dict]:
+    """Digest of older turns + labelled senses + resident window + current text.
+
+    Returns (messages, window_stats). window_stats receipts resident,
+    folded and dropped counts; dropped is always 0 because folded turns
+    ride in the digest and the archive keeps the full thread.
+    """
+    history = list(history or [])
+    split = max(0, len(history) - RESIDENT_MESSAGES)
+    folded, resident = history[:split], history[split:]
+    while resident and resident[0].get("role") != "user":  # replay starts with Cory
+        folded.append(resident.pop(0))
+
+    def build(digest: str | None) -> list[dict]:
+        msgs = []
+        if digest:
+            msgs.append({"role": "system", "content": digest})
+        if senses_block:
+            msgs.append({"role": "system", "content": senses_block})
+        msgs.extend(resident)
+        msgs.append({"role": "user", "content": text})
+        return msgs
+
+    budget = DIGEST_MAX_BYTES
+    digest, truncated = fold_digest(folded, budget)
+    msgs = build(digest)
+    while _prompt_bytes(msgs) > MAX_PROMPT_BYTES:
+        if budget > 200 and folded:
+            budget -= 100  # compress the digest harder; never drop a turn
+        elif len(resident) > 2:
+            # Long resident turns fold into the digest, oldest pair first;
+            # the last exchange and the current text always ride verbatim.
+            folded.extend(resident[:2])
+            resident = resident[2:]
+            while resident and resident[0].get("role") != "user":
+                folded.append(resident.pop(0))
+        else:
+            break
+        digest, truncated = fold_digest(folded, budget)
+        msgs = build(digest)
+    stats = {
+        "history_total": len(history),
+        "resident": len(resident),
+        "folded": len(folded),
+        "dropped": 0,
+        "digest_bytes": len(digest.encode("utf-8")) if digest else 0,
+        "digest_truncated_chars": truncated,
+        "prompt_bytes": _prompt_bytes(msgs),
+        "archive": "full thread stays in the issue or dispatch record; digest is compression, not deletion",
+    }
+    return msgs, stats
+
+
+def _finite_numbers(values, count: int) -> list[float] | None:
+    if not isinstance(values, list) or len(values) != count:
+        return None
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
+           for x in values):
+        return None
+    return [float(x) for x in values]
+
+
+def senses_from_onyxx(record) -> dict | None:
+    """Labelled senses from one Onyxx cycle record, or None if unusable.
+
+    MEASURED only when the record itself says device_measurements is true;
+    the heartbeat sensorium is SIMULATED and labelled that way. Values are
+    the record's own numbers, never zero placeholders.
+    """
+    if not isinstance(record, dict):
+        return None
+    sim = record.get("sensor_simulation")
+    if not isinstance(sim, dict) or not isinstance(sim.get("values"), dict):
+        return None
+    values = {k: float(v) for k, v in sim["values"].items()
+              if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)}
+    if not values:
+        return None
+    dyn12 = _finite_numbers(((record.get("cns") or {}).get("roles") or {}).get("dyn12"), 12)
+    label = "MEASURED" if sim.get("device_measurements") is True else "SIMULATED"
+    tick = record.get("tick")
+    source = (f"Onyxx tick {tick} {sim.get('mode') or 'sensorium'}"
+              if isinstance(tick, int) else "Onyxx latest cycle")
+    shown = ", ".join(f"{k} {v:.3f}" for k, v in sorted(values.items()))
+    block = (f"Your senses right now ({label}, {source}"
+             + ("" if label == "MEASURED" else ", no device measurements")
+             + f"): {shown}.")
+    if dyn12 is not None:
+        block += (" Your 12D state (" + label + " dyn12): "
+                  + ", ".join(f"{x:.3f}" for x in dyn12) + ".")
+    block += " If Cory asks what you sense, answer with these labelled values."
+    return {"label": label, "source": source, "tick": tick if isinstance(tick, int) else None,
+            "values": values, "dyn12": dyn12, "block": block}
+
+
+def condition54_from_dyn12(dyn12) -> list[float] | None:
+    """Trained owner shape: clip(dyn12) in slots 0-11 plus 42 zeros."""
+    state = _finite_numbers(dyn12, 12)
+    if state is None:
+        return None
+    return [max(-1.0, min(1.0, x)) for x in state] + [0.0] * 42
+
+
+def load_onyxx_record(path) -> dict | None:
+    """Read the fetched onyxx-latest.json; None when absent or malformed."""
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
 def format_prompt(messages: list[dict]) -> str:
     # Identical to models/rawrphos/inference/server.py (chat=True).
     return "\n".join(f"{m['role']}: {m['content']}" for m in messages) + "\nassistant:"
@@ -123,16 +318,20 @@ def verify_and_extract(asset: Path, pin: dict, dest: Path) -> Path:
 
 
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
-         seed: int | None = None, threads: int = 4, asset_verified: bool = False) -> dict:
+         seed: int | None = None, threads: int = 4, asset_verified: bool = False,
+         onyxx_record: dict | None = None, senses_enabled: bool = True) -> dict:
     sys.path.insert(0, str(REPO))
-    from beastbox.guest_hebbian import assemble_messages
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
 
     text = (text or "").strip()
     if not text:
         raise ValueError("empty message")
-    msgs = assemble_messages({}, history, text)
+    # Feed off sends nothing: no senses block, no condition54 tensor.
+    senses = senses_from_onyxx(onyxx_record) if senses_enabled else None
+    msgs, window = assemble_talk_messages(
+        history, text, senses["block"] if senses else None)
+    cond54 = condition54_from_dyn12(senses["dyn12"]) if senses else None
     prompt = format_prompt(msgs)
     if seed is None:
         seed = gl._request_seed(identity, text)
@@ -142,17 +341,44 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         raise RuntimeError("identity check failed: loaded checkpoint is not the pin")
     if len(engine.tokenizer.encode(prompt, add_bos=True)) + gl.MAX_OUTPUT_TOKENS > engine.model.config.max_seq_len:
         raise ValueError("context limit exceeded")
+    # 12D into the mouth, only in the shape the checkpoint declares. A pin
+    # without cond54 is never forced; the receipt names the absence.
+    cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
     t0 = time.perf_counter()
     reply = engine.complete(prompt, max_tokens=gl.MAX_OUTPUT_TOKENS,
-                            temperature=gl.CHAT_TEMPERATURE, seed=seed)
+                            temperature=gl.CHAT_TEMPERATURE, seed=seed,
+                            **({"condition54": cond54} if cond54_sent else {}))
     return {
-        "label": LABEL.format(step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where()),
+        "label": LABEL.format(
+            step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
+            senses_label=(f"senses {senses['label']} from {senses['source']}" if senses
+                          else "no senses supplied (feed off or Onyxx record unavailable)")),
         "step": pin["training_steps"],
         "checkpoint_sha256": engine.metadata["checkpoint_sha256"],
         "release_tag": pin["promotion"]["release_tag"],
         "release_asset_sha256": pin["promotion"]["release_asset_sha256"],
         "release_asset_verified": asset_verified,
-        "senses": "none supplied (SIMULATED/none); no private owner state or data",
+        "senses": (f"{senses['label']} from {senses['source']}; labelled numbers in prompt; "
+                   "no private owner state or data" if senses else
+                   "none supplied (feed off or Onyxx record unavailable); "
+                   "no private owner state or data"),
+        "senses_detail": ({"label": senses["label"], "source": senses["source"],
+                           "tick": senses["tick"], "values": senses["values"],
+                           "dyn12": senses["dyn12"]} if senses else
+                          {"label": "none", "source": None, "tick": None,
+                           "values": {}, "dyn12": None}),
+        "condition54": {
+            "present": cond54_sent,
+            "available": bool(cond54),
+            "source": (f"{senses['label']} dyn12 (cns.roles.dyn12) in slots 0-11 plus 42 zeros"
+                       if senses and cond54 else None),
+            "checkpoint_declares_cond54": engine.metadata.get("cond54") is True,
+            "absent_reason": (None if cond54_sent else
+                              "senses feed off" if not senses_enabled else
+                              "no usable Onyxx dyn12" if not cond54 else
+                              "pinned checkpoint does not declare cond54; not forced"),
+        },
+        "window": window,
         "decoding": {"temperature": gl.CHAT_TEMPERATURE, "max_tokens": gl.MAX_OUTPUT_TOKENS,
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
@@ -188,6 +414,16 @@ def render_markdown(result: dict) -> str:
         f"{result['generated_tokens']} token(s) in {result['seconds']}s. "
         "No other model, no fallback text.</sub>",
         "",
+        "<sub>Window: {resident} resident, {folded} folded into digest, {dropped} dropped. "
+        "Senses: {senses_label}. 12D condition54: {cond54}.</sub>".format(
+            resident=(result.get("window") or {}).get("resident", "?"),
+            folded=(result.get("window") or {}).get("folded", "?"),
+            dropped=(result.get("window") or {}).get("dropped", "?"),
+            senses_label=(result.get("senses_detail") or {}).get("label", "none"),
+            cond54=("present" if (result.get("condition54") or {}).get("present")
+                    else "absent (" + str((result.get("condition54") or {}).get("absent_reason")
+                                           or "not recorded") + ")")),
+        "",
         encode_reply_marker(reply),
     ]
     return "\n".join(lines) + "\n"
@@ -203,6 +439,10 @@ def main(argv=None) -> int:
     ap.add_argument("--thread", help="pasted history text (default: $ZEREF_TALK_THREAD)")
     ap.add_argument("--issue-comments", help="JSON file of issue comments (issue trigger)")
     ap.add_argument("--current-comment-id", type=int, default=0)
+    ap.add_argument("--onyxx-latest", help="fetched onyxx-latest.json (senses + dyn12 source)")
+    ap.add_argument("--senses", choices=("on", "off"),
+                    default=os.environ.get("ZEREF_TALK_SENSES", "on"),
+                    help="senses feed; off sends no senses block and no condition54")
     ap.add_argument("--owner", default=os.environ.get("GITHUB_REPOSITORY_OWNER", "NavisWORLD"))
     ap.add_argument("--identity", default="github-talk:" + os.environ.get("GITHUB_RUN_ID", "local"))
     ap.add_argument("--seed", type=int, help="replay a recorded seed")
@@ -222,8 +462,10 @@ def main(argv=None) -> int:
         ckpt = verify_and_extract(Path(a.asset), pin, Path(a.extract_to))
     else:
         ckpt = Path(a.checkpoint)
+    record = load_onyxx_record(a.onyxx_latest) if a.onyxx_latest else None
     result = talk(str(ckpt), pin, history, message, a.identity, a.seed, a.threads,
-                  asset_verified=bool(a.asset))
+                  asset_verified=bool(a.asset), onyxx_record=record,
+                  senses_enabled=a.senses == "on")
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))
