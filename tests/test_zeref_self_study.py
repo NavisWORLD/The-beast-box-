@@ -80,9 +80,9 @@ def test_confusion_window_is_the_mean():
     assert S.window_confusion(turns) == 0.5
 
 
-def test_question_scorer_is_confusion_times_gap_with_floor():
+def test_question_scorer_is_confusion_times_novelty_with_floor():
     assert S.score_candidate(1.0, 1.0) == 1.5
-    assert S.score_candidate(1.0, 0.0) == 0.5
+    assert S.score_candidate(1.0, 0.0) == 0.25
     assert S.score_candidate(0.0, 1.0) == 0.0
     doc = S.score_candidate.__doc__ or ""
     assert "APPROXIMATION" in doc and "not computed" in doc
@@ -889,6 +889,71 @@ def test_explicit_surname_question_is_allowed():
     result = S.fetch_abstract("What surname is Banach?", opener=opener)
     assert result["url"] == "https://en.wikipedia.org/wiki/Banach"
 
+
+def test_novelty_discounts_recent_studied_topic_and_decays_back():
+    prior = [{"status": "studied", "topic": "moon", "ts": NOW.isoformat()}]
+    fresh = S.topic_novelty("moon", [], prior, NOW)
+    later = S.topic_novelty("moon", [], prior, NOW + timedelta(days=30))
+    assert fresh["coverage_gap"] == 1.0
+    assert fresh["familiarity"] == 1.0
+    assert fresh["novelty"] == 0.5
+    assert later["familiarity"] == 0.5
+    assert later["novelty"] > fresh["novelty"]
+
+
+def test_novelty_recognizes_related_topic_family():
+    prior = [{"status": "search_failed:no_open_abstract", "topic": "assume",
+              "ts": NOW.isoformat()}]
+    receipt = S.topic_novelty("assumed", [], prior, NOW)
+    assert receipt["nearest_prior_topic"] == "assume"
+    assert receipt["nearest_prior_similarity"] > 0.5
+    assert receipt["familiarity"] > 0.0
+    assert receipt["novelty"] < 1.0
+
+
+def test_picker_uses_novelty_not_alphabetical_order():
+    turns = [
+        {"user": "What is the apple?", "assistant": "I don't know"},
+        {"user": "What is the zebra?", "assistant": "I don't know"},
+    ]
+    prior = [{"status": "studied", "topic": "apple", "ts": NOW.isoformat()}]
+    picked = S.pick_question(
+        turns, [], prior_questions=["What is the apple?"],
+        prior_entries=prior, now=NOW,
+    )
+    assert picked is not None
+    assert picked["topic"] == "zebra"
+    assert picked["novelty"] == 1.0
+    assert picked["novelty_receipt"]["schema"] == "zeref-novelty/v1"
+
+
+def test_curiosity_picker_ranks_by_novelty_before_recency(tmp_path):
+    curiosity = tmp_path / "chooses.jsonl"
+    records = [
+        {"run_at_utc": "2026-11-20T00:00:00Z", "picks": [["zebra", "older"]]},
+        {"run_at_utc": "2026-11-22T00:00:00Z", "picks": [["apple", "newer"]]},
+    ]
+    curiosity.write_text("".join(json.dumps(row) + "\n" for row in records))
+    prior = [{"status": "studied", "topic": "apple", "ts": NOW.isoformat()}]
+    picked = S.pick_curiosity_question(
+        [curiosity], [], ["What is the apple?"], prior_entries=prior, now=NOW,
+    )
+    assert picked is not None
+    assert picked["topic"] == "zebra"
+    assert picked["score"] == picked["novelty"] == 1.0
+
+
+def test_run_receipts_novelty_in_receipt_and_hash_chained_ledger(tmp_path):
+    turns = [{"user": "What is the apple?", "assistant": "I don't know"}]
+    receipt, ledger, _ = _run(tmp_path, turns, fetcher=lambda q: APPLE_SOURCE)
+    assert receipt["status"] == "studied"
+    assert receipt["novelty"] == 1.0
+    assert receipt["coverage_gap"] == 1.0
+    assert receipt["familiarity"] == 0.0
+    entry = S._load_jsonl(ledger)[0]
+    assert entry["novelty"]["schema"] == "zeref-novelty/v1"
+    assert entry["novelty"]["novelty"] == 1.0
+    assert S.verify_ledger([entry]) == (True, 1)
 
 def _search_response_class():
     class Response:

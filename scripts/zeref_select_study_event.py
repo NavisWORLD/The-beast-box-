@@ -115,7 +115,7 @@ def _valid_taught_entry(entry):
 
 def _event_for_entry(entry):
     row = entry["taught_row"]
-    return {
+    event = {
         "event_id": entry["hash"],
         "question": entry["question"],
         "narration": row["assistant"],
@@ -125,6 +125,9 @@ def _event_for_entry(entry):
         "topic": entry["topic"],
         "confusion": entry.get("confusion_before"),
     }
+    if entry.get("novelty") is not None:
+        event["novelty"] = entry["novelty"]
+    return event
 
 
 def select_event(entries, consumed_ids=(), consumed_hashes=()):

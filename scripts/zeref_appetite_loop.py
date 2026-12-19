@@ -273,7 +273,20 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
         "license": entry.get("license") or "",
         "topic": entry.get("topic") or "",
         "confusion": entry.get("confusion_before"),
+        "novelty": entry.get("novelty"),
     }
+
+
+def _novelty_value(value) -> float | None:
+    """Extract a bounded novelty number from a receipt dict or plain number."""
+    if isinstance(value, dict):
+        value = value.get("novelty")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    return min(1.0, max(0.0, number))
 
 
 def validate_study_event(event: dict) -> dict:
@@ -320,7 +333,7 @@ def validate_study_event(event: dict) -> dict:
         topic = str(event.get("topic") or "").strip()
         if not topic or not is_valid_narration(topic, narration):
             raise ValueError("self-study topic or narration failed quality admission")
-    return {
+    normalized = {
         "event_id": str(event.get("event_id") or ""),
         "question": question,
         "narration": narration,
@@ -329,6 +342,12 @@ def validate_study_event(event: dict) -> dict:
         "topic": str(event.get("topic") or ""),
         "confusion": event.get("confusion"),
     }
+    novelty = _novelty_value(event.get("novelty"))
+    if novelty is not None:
+        # Only new events carry the key. Omitting it for legacy events keeps
+        # their exactly-once fingerprint byte-identical to the consumed set.
+        normalized["novelty"] = novelty
+    return normalized
 
 
 # ---------------------------------------------------------------- Hebbian
@@ -545,10 +564,24 @@ def run_cycle(state: dict, study_event: dict | None = None,
     prev_fields = ambient_fields(tick - 1)
     curr_fields = ambient_fields(tick)
     prev_prev_fields = ambient_fields(tick - 2) if tick >= 2 else None
+    if mode == "heartbeat":
+        # Heartbeat is not learning, and old confusion is not a permanent
+        # drive. The residual halves each heartbeat cycle until a fresh
+        # study event sets it again.
+        try:
+            residual = float(memory.get("confusion_residual", 0.0))
+        except (TypeError, ValueError):
+            residual = 0.0
+        memory["confusion_residual"] = min(1.0, max(0.0, residual)) * 0.5
     last_action = None
     if mode == "study":
+        novelty = _novelty_value(event.get("novelty")) if event else None
+        # Sensorium slot 7 is exp(-inspected_count). Feeding it the measured
+        # topic novelty makes HER54 and the Hebbian step see the same novelty
+        # that selected the lesson, instead of the old constant zero.
+        inspected_count = -math.log(max(novelty, 1e-6)) if novelty is not None else None
         last_action = {"kind": "STUDY", "mutated": False,
-                       "inspected_count": None}
+                       "inspected_count": inspected_count}
     # Measured field overrides (Onyxx Layer, from the user's opted-in
     # browser senses): the measured now replaces the clock's now for
     # that channel only, so the differential is measured against the
@@ -678,6 +711,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "genesis": GENESIS_ID,
         "heart_seed": HEART_SEED_LABEL,
         "study_hash": _sha256_obj(event) if event is not None else None,
+        "study_novelty": _novelty_value(event.get("novelty")) if event is not None else None,
         "condition54": [float(x) for x in condition54],
         "rms_12d": rms_12d,
         "rms_42d": rms_42d,
@@ -735,6 +769,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
             "license": event["license"],
             "event_id": event.get("event_id") or None,
             "event_sha256": payload["study_hash"],
+            "novelty": payload["study_novelty"],
         } if event is not None else None,
         "rms_12d": rms_12d,
         "rms_42d": rms_42d,
