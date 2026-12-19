@@ -392,6 +392,26 @@ flowchart TD
 
 **MODEL ≠ SUBSTRATE. MODEL REPLACEMENT ≠ AUTHORITY TRANSFER. PERSISTENCE ≠ CONSCIOUSNESS.**
 
+## Install with pip
+
+One line, no clone needed (Python 3.10 or newer):
+
+```bash
+pip install git+https://github.com/NavisWORLD/The-beast-box-.git
+beastbox setup
+beastbox runtime init --data-dir ./my-beast
+beastbox runtime chat "Remember the sunflower code is marigold" --data-dir ./my-beast
+beastbox runtime inspect --data-dir ./my-beast
+```
+
+`setup` prepares a local install and runs first diagnostics. `runtime init`
+creates your own genesis in the data directory you choose; re-running it never
+overwrites existing state. Senses are simulated by default; measured device
+input is used only when you grant it. No account, no cloud, no quantum
+hardware required. The PyPI name `cosmos-beast-box` is reserved for this
+package; once published, `pip install cosmos-beast-box` will be the same
+install in shorter form.
+
 ## Run locally
 
 ```bash
