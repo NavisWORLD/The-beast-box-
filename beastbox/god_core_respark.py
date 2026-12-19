@@ -228,7 +228,10 @@ def draw_simulated_spark(dice_table_bytes=None, seq: int = 0) -> dict:
                 "dice table sha256 does not match the pinned table"
             )
         pos = _shuffled_position(seq) % _TOTAL_SHOTS
-        bit = (data[pos // 8] >> (pos % 8)) & 1
+        # MSB-first, as packed by world/recorded_dice.py table_bit and
+        # read by scripts/zeref_appetite_loop.py draw_spark. Reading
+        # LSB-first here returned a different recorded shot bit.
+        bit = (data[pos // 8] >> (7 - (pos % 8))) & 1
         return {
             "bit": int(bit),
             "label": "RECORDED",
