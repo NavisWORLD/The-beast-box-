@@ -19,8 +19,13 @@ running the mouth, from readable confusion signs (says he does not know,
 answers in a fragment, leaks quiz scaffolding, degenerates into repetition,
 answers off topic). Confusion C(t) is the windowed mean of those signs. The
 question is scored by expected information gain, approximated as confusion
-times coverage gap (how thinly the topic is covered in the lessons he already
-trains on). Awareness is measured, never claimed: calibration (he says he
+times novelty. Novelty is coverage gap (how thinly the topic is covered in
+the lessons he already trains on) divided by one plus decaying familiarity
+from prior ledger exposures to the same or a closely related topic. Studied
+familiarity halves every 30 days; failed-attempt familiarity is smaller and
+halves every 7 days. The novelty receipt is stored in the hash-chained ledger
+entry and the run receipt, then carried through the exactly-once study event
+into Appetite HER54 slot 7. Awareness is measured, never claimed: calibration (he says he
 does not know exactly when he does not know) and self-sufficiency (the
 fraction of his own questions he can answer from his own chain).
 
