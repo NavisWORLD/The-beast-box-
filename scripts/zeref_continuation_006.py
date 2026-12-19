@@ -439,7 +439,7 @@ def grouped_backward(model,batch,y,m,game_n,cond):
   if not bool(torch.isfinite(part)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
   part.backward();total+=float(part.detach())
  return torch.tensor(total)
-def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None):
+def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
  from collections import defaultdict
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
@@ -572,13 +572,13 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
       torch.tensor([t for _,_,t in dec]))
    loss=loss+DECISION_WEIGHT*dec_loss
    drift=sum(((p-a)**2).sum() for p,a in zip(base,anchor))
-   total=loss+ANCHOR*drift
+   total=loss+ANCHOR*anchor_mult*drift
    if not bool(torch.isfinite(total)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
    total.backward()
   else:  # length-grouped micro-batches of the SAME rows; same objective, gradients summed
    loss=grouped_backward(model,batch,y,m,game_n,cond)
    drift=sum(((p-a)**2).sum() for p,a in zip(base,anchor))
-   dpart=ANCHOR*drift
+   dpart=ANCHOR*anchor_mult*drift
    if not bool(torch.isfinite(dpart)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
    dpart.backward()
   grad=torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True)
@@ -685,7 +685,12 @@ def parent_proof():
 # ONLY the selected candidate goes to the Gate v2 below (A within 0.5% of the re-scored pin; B within the
 # same 0.5% since the 2026-11-01 noise-tolerance fix, and B is still never used to select).
 # Spec = (lr multiplier, lr floor fraction). Index 0 is the previous single recipe (x1.0, floor 0.1).
-CAND_SPECS=[(1.0,.1),(.6,.1),(1.6,.3),(1.0,.5),(2.0,.5),(.8,.4)]
+# 2026-12-19 weights-grow fix: run 50448794607 all 4 candidates regressed chat A vs pin
+# (3.445-3.482 vs bar 3.368) and retention 4.135 to 5.061; best was the LOWEST lr (3e-5).
+# The old grid only explored lr at or above 0.6x base with one fixed anchor. Specs are now
+# (lr_mult, lr_floor, anchor_mult) and explore below base lr plus stronger L2 anchor, so a
+# candidate can stay close enough to the parent language to pass the unchanged gate.
+CAND_SPECS=[(.25,.1,2.0),(.4,.1,1.0),(.6,.1,1.0),(1.0,.1,1.0),(.25,.1,4.0),(1.6,.3,1.0)]
 N_CANDIDATES=max(1,min(len(CAND_SPECS),int(os.environ.get("ZEREF_006_CANDIDATES","1"))))
 CAND_BUDGET_S=float(os.environ.get("ZEREF_006_CANDIDATE_BUDGET_S","0"))  # 0 = no extra cap; else stop starting new candidates after this
 # 2026-11-18 clock fix (split round). One slow variant must never kill a round again, so the workflow runs
@@ -723,12 +728,12 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
  if skip:
   print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps(skip),flush=True)
   save_json(CYCLE_DIR/f"candidate-{ci}.json",{"skipped":skip});return
- mult,floor=CAND_SPECS[ci]
+ mult,floor,amult=CAND_SPECS[ci]
  cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
  t_c=time.perf_counter()
- m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci)
+ m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult)
  a_c=pair_nll(m_c,chat_t)
- rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+ rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
@@ -911,7 +916,7 @@ def main(recovery=False):
   opt.load_state_dict(recovered["state"]["optimizer"])
   torch_generator=torch.Generator();torch_generator.set_state(recovered["state"]["data_rng"])
   logs=[recovery_progress];sel_i=recovery_progress["candidate"] or 0
-  mult,floor=CAND_SPECS[sel_i];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor}
+  mult,floor,amult=CAND_SPECS[sel_i];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor,"anchor_mult":amult}
   cands=[];control={"unavailable_in_recovery":True,"not_fabricated":True}
   print("ZEREF_ROUND_RECOVERY="+json.dumps(recovery_progress,sort_keys=True),flush=True)
  else:
@@ -1069,7 +1074,7 @@ def main(recovery=False):
   "candidate_literal_heldout_replies":trial_out,
   "parent_literal_heldout_replies":parent_out,
   "gate":guard,"accepted_as_next_training_parent":accepted,
-  "candidates":cands,"selected_candidate":sel_i,"candidate_selection_rule":"lowest set-A NLL (in-cycle selection set). Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR,"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
+  "candidates":cands,"selected_candidate":sel_i,"candidate_selection_rule":"lowest set-A NLL (in-cycle selection set). Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR*SEL.get("anchor_mult",1.0),"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
     "replay_datasets":replay_digests,"replay_rows":len(replay),"chat_mix_sha256":chat_digest,"chat_rows":len(chat_pool),"pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":pretrain_digest,"pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"hebbian":bool(model.config.hebbian),"state_mode":model.config.state_mode,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
     "chat_before_nll":original_chat,"chat_after_nll":new_chat,"chat_gate_bar":chat_bar,"chat_gate_bar_with_tolerance":chat_bar_a,"chat_a_tolerance":CHAT_A_TOLERANCE,"gate_bar":gate_bar,"gate_bar_checkpoint_sha256":gate_bar_sha,
     "chat_b_before_nll":original_chat_b,"chat_b_after_nll":new_chat_b,"chat_b_tolerance":CHAT_B_TOLERANCE,"chat_gate_bar_b_with_tolerance":chat_bar_b,"chat_b_rule":"fresh set B (scripts/zeref_heldout_b.py), never trained or selected on; candidate must not be worse than the pin beyond the 0.5% seed-noise tolerance (2026-11-01)",

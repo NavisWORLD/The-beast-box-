@@ -28,8 +28,11 @@
 #      the exported pin (each replacement asserted exactly once, values parsed
 #      out of the files themselves, never hardcoded), then run the 3 contract
 #      tests.
-#   5. Commit manifest.json + test + README to a new branch
-#      zeref/browser-brain-export-<step> and open a PR to main (no [skip ci]:
+#   5. Verify the exported chunk, tokenizer, checkpoint, and 9/9 parity
+#      evidence against the stamped manifest, then commit manifest.json +
+#      test + README to a run-scoped branch
+#      zeref/browser-brain-export-<step>-<run-id>-<attempt> and open a PR
+#      to main (no [skip ci]:
 #      the PR's CI is part of the gate). The ONNX chunks, parity-reference.json
 #      and tokenizer.json are NOT committed here: the chunks ship to the
 #      NavisWORLD repo's docs/zeref-brain/ via the release, and ~97 MB of
@@ -202,6 +205,9 @@ jobs:
             --manifest evidence/zeref-browser-brain-001/manifest.json \
             --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json \
             --root . $CHAIN_ARG
+      - name: Verify exported chunks, tokenizer, checkpoint, and parity evidence
+        if: steps.check.outputs.export_needed == 'true'
+        run: python3 scripts/verify_zeref_browser_export.py evidence/zeref-browser-brain-001
       - name: Commit refreshed evidence and open the PR (the gate)
         if: steps.check.outputs.export_needed == 'true'
         env:
@@ -215,7 +221,7 @@ jobs:
           [ -n "$(git status --porcelain)" ] || { echo "nothing changed; refusing empty commit"; exit 1; }
           STEPS=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['training_steps'])")
           TAG=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['release_tag'])")
-          BRANCH="zeref/browser-brain-export-$STEPS-$GITHUB_RUN_ID"
+          BRANCH="zeref/browser-brain-export-$STEPS-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git checkout -B "$BRANCH" "$GITHUB_SHA"
           git commit -q -m "zeref browser brain: re-export from pin step $STEPS ($TAG)"
           git push -q origin "$BRANCH"

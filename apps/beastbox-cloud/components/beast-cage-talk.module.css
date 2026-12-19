@@ -12,3 +12,20 @@
 
 /* Oct 31: the reply note is a small corner chip so it never covers the beast. */
 .chip{position:absolute;top:12px;left:12px;z-index:2;max-width:60%;padding:5px 9px;border-radius:999px;background:#0b1230d9;border:1px solid #aec7f35c;color:#cfe6f5;font-size:10px;font-weight:700;line-height:1.3}
+
+/* Talk room side doors: links into the existing world and GBA cartridge routes. */
+.dimensionHub{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,1.1fr);gap:18px;align-items:center;margin:0 0 26px;padding:22px;border:1px solid rgba(153,156,227,.28);border-radius:24px;background:radial-gradient(ellipse at 8% 0%,rgba(115,91,191,.22),transparent 55%),linear-gradient(145deg,#151d39,#0d1528)}
+.dimensionCopy h2{margin:8px 0;font-size:clamp(21px,3vw,30px);letter-spacing:-.035em;color:#f1edff}
+.dimensionCopy p,.dimensionNote{margin:0;color:#bec8e2;font-size:12px;line-height:1.65}
+.dimensionActions{display:grid;gap:9px}
+.dimensionCard{display:grid;grid-template-columns:38px minmax(0,1fr) 18px;gap:12px;align-items:center;min-height:68px;padding:11px 13px;border:1px solid rgba(174,199,243,.24);border-radius:16px;background:#0a1228bd;color:#eef5ff;text-decoration:none;transition:border-color .16s ease,transform .16s ease}
+.dimensionCard:hover{border-color:#8eeaf1;transform:translateY(-1px)}
+.dimensionCard:focus-visible{outline:2px solid #8ef5f5;outline-offset:3px}
+.dimensionCard strong,.dimensionCard small{display:block}
+.dimensionCard strong{font-size:12px;color:#eafaff}
+.dimensionCard small{margin-top:4px;color:#aebbd9;font-size:10px;line-height:1.45}
+.dimensionIcon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#273253;color:#aef6ff;font-size:19px}
+.dimensionArrow{color:#aef6ff;font-size:17px}
+.dimensionNote{grid-column:1/-1;padding-top:2px;font-size:10px}
+@media(max-width:760px){.dimensionHub{grid-template-columns:1fr;padding:17px;border-radius:19px}.dimensionNote{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.dimensionCard{transition:none}.dimensionCard:hover{transform:none}}

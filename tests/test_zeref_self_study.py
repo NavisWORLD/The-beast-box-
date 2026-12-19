@@ -807,6 +807,8 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
         calls.append(request.full_url)
         if "duckduckgo.com" in request.full_url:
             return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [{"title": "Blocker"}]}})
         if "wikipedia.org/api/rest_v1" in request.full_url:
             return Response({"type": "standard", "extract": "Blocker is a family name.",
                              "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Blocker"}}})
@@ -816,8 +818,10 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is the blocker?", opener=opener)
-    assert len(calls) == 3
-    assert "wikidata.org/w/api.php" in calls[-1]
+    assert len(calls) == 5
+    assert "wikidata.org/w/api.php" in calls[2]
+    assert "en.wikipedia.org/w/api.php" in calls[3]
+    assert "page/summary/Blocker" in calls[4]
 
 
 def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
@@ -844,6 +848,8 @@ def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
                 "AbstractSource": "Wikipedia",
                 "AbstractURL": "https://en.wikipedia.org/wiki/Banach",
             })
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [{"title": "Banach"}]}})
         if "wikipedia.org/api/rest_v1" in request.full_url:
             return Response({"type": "standard",
                              "extract": "Banach is an English surname.",
@@ -854,7 +860,9 @@ def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is banach?", opener=opener)
-    assert len(calls) == 3
+    assert len(calls) == 5
+    assert "en.wikipedia.org/w/api.php" in calls[3]
+    assert "page/summary/Banach" in calls[4]
 
 
 def test_explicit_surname_question_is_allowed():
@@ -946,3 +954,126 @@ def test_run_receipts_novelty_in_receipt_and_hash_chained_ledger(tmp_path):
     assert entry["novelty"]["schema"] == "zeref-novelty/v1"
     assert entry["novelty"]["novelty"] == 1.0
     assert S.verify_ledger([entry]) == (True, 1)
+
+def _search_response_class():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    return Response
+
+
+def test_wikipedia_search_fallback_resolves_ordinary_question_phrasing():
+    calls = []
+    Response = _search_response_class()
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [{"title": "Alternation"}]}})
+        return Response({
+            "type": "standard",
+            "extract": "Alternation is a repeated change between different states.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Alternation"}},
+        })
+
+    result = S.fetch_abstract("How does alternating work?", opener=opener)
+    assert len(calls) == 3
+    assert "duckduckgo.com" in calls[0]
+    assert "en.wikipedia.org/w/api.php" in calls[1]
+    assert "page/summary/Alternation" in calls[2]
+    assert result["source"] == "Wikipedia"
+    assert result["license"] == "CC-BY-SA-4.0"
+    assert result["url"] == "https://en.wikipedia.org/wiki/Alternation"
+
+
+def test_wikipedia_search_fallback_resolves_topic_variant_after_exact_misses():
+    calls = []
+    Response = _search_response_class()
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [
+                {"title": "Alternating"}, {"title": "Alternation"}]}})
+        if "page/summary/Alternating" in request.full_url:
+            return Response({"type": "disambiguation",
+                             "extract": "Alternating may refer to several things.",
+                             "content_urls": {"desktop": {
+                                 "page": "https://en.wikipedia.org/wiki/Alternating"}}})
+        if "page/summary/Alternation" in request.full_url:
+            return Response({
+                "type": "standard",
+                "extract": "Alternation is a repeated change between different states.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Alternation"}},
+            })
+        return Response({"search": []})
+
+    result = S.fetch_abstract("What does alternating mean?", opener=opener)
+    assert "wikidata.org/w/api.php" in calls[2]
+    assert "en.wikipedia.org/w/api.php" in calls[3]
+    assert result["url"] == "https://en.wikipedia.org/wiki/Alternation"
+    assert result["license"] == "CC-BY-SA-4.0"
+
+
+def test_wikipedia_search_fallback_skips_surname_hit_for_bare_concept():
+    Response = _search_response_class()
+
+    def opener(request, timeout):
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [
+                {"title": "Blocker"}, {"title": "Blocking"}]}})
+        if "page/summary/Blocking" in request.full_url:
+            return Response({
+                "type": "standard",
+                "extract": "Blocking is the act of stopping something from moving.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Blocking"}},
+            })
+        if "wikipedia.org/api/rest_v1" in request.full_url:
+            return Response({"type": "standard", "extract": "Blocker is a family name.",
+                             "content_urls": {"desktop": {
+                                 "page": "https://en.wikipedia.org/wiki/Blocker"}}})
+        return Response({"search": [{"id": "Q16803045", "label": "Blocker",
+                                      "description": "family name",
+                                      "match": {"text": "Blocker"}}]})
+
+    result = S.fetch_abstract("What is the blocker?", opener=opener)
+    assert result["url"] == "https://en.wikipedia.org/wiki/Blocking"
+    assert "family name" not in result["abstract"]
+
+
+def test_wikipedia_search_fallback_allows_explicit_surname_question():
+    calls = []
+    Response = _search_response_class()
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
+        if "en.wikipedia.org/w/api.php" in request.full_url:
+            return Response({"query": {"search": [{"title": "Banach"}]}})
+        return Response({
+            "type": "standard",
+            "extract": "Banach is a Polish-language surname.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Banach"}},
+        })
+
+    result = S.fetch_abstract("What surname is Banach?", opener=opener)
+    assert len(calls) == 3
+    assert "en.wikipedia.org/w/api.php" in calls[1]
+    assert result["url"] == "https://en.wikipedia.org/wiki/Banach"
