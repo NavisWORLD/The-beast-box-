@@ -178,3 +178,16 @@ def test_native_zeref_narration_rejects_missing_checkpoint_or_asset_proof():
     entry["hash"] = hashlib.sha256(selector.canonical(entry).encode("utf-8")).hexdigest()
     entry["id"] = entry["hash"][:16]
     assert selector.select_event([entry]) is None
+
+
+def test_selected_event_carries_novelty_receipt():
+    entry = make_entry()
+    entry["novelty"] = {"schema": "zeref-novelty/v1", "novelty": 0.75,
+                        "coverage_gap": 1.0, "familiarity": 0.333333}
+    entry.pop("hash")
+    entry.pop("id")
+    entry["hash"] = hashlib.sha256(selector.canonical(entry).encode("utf-8")).hexdigest()
+    entry["id"] = entry["hash"][:16]
+    event = selector.select_event([entry])
+    assert event is not None
+    assert event["novelty"]["novelty"] == 0.75
