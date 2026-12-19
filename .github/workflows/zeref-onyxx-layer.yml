@@ -37,6 +37,10 @@ on:
       - 'tests/test_zeref_onyxx_publish.py'
       - 'tests/test_heartbeat_sensorium.py'
       - 'tests/test_zeref_onyxx_layer.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'tests/test_zeref_study_event_selector.py'
+      - 'tests/test_zeref_self_study.py'
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_run:
