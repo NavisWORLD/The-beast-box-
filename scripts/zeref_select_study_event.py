@@ -135,7 +135,18 @@ def select_event(entries, consumed_ids=(), consumed_hashes=()):
         if not _valid_taught_entry(entry) or entry.get("hash") in consumed:
             continue
         event = _event_for_entry(entry)
-        fingerprint = hashlib.sha256(canonical(event).encode("utf-8")).hexdigest()
+        # Appetite hashes the normalized result of validate_study_event().
+        # That normalized shape omits source_label and strips the text fields.
+        consumed_shape = {
+            "event_id": str(event.get("event_id") or ""),
+            "question": str(event.get("question") or "").strip(),
+            "narration": str(event.get("narration") or "").strip(),
+            "source": str(event.get("source") or "").strip(),
+            "license": str(event.get("license") or "").strip(),
+            "topic": str(event.get("topic") or ""),
+            "confusion": event.get("confusion"),
+        }
+        fingerprint = hashlib.sha256(canonical(consumed_shape).encode("utf-8")).hexdigest()
         if fingerprint in consumed_fingerprints:
             continue
         return event
