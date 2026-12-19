@@ -42,7 +42,7 @@ test('BYOK never reads owner key, uses exactly the HF router, no fallback or per
 test('owner homepage links guest but keeps private workstation',()=>{
  const page=read('app/page.tsx');
  const guest=read('app/try/page.tsx');
- assert.match(page,/<Link href="\/try"/);
+ assert.match(page,/<Link[^>]*href="\/try"/);
  assert.match(page,/<Link href="\/brain-bay"/);
  assert.match(read('components/brain-bay-workshop.tsx'),/href="\/workspace#brain-bay"/);
  assert.match(page,/<Link[^>]*href="\/settings"/);
