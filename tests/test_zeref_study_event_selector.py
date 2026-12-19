@@ -267,7 +267,6 @@ def test_selector_skips_event_consumed_by_legacy_fingerprint_only(tmp_path):
         "question": entry["question"],
         "narration": entry["taught_row"]["assistant"],
         "source": entry["source_url"],
-        "source_label": entry["source"],
         "license": entry["license"],
         "topic": entry["topic"],
         "confusion": entry["confusion_before"],
