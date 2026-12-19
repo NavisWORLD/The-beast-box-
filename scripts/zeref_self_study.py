@@ -484,7 +484,17 @@ def fetch_abstract(query: str, opener=None) -> dict:
             urls = summary.get("content_urls") or {}
             desktop = urls.get("desktop") or {}
             link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-            if abstract and page_type != "disambiguation" and link:
+            name_description = re.search(
+                r"\\b(?:is|was|are|refers to)\\s+(?:a|the)\\s+(?:family name|surname|given name)\\b",
+                abstract, flags=re.IGNORECASE,
+            )
+            explicit_name_query = re.search(
+                r"\\b(?:surname|family name|given name|last name|first name)\\b",
+                topic, flags=re.IGNORECASE,
+            )
+            if (abstract and page_type == "standard"
+                    and link.startswith("https://en.wikipedia.org/wiki/")
+                    and not (name_description and not explicit_name_query)):
                 return {"abstract": abstract, "url": link, "source": "Wikipedia",
                         "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
