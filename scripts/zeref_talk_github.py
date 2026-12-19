@@ -281,7 +281,7 @@ def senses_from_onyxx(record) -> dict | None:
 
 
 def condition54_from_dyn12(dyn12) -> list[float] | None:
-    """Trained owner shape: clip(state12) in slots 0-11 plus 42 zeros."""
+    """Trained owner shape: clip(dyn12) in slots 0-11 plus 42 zeros."""
     state = _finite_numbers(dyn12, 12)
     if state is None:
         return None
