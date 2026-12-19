@@ -16,6 +16,12 @@ name: zeref-world-graduate
 # "zeref-world-sandbox". Landing them into dialogue.jsonl is a separate
 # reviewed step; this PR stages them only.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-world-graduate.yml'
+      - 'scripts/zeref_world_graduate.py'
+      - 'world/graduation_gate.py'
   workflow_dispatch:
   workflow_run:
     workflows: ["zeref-world-tick-sandbox"]
