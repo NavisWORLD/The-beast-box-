@@ -1,0 +1,91 @@
+"""Self-repair loop contract: assist fixing itself, gates intact."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from zeref_self_repair import (  # noqa: E402
+    build_queue, chain_append, chain_verify, classify_failure,
+    curriculum_candidates, make_proposal, run_cycle, screen_proposal,
+)
+
+RECEIPTS = [
+    {"status": "success", "workflow": "ci", "run_id": 1},
+    {"kind": "heartbeat", "status": "heartbeat", "tick": 99},
+    {"status": "failure", "workflow": "zeref-self-study", "run_id": 42},
+    {"status": "narration_failed", "topic": "bright"},
+    {"status": "success", "stale": True, "tick": 41, "age_s": 9999},
+    {"door_check": "arithmetic", "status": "miss"},
+    {"door_check": "names_herself", "status": "fail"},
+    {"nonsense": True},
+]
+
+
+def test_classification_and_heartbeat_never_failure():
+    classes = [classify_failure(r)["class"] if classify_failure(r) else None
+               for r in RECEIPTS]
+    assert classes == [None, None, "workflow_failure", "narration_failed",
+                       "stale_chain", "door_failure", "door_failure",
+                       "broken_receipt"]
+
+
+def test_queue_exactly_once_by_fingerprint():
+    queue = build_queue(RECEIPTS)
+    assert len(queue) == 6
+    again = build_queue(RECEIPTS, existing=queue)
+    assert len(again) == 6
+
+
+def test_curriculum_from_door_failures():
+    cands = curriculum_candidates(build_queue(RECEIPTS))
+    checks = {c["door_check"] for c in cands}
+    assert checks == {"arithmetic", "names_herself"}
+    arith = [c for c in cands if c["door_check"] == "arithmetic"][0]
+    assert "2 + 2 is 4" in arith["lesson"]
+    assert arith["provenance"] == "TEACHER"
+    assert "exactly-once" in arith["admission"]
+
+
+def test_proposal_bounded_and_screened():
+    entry = build_queue(RECEIPTS)[0]
+    proposal = make_proposal(entry, "Retry with a bounded backoff.")
+    assert proposal["path"].startswith("docs/repair-proposals/")
+    assert screen_proposal(proposal) == []
+
+
+def test_screen_rejects_forbidden_and_secrets():
+    entry = build_queue(RECEIPTS)[0]
+    bad = make_proposal(entry, "fine")
+    bad["path"] = "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+    assert screen_proposal(bad)
+    bad2 = make_proposal(entry, "api_key: hunter2")
+    assert any("secret" in r for r in screen_proposal(bad2))
+    bad3 = make_proposal(entry, "fine")
+    bad3["merges_own_code"] = True
+    assert screen_proposal(bad3)
+    bad4 = make_proposal(entry, "fine")
+    bad4["provenance"] = "BEAST"
+    assert screen_proposal(bad4)
+
+
+def test_chain_recomputes_and_tamper_fails():
+    chain = []
+    for stage in ("failure", "proposal", "test", "pr", "merge",
+                  "verification"):
+        chain = chain_append(chain, stage, {"stage": stage})
+    assert chain_verify(chain)
+    chain[2]["payload"] = {"stage": "forged"}
+    assert not chain_verify(chain)
+
+
+def test_full_cycle_rails():
+    queue = build_queue(RECEIPTS)
+    texts = {e["fingerprint"]: "Bounded fix note." for e in queue}
+    cycle = run_cycle(RECEIPTS, texts)
+    assert cycle["chain_verified"]
+    assert len(cycle["proposals"]) == 6
+    assert cycle["rails"]["merges_own_code"] is False
+    assert cycle["rails"]["touches_gates_pin_diary_identity"] is False
+    assert cycle["rails"]["teacher_license"] == "Apache-2.0"
+    for p in cycle["proposals"]:
+        assert screen_proposal(p) == []
