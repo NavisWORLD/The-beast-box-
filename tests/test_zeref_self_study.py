@@ -717,6 +717,43 @@ def test_native_narration_failure_does_not_blacklist_its_topic():
     assert S.topic_failure_penalty(failed, "moon", NOW) == 0.0
 
 
+def _pinned_failure(topic, when):
+    return {
+        "status": "narration_failed",
+        "topic": topic,
+        "ts": when.isoformat(),
+        "narration_provenance": {"narrator": "pinned-rawrphos"},
+    }
+
+
+def test_pinned_narration_retries_are_bounded_then_count_toward_penalty():
+    # Regression guard for the stuck blocker topic (2026-12-18/19): every
+    # pinned narration failure was exempt, so penalty stayed 0.0 and the
+    # same topic won every run. Free retries stay, but they are bounded.
+    free = [_pinned_failure("blocker", NOW) for _ in range(S.PINNED_NARRATION_FREE_RETRIES)]
+    assert S.topic_failure_penalty(free, "blocker", NOW) == 0.0
+    exhausted = free + [_pinned_failure("blocker", NOW)]
+    assert S.topic_failure_penalty(exhausted, "blocker", NOW) == 1.0
+    assert S.topic_failure_penalty(exhausted, "blocker", NOW) >= S.TOPIC_FAILURE_BLACKLIST_THRESHOLD
+
+
+def test_picker_moves_to_next_topic_after_pinned_retries_exhausted():
+    turns = [
+        {"user": "What is the blocker?", "assistant": "I don't know"},
+        {"user": "What is the moon?", "assistant": "I don't know"},
+    ]
+    failed = [_pinned_failure("blocker", NOW) for _ in range(4)]
+    picked = S.pick_question(turns, [], prior_entries=failed, now=NOW)
+    assert picked is not None
+    assert picked["topic"] == "moon"
+    # The block decays: a week later the counted failures halve below the
+    # threshold and the topic is studyable again.
+    later = S.pick_question(turns[:1], [], prior_entries=failed,
+                            now=NOW + timedelta(days=14))
+    assert later is not None
+    assert later["topic"] == "blocker"
+
+
 def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_path):
     curiosity = tmp_path / "chooses.jsonl"
     records = [
