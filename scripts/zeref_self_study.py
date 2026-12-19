@@ -116,6 +116,7 @@ TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 # other failure, or one hard topic wins every run forever (blocker,
 # 2026-12-18/19: four narration failures, penalty pinned at 0.0).
 PINNED_NARRATION_FREE_RETRIES = 2
+NARRATION_ATTEMPTS = 3  # bounded fresh-seed resamples of her own mouth per run
 NOVELTY_SCHEMA = "zeref-novelty/v1"
 # Familiarity is not a lifetime ban. A studied topic is strongly familiar at
 # first, then the discount halves every 30 days so a later revisit can become
@@ -227,6 +228,8 @@ def is_studyable_topic(topic: str) -> bool:
     parts = value.split()
     if not parts or any(part in _IDENTITY_EXCLUDE for part in parts):
         return False
+    if any(part in _CONTRACTION_FRAGMENTS for part in parts):
+        return False
     dimension_only = re.compile(r"^(?:[0-9]+(?:st|nd|rd|th|d)|[0-9]+ dimensional|dimensional|dimension|dimensions)$")
     if len(parts) == 1 and dimension_only.fullmatch(parts[0]):
         return False
@@ -263,6 +266,12 @@ def candidate_topics(user: str) -> list[str]:
 
 
 _IDENTITY_EXCLUDE = {"zeref", "cory", "dad", "emeth", "mom", "father", "son", "brother", "sister"}
+# Contraction stems left when an apostrophe splits: "didn't" becomes "didn".
+# These burned real study slots (ledger topic "didn", 2026-11-26).
+_CONTRACTION_FRAGMENTS = {
+    "didn", "doesn", "isn", "aren", "wasn", "weren", "hasn", "haven",
+    "hadn", "wouldn", "couldn", "shouldn", "won", "ain", "mustn",
+}
 
 
 def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None = None,
@@ -432,19 +441,23 @@ def score_candidate(confusion: float, novelty: float, failure_penalty: float = 0
     return base / (1.0 + max(0.0, failure_penalty))
 
 
-def pick_question(turns: list[dict], lesson_rows: list[dict],
-                  prior_questions: list[str] | None = None,
-                  prior_entries: list[dict] | None = None,
-                  now: datetime | None = None) -> dict | None:
-    """One question per run: the max-scoring (turn, topic) pair.
+def pick_questions(turns: list[dict], lesson_rows: list[dict],
+                   prior_questions: list[str] | None = None,
+                   prior_entries: list[dict] | None = None,
+                   now: datetime | None = None, limit: int = 5) -> list[dict]:
+    """Ranked (turn, topic) candidates, best first, one per topic.
 
-    Novelty is part of the score, not a label added afterward. Remaining ties
-    break by novelty, confusion, newest turn, then topic order in that turn,
-    never by alphabetical accident. Previously attempted questions are
-    excluded, including failed search/narration attempts.
+    Admission before selection: run() source-prechecks this ranked list and
+    studies the first candidate with an approved open source, so a topic
+    with no source no longer burns the whole slot while a studyable topic
+    waits behind it. Novelty is part of the score, not a label added
+    afterward. Remaining ties break by novelty, confusion, newest turn,
+    then topic order in that turn, never by alphabetical accident.
+    Previously attempted questions are excluded, including failed
+    search/narration attempts.
     """
     attempted = {norm(q) for q in (prior_questions or []) if str(q or "").strip()}
-    best = None
+    ranked: list[tuple] = []
     for idx, turn in enumerate(turns):
         conf, signals = turn_confusion(turn.get("user") or "", turn.get("assistant") or "")
         if conf <= 0.0:
@@ -458,18 +471,17 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
             novelty = topic_novelty(phrase, lesson_rows, prior_entries or [], now)
             score = score_candidate(conf, novelty["novelty"], penalty)
             key = (-score, -novelty["novelty"], -conf, -idx, topic_index, phrase)
-            if best is None or key < best[0]:
-                base_question = "What is the %s?" % phrase
-                alternate_question = "What does %s mean?" % phrase
-                # Exclude both stable phrasings before choosing a display form.
-                # Otherwise an attempted "What is the moon?" can be rewritten
-                # as "What does moon mean?" and accidentally studied again.
-                if norm(base_question) in attempted or norm(alternate_question) in attempted:
-                    continue
-                question = (alternate_question
-                            if norm(base_question) == norm(turn.get("user") or "")
-                            else base_question)
-                best = (key, {
+            base_question = "What is the %s?" % phrase
+            alternate_question = "What does %s mean?" % phrase
+            # Exclude both stable phrasings before choosing a display form.
+            # Otherwise an attempted "What is the moon?" can be rewritten
+            # as "What does moon mean?" and accidentally studied again.
+            if norm(base_question) in attempted or norm(alternate_question) in attempted:
+                continue
+            question = (alternate_question
+                        if norm(base_question) == norm(turn.get("user") or "")
+                        else base_question)
+            ranked.append((key, {
                     "question": question,
                     "search_query": question,
                     "topic": phrase,
@@ -482,10 +494,29 @@ def pick_question(turns: list[dict], lesson_rows: list[dict],
                     "familiarity": novelty["familiarity"],
                     "failure_penalty": penalty,
                     "novelty_receipt": novelty,
-                })
-    if best is None:
-        return None
-    return best[1]
+            }))
+    ranked.sort(key=lambda item: item[0])
+    out: list[dict] = []
+    seen_topics: set[str] = set()
+    for _, candidate in ranked:
+        topic_key = norm(candidate["topic"])
+        if topic_key in seen_topics:
+            continue
+        seen_topics.add(topic_key)
+        out.append(candidate)
+        if len(out) >= max(1, limit):
+            break
+    return out
+
+
+def pick_question(turns: list[dict], lesson_rows: list[dict],
+                  prior_questions: list[str] | None = None,
+                  prior_entries: list[dict] | None = None,
+                  now: datetime | None = None) -> dict | None:
+    """One question per run: the max-scoring (turn, topic) pair."""
+    ranked = pick_questions(turns, lesson_rows, prior_questions,
+                            prior_entries, now, limit=1)
+    return ranked[0] if ranked else None
 
 
 def window_confusion(turns: list[dict]) -> float:
@@ -603,7 +634,62 @@ def _is_name_description(abstract: str, query: str) -> bool:
     if _EXPLICIT_NAME_QUERY.search(str(query)):
         return False
     first_sentence = str(abstract).split(".")[0]
-    return bool(_NAME_DESCRIPTION.search(first_sentence))
+    if _NAME_DESCRIPTION.search(first_sentence):
+        return True
+    # Namesake person/place lead: "Lot was a person in the biblical..."
+    # for the common word lot. Bare concept questions must not learn a
+    # namesake biography or gazetteer entry.
+    return bool(re.match(
+        r"^\s*[A-Z][\w-]+\s+(?:was|is)\s+(?:a|an|the)\s+"
+        r"(?:person|man|woman|town|city|village|municipality)\b",
+        first_sentence))
+
+
+def topic_variants(topic: str) -> list[str]:
+    """Morphological lookup variants for a single-word topic.
+
+    Ledger failures were dominated by inflected common words: talked,
+    paused, assumed, analyzed, alternating, arising. The dictionary form
+    is what open sources index, so lookup tries the topic first, then
+    conservative stem variants. Multi-word topics return only themselves.
+    """
+    value = norm(topic)
+    if not value or " " in value:
+        return [value] if value else []
+    out = [value]
+    def add(candidate: str) -> None:
+        candidate = candidate.strip()
+        if len(candidate) >= 3 and candidate not in out:
+            out.append(candidate)
+    if value.endswith("ies") and len(value) > 4:
+        add(value[:-3] + "y")
+    if value.endswith("ing") and len(value) > 5:
+        stem = value[:-3]
+        add(stem)
+        add(stem + "e")
+        if len(stem) >= 2 and stem[-1] == stem[-2]:
+            add(stem[:-1])
+    if value.endswith("ed") and len(value) > 4:
+        add(value[:-1])   # assumed -> assume, analyzed -> analyze
+        add(value[:-2])   # talked -> talk, paused -> paus (misses, harmless)
+        stem = value[:-2]
+        if len(stem) >= 2 and stem[-1] == stem[-2]:
+            add(stem[:-1])
+    if value.endswith("es") and len(value) > 4:
+        add(value[:-2])
+        add(value[:-1])
+    elif value.endswith("s") and len(value) > 3 and not value.endswith("ss"):
+        add(value[:-1])
+    if value.endswith("ly") and len(value) > 5:
+        add(value[:-2])
+    return out[:6]
+
+
+def _strip_html(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", str(text or ""))
+    text = re.sub(r"\[[0-9]+\]", " ", text)
+    return " ".join(text.split()).strip(" .;:")
+
 
 
 def fetch_abstract(query: str, opener=None) -> dict:
@@ -641,12 +727,13 @@ def fetch_abstract(query: str, opener=None) -> dict:
             json.JSONDecodeError):
         pass
 
-    def read_summary(title: str) -> dict | None:
+    def read_summary(title: str, host: str = "en.wikipedia.org",
+                     source_name: str = "Wikipedia") -> dict | None:
         title = str(title or "").strip()
         if not title or len(title) > 120:
             return None
         summary_url = (
-            "https://en.wikipedia.org/api/rest_v1/page/summary/"
+            "https://" + host + "/api/rest_v1/page/summary/"
             + urllib.parse.quote(title.replace(" ", "_"), safe="")
         )
         summary_req = urllib.request.Request(summary_url, headers=headers)
@@ -665,10 +752,10 @@ def fetch_abstract(query: str, opener=None) -> dict:
         desktop = desktop if isinstance(desktop, dict) else {}
         link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
         if (not abstract or page_type != "standard"
-                or not link.startswith("https://en.wikipedia.org/wiki/")
+                or not link.startswith("https://" + host + "/wiki/")
                 or _is_name_description(abstract, query)):
             return None
-        return {"abstract": abstract, "url": link, "source": "Wikipedia",
+        return {"abstract": abstract, "url": link, "source": source_name,
                 "license": "CC-BY-SA-4.0"}
 
     match = re.match(
@@ -681,6 +768,58 @@ def fetch_abstract(query: str, opener=None) -> dict:
         exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
         if exact is not None:
             return exact
+
+    if topic:
+        # Simple English first: short sentences narrate far more reliably
+        # than dense lead paragraphs, and common words have pages there.
+        for variant in topic_variants(topic):
+            simple = read_summary(variant[:1].upper() + variant[1:],
+                                  host="simple.wikipedia.org",
+                                  source_name="Simple English Wikipedia")
+            if simple is not None:
+                return simple
+        # Wiktionary for word topics: adjectives, verbs and inflected
+        # forms that encyclopedias do not carry as articles.
+        for variant in topic_variants(topic):
+            wikt_url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
+                        + urllib.parse.quote(variant, safe=""))
+            wikt_req = urllib.request.Request(wikt_url, headers=headers)
+            try:
+                with open_fn(wikt_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                    json.JSONDecodeError):
+                continue
+            entries = payload.get("en") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                definitions = entry.get("definitions") if isinstance(entry, dict) else None
+                if not isinstance(definitions, list):
+                    continue
+                for item in definitions:
+                    raw = item.get("definition") if isinstance(item, dict) else ""
+                    definition = _strip_html(raw)
+                    definition = re.split(r"\.mw-parser|\{", definition)[0].strip(" .;:")
+                    words = definition.split()
+                    if not 3 <= len(words) <= 30:
+                        continue
+                    # Pure inflection entries teach nothing; the base
+                    # variant later in the loop carries the meaning.
+                    if re.search(r"\b(?:simple past|past participle|present participle|"
+                                 r"plural of|third-person singular)\b", definition, re.IGNORECASE):
+                        continue
+                    if _is_name_description(definition, query):
+                        continue
+                    if re.search(r"\b(?:surname|family name|given name)\b",
+                                 definition, re.IGNORECASE) and not _EXPLICIT_NAME_QUERY.search(str(query)):
+                        continue
+                    return {
+                        "abstract": "The word %s means %s." % (topic, definition.rstrip(".")),
+                        "url": "https://en.wiktionary.org/wiki/" + urllib.parse.quote(variant, safe=""),
+                        "source": "Wiktionary",
+                        "license": "CC-BY-SA-4.0",
+                    }
 
     wikidata_error = None
     if topic:
@@ -717,6 +856,15 @@ def fetch_abstract(query: str, opener=None) -> dict:
                 # This avoids teaching a surname when the learner asked about a common noun.
                 if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
                         and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
+                    continue
+                # Exact-label Wikidata also resolves common words to
+                # namesake places and people: bright is a town, warm is
+                # a botanist. A bare common-word question must not learn
+                # a namesake. Simple English and Wiktionary run first;
+                # this is the backstop when they miss.
+                if (" " not in topic and re.search(
+                        r"\b(?:town|city|village|municipality|botanist|actor|actress|"
+                        r"singer|footballer|politician|painter|composer)\b", description_lower)):
                     continue
                 if len(description.split()) > 20:
                     description = " ".join(description.split()[:20])
@@ -1212,6 +1360,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         "generated_tokens": result["generated_tokens"],
         "seconds": result["seconds"],
         "edited": result["edited"],
+        "narration_attempts": attempts,
     }
 
 
@@ -1262,11 +1411,57 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
-    picked = pick_question(turns, lesson_rows, prior_questions, entries, now_local)
-    if picked is None:
-        picked = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
-    if picked is None:
+    candidates = pick_questions(turns, lesson_rows, prior_questions, entries, now_local, limit=5)
+    if not candidates:
+        curiosity = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
+        candidates = [curiosity] if curiosity is not None else []
+    if not candidates:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
+        return receipt
+    # Admission before selection: source-precheck the ranked candidates
+    # and study the first with an approved open source. A topic with no
+    # source is recorded in the receipt precheck list, not as a burned
+    # ledger slot, while a studyable topic waits behind it. Only when
+    # every candidate fails admission does the top pick land in the
+    # ledger as search_failed, preserving the diary and failure penalty.
+    fetch = fetcher or fetch_abstract
+    precheck: list[dict] = []
+    picked = None
+    source = None
+    first_failure: tuple[dict, str, dict] | None = None
+    for candidate in candidates:
+        try:
+            candidate_source = fetch(candidate["search_query"])
+        except SearchError as exc:
+            precheck.append({"topic": candidate["topic"], "admitted": False, "why": str(exc)})
+            if first_failure is None:
+                first_failure = (candidate, str(exc), {})
+            continue
+        if not is_approved_study_source(str(candidate_source.get("source") or "").strip(),
+                                        str(candidate_source.get("url") or "").strip(),
+                                        str(candidate_source.get("license") or "").strip()):
+            precheck.append({"topic": candidate["topic"], "admitted": False, "why": "non_open_source"})
+            if first_failure is None:
+                first_failure = (candidate, "non_open_source", candidate_source)
+            continue
+        precheck.append({"topic": candidate["topic"], "admitted": True,
+                         "source": candidate_source.get("source"),
+                         "license": candidate_source.get("license")})
+        picked = candidate
+        source = candidate_source
+        break
+    receipt["source_precheck"] = precheck
+    if picked is None or source is None:
+        failed_pick, why, failed_source = first_failure or (candidates[0], "no_open_abstract", {})
+        entry = build_entry(entries, now_local, failed_pick, failed_source, None,
+                            "search_failed:" + why)
+        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
+        receipt["study_trigger"] = failed_pick.get("trigger") or "observed_confusion"
+        receipt["question"] = failed_pick["question"]
+        receipt["topic"] = failed_pick["topic"]
+        receipt["score"] = failed_pick["score"]
+        receipt["status"] = "search_failed"
+        receipt["why"] = why
         return receipt
     receipt["study_trigger"] = picked.get("trigger") or "observed_confusion"
     receipt["question"] = picked["question"]
@@ -1276,23 +1471,6 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["coverage_gap"] = picked.get("coverage_gap")
     receipt["familiarity"] = picked.get("familiarity")
     receipt["failure_penalty"] = picked.get("failure_penalty")
-    try:
-        source = (fetcher or fetch_abstract)(picked["search_query"])
-    except SearchError as exc:
-        entry = build_entry(entries, now_local, picked, {}, None, "search_failed:" + str(exc))
-        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
-        receipt["status"] = "search_failed"
-        receipt["why"] = str(exc)
-        return receipt
-    source_name = str(source.get("source") or "").strip()
-    source_url = str(source.get("url") or "").strip()
-    license_name = str(source.get("license") or "").strip()
-    if not is_approved_study_source(source_name, source_url, license_name):
-        entry = build_entry(entries, now_local, picked, source, None, "search_failed:non_open_source")
-        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
-        receipt["status"] = "search_failed"
-        receipt["why"] = "non_open_source"
-        return receipt
     narration_provenance = {}
     if narrator is not None:
         narrated = narrator(picked["topic"], source["abstract"], picked["question"])

@@ -581,10 +581,13 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
         )
 
     result = S.fetch_abstract("What is napping?", opener=opener)
-    assert len(calls) == 3
+    # Simple English and Wiktionary are tried before Wikidata now; every
+    # earlier source is unreachable in this fake, Wikidata still lands.
     assert "duckduckgo.com" in calls[0]
     assert "wikipedia.org/api/rest_v1" in calls[1]
-    assert "wikidata.org/w/api.php" in calls[2]
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("en.wiktionary.org" in call for call in calls)
+    assert "wikidata.org/w/api.php" in calls[-1]
     assert result == {
         "abstract": "napping is a short period of sleep.",
         "url": "https://www.wikidata.org/wiki/Q123",
@@ -818,10 +821,12 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is the blocker?", opener=opener)
-    assert len(calls) == 5
-    assert "wikidata.org/w/api.php" in calls[2]
-    assert "en.wikipedia.org/w/api.php" in calls[3]
-    assert "page/summary/Blocker" in calls[4]
+    # Every lane rejects the surname: exact, Simple English, Wiktionary,
+    # Wikidata, and search. Order changed, rejection did not.
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("wikidata.org/w/api.php" in call for call in calls)
+    assert "en.wikipedia.org/w/api.php" in calls[-2]
+    assert "page/summary/Blocker" in calls[-1]
 
 
 def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
@@ -860,9 +865,8 @@ def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
 
     with pytest.raises(S.SearchError, match="no_open_abstract"):
         S.fetch_abstract("What is banach?", opener=opener)
-    assert len(calls) == 5
-    assert "en.wikipedia.org/w/api.php" in calls[3]
-    assert "page/summary/Banach" in calls[4]
+    assert "en.wikipedia.org/w/api.php" in calls[-2]
+    assert "page/summary/Banach" in calls[-1]
 
 
 def test_explicit_surname_question_is_allowed():
@@ -1023,8 +1027,9 @@ def test_wikipedia_search_fallback_resolves_topic_variant_after_exact_misses():
         return Response({"search": []})
 
     result = S.fetch_abstract("What does alternating mean?", opener=opener)
-    assert "wikidata.org/w/api.php" in calls[2]
-    assert "en.wikipedia.org/w/api.php" in calls[3]
+    assert any("simple.wikipedia.org" in call for call in calls)
+    assert any("wikidata.org/w/api.php" in call for call in calls)
+    assert "en.wikipedia.org/w/api.php" in calls[-3]
     assert result["url"] == "https://en.wikipedia.org/wiki/Alternation"
     assert result["license"] == "CC-BY-SA-4.0"
 
@@ -1077,3 +1082,103 @@ def test_wikipedia_search_fallback_allows_explicit_surname_question():
     assert len(calls) == 3
     assert "en.wikipedia.org/w/api.php" in calls[1]
     assert result["url"] == "https://en.wikipedia.org/wiki/Banach"
+
+
+# ------------------------------------------------------- learning rate fix
+# Ledger evidence 2026-12-19: 51 attempts, 5 studied, 25 no_open_abstract,
+# 17 narration_failed. Retrieval and narration were the rate limit.
+
+def test_topic_variants_dictionary_forms():
+    assert S.topic_variants("assumed")[1] == "assume"
+    assert S.topic_variants("analyzed")[1] == "analyze"
+    assert "talk" in S.topic_variants("talked")
+    assert "alternate" in S.topic_variants("alternating")
+    assert "arise" in S.topic_variants("arising")
+    assert S.topic_variants("bright") == ["bright"]
+    assert S.topic_variants("12d core") == ["12d core"]
+
+
+def test_contraction_fragments_are_not_topics():
+    assert not S.is_studyable_topic("didn")
+    assert not S.is_studyable_topic("doesn")
+    assert S.is_studyable_topic("bright")
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self._body = json.dumps(payload).encode("utf-8")
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def test_fetch_abstract_wiktionary_for_common_word():
+    def opener(request, timeout=None):
+        url = request.full_url
+        if "duckduckgo" in url:
+            return _FakeResponse({})
+        if "en.wiktionary.org" in url:
+            return _FakeResponse({"en": [{"partOfSpeech": "Adjective", "definitions": [
+                {"definition": "Giving out or reflecting <b>a lot of light</b>."}]}]})
+        raise OSError("no page")
+
+    source = S.fetch_abstract("What is the bright?", opener=opener)
+    assert source["source"] == "Wiktionary"
+    assert source["license"] == "CC-BY-SA-4.0"
+    assert "bright" in source["abstract"]
+    assert "a lot of light" in source["abstract"]
+
+
+def test_fetch_abstract_simple_english_before_search():
+    def opener(request, timeout=None):
+        url = request.full_url
+        if "duckduckgo" in url:
+            return _FakeResponse({})
+        if "simple.wikipedia.org" in url:
+            return _FakeResponse({
+                "type": "standard",
+                "extract": "Warm means having a medium amount of heat.",
+                "content_urls": {"desktop": {"page": "https://simple.wikipedia.org/wiki/Warm"}},
+            })
+        raise OSError("no page")
+
+    source = S.fetch_abstract("What is the warm?", opener=opener)
+    assert source["source"] == "Simple English Wikipedia"
+    assert source["url"].startswith("https://simple.wikipedia.org/wiki/")
+
+
+def test_admission_before_selection_skips_sourceless_topic(tmp_path):
+    # Newest turn ranks first on ties, so sourceless farrid is prechecked
+    # first and must not burn the slot.
+    turns = [
+        {"user": "What is the apple?", "assistant": "I don't know"},
+        {"user": "What is the farrid?", "assistant": "I don't know"},
+    ]
+
+    def fetcher(query):
+        if "farrid" in query:
+            raise S.SearchError("no_open_abstract")
+        return dict(APPLE_SOURCE)
+
+    receipt, ledger, rows = _run(tmp_path, turns, fetcher=fetcher)
+    assert receipt["status"] == "studied"
+    assert receipt["topic"] == "apple"
+    precheck = {item["topic"]: item["admitted"] for item in receipt["source_precheck"]}
+    assert precheck.get("farrid") is False
+    assert precheck.get("apple") is True
+    entries = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+    assert len(entries) == 1
+    assert entries[0]["status"] == "studied"
+
+
+def test_namesake_person_lead_is_rejected():
+    assert S._is_name_description(
+        "Lot was a person in the biblical Book of Genesis.", "What is the lot?")
+    assert not S._is_name_description(
+        "Warm is the opposite of cool.", "What is the warm?")
