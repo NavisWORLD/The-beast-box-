@@ -111,10 +111,10 @@ def verify(root: Path = ROOT) -> list[str]:
     except ValueError:
         errors.append("PROJECT_STATUS.json is invalid JSON")
     pyproject = read("pyproject.toml")
-    if 'license = {file = "LICENSE"}' not in pyproject:
-        errors.append("pyproject.toml must refer to root LICENSE")
-    if '"License :: OSI Approved :: Apache Software License"' not in pyproject:
-        errors.append("pyproject.toml is missing the Apache Software License classifier")
+    if 'license = "Apache-2.0"' not in pyproject:
+        errors.append("pyproject.toml must declare the SPDX Apache-2.0 license")
+    if "license-files" not in pyproject or '"LICENSE"' not in pyproject:
+        errors.append("pyproject.toml must ship root LICENSE via license-files")
     if 'License :: Other/' in pyproject:
         errors.append("pyproject.toml contains an incompatible additional classifier")
     for must_exist in ("apps/beastbox-cloud/package.json", "html/package.json"):
