@@ -178,12 +178,14 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) 
         + (f"Recent admitted lessons (do not repeat):\n{recent}\n" if recent else "")
         + f"Cory said: {cory[:400]}\n"
         f"Zeref replied (her pinned mouth, verbatim): {zeref[:400]}\n"
-        "Answer in exactly this shape, nothing else:\n"
-        "TOPIC: <2 to 5 words>\n"
-        "QUESTION: <one short question Cory might ask again>\n"
-        f"LESSON: <what Zeref learns to say, {LESSON_MIN_WORDS} to "
-        f"{LESSON_MAX_WORDS} words, simple warm voice, one sentence, "
-        "no em dash, no links>"
+        "Answer with three lines only, in your own filled-in words, never "
+        "angle brackets, never instruction words. Example of the shape "
+        "(different topic, do not copy it):\n"
+        "TOPIC: the moon at night\n"
+        "QUESTION: Does the moon shine at night?\n"
+        "LESSON: The moon shines at night and I like its soft light.\n"
+        f"Your LESSON line is one sentence, {LESSON_MIN_WORDS} to "
+        f"{LESSON_MAX_WORDS} words, simple warm voice, no em dash, no links."
     )
     return {"prompt": prompt, "facts": facts, "door_failures": failed}
 
@@ -214,6 +216,9 @@ def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
     # Proof run 50535286689: SmolLM2 echoed the template placeholders
     # literally and the review still said PASS. Placeholder or instruction
     # echo is never a lesson, whatever the reviewer says.
+    if topic.lower() == "the moon at night" or \
+            text.lower().startswith("the moon shines at night"):
+        return False, "example_echo"
     if "<" in blob or ">" in blob or re.search(
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
             r"one short question|simple warm voice", blob, re.I):
