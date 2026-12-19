@@ -41,7 +41,7 @@ async function checkRooms(page){
  await context.addInitScript(()=>{
   if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{await window.__noteSensorRequest();throw Error('Unexpected sensor permission request');};
  });
- const page=await context.newPage(),errors=[],privateCalls=[],guestCalls=[],loopbackCalls=[],cloudConfigurationReads=[];
+ const page=await context.newPage(),errors=[],privateCalls=[],guestCalls=[],loopbackCalls=[],cloudConfigurationReads=[],populationReads=[];
  const anonymousCloudMetadata=await context.request.get(origin+'/api/cosmos/private/session');
  if(anonymousCloudMetadata.status()===200){const metadata=await anonymousCloudMetadata.json();assert.notEqual(metadata.authorized,true);assert.equal(metadata.owner,undefined);assert.equal(metadata.record,undefined);assert.equal(metadata.conversations,undefined);assert.equal(anonymousCloudMetadata.headers()['set-cookie'],undefined);}
  const rscTrace=[];
@@ -52,6 +52,7 @@ async function checkRooms(page){
   const url=new URL(request.url());
   if(url.searchParams.has('_rsc'))rscTrace.push({event:'started',url:request.url(),page:page.url()});
   if(url.origin===new URL(origin).origin&&url.pathname==='/api/cosmos/private/session'&&request.method()==='GET'){cloudConfigurationReads.push(request.method());return;}
+  if(url.origin===new URL(origin).origin&&url.pathname==='/api/cosmos/population'){populationReads.push(request.method());return;}
   if(url.origin===new URL(origin).origin&&url.pathname.startsWith('/api/')&&!['/api/guest','/api/talk'].includes(url.pathname))privateCalls.push(url.pathname);
  });
  await page.route('**/api/guest',async route=>{
@@ -235,6 +236,7 @@ async function checkRooms(page){
   }
   assert.deepEqual(privateCalls,[],'Public rooms must not call private APIs');
   assert.ok(cloudConfigurationReads.every(method=>method==='GET'),'Passive optional cloud configuration checks must never issue ownership credentials or write private data');
+  assert.ok(populationReads.every(method=>method==='GET'),'Public population feed must stay a read-only aggregate, never a private write');
   const publicPrivateRequests=privateCalls.length;
   assert.equal(rscTrace.filter(row=>row.event==='started'&&new URL(row.url).pathname==='/sol-game').length,0,'An unstarted Game Boy never speculatively loads its route while the visitor talks elsewhere');
   assert.equal(rscTrace.filter(row=>row.event==='started'&&['/beast-cage/talk','/workspace','/research'].includes(new URL(row.url).pathname)).length,0,'Optional footer destinations load on actual navigation, never speculative requests during conversation');
