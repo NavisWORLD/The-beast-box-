@@ -161,3 +161,13 @@ def test_placeholder_echo_from_proof_run_rejected():
                         "warm voice, one sentence, no em dash, no links>"}
     ok, reason = tt.lesson_quality_ok(lesson)
     assert ok is False and reason == "placeholder_echo"
+
+
+def test_example_echo_rejected_and_prompt_has_no_placeholders():
+    lesson = {"topic": "the moon at night",
+              "question": "Does the moon shine at night?",
+              "lesson": "The moon shines at night and I like its soft light."}
+    assert tt.lesson_quality_ok(lesson) == (False, "example_echo")
+    built = tt.build_teacher_prompt(RESULT)
+    assert "<2 to 5 words>" not in built["prompt"]
+    assert "never angle brackets" in built["prompt"]
