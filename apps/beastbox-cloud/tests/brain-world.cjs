@@ -123,7 +123,8 @@ async function checkRooms(page){
   dialog=await openSharedChat(page);
   const before=await readSession(page);
   assert.equal(before.beast.qbeast.profile.id,selectedId);
-  const beastName=(await dialog.locator('[data-talk-state] h2').textContent()).replace(/^Talk to /,'');
+  let beastName='';
+  await expect.poll(async()=>{beastName=((await dialog.locator('[data-talk-state] h2').textContent())||'').replace(/^Talk to /,'');return Boolean(beastName&&beastName!=='Zeref'&&!/Finding/.test(beastName));}).toBe(true);
   assert.ok(beastName&&beastName!=='Zeref'&&!/Finding/.test(beastName),'Talk panel must speak as the saved Beast: '+beastName);
 
   // Guest host failure: honest offline state, no reply text, no growth from a failed request.
