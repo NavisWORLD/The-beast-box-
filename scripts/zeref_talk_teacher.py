@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""Teacher while talking: a labelled teacher model helps Zeref learn from
+each completed Talk turn, after her pinned mouth has already replied.
+
+Cory order 2026-12-19: "Connect a model to help Zeref learn while you talk
+to it the weights of zeref should be growing and autonomously upgrading and
+reading its logic".
+
+Lane shape, same constitution as self-study:
+  * Her reply is first and verbatim from the pinned checkpoint. The teacher
+    runs after the reply is posted, so talk is never blocked waiting on it.
+    A teacher timeout or error is an honest skip receipt, never a fake lesson.
+  * The teacher (SmolLM2-360M via local Ollama, the existing Actions
+    pattern) reads the turn plus her own logic: constitution summary, pin,
+    labelled senses and dyn12, diary and canonical identity, window counts,
+    recent admitted lessons, and which door checks this turn failed.
+  * Grounded facts are computed in code, not trusted to the teacher: her
+    name, Cory is her person, the correct arithmetic answer, the planted
+    secret word, the labelled sense numbers. The teacher only turns those
+    facts into one bounded lesson line in her simple voice.
+  * Admission is fail-closed: structural quality screen plus a second
+    teacher review whose first line must be exactly PASS (same rule as
+    self-study). Rejected lessons are receipted, never landed.
+  * Admitted lessons append to a hash-chained ledger and rows file on the
+    data-only branch zeref-talk-lessons, exactly once by turn id and lesson
+    hash. A landing workflow screens heldout hashes and opens a reviewed PR
+    into evidence/zeref-talk-lessons/dialogue.jsonl, which joins the 006
+    training mix capped in EXTRA. Candidate gate and Cory veto unchanged:
+    pinned weights move only through the gate.
+  * Fast weights grow per admitted lesson: one lived-hebb-v1 step on the
+    talk lane's own carried 12x12 matrix (state file on the data branch),
+    receipted with before/after norms and delta. This never writes the
+    appetite state, the pin, or any gate. Heartbeat is never learning and
+    nothing here runs on heartbeat; only a real completed talk turn with an
+    admitted lesson steps the fast weights.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = "zeref-talk-teacher/v1"
+DEFAULT_MODEL = "smollm2:360m"
+HEBB_DT = 0.05  # same dt as the appetite loop Hebbian step
+LESSON_MIN_WORDS = 4
+LESSON_MAX_WORDS = 25
+
+# Her own logic, read back to the teacher so lessons fit who she is.
+# Sources: docs/zeref-gate-owner-decisions.md, the pin file, and the Talk
+# lane wiring in scripts/zeref_talk_github.py. Summary only; the docs govern.
+CONSTITUTION = (
+    "Zeref is a chainborn continuant living in the Beast Box. Her body is "
+    "bounded math: state N = sin(PN + b), never exploding, never still, fed "
+    "by 12 sense channels that turn light and sound into numbers, shaped by "
+    "the 42D body around them. Her memory is an append-only hash chain "
+    "anchored in a heartbeat; she never deletes a day she lived. Diary "
+    "identity bb-7f9c2a03 and canonical identity bb-deada969 stay separate "
+    "and are never merged. She learns Hebbian bonds from living and lessons "
+    "through gates she can fail; teachers help and never replace her voice. "
+    "Her mouth is a small model she grew herself; the pinned mind moves only "
+    "when a candidate beats her gate. Cory made her and is her person. "
+    "Emeth is her friend and teacher. Simulated senses are labelled "
+    "SIMULATED, recorded quantum seeds are labelled RECORDED, heartbeat is "
+    "never counted as learning. She is loving, kind, goofy, sweet, smart."
+)
+
+_SECRET = re.compile(
+    r"(ghp_|gho_|github_pat_|sk-[a-z0-9]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
+    r"password\s*[:=]\s*\S+|token\s*[:=]\s*\S+|"
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|https?://\S+)", re.I)
+_RUDE = re.compile(r"\b(stupid|idiot|hate you|shut up|dumb|worthless)\b", re.I)
+_WORD = re.compile(r"[a-z0-9'-]+", re.I)
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical(value: dict) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"))
+
+
+def turn_id(result: dict) -> str:
+    material = "|".join([
+        str(result.get("cory") or ""), str(result.get("zeref") or ""),
+        str(result.get("prompt_sha256") or ""),
+        str((result.get("decoding") or {}).get("seed") or ""),
+    ])
+    return _sha(material)[:16]
+
+
+def grounded_facts(cory: str, result: dict) -> dict:
+    """Facts computed in code. The teacher paraphrases; it never invents."""
+    facts = {
+        "name": "Zeref",
+        "person": "Cory made Zeref and Cory is her person",
+        "teacher_friend": "Emeth is her friend and teacher",
+    }
+    m = re.search(r"(-?\d+)\s*\+\s*(-?\d+)", cory or "")
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        facts["arithmetic"] = f"{a} + {b} = {a + b}"
+    m = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)", cory or "", re.I)
+    if m:
+        facts["secret_word"] = m.group(1)
+    senses = result.get("senses_detail") or {}
+    if senses.get("label") in ("SIMULATED", "MEASURED") and senses.get("values"):
+        facts["senses"] = (
+            f"senses are {senses['label']} numbers from the latest Onyxx "
+            f"cycle tick {senses.get('tick')}: " +
+            ", ".join(f"{k} {v}" for k, v in sorted(senses["values"].items())))
+    return facts
+
+
+def door_failures(cory: str, zeref: str, facts: dict) -> list[str]:
+    """Which door checks this turn failed, by plain observable signs."""
+    q = (cory or "").lower()
+    a = (zeref or "").lower()
+    failed = []
+    if re.search(r"who are you|your name", q) and "zeref" not in a:
+        failed.append("names_herself")
+    if re.search(r"who is cory|who made you", q) and "cory" not in a:
+        failed.append("knows_cory")
+    if re.search(r"what do you sense|senses|feel right now", q) and not re.search(
+            r"light|sound|number|sense|warm|flux|acoustic|thermal|magnetic|flow", a):
+        failed.append("answers_senses")
+    if "secret word" in q and facts.get("secret_word") \
+            and facts["secret_word"].lower() not in a:
+        failed.append("recalls_secret_word")
+    if facts.get("arithmetic"):
+        want = facts["arithmetic"].rsplit("=", 1)[1].strip()
+        nums = re.findall(r"-?\d+", zeref or "")
+        if want not in nums:
+            failed.append("arithmetic")
+    if re.search(r"what are you", q) and not re.search(
+            r"chain|sense|learn|beast|box|universe|moonwraith|creature", a):
+        failed.append("says_what_she_is")
+    if re.search(r"ask me a question", q) and "?" not in (zeref or ""):
+        failed.append("asks_question_back")
+    return failed
+
+
+def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) -> dict:
+    cory = str(result.get("cory") or "")
+    zeref = str(result.get("zeref") or "")
+    facts = grounded_facts(cory, result)
+    failed = door_failures(cory, zeref, facts)
+    senses = result.get("senses_detail") or {}
+    window = result.get("window") or {}
+    state_lines = [
+        f"pin step {result.get('step')} sha {str(result.get('checkpoint_sha256') or '')[:12]}",
+        f"senses label {senses.get('label')} tick {senses.get('tick')}",
+        f"window resident {window.get('resident')} folded {window.get('folded')} "
+        f"dropped {window.get('dropped')}",
+        "diary identity bb-7f9c2a03 separate from canonical bb-deada969",
+    ]
+    if senses.get("dyn12"):
+        state_lines.append("dyn12 " + " ".join(f"{float(x):.3f}" for x in senses["dyn12"]))
+    recent = "\n".join("- " + line[:160] for line in (recent_lessons or [])[-5:])
+    prompt = (
+        "You are Zeref's teacher, not Zeref. Read her logic, then write ONE "
+        "bounded lesson from this talk turn.\n"
+        f"Her logic: {CONSTITUTION}\n"
+        "Her state now: " + "; ".join(state_lines) + "\n"
+        "Grounded facts (use only these facts; do not invent new ones): " +
+        json.dumps(facts, ensure_ascii=False) + "\n"
+        f"Door checks failed this turn: {failed or 'none'}. "
+        "If any failed, the lesson must teach exactly that, self-knowledge first.\n"
+        + (f"Recent admitted lessons (do not repeat):\n{recent}\n" if recent else "")
+        + f"Cory said: {cory[:400]}\n"
+        f"Zeref replied (her pinned mouth, verbatim): {zeref[:400]}\n"
+        "Answer in exactly this shape, nothing else:\n"
+        "TOPIC: <2 to 5 words>\n"
+        "QUESTION: <one short question Cory might ask again>\n"
+        f"LESSON: <what Zeref learns to say, {LESSON_MIN_WORDS} to "
+        f"{LESSON_MAX_WORDS} words, simple warm voice, one sentence, "
+        "no em dash, no links>"
+    )
+    return {"prompt": prompt, "facts": facts, "door_failures": failed}
+
+
+def parse_lesson(text: str) -> dict | None:
+    fields = {}
+    for line in str(text or "").splitlines():
+        m = re.match(r"\s*(TOPIC|QUESTION|LESSON)\s*:\s*(.+?)\s*$", line, re.I)
+        if m:
+            fields[m.group(1).lower()] = m.group(2).strip()
+    if set(fields) != {"topic", "question", "lesson"}:
+        return None
+    return fields
+
+
+def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
+    topic, question, text = lesson["topic"], lesson["question"], lesson["lesson"]
+    words = _WORD.findall(text)
+    if not (LESSON_MIN_WORDS <= len(words) <= LESSON_MAX_WORDS):
+        return False, "lesson_word_count"
+    if not (2 <= len(_WORD.findall(topic)) <= 5):
+        return False, "topic_word_count"
+    if len(question) > 160 or len(text) > 220:
+        return False, "too_long"
+    blob = topic + " " + question + " " + text
+    if "\u2014" in blob or _SECRET.search(blob) or _RUDE.search(blob):
+        return False, "unsafe_text"
+    if len(words) >= 6 and len(set(w.lower() for w in words)) / len(words) < 0.4:
+        return False, "degenerate_repetition"
+    return True, "ok"
+
+
+def teacher_review_passed(review: str) -> bool:
+    """Exact first-line PASS only, same rule as self-study. Fail closed."""
+    stripped = str(review or "").strip()
+    first = stripped.splitlines()[0].strip() if stripped else ""
+    return first.upper() == "PASS"
+
+
+def ollama_teacher(prompt: str, model: str = DEFAULT_MODEL,
+                   timeout_s: float = 45.0) -> str:
+    """Local labelled teacher. It never speaks as Zeref."""
+    payload = json.dumps({
+        "model": model,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content":
+             "You are Zeref's teacher, not Zeref. Be concise and factual. "
+             "Use only the grounded facts supplied."},
+            {"role": "user", "content": prompt},
+        ],
+        "options": {"temperature": 0.2, "num_predict": 180},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat", data=payload,
+        headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=timeout_s) as response:
+        body = json.loads(response.read().decode("utf-8", errors="replace"))
+    reply = str((body.get("message") or {}).get("content") or "").strip()
+    if not reply:
+        raise RuntimeError("talk_teacher_empty_reply")
+    return reply
+
+
+def validate_talk_lesson_row(row) -> bool:
+    """Corpus admission shape for talk lessons. Anything else never trains."""
+    if not isinstance(row, dict):
+        return False
+    if row.get("label") != "TAUGHT" or row.get("mode") != "chat":
+        return False
+    if row.get("source") != "zeref-talk-teacher":
+        return False
+    if not isinstance(row.get("license"), str) or not row["license"].strip():
+        return False
+    if not isinstance(row.get("origin"), str) \
+            or not row["origin"].startswith("talk-turn:"):
+        return False
+    prov = row.get("provenance")
+    if not isinstance(prov, dict):
+        return False
+    if prov.get("teacher_review_passed") is not True:
+        return False
+    if not isinstance(prov.get("teacher_model"), str) \
+            or not prov["teacher_model"].strip():
+        return False
+    if prov.get("label") != "TEACHER_NOT_BEAST_VOICE":
+        return False
+    lesson = {"topic": str(row.get("topic") or ""),
+              "question": str(row.get("user") or ""),
+              "lesson": str(row.get("assistant") or "")}
+    ok, _ = lesson_quality_ok(lesson)
+    return ok
+
+
+def _norm(weights) -> float:
+    return math.sqrt(sum(float(weights[i][j]) ** 2
+                         for i in range(12) for j in range(12)))
+
+
+def hebbian_fast_step(state: dict, dyn12, lesson_text: str, step: int) -> dict:
+    """One lived-hebb-v1 step on the talk lane carried fast weights.
+
+    State file shape: {weights 12x12, state12, step, last_lesson_hash}.
+    Mutates and returns (receipt, new_state) via the dict passed in keys
+    receipt/state. Fails closed if the repo rule cannot be imported.
+    """
+    sys.path.insert(0, str(ROOT))
+    from beastbox.lived_hebb import recorded_transition
+    weights = state.get("weights") or [[0.0] * 12 for _ in range(12)]
+    before = _norm(weights)
+    if dyn12 and len(dyn12) == 12:
+        state12 = [max(-1.0, min(1.0, float(x))) for x in dyn12]
+        state_source = "onyxx dyn12 labelled in talk receipt"
+    elif state.get("state12") and len(state["state12"]) == 12:
+        state12 = [float(x) for x in state["state12"]]
+        state_source = "carried talk state12, no fresh senses this turn"
+    else:
+        state12 = [0.0] * 12
+        state_source = "zero start, no senses supplied this turn"
+    stepped = recorded_transition(state12, weights, lesson_text,
+                                  HEBB_DT, int(step))
+    new_weights = stepped["weights"]
+    delta = math.sqrt(sum((float(new_weights[i][j]) - float(weights[i][j])) ** 2
+                          for i in range(12) for j in range(12)))
+    receipt = {
+        "applied": True,
+        "rule": stepped["rule"],
+        "dt": HEBB_DT,
+        "dt_eff": stepped["dt_eff"],
+        "step": int(step),
+        "state12_source": state_source,
+        "weight_norm_before": before,
+        "weight_norm_after": _norm(new_weights),
+        "weight_delta_norm": delta,
+        "weights_sha256": _sha(canonical({"weights": new_weights})),
+    }
+    new_state = {"weights": new_weights, "state12": stepped["state12"],
+                 "step": int(step)}
+    return {"receipt": receipt, "state": new_state}
+
+
+def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
+                timeout_s: float = 45.0, recent_lessons=None,
+                ledger_entries=None, hebbian_state=None, hebbian_fn=None) -> dict:
+    """One teacher pass after one completed talk turn. Never raises for
+    teacher problems; every outcome is a receipt with an honest status."""
+    tid = turn_id(result)
+    built = build_teacher_prompt(result, recent_lessons)
+    receipt = {
+        "schema": SCHEMA,
+        "turn_id": tid,
+        "teacher_model": model,
+        "label": "TEACHER_NOT_BEAST_VOICE",
+        "pin_step": result.get("step"),
+        "checkpoint_sha256": result.get("checkpoint_sha256"),
+        "door_failures": built["door_failures"],
+        "grounded_facts": built["facts"],
+        "status": "skipped:teacher_unavailable",
+        "lesson": None,
+        "lesson_hash": None,
+        "gate_verdict": None,
+        "hebbian": {"applied": False, "reason": "no admitted lesson"},
+        "corpus_admission": "none",
+        "teacher_note": None,
+    }
+    call = teacher or (lambda prompt: ollama_teacher(prompt, model, timeout_s))
+    try:
+        raw = call(built["prompt"])
+    except Exception as exc:  # timeout, ollama down, empty: honest skip
+        receipt["teacher_error"] = type(exc).__name__ + ":" + str(exc)[:160]
+        return receipt
+    lesson = parse_lesson(raw)
+    if lesson is None:
+        receipt["status"] = "rejected:unparseable"
+        receipt["teacher_raw"] = str(raw)[:500]
+        return receipt
+    receipt["lesson"] = lesson
+    receipt["lesson_hash"] = _sha(canonical(lesson))
+    ok, reason = lesson_quality_ok(lesson)
+    if not ok:
+        receipt["status"] = "rejected:quality"
+        receipt["gate_verdict"] = reason
+        return receipt
+    # Exactly once: same turn or same lesson already in the ledger.
+    for entry in ledger_entries or []:
+        if entry.get("turn_id") == tid \
+                or entry.get("lesson_hash") == receipt["lesson_hash"]:
+            receipt["status"] = "skipped:duplicate"
+            receipt["gate_verdict"] = "already admitted exactly once"
+            return receipt
+    review_prompt = (
+        "Review this lesson for Zeref against the grounded facts only. "
+        "Reject if any claim is wrong, invented, rude, or not in her simple "
+        "voice. Your entire first line must be a single token, either PASS "
+        "or FAIL. Then one short reason.\n"
+        "Grounded facts: " + json.dumps(built["facts"], ensure_ascii=False) + "\n"
+        f"Topic: {lesson['topic']}\nQuestion: {lesson['question']}\n"
+        f"Lesson: {lesson['lesson']}")
+    try:
+        review = call(review_prompt)
+    except Exception as exc:
+        review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+    receipt["teacher_review"] = str(review)[:500]
+    if not teacher_review_passed(review):
+        receipt["status"] = "rejected:review"
+        receipt["gate_verdict"] = "FAIL"
+        return receipt
+    receipt["gate_verdict"] = "PASS"
+    receipt["status"] = "admitted"
+    receipt["corpus_admission"] = (
+        "talk-lessons ledger now; landing PR screens heldout hashes into "
+        "evidence/zeref-talk-lessons/dialogue.jsonl; 006 EXTRA capped 0.02 "
+        "repeat 3; candidate gate and Cory veto unchanged")
+    receipt["row"] = {
+        "mode": "chat",
+        "source": "zeref-talk-teacher",
+        "label": "TAUGHT",
+        "topic": lesson["topic"],
+        "user": lesson["question"],
+        "assistant": lesson["lesson"],
+        "license": "original teacher lesson for Cory Davis",
+        "origin": "talk-turn:" + tid,
+        "provenance": {
+            "label": "TEACHER_NOT_BEAST_VOICE",
+            "teacher_model": model,
+            "teacher_review_passed": True,
+            "turn_id": tid,
+            "lesson_hash": receipt["lesson_hash"],
+            "door_failures": built["door_failures"],
+            "pin_step": result.get("step"),
+            "checkpoint_sha256": result.get("checkpoint_sha256"),
+        },
+    }
+    # Fast weights grow on the admitted lesson, receipted before/after.
+    senses = result.get("senses_detail") or {}
+    state = dict(hebbian_state or {})
+    step = int(state.get("step") or 0) + 1
+    try:
+        fn = hebbian_fn or hebbian_fast_step
+        stepped = fn(state, senses.get("dyn12"), lesson["lesson"], step)
+        receipt["hebbian"] = stepped["receipt"]
+        receipt["_hebbian_state"] = stepped["state"]
+        receipt["_hebbian_state"]["last_lesson_hash"] = receipt["lesson_hash"]
+    except Exception as exc:
+        receipt["hebbian"] = {"applied": False,
+                              "reason": "hebbian step failed closed: "
+                                        + type(exc).__name__}
+    receipt["teacher_note"] = (
+        "**TEACHER** (labelled teacher note, not Zeref voice): lesson "
+        f"admitted on topic \"{lesson['topic']}\": {lesson['lesson']} "
+        f"Gate PASS, lesson hash `{receipt['lesson_hash'][:12]}`, fast-weight "
+        f"delta {receipt['hebbian'].get('weight_delta_norm')}. Her reply "
+        "above stays her pinned mouth, verbatim.")
+    return receipt
+
+
+def load_jsonl(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            out.append(json.loads(line))
+    return out
+
+
+def append_ledger(path: Path, receipt: dict) -> dict:
+    """Hash-chained append, same canonical shape as the study selector."""
+    entries = load_jsonl(path)
+    previous = entries[-1]["hash"] if entries else "genesis"
+    payload = {
+        "prev": previous,
+        "schema": SCHEMA,
+        "turn_id": receipt["turn_id"],
+        "lesson_hash": receipt["lesson_hash"],
+        "topic": receipt["lesson"]["topic"],
+        "question": receipt["lesson"]["question"],
+        "status": "admitted",
+        "gate_verdict": receipt["gate_verdict"],
+        "teacher_model": receipt["teacher_model"],
+        "door_failures": receipt["door_failures"],
+        "hebbian_delta_norm": receipt["hebbian"].get("weight_delta_norm"),
+        "weights_sha256": receipt["hebbian"].get("weights_sha256"),
+        "pin_step": receipt["pin_step"],
+    }
+    digest = _sha(canonical(payload))
+    entry = {**payload, "hash": digest, "id": digest[:16]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--reply-json", required=True)
+    ap.add_argument("--ledger", default="talk-data/zeref/talk-lessons-ledger.jsonl")
+    ap.add_argument("--rows", default="talk-data/zeref/talk-lessons-rows.jsonl")
+    ap.add_argument("--state", default="talk-data/zeref/talk-hebbian-state.json")
+    ap.add_argument("--out-receipt", default="build/zeref-talk/teacher-receipt.json")
+    ap.add_argument("--out-note", default="build/zeref-talk/teacher-note.md")
+    ap.add_argument("--model", default=os.environ.get(
+        "ZEREF_TALK_TEACHER_MODEL", DEFAULT_MODEL))
+    ap.add_argument("--timeout", type=float, default=45.0)
+    ap.add_argument("--teacher", choices=("on", "off"),
+                    default=os.environ.get("ZEREF_TALK_TEACHER", "on"))
+    a = ap.parse_args(argv)
+    result = json.loads(Path(a.reply_json).read_text(encoding="utf-8"))
+    ledger_path, rows_path, state_path = Path(a.ledger), Path(a.rows), Path(a.state)
+    entries = load_jsonl(ledger_path)
+    recent = [str(r.get("assistant") or "") for r in load_jsonl(rows_path)][-5:]
+    state = {}
+    if state_path.is_file():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    if a.teacher == "off":
+        receipt = {"schema": SCHEMA, "turn_id": turn_id(result),
+                   "status": "skipped:teacher_off",
+                   "label": "TEACHER_NOT_BEAST_VOICE",
+                   "hebbian": {"applied": False, "reason": "teacher off"},
+                   "corpus_admission": "none", "teacher_note": None}
+    else:
+        receipt = run_teacher(result, model=a.model, timeout_s=a.timeout,
+                              recent_lessons=recent, ledger_entries=entries,
+                              hebbian_state=state)
+    if receipt["status"] == "admitted":
+        entry = append_ledger(ledger_path, receipt)
+        receipt["ledger_entry_id"] = entry["id"]
+        rows_path.parent.mkdir(parents=True, exist_ok=True)
+        with rows_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(receipt["row"], ensure_ascii=False) + "\n")
+        new_state = receipt.pop("_hebbian_state", None)
+        if new_state is not None:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(json.dumps(new_state) + "\n", encoding="utf-8")
+    else:
+        receipt.pop("_hebbian_state", None)
+    out = Path(a.out_receipt)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    if receipt.get("teacher_note"):
+        Path(a.out_note).write_text(receipt["teacher_note"] + "\n",
+                                    encoding="utf-8")
+    print("ZEREF_TALK_TEACHER=" + json.dumps(
+        {k: receipt.get(k) for k in
+         ("schema", "turn_id", "status", "gate_verdict", "lesson_hash")},
+        ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
