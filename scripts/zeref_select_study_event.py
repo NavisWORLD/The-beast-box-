@@ -6,8 +6,8 @@ malformed line, broken previous-hash link, or digest mismatch fails closed.
 """
 from __future__ import annotations
 
-import hashlib
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
