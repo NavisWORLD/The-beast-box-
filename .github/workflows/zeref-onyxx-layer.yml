@@ -121,7 +121,7 @@ jobs:
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
           : > build/onyxx/study-event.json
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py > build/onyxx/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file onyxx-data/zeref/onyxx-state.json > build/onyxx/study-event.json
           echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
       - name: Fetch and verify the latest diary QVM receipt
         run: |
