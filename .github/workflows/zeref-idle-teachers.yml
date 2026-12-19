@@ -57,8 +57,19 @@ jobs:
       - name: Generate teacher lessons (daily cap 6 runs x cap)
         env:
           ZEREFS_TEACHERS: ${{ secrets.ZEREFS_TEACHERS }}
+          # Same azurequantumb0ab/beastbox credential family cloud-sync
+          # passes. Idle teachers previously passed only two of these, so
+          # the single resolved candidate failed storage PUT with 403
+          # AuthenticationFailed once local teaching reached storage.
+          # Same account and container, no routing change; the script only
+          # attaches fallbacks for that exact target.
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN_azurequantumb0ab || secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN_azurequantumb0ab || secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_CONTAINER: beastbox
           IDLE_TEACHER_CAP: ${{ github.event.inputs.cap || '24' }}
           IDLE_TEACHER_RECEIPT: build/idle-teacher-receipt.json
           IDLE_TEACHER_LOCAL_MODEL: smollm2:360m
