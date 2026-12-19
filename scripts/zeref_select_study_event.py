@@ -124,6 +124,7 @@ def _event_for_entry(entry):
         "license": entry["license"],
         "topic": entry["topic"],
         "confusion": entry.get("confusion_before"),
+        "novelty": entry.get("novelty"),
     }
 
 
