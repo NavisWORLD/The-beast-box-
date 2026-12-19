@@ -341,3 +341,27 @@ def test_legacy_state_migrates_consumed_hashes_from_cycle_ledger():
     replay, _ = A.run_cycle(state2, study_event=first_event)
     assert replay["mode"] == "heartbeat"
     assert replay["study"] is None
+
+
+def test_study_novelty_reaches_her54_slot_and_cycle_receipt():
+    event = dict(EVENT, event_id="c" * 64, novelty={"novelty": 0.25})
+    record, state = A.run_cycle(A.initial_state(), study_event=event)
+    assert record["mode"] == "study"
+    assert record["study"]["novelty"] == 0.25
+    assert abs(record["condition54"][7] - 0.25) < 1e-9
+    assert record["hebbian"]["applied"] is True
+    assert record["hebbian"]["weight_delta_norm"] > 0.0
+    replay, _ = A.run_cycle(state, study_event=event)
+    assert replay["mode"] == "heartbeat"
+    assert replay["hebbian"]["applied"] is False
+
+
+def test_heartbeat_decays_confusion_residual_without_learning():
+    state = A.initial_state()
+    state["memory"]["confusion_residual"] = 0.8
+    record, new_state = A.run_cycle(state)
+    assert record["mode"] == "heartbeat"
+    assert record["condition54"][11] == 0.4
+    assert new_state["memory"]["confusion_residual"] == 0.4
+    assert record["hebbian"]["applied"] is False
+    assert record["hebbian"]["weight_delta_norm"] is None
