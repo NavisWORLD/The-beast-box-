@@ -485,11 +485,11 @@ def fetch_abstract(query: str, opener=None) -> dict:
             desktop = urls.get("desktop") or {}
             link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
             name_description = re.search(
-                r"\\b(?:is|was|are|refers to)\\s+(?:a|the)\\s+(?:family name|surname|given name)\\b",
+                r"\b(?:is|was|are|refers to)\s+(?:a|the)\s+(?:family name|surname|given name)\b",
                 abstract, flags=re.IGNORECASE,
             )
             explicit_name_query = re.search(
-                r"\\b(?:surname|family name|given name|last name|first name)\\b",
+                r"\b(?:surname|family name|given name|last name|first name)\b",
                 topic, flags=re.IGNORECASE,
             )
             if (abstract and page_type == "standard"
