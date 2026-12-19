@@ -119,7 +119,7 @@ async function checkRooms(page){
    return selected.beast.qbeast.profile.id;
   });
   await page.reload();
-  await expect(page.getByRole('img',{name:/your selected Beast/})).toBeVisible();
+  assert.equal((await readSession(page)).beast.qbeast.profile.id,selectedId,'the canonical Beast survives a home-page reload');
   dialog=await openSharedChat(page);
   const before=await readSession(page);
   assert.equal(before.beast.qbeast.profile.id,selectedId);
@@ -216,6 +216,7 @@ async function checkRooms(page){
     await expect(inline.locator('[data-chat-identity][data-chat-qbeast="bb-deada969"]')).toBeVisible();
     await expect(inline.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
     await expect(inline.locator('[data-companion-chat-form]')).toBeVisible();
+    await expect(page.getByRole('img',{name:/your selected Beast/})).toBeVisible();
     await expect(page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]')).toHaveCount(0);
    }
    for(const width of [320,375,390,430,1280]){
