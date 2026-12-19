@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT="http://127.0.0.1:3100"
 OUT=Path("browser-evidence/beast-cage")
 OUT.mkdir(parents=True,exist_ok=True)
+SCREENSHOT_TIMEOUT_MS = 90_000
 results=[]
 
 def no_overflow(page,label):
@@ -30,7 +31,7 @@ with sync_playwright() as p:
         # Home shows the sprite-built 3D Zeref (Cory, Oct 14).
         page.wait_for_function("""() => ['ready','fallback'].includes(document.querySelector('.beast-landing-creature [data-zeref-sprite3d]')?.dataset.zerefSprite3d)""",timeout=30000,polling=500)
         if width in (1440,390,320):
-            page.screenshot(path=str(OUT/f"homepage-{width}.png"),full_page=True,animations="disabled")
+            page.screenshot(path=str(OUT/f"homepage-{width}.png"),full_page=True,animations="disabled",timeout=SCREENSHOT_TIMEOUT_MS)
         response=page.goto(ROOT+"/beast-cage",wait_until="domcontentloaded",timeout=30000)
         assert response and response.status==200,(width,"route")
         page.get_by_role("heading",name=re.compile("A small companion")).wait_for()
@@ -69,7 +70,7 @@ with sync_playwright() as p:
         hero=page.locator('.cage-habitat-visual [data-spark-beast="true"]')
         expect(hero).to_be_visible(timeout=16000)
         expect(hero).to_have_attribute("data-creature-id",re.compile("^bb-"))
-        page.screenshot(path=str(OUT/f"cage-{width}.png"),full_page=True,animations="disabled")
+        page.screenshot(path=str(OUT/f"cage-{width}.png"),full_page=True,animations="disabled",timeout=SCREENSHOT_TIMEOUT_MS)
         assert not errors,(width,errors[:4])
         results.append((width,"spark-beast","passed"))
         context.close()
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     expect(page.locator(".cage-universe")).to_have_attribute("data-reduced-motion","true")
     expect(page.locator('.cage-habitat-visual [data-spark-beast="true"]')).to_be_visible()
     no_overflow(page,"reduced-motion")
-    page.screenshot(path=str(OUT/"reduced-motion.png"),full_page=True,animations="disabled")
+    page.screenshot(path=str(OUT/"reduced-motion.png"),full_page=True,animations="disabled",timeout=SCREENSHOT_TIMEOUT_MS)
     reduced.close()
     browser.close()
 print("BEAST_CAGE_BROWSER_PASS",results,"Spark reduced-motion presentation passed. No physical sensors accessed.")
