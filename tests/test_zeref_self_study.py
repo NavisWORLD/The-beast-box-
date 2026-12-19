@@ -781,3 +781,65 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
         S.fetch_abstract("What is the blocker?", opener=opener)
     assert len(calls) == 3
     assert "wikidata.org/w/api.php" in calls[-1]
+
+
+def test_duckduckgo_surname_abstract_does_not_bypass_rejection():
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        calls.append(request.full_url)
+        if "duckduckgo.com" in request.full_url:
+            return Response({
+                "AbstractText": "Banach is a Polish-language surname.",
+                "AbstractSource": "Wikipedia",
+                "AbstractURL": "https://en.wikipedia.org/wiki/Banach",
+            })
+        if "wikipedia.org/api/rest_v1" in request.full_url:
+            return Response({"type": "standard",
+                             "extract": "Banach is an English surname.",
+                             "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Banach"}}})
+        return Response({"search": [{"id": "Q1", "label": "Banach",
+                                      "description": "surname",
+                                      "match": {"text": "Banach"}}]})
+
+    with pytest.raises(S.SearchError, match="no_open_abstract"):
+        S.fetch_abstract("What is banach?", opener=opener)
+    assert len(calls) == 3
+
+
+def test_explicit_surname_question_is_allowed():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def opener(request, timeout):
+        return Response({
+            "AbstractText": "Banach is a Polish-language surname.",
+            "AbstractSource": "Wikipedia",
+            "AbstractURL": "https://en.wikipedia.org/wiki/Banach",
+        })
+
+    result = S.fetch_abstract("What surname is Banach?", opener=opener)
+    assert result["url"] == "https://en.wikipedia.org/wiki/Banach"

@@ -433,6 +433,29 @@ class SearchError(Exception):
     pass
 
 
+_NAME_WORDS = r"(?:surname|family name|given name)"
+_EXPLICIT_NAME_QUERY = re.compile(
+    r"\b(?:surname|family name|given name|last name|first name)\b", re.IGNORECASE
+)
+_NAME_DESCRIPTION = re.compile(
+    r"\b(?:is|was|are|refers to)\s+(?:a|an|the)\s+"
+    r"(?:[\w-]+\s+){0,4}?" + _NAME_WORDS + r"\b",
+    re.IGNORECASE,
+)
+
+
+def _is_name_description(abstract: str, query: str) -> bool:
+    """True when a bare concept question resolved to a namesake.
+
+    Covers adjective forms such as "a Polish-language surname" and
+    "an English surname". An explicit name question is allowed through.
+    """
+    if _EXPLICIT_NAME_QUERY.search(str(query)):
+        return False
+    first_sentence = str(abstract).split(".")[0]
+    return bool(_NAME_DESCRIPTION.search(first_sentence))
+
+
 def fetch_abstract(query: str, opener=None) -> dict:
     """Fetch an open definition from Wikipedia, then Wikidata if needed.
 
@@ -454,7 +477,9 @@ def fetch_abstract(query: str, opener=None) -> dict:
             abstract = (body.get("AbstractText") or "").strip()
             source = (body.get("AbstractSource") or "").strip()
             link = (body.get("AbstractURL") or "").strip()
-            if abstract and "wikipedia" in source.lower() and link:
+            if (abstract and "wikipedia" in source.lower()
+                    and link.startswith("https://en.wikipedia.org/wiki/")
+                    and not _is_name_description(abstract, query)):
                 return {"abstract": abstract, "url": link, "source": source,
                         "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
@@ -484,17 +509,9 @@ def fetch_abstract(query: str, opener=None) -> dict:
             urls = summary.get("content_urls") or {}
             desktop = urls.get("desktop") or {}
             link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
-            name_description = re.search(
-                r"\b(?:is|was|are|refers to)\s+(?:a|the)\s+(?:family name|surname|given name)\b",
-                abstract, flags=re.IGNORECASE,
-            )
-            explicit_name_query = re.search(
-                r"\b(?:surname|family name|given name|last name|first name)\b",
-                topic, flags=re.IGNORECASE,
-            )
             if (abstract and page_type == "standard"
                     and link.startswith("https://en.wikipedia.org/wiki/")
-                    and not (name_description and not explicit_name_query)):
+                    and not _is_name_description(abstract, query)):
                 return {"abstract": abstract, "url": link, "source": "Wikipedia",
                         "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
