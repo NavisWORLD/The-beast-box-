@@ -1,28 +1,27 @@
 {
  "disk_free_mb": 78553,
  "last_batch": {
-  "grad_norm": 4.530237197875977,
+  "grad_norm": 7.79981803894043,
   "sources": {
    "game": 4,
    "pretrain": 2,
-   "zeref-lessons-003": 2,
+   "zeref-lessons-003": 1,
    "zeref-lessons-004": 1,
-   "zeref-lessons-005": 2,
-   "zeref-lessons-006": 4,
-   "zeref-qa-001": 2,
-   "zeref-world-001": 1
+   "zeref-lessons-006": 7,
+   "zeref-qa-001": 1,
+   "zeref-world-001": 2
   },
-  "step": 61
+  "step": 65
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 6.775985240936279, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-funny-001\": 1, \"zeref-identity-001\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4}, \"step\": 59}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.477562427520752, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 2, \"zeref-reviewed-dialogue\": 1, \"zeref-talk-001\": 1, \"zeref-world-001\": 5}, \"step\": 60}",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.530237197875977, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 2, \"zeref-world-001\": 1}, \"step\": 61}"
+  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 64, \"chat_nll\": 3.473479734659195}",
+  "ZEREF_006_INCYCLE_CHAT={\"step\": 64, \"chat_nll\": 3.5103613936901095, \"lr\": 4.583184085686851e-05}",
+  "ZEREF_006_BATCH={\"grad_norm\": 7.79981803894043, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 7, \"zeref-qa-001\": 1, \"zeref-world-001\": 2}, \"step\": 65}"
  ],
- "log_bytes": 20368,
- "mem_available_mb": 8886,
+ "log_bytes": 21735,
+ "mem_available_mb": 8855,
  "run_id": "50541897709",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 6212,
- "ts": 1797723972.9424932
+ "trainer_rss_mb": 6177,
+ "ts": 1797724034.5559618
 }
