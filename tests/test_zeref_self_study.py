@@ -661,7 +661,7 @@ def test_pinned_zeref_narration_is_preserved_verbatim_in_the_hash_chained_diary(
         "teacher_model": "smollm2:360m",
         "teacher_review_passed": True,
         "teacher_reply": "An apple is a fruit.",
-        "teacher_review": "PASS\\nThe answer is supported.",
+        "teacher_review": "PASS\nThe answer is supported.",
         "source_excerpt": APPLE_ABSTRACT,
         "seed": 123,
         "edited": False,
@@ -742,11 +742,11 @@ def test_study_picker_rejects_ambiguous_bare_topics_but_keeps_contextual_topics(
 
 
 def test_teacher_review_requires_an_exact_first_line_verdict():
-    assert S._teacher_review_passed("PASS\\nThe explanation is supported.") is True
-    assert S._teacher_review_passed("pass\\nSupported.") is True
+    assert S._teacher_review_passed("PASS\nThe explanation is supported.") is True
+    assert S._teacher_review_passed("pass\nSupported.") is True
     assert S._teacher_review_passed("Pass on the first line only when supported.") is False
     assert S._teacher_review_passed("PASS: supported") is False
-    assert S._teacher_review_passed("FAIL\\nUnsupported.") is False
+    assert S._teacher_review_passed("FAIL\nUnsupported.") is False
     assert S._teacher_review_passed("") is False
 
 
