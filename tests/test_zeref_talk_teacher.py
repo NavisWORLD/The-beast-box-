@@ -188,3 +188,19 @@ def test_repair_retry_after_echo_reply():
     receipt = tt.run_teacher(RESULT, teacher=call, hebbian_fn=fake_hebbian)
     assert receipt["status"] == "admitted"
     assert receipt["teacher_attempts"] == 2
+
+
+def test_fallback_lesson_from_bare_sentence_proof_run():
+    # Proof run 50538995250: teacher wrote the lesson sentence only.
+    calls = []
+
+    def call(prompt):
+        calls.append(prompt)
+        if prompt.startswith("Review this lesson"):
+            return "PASS\nSupported."
+        return "My name is Zeref, and Cory made me. I learn every day."
+
+    receipt = tt.run_teacher(RESULT, teacher=call, hebbian_fn=fake_hebbian)
+    assert receipt["status"] == "admitted"
+    assert receipt["lesson"]["topic"] == "who Zeref is"
+    assert receipt["lesson"]["question"] == "Who are you, Zeref?"
