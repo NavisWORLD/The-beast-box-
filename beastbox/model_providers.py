@@ -24,6 +24,10 @@ import os
 import urllib.request
 from dataclasses import dataclass, field
 
+# Provider profiles carry the name of a host secret variable rather than
+# the credential value; same contract as beastbox.providers.
+__beastbox_dynamic_env_contract__ = "secret-reference-v1"
+
 MODE_CAPS = {
     "resident": {"resident_tokens": 2048, "reply_tokens": 512},
     "streaming": {"resident_tokens": 1024, "reply_tokens": 256},
