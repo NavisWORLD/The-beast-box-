@@ -167,8 +167,13 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) 
         state_lines.append("dyn12 " + " ".join(f"{float(x):.3f}" for x in senses["dyn12"]))
     recent = "\n".join("- " + line[:160] for line in (recent_lessons or [])[-5:])
     prompt = (
-        "You are Zeref's teacher, not Zeref. Read her logic, then write ONE "
-        "bounded lesson from this talk turn.\n"
+        "You are Zeref's teacher, not Zeref. Write ONE bounded lesson from "
+        "this talk turn. Answer with three lines only, in your own filled-in "
+        "words, never angle brackets, never instruction words. Example of "
+        "the shape (different topic, do not copy it):\n"
+        "TOPIC: the moon at night\n"
+        "QUESTION: Does the moon shine at night?\n"
+        "LESSON: The moon shines at night and I like its soft light.\n"
         f"Her logic: {CONSTITUTION}\n"
         "Her state now: " + "; ".join(state_lines) + "\n"
         "Grounded facts (use only these facts; do not invent new ones): " +
@@ -178,14 +183,9 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) 
         + (f"Recent admitted lessons (do not repeat):\n{recent}\n" if recent else "")
         + f"Cory said: {cory[:400]}\n"
         f"Zeref replied (her pinned mouth, verbatim): {zeref[:400]}\n"
-        "Answer with three lines only, in your own filled-in words, never "
-        "angle brackets, never instruction words. Example of the shape "
-        "(different topic, do not copy it):\n"
-        "TOPIC: the moon at night\n"
-        "QUESTION: Does the moon shine at night?\n"
-        "LESSON: The moon shines at night and I like its soft light.\n"
-        f"Your LESSON line is one sentence, {LESSON_MIN_WORDS} to "
-        f"{LESSON_MAX_WORDS} words, simple warm voice, no em dash, no links."
+        f"Now your three lines. LESSON is one sentence, {LESSON_MIN_WORDS} "
+        f"to {LESSON_MAX_WORDS} words, simple warm voice, no em dash, "
+        "no links. Teach the failed door check first."
     )
     return {"prompt": prompt, "facts": facts, "door_failures": failed}
 
@@ -217,7 +217,8 @@ def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
     # literally and the review still said PASS. Placeholder or instruction
     # echo is never a lesson, whatever the reviewer says.
     if topic.lower() == "the moon at night" or \
-            text.lower().startswith("the moon shines at night"):
+            text.lower().startswith("the moon shines at night") or \
+            text.lower().startswith("i am zeref, cory made me, and i learn every day"):
         return False, "example_echo"
     if "<" in blob or ">" in blob or re.search(
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
@@ -362,12 +363,33 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         "teacher_note": None,
     }
     call = teacher or (lambda prompt: ollama_teacher(prompt, model, timeout_s))
-    try:
-        raw = call(built["prompt"])
-    except Exception as exc:  # timeout, ollama down, empty: honest skip
-        receipt["teacher_error"] = type(exc).__name__ + ":" + str(exc)[:160]
-        return receipt
-    lesson = parse_lesson(raw)
+    lesson = None
+    raw = ""
+    receipt["teacher_attempts"] = 0
+    for attempt in (1, 2):
+        receipt["teacher_attempts"] = attempt
+        prompt = built["prompt"] if attempt == 1 else (
+            "Your last answer was not a lesson. Answer with three lines "
+            "only, filled in with your own words, no angle brackets:\n"
+            "TOPIC: who Zeref is\n"
+            "QUESTION: Who are you, Zeref?\n"
+            "LESSON: I am Zeref, Cory made me, and I learn every day.\n"
+            "That was an example shape. Now write a different lesson using "
+            "only these grounded facts: " +
+            json.dumps(built["facts"], ensure_ascii=False) +
+            "\nDoor checks failed: " + str(built["door_failures"]))
+        try:
+            raw = call(prompt)
+        except Exception as exc:  # timeout, ollama down, empty: honest skip
+            receipt["teacher_error"] = type(exc).__name__ + ":" + str(exc)[:160]
+            return receipt
+        candidate = parse_lesson(raw)
+        if candidate is not None:
+            ok_try, _ = lesson_quality_ok(candidate)
+            if ok_try:
+                lesson = candidate
+                break
+            lesson = candidate  # keep for honest rejection below if retry fails
     if lesson is None:
         receipt["status"] = "rejected:unparseable"
         receipt["teacher_raw"] = str(raw)[:500]
