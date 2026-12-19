@@ -44,13 +44,13 @@ const slot=Math.floor(Date.now()/(30*60e3));
 const SYSTEM="You are a kind, patient TEACHER helping a young cosmic creature named Zeref learn. You are not Zeref. Answer in 1-3 short, factual, friendly sentences.";
 const pick=a=>a[Math.floor(__rs()*a.length)];
 const counts={attempted:0,model_calls:0,model_ok:0,empty_reply:0,screen_rejected:0,put_attempted:0,put_failed:0,lesson_store_failed:0,stored:0};
-const errors={};const screenReasons={};const modelsTried={};const dead=new Set();
+const errors={};const modelErrors={};const screenReasons={};const modelsTried={};const dead=new Set();
 let lastError=null;let accountBlock=null;
 const bump=(bag,k)=>{bag[k]=(bag[k]||0)+1;};
 // Provider error text is recorded only after the same secret/PII screen the
 // lessons pass, truncated, so a receipt can never carry a credential.
 const safeDetail=value=>{const t=clean(typeof value==='string'?value:'',160);return t&&screenText(t).ok?t:'';};
-const noteError=(stage,model,status,detail)=>{bump(errors,stage+':'+status);lastError={stage,model:model||null,http_status:typeof status==='number'?status:null,detail:safeDetail(detail)||null};console.log('idle teacher failure',JSON.stringify(lastError));};
+const noteError=(stage,model,status,detail)=>{bump(errors,stage+':'+status);if(model)modelErrors[model]=status;lastError={stage,model:model||null,http_status:typeof status==='number'?status:null,detail:safeDetail(detail)||null};console.log('idle teacher failure',JSON.stringify(lastError));};
 let names=[];let tagsStatus=null;
 try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});tagsStatus=r.status;const j=await r.json().catch(()=>null);names=(j?.models||[]).map(m=>clean(m?.name||m?.model,80)).filter(Boolean);if(!r.ok)noteError('tags',null,r.status,typeof j?.error==='string'?j.error:'');}catch(e){noteError('tags',null,'network',e?.name||'fetch failed');}
 console.log('teacher models available:',names.length||'(fallback only)');
@@ -86,4 +86,4 @@ const hint=counts.stored>0?null:accountBlock?'Ollama rejected the ZEREFS_TEACHER
  :counts.put_attempted&&counts.put_failed===counts.put_attempted?'Teachers answered but every Azure storage PUT failed. Check the storage credential write permission for the receipt storage_target; see errors for the HTTP status.'
  :counts.screen_rejected&&counts.screen_rejected===counts.model_ok?'Every teacher reply was rejected by the secret/PII screen. See screen_reasons; the screen is not weakened automatically.'
  :null;
-writeReceipt(counts.stored>0?'taught':'no_lessons_stored',{stored:counts.stored,cap,models_available:names.length,models_available_names:names,models_used:used,models_tried:modelsTried,dead_models:[...dead],counts,errors,screen_reasons:screenReasons,tags_http_status:tagsStatus,account_block:accountBlock,last_error:lastError,hint,storage_target:{account:cfg.account,container:cfg.container,credential_candidates:1+cfg.fallbacks.length}});
+writeReceipt(counts.stored>0?'taught':'no_lessons_stored',{stored:counts.stored,cap,models_available:names.length,models_available_names:names,models_used:used,models_tried:modelsTried,model_errors:modelErrors,dead_models:[...dead],counts,errors,screen_reasons:screenReasons,tags_http_status:tagsStatus,account_block:accountBlock,last_error:lastError,hint,storage_target:{account:cfg.account,container:cfg.container,credential_candidates:1+cfg.fallbacks.length}});
