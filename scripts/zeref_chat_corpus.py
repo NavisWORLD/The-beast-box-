@@ -121,13 +121,14 @@ def extra_slice(path,frac,repeat,base_rows,held):
  p=Path(path)
  if not p.is_file():return []
  from zeref_teacher_distill import persona_style,SECRET
- out=[]
+ out=[];seen_talk_texts=[]
  for r in map(json.loads,p.read_text().splitlines()):
   if path=="evidence/zeref-talk-lessons/dialogue.jsonl":
    # Talk lessons enter training only as complete TAUGHT records:
    # PASS-reviewed teacher provenance required. Anything else is skipped.
    from zeref_talk_teacher import validate_talk_lesson_row
-   if not validate_talk_lesson_row(r):continue
+   if not validate_talk_lesson_row(r,seen_talk_texts):continue
+   seen_talk_texts.append(str(r.get("assistant") or ""))
   if path=="evidence/zeref-growing-self-study/dialogue.jsonl":
    # Self-study rows enter training only as complete TAUGHT records:
    # label, supported license, and source origin all required. Anything

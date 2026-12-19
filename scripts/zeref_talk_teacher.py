@@ -239,7 +239,44 @@ def fallback_lesson(raw: str, door_failures: list[str],
     return {"topic": topic, "question": question, "lesson": text}
 
 
-def lesson_quality_ok(lesson: dict, cory_message: str = "") -> tuple[bool, str]:
+_WORD_NUMBERS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4,
+                 "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                 "ten": 10, "eleven": 11, "twelve": 12, "sixteen": 16,
+                 "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+                 "sixty": 60, "hundred": 100}
+
+
+def _norm_text(text) -> str:
+    return " ".join(_WORD.findall(str(text or "").lower()))
+
+
+def _numbers_in(text) -> list[int]:
+    nums = [int(n) for n in re.findall(r"-?\d+", str(text or ""))]
+    nums += [_WORD_NUMBERS[w] for w in _WORD.findall(str(text or "").lower())
+             if w in _WORD_NUMBERS]
+    return nums
+
+
+def _arithmetic_triple(facts=None, text=""):
+    """(a, b, a+b) from grounded facts, else an a + b expression in text."""
+    expr = str((facts or {}).get("arithmetic") or "")
+    m = re.search(r"(-?\d+)\s*\+\s*(-?\d+)\s*=\s*(-?\d+)", expr)
+    if m:
+        return int(m.group(1)), int(m.group(2)), int(m.group(3))
+    m = re.search(r"(-?\d+)\s*\+\s*(-?\d+)", str(text or ""))
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        return a, b, a + b
+    return None
+
+
+def lesson_text_hash(text) -> str:
+    return _sha(_norm_text(text))
+
+
+def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
+                      zeref_reply: str = "",
+                      existing_lesson_texts=None) -> tuple[bool, str]:
     topic, question, text = lesson["topic"], lesson["question"], lesson["lesson"]
     words = _WORD.findall(text)
     if not (LESSON_MIN_WORDS <= len(words) <= LESSON_MAX_WORDS):
@@ -278,6 +315,37 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "") -> tuple[bool, str]:
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
             r"one short question|simple warm voice", blob, re.I):
         return False, "placeholder_echo"
+    # Proof 2026-12-19 hashes 884c6eea1fca / 38848d8d8c8a: teacher
+    # admitted the identical off-topic lesson twice, third person, encoding
+    # her wrong 2 + 2 answer: Zeref learned to say "sunflower" and "10"
+    # to Cory. Deterministic screen rejects the whole class, review or not.
+    if re.search(r"\b(learned|learnt|learns|learning|was taught|taught)"
+                 r"\s+(?:\w+\s+)?to say\b", text, re.I) or re.search(
+            r"^\s*zeref\b[^.]*\b(learned|learnt|learns|said|says)\b",
+            text, re.I):
+        return False, "third_person_learned_to_say"
+    if existing_lesson_texts and _norm_text(text) in {
+            _norm_text(t) for t in existing_lesson_texts if _norm_text(t)}:
+        return False, "duplicate_lesson_text"
+    triple = _arithmetic_triple(facts, cory_message)
+    if triple:
+        a, b, want = triple
+        # Her wrong reply numbers must never be encoded as the lesson.
+        wrong_reply = [n for n in _numbers_in(zeref_reply)
+                       if n not in (a, b, want)]
+        if wrong_reply and set(wrong_reply) & set(_numbers_in(text)):
+            return False, "encodes_wrong_reply"
+        # Any stated sum must be right, and any number in the lesson must
+        # be an operand or the grounded answer, never a wrong answer.
+        for x, y, z in re.findall(r"(-?\d+)\s*\+\s*(-?\d+)\s*=\s*(-?\d+)",
+                                  text):
+            if int(x) + int(y) != int(z):
+                return False, "wrong_arithmetic_answer"
+        if any(n not in (a, b, want) for n in _numbers_in(text)):
+            return False, "wrong_arithmetic_answer"
+    elif zeref_reply and len(_WORD.findall(zeref_reply)) >= 3 and \
+            _norm_text(zeref_reply) in _norm_text(text):
+        return False, "encodes_wrong_reply"
     if len(words) >= 6 and len(set(w.lower() for w in words)) / len(words) < 0.4:
         return False, "degenerate_repetition"
     return True, "ok"
@@ -315,7 +383,7 @@ def ollama_teacher(prompt: str, model: str = DEFAULT_MODEL,
     return reply
 
 
-def validate_talk_lesson_row(row) -> bool:
+def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
     """Corpus admission shape for talk lessons. Anything else never trains."""
     if not isinstance(row, dict):
         return False
@@ -341,7 +409,15 @@ def validate_talk_lesson_row(row) -> bool:
     lesson = {"topic": str(row.get("topic") or ""),
               "question": str(row.get("user") or ""),
               "lesson": str(row.get("assistant") or "")}
-    ok, _ = lesson_quality_ok(lesson)
+    facts = prov.get("grounded_facts")
+    if not isinstance(facts, dict):
+        facts = {}
+    if prov.get("arithmetic"):
+        facts = {**facts, "arithmetic": prov["arithmetic"]}
+    ok, _ = lesson_quality_ok(
+        lesson, facts=facts,
+        zeref_reply=str(prov.get("zeref_reply") or ""),
+        existing_lesson_texts=existing_lesson_texts)
     return ok
 
 
@@ -440,7 +516,11 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         candidate = parse_lesson(raw) or fallback_lesson(
             raw, built["door_failures"], str(result.get("zeref") or ""))
         if candidate is not None:
-            ok_try, _ = lesson_quality_ok(candidate, str(result.get("cory") or ""))
+            ok_try, _ = lesson_quality_ok(
+                candidate, str(result.get("cory") or ""),
+                facts=built["facts"],
+                zeref_reply=str(result.get("zeref") or ""),
+                existing_lesson_texts=recent_lessons)
             if ok_try:
                 lesson = candidate
                 break
@@ -451,7 +531,11 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         return receipt
     receipt["lesson"] = lesson
     receipt["lesson_hash"] = _sha(canonical(lesson))
-    ok, reason = lesson_quality_ok(lesson, str(result.get("cory") or ""))
+    receipt["lesson_text_hash"] = lesson_text_hash(lesson["lesson"])
+    ok, reason = lesson_quality_ok(
+        lesson, str(result.get("cory") or ""), facts=built["facts"],
+        zeref_reply=str(result.get("zeref") or ""),
+        existing_lesson_texts=recent_lessons)
     if not ok:
         receipt["status"] = "rejected:quality"
         receipt["gate_verdict"] = reason
@@ -459,7 +543,10 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
     # Exactly once: same turn or same lesson already in the ledger.
     for entry in ledger_entries or []:
         if entry.get("turn_id") == tid \
-                or entry.get("lesson_hash") == receipt["lesson_hash"]:
+                or entry.get("lesson_hash") == receipt["lesson_hash"] \
+                or (entry.get("lesson_text_hash")
+                    and entry["lesson_text_hash"]
+                    == receipt["lesson_text_hash"]):
             receipt["status"] = "skipped:duplicate"
             receipt["gate_verdict"] = "already admitted exactly once"
             return receipt
@@ -501,6 +588,8 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             "teacher_review_passed": True,
             "turn_id": tid,
             "lesson_hash": receipt["lesson_hash"],
+            "lesson_text_hash": receipt["lesson_text_hash"],
+            "grounded_facts": built["facts"],
             "door_failures": built["door_failures"],
             "pin_step": result.get("step"),
             "checkpoint_sha256": result.get("checkpoint_sha256"),
@@ -548,6 +637,7 @@ def append_ledger(path: Path, receipt: dict) -> dict:
         "schema": SCHEMA,
         "turn_id": receipt["turn_id"],
         "lesson_hash": receipt["lesson_hash"],
+        "lesson_text_hash": receipt.get("lesson_text_hash"),
         "topic": receipt["lesson"]["topic"],
         "question": receipt["lesson"]["question"],
         "status": "admitted",
@@ -583,7 +673,7 @@ def main(argv=None) -> int:
     result = json.loads(Path(a.reply_json).read_text(encoding="utf-8"))
     ledger_path, rows_path, state_path = Path(a.ledger), Path(a.rows), Path(a.state)
     entries = load_jsonl(ledger_path)
-    recent = [str(r.get("assistant") or "") for r in load_jsonl(rows_path)][-5:]
+    recent = [str(r.get("assistant") or "") for r in load_jsonl(rows_path)]
     state = {}
     if state_path.is_file():
         state = json.loads(state_path.read_text(encoding="utf-8"))

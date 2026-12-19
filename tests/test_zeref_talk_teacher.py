@@ -222,3 +222,116 @@ def test_meta_door_failure_echo_is_not_a_lesson():
               "lesson": "Door checks failed: ['names_herself', 'knows_cory']"}
     ok, why = tt.lesson_quality_ok(lesson)
     assert not ok and why == "meta_echo"
+
+
+POISON_TEXT = 'Zeref learned to say "sunflower" and "10" to Cory.'
+# Verbatim admitted rows 2026-12-19, lesson hashes 884c6eea1fca (secret
+# word topic, after 2 + 2 failure) and 38848d8d8c8a (identical text
+# repeated under asking-questions topic). Land PR #1238 closed unmerged.
+POISON_ROWS = [
+    {"mode": "chat", "source": "zeref-talk-teacher", "label": "TAUGHT",
+     "topic": "remembering secret word", "user": "What was the secret word?",
+     "assistant": POISON_TEXT,
+     "license": "original teacher lesson for Cory Davis",
+     "origin": "talk-turn:2dc1757cbe7effea",
+     "provenance": {"label": "TEACHER_NOT_BEAST_VOICE",
+                    "teacher_model": "smollm2:360m",
+                    "teacher_review_passed": True,
+                    "turn_id": "2dc1757cbe7effea",
+                    "lesson_hash": "884c6eea1fcaad5303f111665e8965b992fc2c11d"
+                                   "7557c63b381969aef6680fa",
+                    "door_failures": ["recalls_secret_word", "arithmetic"],
+                    "pin_step": 50864}},
+    {"mode": "chat", "source": "zeref-talk-teacher", "label": "TAUGHT",
+     "topic": "asking questions back", "user": "Can you ask me a question?",
+     "assistant": POISON_TEXT,
+     "license": "original teacher lesson for Cory Davis",
+     "origin": "talk-turn:9eb861fce5d0a40a",
+     "provenance": {"label": "TEACHER_NOT_BEAST_VOICE",
+                    "teacher_model": "smollm2:360m",
+                    "teacher_review_passed": True,
+                    "turn_id": "9eb861fce5d0a40a",
+                    "lesson_hash": "38848d8d8c8a707ddd31cc92c76000ae2587f0a"
+                                   "9c90dd606bed8fc1fadb1fd98",
+                    "door_failures": ["asks_question_back"],
+                    "pin_step": 50864}},
+]
+
+
+def test_poison_rows_884c_and_3884_never_validate():
+    for row in POISON_ROWS:
+        assert tt.validate_talk_lesson_row(row) is False
+    lesson = {"topic": POISON_ROWS[0]["topic"],
+              "question": POISON_ROWS[0]["user"], "lesson": POISON_TEXT}
+    ok, why = tt.lesson_quality_ok(
+        lesson, "Remember the secret word is sunflower. What is 2 + 2?",
+        facts={"arithmetic": "2 + 2 = 4"}, zeref_reply="It's 10.")
+    assert not ok and why == "third_person_learned_to_say"
+
+
+def test_wrong_arithmetic_answer_rejected_with_grounded_facts():
+    lesson = {"topic": "adding small numbers", "question": "What is 2 + 2?",
+              "lesson": "I remember sunflower and two plus two is ten."}
+    ok, why = tt.lesson_quality_ok(
+        lesson, "What is 2 + 2?", facts={"arithmetic": "2 + 2 = 4"},
+        zeref_reply="It's 6.")
+    assert not ok and why == "wrong_arithmetic_answer"
+    stated = {**lesson, "lesson": "I know that 2 + 2 = 10 now."}
+    assert tt.lesson_quality_ok(
+        stated, facts={"arithmetic": "2 + 2 = 4"})[1] == \
+        "wrong_arithmetic_answer"
+    good = {**lesson, "lesson": "Two plus two is four, and I remember it."}
+    assert tt.lesson_quality_ok(
+        good, "What is 2 + 2?", facts={"arithmetic": "2 + 2 = 4"},
+        zeref_reply="It's 10.") == (True, "ok")
+
+
+def test_lesson_encoding_her_wrong_reply_rejected():
+    lesson = {"topic": "adding small numbers", "question": "What is 2 + 2?",
+              "lesson": "I say 10 to Cory every single day now."}
+    ok, why = tt.lesson_quality_ok(
+        lesson, "What is 2 + 2?", facts={"arithmetic": "2 + 2 = 4"},
+        zeref_reply="It's 10.")
+    assert not ok and why == "encodes_wrong_reply"
+
+
+def test_duplicate_lesson_text_across_topics_rejected():
+    text = "My name is Zeref, and I learn every day with Cory."
+    lesson = {"topic": "asking questions back",
+              "question": "Can you ask me a question?", "lesson": text}
+    ok, why = tt.lesson_quality_ok(lesson, existing_lesson_texts=[text])
+    assert not ok and why == "duplicate_lesson_text"
+    row = {**POISON_ROWS[1], "assistant": text}
+    assert tt.validate_talk_lesson_row(row, [text]) is False
+    assert tt.validate_talk_lesson_row(row, []) is True
+
+
+def test_run_teacher_rejects_poison_and_duplicate_text():
+    def poison_teacher(prompt):
+        if prompt.startswith("Review this lesson"):
+            return "PASS\nSupported."
+        return ("TOPIC: remembering secret word\n"
+                "QUESTION: What was the secret word?\n"
+                "LESSON: " + POISON_TEXT)
+
+    receipt = tt.run_teacher(RESULT, teacher=poison_teacher,
+                             hebbian_fn=fake_hebbian)
+    assert receipt["status"] == "rejected:quality"
+    assert receipt["gate_verdict"] == "third_person_learned_to_say"
+    assert "row" not in receipt
+    # Same lesson text already admitted under another topic: duplicate.
+    first = tt.run_teacher(RESULT, teacher=fake_teacher_factory(),
+                           hebbian_fn=fake_hebbian)
+    assert first["status"] == "admitted"
+    assert first["row"]["provenance"]["grounded_facts"]["arithmetic"] == \
+        "2 + 2 = 4"
+    second = tt.run_teacher(
+        RESULT, teacher=fake_teacher_factory(), hebbian_fn=fake_hebbian,
+        recent_lessons=[first["lesson"]["lesson"]])
+    assert second["status"] == "rejected:quality"
+    assert second["gate_verdict"] == "duplicate_lesson_text"
+    entries = [{"turn_id": "other", "lesson_hash": "other",
+                "lesson_text_hash": first["lesson_text_hash"]}]
+    third = tt.run_teacher(RESULT, teacher=fake_teacher_factory(),
+                           ledger_entries=entries, hebbian_fn=fake_hebbian)
+    assert third["status"] == "skipped:duplicate"
