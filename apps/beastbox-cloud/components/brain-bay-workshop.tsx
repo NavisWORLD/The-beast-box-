@@ -40,7 +40,7 @@ export default function BrainBayWorkshop(){
    </section>
    <div className={styles.talkColumn}>
     <div className={styles.sectionLabel}><span>YOUR BRAIN · LIVE CONVERSATION</span><BrainCircuit size={21} aria-hidden="true"/></div>
-    <div className={styles.inlineTalk} data-brain-bay-inline-chat="true"><BeastTalkPanel surface="panel" compact title={beast?`Talk to ${name}`:undefined}/></div>
+    <div className={styles.inlineTalk} data-brain-bay-inline-chat="true"><BeastTalkPanel surface="panel" compact inline title={beast?`Talk to ${name}`:undefined}/></div>
    </div>
   </div>
   <footer className={styles.footer}><p>Your Beast&apos;s story stays in this browser. A model only receives the message you send, framed by your Beast&apos;s name and personality.</p><Link prefetch={false} href="/beast-cage/talk">Full Talk to Beast room <ArrowUpRight size={14} aria-hidden="true"/></Link><Link prefetch={false} href="/workspace#brain-bay">Open the owner Workshop <ArrowUpRight size={14} aria-hidden="true"/></Link><Link prefetch={false} href="/research">Read the Research Lab receipts <ArrowUpRight size={14} aria-hidden="true"/></Link></footer>

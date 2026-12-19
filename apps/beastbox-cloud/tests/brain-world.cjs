@@ -21,10 +21,15 @@ function invariant(session){
  return {id:session.beast.qbeast.profile.id,qbeast:session.beast.qbeast,genome:session.beast.genome,xp:session.beast.xp,bond:session.beast.bond,stage:session.beast.stage,mind:session.mind};
 }
 async function checkRooms(page){
- const nav=page.getByRole('navigation',{name:'Universe rooms'});
+ const pathname=new URL(page.url()).pathname;
+ const home=pathname==='/';
+ const nav=page.getByRole('navigation',{name:home?'Beast Box journey':'Universe rooms'});
  await expect(nav).toBeVisible();
  const hrefs=await nav.getByRole('link').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
- assert.deepEqual(hrefs,rooms);
+ const expected=home
+  ? ['/spark/index.html','/beast-cage','/sol-game','/beast-cage/field','/brain-bay','/research','/workspace']
+  : rooms;
+ assert.deepEqual(hrefs,expected,home?'Homepage journey links':'Universe room links');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Page must fit the viewport');
 }
 
@@ -36,7 +41,7 @@ async function checkRooms(page){
  await context.addInitScript(()=>{
   if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{await window.__noteSensorRequest();throw Error('Unexpected sensor permission request');};
  });
- const page=await context.newPage(),errors=[],privateCalls=[],guestCalls=[],loopbackCalls=[],cloudConfigurationReads=[];
+ const page=await context.newPage(),errors=[],privateCalls=[],guestCalls=[],loopbackCalls=[],cloudConfigurationReads=[],populationReads=[];
  const anonymousCloudMetadata=await context.request.get(origin+'/api/cosmos/private/session');
  if(anonymousCloudMetadata.status()===200){const metadata=await anonymousCloudMetadata.json();assert.notEqual(metadata.authorized,true);assert.equal(metadata.owner,undefined);assert.equal(metadata.record,undefined);assert.equal(metadata.conversations,undefined);assert.equal(anonymousCloudMetadata.headers()['set-cookie'],undefined);}
  const rscTrace=[];
@@ -47,6 +52,7 @@ async function checkRooms(page){
   const url=new URL(request.url());
   if(url.searchParams.has('_rsc'))rscTrace.push({event:'started',url:request.url(),page:page.url()});
   if(url.origin===new URL(origin).origin&&url.pathname==='/api/cosmos/private/session'&&request.method()==='GET'){cloudConfigurationReads.push(request.method());return;}
+  if(url.origin===new URL(origin).origin&&url.pathname==='/api/cosmos/population'){populationReads.push(request.method());return;}
   if(url.origin===new URL(origin).origin&&url.pathname.startsWith('/api/')&&!['/api/guest','/api/talk'].includes(url.pathname))privateCalls.push(url.pathname);
  });
  await page.route('**/api/guest',async route=>{
@@ -68,10 +74,10 @@ async function checkRooms(page){
   await expect(dialog.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
   await expect(dialog.getByText(/teacher: Beast Box free host/)).toBeVisible();
   assert.equal(guestCalls.length,0);assert.equal(loopbackCalls.length,0);
-  const visibleNavCount=await page.getByRole('navigation',{name:'Universe rooms'}).count();
+  const visibleNavCount=await page.getByRole('navigation',{name:/Beast Box journey|Universe rooms/}).count();
   if(visibleNavCount){
    const debug=await page.evaluate(()=>{
-    const nav=document.querySelector('nav[aria-label="Universe rooms"]');
+    const nav=document.querySelector('nav[aria-label="Beast Box journey"], nav[aria-label="Universe rooms"]');
     const dialog=document.querySelector('[data-companion-chat-overlay]');
     const chain=[];for(let node=nav;node&&chain.length<10;node=node.parentElement)chain.push({tag:node.tagName,id:node.id,inert:node.inert,ariaHidden:node.getAttribute('aria-hidden')});
     return {width:innerWidth,mobile:matchMedia('(max-width:700px)').matches,fullscreen:document.fullscreenElement?.tagName||null,modal:dialog?.getAttribute('aria-modal'),dialogHidden:dialog?.hidden,hostCount:document.querySelectorAll('[data-companion-chat-host]').length,body:Array.from(document.body.children).map(x=>({tag:x.tagName,id:x.id,inert:x.inert,chatHost:x.hasAttribute('data-companion-chat-host')})),chain};
@@ -114,11 +120,12 @@ async function checkRooms(page){
    return selected.beast.qbeast.profile.id;
   });
   await page.reload();
-  await expect(page.getByRole('img',{name:/your selected Beast/})).toBeVisible();
+  assert.equal((await readSession(page)).beast.qbeast.profile.id,selectedId,'the canonical Beast survives a home-page reload');
   dialog=await openSharedChat(page);
   const before=await readSession(page);
   assert.equal(before.beast.qbeast.profile.id,selectedId);
-  const beastName=(await dialog.locator('[data-talk-state] h2').textContent()).replace(/^Talk to /,'');
+  let beastName='';
+  await expect.poll(async()=>{beastName=((await dialog.locator('[data-talk-state] h2').textContent())||'').replace(/^Talk to /,'');return Boolean(beastName&&beastName!=='Zeref'&&!/Finding/.test(beastName));}).toBe(true);
   assert.ok(beastName&&beastName!=='Zeref'&&!/Finding/.test(beastName),'Talk panel must speak as the saved Beast: '+beastName);
 
   // Guest host failure: honest offline state, no reply text, no growth from a failed request.
@@ -166,7 +173,7 @@ async function checkRooms(page){
 
   await dialog.getByRole('button',{name:'Close chat'}).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('navigation',{name:'Universe rooms'}).getByRole('link',{name:'SETTINGS',exact:true}).click();
+  await page.goto(origin+'/settings');
   await expect(page.getByRole('heading',{name:/A little quieter/})).toBeVisible();
   const mute=page.getByRole('switch',{name:'Mute website sound'});
   await expect(mute).toHaveAttribute('aria-checked','false');
@@ -209,8 +216,10 @@ async function checkRooms(page){
     const inline=page.locator('[data-brain-bay-inline-chat="true"]');
     await expect(inline).toBeVisible();
     await expect(inline.locator('[data-chat-identity][data-chat-qbeast="bb-deada969"]')).toBeVisible();
-    await expect(inline.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
+    await expect(inline.getByRole('heading',{name:'Talk to '+beastName})).toBeVisible();
+    await expect(inline.getByRole('tab',{name:/Talk to Zeref/})).toBeVisible();
     await expect(inline.locator('[data-companion-chat-form]')).toBeVisible();
+    await expect(page.getByRole('img',{name:/your selected Beast/})).toBeVisible();
     await expect(page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]')).toHaveCount(0);
    }
    for(const width of [320,375,390,430,1280]){
@@ -227,6 +236,7 @@ async function checkRooms(page){
   }
   assert.deepEqual(privateCalls,[],'Public rooms must not call private APIs');
   assert.ok(cloudConfigurationReads.every(method=>method==='GET'),'Passive optional cloud configuration checks must never issue ownership credentials or write private data');
+  assert.ok(populationReads.every(method=>method==='GET'),'Public population feed must stay a read-only aggregate, never a private write');
   const publicPrivateRequests=privateCalls.length;
   assert.equal(rscTrace.filter(row=>row.event==='started'&&new URL(row.url).pathname==='/sol-game').length,0,'An unstarted Game Boy never speculatively loads its route while the visitor talks elsewhere');
   assert.equal(rscTrace.filter(row=>row.event==='started'&&['/beast-cage/talk','/workspace','/research'].includes(new URL(row.url).pathname)).length,0,'Optional footer destinations load on actual navigation, never speculative requests during conversation');

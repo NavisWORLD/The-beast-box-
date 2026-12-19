@@ -54,7 +54,7 @@ const time=(at?:number)=>at?new Date(at).toLocaleTimeString([], {hour:'numeric',
  * The visitor's own Beast frames every message; the chosen brain only voices it.
  * Replies appear only after a successful, verified request.
  */
-type PanelProps={onState?:(state:TalkState)=>void;compact?:boolean;title?:string;surface?:'panel';gameBridge?:GameChatBridge|null};
+type PanelProps={onState?:(state:TalkState)=>void;compact?:boolean;title?:string;surface?:'panel';gameBridge?:GameChatBridge|null;inline?:boolean};
 const TEACHER_LABEL:Record<string,string>={'shared-ollama':'Ollama','guest-rawrphos':'Beast Box free host','connected-brain-bay':'Brain Bay','local-ollama':'My local Ollama','hf-byok':'My Hugging Face key'};
 export default function BeastTalkPanel(props:PanelProps){
  const {session}=useBeastSession(),{profile}=useCompanion();
@@ -63,7 +63,7 @@ export default function BeastTalkPanel(props:PanelProps){
  if(props.surface==='panel')return <BeastTalkContent {...props}/>;
  return <button type="button" className={styles.openChat} aria-controls="beast-chat-overlay" onClick={event=>window.dispatchEvent(new CustomEvent('beastbox:open-chat',{detail:{opener:event.currentTarget}}))}>{props.title||`Talk to ${persona.name}`}</button>;
 }
-function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
+function BeastTalkContent({onState,compact=false,title,gameBridge,inline=false}:PanelProps){
  const {ready,session,change}=useBeastSession();
  const {profile}=useCompanion();
  const {persona,companion,target,choose}=useTalkPersona(session?.beast||null,profile);
@@ -290,7 +290,7 @@ function BeastTalkContent({onState,compact=false,title,gameBridge}:PanelProps){
   const r=speakSeeded(line,voiceProfile(persona.key||ZEREF_VOICE_SEED),{volume:audioState.volume,onend:()=>setSpeaking(false)});setSpeaking(r.ok);
  }
 
- return <section className={styles.panel} data-compact={compact||undefined} data-overlay data-talk-state={state} data-talk-route={route} aria-label={`Talk to ${persona.name}`}>
+ return <section className={styles.panel} data-compact={compact||undefined} data-overlay data-inline={inline||undefined} data-talk-state={state} data-talk-route={route} aria-label={`Talk to ${persona.name}`}>
   <div className={styles.body}>
   <header className={styles.who}>
    <div className={styles.avatar} aria-hidden="true">{persona.source==='zeref'?'🌙':persona.source==='spark'?'🐣':'✦'}</div>
