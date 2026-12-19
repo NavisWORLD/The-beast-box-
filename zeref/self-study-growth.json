@@ -1,11 +1,11 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 0,
-    "ledger_entries": 46,
-    "native_attempts": 1,
+    "comparable_topic_trajectories": 1,
+    "ledger_entries": 47,
+    "native_attempts": 2,
     "teacher_review_pass_rate": 1.0,
-    "teacher_review_passes": 1,
-    "teacher_reviews": 1
+    "teacher_review_passes": 2,
+    "teacher_reviews": 2
   },
   "latest_attempts": [
     {
@@ -20,6 +20,19 @@
       "timestamp": "2026-12-18T23:33:54.076850Z",
       "topic": "blocker",
       "word_count": 14
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "aa4b717213ace9a8",
+      "lexical_diversity": 0.823529,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://www.wikidata.org/wiki/Q16803045",
+      "status": "narration_failed",
+      "teacher_review": "pass",
+      "timestamp": "2026-12-19T05:14:59.042697Z",
+      "topic": "blocker",
+      "word_count": 17
     }
   ],
   "ledger_chain_verified": true,
@@ -31,5 +44,17 @@
     "teacher_review_is_not_ground_truth": true
   },
   "schema": "zeref-growth-metrics/v1",
-  "trajectories": []
+  "trajectories": [
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "pass",
+      "latest_review": "pass",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": -0.333333,
+      "source_url": "https://www.wikidata.org/wiki/Q16803045",
+      "topic": "blocker"
+    }
+  ]
 }
