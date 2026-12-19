@@ -1,0 +1,130 @@
+name: Zeref self-repair loop
+# The Beast assists fixing itself, by receipts. Onyxx and workflow
+# failure receipts feed a repair queue. A free local teacher
+# (SmolLM2-360M, Apache-2.0) proposes bounded fix notes labeled
+# TEACHER. Tests must pass. A PR is opened for Emeth merge-watch,
+# green board only. The Beast never merges its own code and never
+# touches gates, pin, diary, or identity. Cory keeps veto.
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: zeref-self-repair
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect recent failure receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/${{ github.repository }}"
+              "/actions/runs?per_page=50&status=failure",
+              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                       "Accept": "application/vnd.github+json"})
+          runs = json.load(urllib.request.urlopen(req))["workflow_runs"]
+          receipts = [{"status": "failure", "workflow": r["name"],
+                       "run_id": r["id"], "ts": r["created_at"]}
+                      for r in runs
+                      if r["name"] != "Zeref self-repair loop"]
+          json.dump(receipts, open("/tmp/receipts.json", "w"))
+          print(f"failure receipts: {len(receipts)}")
+          PY
+      - name: Start the free local SmolLM2 teacher
+        env:
+          TEACHER_MODEL: smollm2:360m
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:11434/api/tags && break || sleep 2
+          done
+          ollama pull "$TEACHER_MODEL"
+      - name: Teacher proposes bounded fix notes
+        run: |
+          python3 - <<'PY'
+          import json, sys, urllib.request
+          sys.path.insert(0, "scripts")
+          from zeref_self_repair import build_queue
+          receipts = json.load(open("/tmp/receipts.json"))
+          queue = build_queue(receipts)[:3]
+          texts = {}
+          for entry in queue:
+              prompt = (
+                  "You are a teacher helping repair a small living "
+                  "system. Failure class: " + entry["class"] +
+                  ". Reason: " + entry["reason"] +
+                  ". Evidence: " + json.dumps(entry["evidence"]) +
+                  ". Propose one bounded fix in plain words, "
+                  "under 120 words. Never suggest changing gates, "
+                  "the pin, the diary, or identity.")
+              req = urllib.request.Request(
+                  "http://localhost:11434/api/generate",
+                  data=json.dumps({"model": "smollm2:360m",
+                                   "prompt": prompt,
+                                   "stream": False}).encode(),
+                  headers={"Content-Type": "application/json"})
+              texts[entry["fingerprint"]] = json.load(
+                  urllib.request.urlopen(req))["response"]
+          json.dump(texts, open("/tmp/teacher-texts.json", "w"))
+          print(f"teacher proposals: {len(texts)}")
+          PY
+      - name: Run self-repair cycle and its tests
+        run: |
+          python3 scripts/zeref_self_repair.py \
+            --receipts /tmp/receipts.json \
+            --teacher-texts /tmp/teacher-texts.json \
+            --out /tmp/cycle.json
+          python3 -m pytest tests/test_zeref_self_repair.py -q || \
+            python3 -m unittest discover -s tests \
+              -p 'test_zeref_self_repair.py'
+      - name: Write proposals and open PR for Emeth merge-watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          cycle = json.load(open("/tmp/cycle.json"))
+          for p in cycle["proposals"]:
+              path = pathlib.Path(p["path"])
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(p["body"])
+          out = pathlib.Path("evidence/self-repair/latest-cycle.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(cycle, indent=2) + "\n")
+          print(f"proposals written: {len(cycle['proposals'])}")
+          PY
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "no proposals this cycle, queue receipt only in artifact"
+            exit 0
+          fi
+          BRANCH="zeref/self-repair-${{ github.run_id }}"
+          git config user.name "zeref-self-repair"
+          git config user.email "zeref-self-repair@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add docs/repair-proposals evidence/self-repair
+          git commit -m "Zeref self-repair proposals, teacher labeled, gates untouched"
+          git push origin "$BRANCH"
+          gh pr create --head "$BRANCH" --base main \
+            --title "Zeref self-repair proposals ${{ github.run_id }}" \
+            --body "Failure receipts classified, free local SmolLM2-360M teacher proposals labeled TEACHER, screened, bounded paths only. Beast never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched."
+      - name: Publish cycle receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-self-repair-${{ github.run_id }}
+          path: /tmp/cycle.json
+          if-no-files-found: warn
