@@ -111,3 +111,40 @@ batch failure 18:31Z, cloud sync failure 00:51Z recovered by 19:15Z.
 HER54 marathon last ran 2026-12-16 success; publish-zeref-live last ran
 2026-12-09 success. The repo carries about 500 workflow files; this table
 covers the core loop set only.
+
+## Any-size local model loading: backend bound (Cory steering 2026-12-19)
+
+True version, stated plainly: there is no hard block on model size in the
+math. Resident memory stays bounded; total model size is unbounded; speed
+scales with size. A model larger than the resident budget runs in a slower
+streaming mode, it is not blocked. Incompressible weights still cost their
+full storage and bandwidth every pass; folding and generated weights only
+help where structure actually repeats or is generated.
+
+What the backend and export lane support today, with evidence:
+
+| Support | State | Evidence |
+| --- | --- | --- |
+| Chunked weight files | Yes, coarse | scripts/zeref_onnx_export.py splits the fp32 ONNX into 45 MiB parts (CHUNK = 45 * 1024 * 1024) with per-chunk sha256 in manifest.json. Pin export: 96,773,022 bytes in 3 parts. Parts are transport chunks, not layer slices; reassembly still wants the whole blob resident. |
+| Range requests | Not in the export contract | Manifest carries chunk files and hashes, no byte ranges, layer offsets, or per-layer entries a loader could fetch selectively. |
+| Quantization variants | Not shipped | Exporter dtype is float32 only; inference engine records quantization None. An fp16 exporter exists only as open PR #1021, not on main, with no parity receipt landed. |
+| Layer or slice streaming math | Partial | beastbox/atomic_compute.py streams deterministic generated weights in bounded chunks (1/2/4/8/16 bit) and says plainly it is not a loader for arbitrary pretrained weights. beastbox/token_infinity.py gives folded context with bounded range reads. Neither loads an arbitrary local model file. |
+| Memory governor peak estimate | Not in backend | No peak-resident estimator in the export manifest (no per-layer bytes, dtype table, or activation estimate). Page lane owns the governor UI; it needs these numbers from the manifest. |
+| Serialized generation, checkpoint before heavy work, warning gate, progress and cancel | Page lane (C2) | Backend duty is only to publish the manifest facts those controls need: total bytes, chunk map, dtype, layer table, peak estimate. |
+
+Backend and export work needed so any-size loading is real, in order:
+1. Manifest v2: per-layer name, shape, dtype, byte offset and length, so a
+   loader can stream layer by layer or slice by slice and estimate peak
+   resident bytes before starting.
+2. Smaller, range-addressable chunks (or one file served with HTTP range
+   support) so streaming does not require 45 MiB resident parts.
+3. Quantized variants (fp16 first, then int8) exported beside fp32, each
+   with its own sha256 and a parity receipt against the pin; a variant
+   without a receipt is a different model, not a smaller copy.
+4. External-data ONNX layout so weights live outside the graph protobuf and
+   can be mapped or streamed instead of parsed whole.
+
+Until 1 to 4 land, the honest claim is: chunked transport exists, bounded
+resident streaming of arbitrary weights does not yet. The math supports it;
+the export format is the missing piece. No model size is blocked by policy;
+today it is bounded in practice by whole-blob reassembly.
