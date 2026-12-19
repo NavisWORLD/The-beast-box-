@@ -245,3 +245,39 @@ def test_selector_fails_closed_on_malformed_consumed_state(tmp_path):
     assert proc.returncode == 2
     assert proc.stdout == ""
     assert "consumed_study_event_ids" in proc.stderr
+
+
+def test_selector_skips_event_consumed_by_legacy_fingerprint_only(tmp_path):
+    taught = {
+        "schema": "zeref-self-study-ledger/v1", "status": "studied",
+        "question": "What is a fort?",
+        "source_url": "https://en.wikipedia.org/wiki/Fortification",
+        "source": "Wikipedia", "license": "CC-BY-SA-4.0", "topic": "fort",
+        "confusion_before": 0.3,
+        "taught_row": {
+            "assistant": "The fort is a strong place built for protection.",
+            "label": "TAUGHT", "license": "CC-BY-SA-4.0", "mode": "chat",
+            "origin": "https://en.wikipedia.org/wiki/Fortification",
+            "source": "zeref-self-study-taught", "user": "What is a fort?",
+        },
+    }
+    entry = _chain([taught])[0]
+    event = {
+        "event_id": entry["hash"],
+        "question": entry["question"],
+        "narration": entry["taught_row"]["assistant"],
+        "source": entry["source_url"],
+        "source_label": entry["source"],
+        "license": entry["license"],
+        "topic": entry["topic"],
+        "confusion": entry["confusion_before"],
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(event, sort_keys=True, ensure_ascii=False,
+                   separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"consumed_study_event_hashes": [fingerprint]}))
+    proc = _run([entry], state_path=state)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
