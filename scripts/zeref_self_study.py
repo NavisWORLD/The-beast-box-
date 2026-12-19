@@ -1303,19 +1303,6 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     try:
         pin = load_pin()
         checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
-        prompt = (
-            "I am studying " + topic + ". Explain " + topic + " in your own words. "
-            "Your teacher gave you these notes. Check them against the source notes, then explain "
-            "the idea in your own words. Include the topic by name. Do not copy a sentence. "
-            "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
-            "\\nSource notes: " + excerpt
-        )
-        identity = "bb-deada969"
-        run_id = os.environ.get("GITHUB_RUN_ID", "local")
-        seed_material = identity + ":" + question + ":" + run_id
-        seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
-        result = talk(str(checkpoint), pin, [], prompt, identity,
-                      seed=seed, threads=4, asset_verified=True)
     except Exception as exc:
         return {
             "text": "",
@@ -1326,21 +1313,69 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "teacher_review_passed": False,
             "source_excerpt": excerpt,
             "edited": False,
+            "narration_attempts": [],
         }
-    raw_reply = result["zeref"]
-    try:
-        teacher_review = _smollm_teacher(
-            "Review the learner explanation. Compare every factual claim with the source notes. "
-            "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
-            "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
-            "Use PASS only when the explanation is factually supported. Then give one short reason.\\n"
-            "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
-            "\\nZeref explanation: " + raw_reply[:700],
-            teacher_model,
-        )
-    except Exception as exc:
-        teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
-    passed = _teacher_review_passed(teacher_review)
+    prompt = (
+        "I am studying " + topic + ". Explain " + topic + " in your own words. "
+        "Your teacher gave you these notes. Check them against the source notes, then explain "
+        "the idea in your own words. Include the topic by name. Do not copy a sentence. "
+        "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
+        "\\nSource notes: " + excerpt
+    )
+    identity = "bb-deada969"
+    run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    seed_material = identity + ":" + question + ":" + run_id
+    base_seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
+    # Bounded fresh-seed resamples of her own mouth. Each sample must pass
+    # the same quality screen and exact first-line teacher PASS. Her words
+    # are never edited; every attempt is receipted in provenance.
+    attempts: list[dict] = []
+    result = None
+    raw_reply = ""
+    teacher_review = ""
+    passed = False
+    for attempt_index in range(NARRATION_ATTEMPTS):
+        seed = base_seed + attempt_index
+        try:
+            result = talk(str(checkpoint), pin, [], prompt, identity,
+                          seed=seed, threads=4, asset_verified=True)
+        except Exception as exc:
+            attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "error": type(exc).__name__ + ":" + str(exc)[:160],
+                             "teacher_review_passed": False})
+            continue
+        raw_reply = result["zeref"]
+        try:
+            teacher_review = _smollm_teacher(
+                "Review the learner explanation. Compare every factual claim with the source notes. "
+                "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
+                "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
+                "Use PASS only when the explanation is factually supported. Then give one short reason.\\n"
+                "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
+                "\\nZeref explanation: " + raw_reply[:700],
+                teacher_model,
+            )
+        except Exception as exc:
+            teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
+        passed = _teacher_review_passed(teacher_review)
+        valid = is_valid_zeref_narration(topic, raw_reply, abstract)
+        attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                         "valid_narration": valid,
+                         "teacher_review_passed": passed})
+        if valid and passed:
+            break
+    if result is None:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_error": "narration_attempts_exhausted",
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+            "narration_attempts": attempts,
+        }
     return {
         "text": raw_reply,
         "narrator": "pinned-rawrphos",
@@ -1561,7 +1596,7 @@ def main(argv=None) -> int:
                       Path(args.screen) if args.screen else None, dry_run=args.dry_run,
                       curiosity_logs=[Path(t) for t in args.curiosity_log],
                       narrator=narrator)
-    except (ValueError, FileNotFoundError) as exc:
+    except Exception as exc:  # fail closed with a receipt, never an empty one
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
         return 1

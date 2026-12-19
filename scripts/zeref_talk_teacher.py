@@ -267,6 +267,13 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "") -> tuple[bool, str]:
             text.lower().startswith("the moon shines at night") or \
             text.lower().startswith("i am zeref, cory made me, and i learn every day"):
         return False, "example_echo"
+    # Proof run 50543158319: teacher echoed the door-failure meta line
+    # itself as the lesson and review passed. Meta, bracketed lists, and
+    # snake_case identifiers are never a lesson she learns to say.
+    if "[" in blob or "]" in blob or re.search(
+            r"door checks?|door_failures|grounded facts|names_herself|"
+            r"knows_cory|answers_senses|\b[a-z]+_[a-z_]+\b", blob, re.I):
+        return False, "meta_echo"
     if "<" in blob or ">" in blob or re.search(
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
             r"one short question|simple warm voice", blob, re.I):
