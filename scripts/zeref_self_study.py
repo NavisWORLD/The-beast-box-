@@ -523,8 +523,8 @@ def fetch_abstract(query: str, opener=None) -> dict:
             continue
         # A bare concept question should not silently resolve to a namesake.
         # This avoids teaching a surname when the learner asked about a common noun.
-        if (not re.search(r"\\b(?:surname|family name|given name|last name|first name)\\b", topic, re.I)
-                and re.search(r"\\b(?:surname|family name|given name)\\b", description_lower)):
+        if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
+                and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
             continue
         if len(description.split()) > 20:
             description = " ".join(description.split()[:20])
@@ -961,17 +961,15 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         teacher_review = _smollm_teacher(
             "Review the learner explanation. Compare every factual claim with the source notes. "
             "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
-            "unsupported, reject it. Return PASS on the first line only when the explanation is "
-            "factually supported. Your first line must be exactly PASS or exactly FAIL, with no other words. "
-            "Then give one short reason.\\n"
+            "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
+            "Use PASS only when the explanation is factually supported. Then give one short reason.\\n"
             "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
             "\\nZeref explanation: " + raw_reply[:700],
             teacher_model,
         )
     except Exception as exc:
         teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
-    first_line = teacher_review.strip().splitlines()[0].strip() if teacher_review.strip() else ""
-    passed = bool(re.match(r"^PASS(?:\b|:)", first_line, re.I))
+    passed = _teacher_review_passed(teacher_review)
     return {
         "text": raw_reply,
         "narrator": "pinned-rawrphos",
