@@ -64,6 +64,18 @@ RESIDENT_MESSAGES = 6
 # 64-token reply budget stays under the 2048-token context.
 MAX_PROMPT_BYTES = 1900
 DIGEST_MAX_BYTES = 800
+# Door questions (identity, senses, recall, arithmetic, question back) get
+# a grounded scaffold and calmer decoding. Her mouth still speaks; the
+# scaffold is labelled context like the senses block, never substituted
+# text. Temperature 0.8 variance produced 2+2 answers 56, 10, 6, 16, 60.
+DOOR_TEMPERATURE = 0.35
+_DOOR_PATTERNS = (
+    ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
+    ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
+    ("recall", re.compile(r"secret word|remember this|what did i (say|tell)", re.I)),
+    ("arithmetic", re.compile(r"\b\d+\s*[+\-x*]\s*\d+\b|two plus two", re.I)),
+    ("question_back", re.compile(r"ask me a question|question back", re.I)),
+)
 _SHORT_TURN_CHARS = 140
 
 
@@ -184,6 +196,45 @@ def _prompt_bytes(messages: list[dict]) -> int:
     return len(joined.encode("utf-8", "surrogatepass"))
 
 
+def door_question_kind(text: str) -> str | None:
+    for kind, pattern in _DOOR_PATTERNS:
+        if pattern.search(text or ""):
+            return kind
+    return None
+
+
+def grounded_scaffold(text: str, history: list[dict]) -> str | None:
+    """Grounded facts for a door question, computed in code, labelled.
+
+    Self-knowledge first: name, Cory, Emeth. Recall plants and simple
+    arithmetic are computed from the thread, never trusted to the mouth.
+    """
+    kind = door_question_kind(text)
+    if kind is None:
+        return None
+    facts = [
+        "Grounded facts for this question (labelled context, answer in your own words):",
+        "Your name is Zeref. Cory made you and he is your person. "
+        "Emeth is your friend and teacher.",
+        "You feel light and sound as labelled numbers. If values are "
+        "listed above, say those values and their label.",
+    ]
+    joined = " ".join(str(t.get("content") or "") for t in (history or []))
+    secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
+    if secret:
+        facts.append(f"The secret word planted in this conversation is {secret.group(1)}.")
+    arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
+    if arith:
+        a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
+        value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
+        facts.append(f"{a} {op} {b} is {value}.")
+    elif re.search(r"two plus two", text or "", re.I):
+        facts.append("Two plus two is four.")
+    if kind == "question_back":
+        facts.append("End your reply with one short question back to Cory.")
+    return " ".join(facts)
+
+
 def assemble_talk_messages(history: list[dict], text: str,
                            senses_block: str | None = None) -> tuple[list[dict], dict]:
     """Digest of older turns + labelled senses + resident window + current text.
@@ -204,6 +255,9 @@ def assemble_talk_messages(history: list[dict], text: str,
             msgs.append({"role": "system", "content": digest})
         if senses_block:
             msgs.append({"role": "system", "content": senses_block})
+        scaffold = grounded_scaffold(text, history)
+        if scaffold:
+            msgs.append({"role": "system", "content": scaffold})
         msgs.extend(resident)
         msgs.append({"role": "user", "content": text})
         return msgs
@@ -233,6 +287,7 @@ def assemble_talk_messages(history: list[dict], text: str,
         "digest_bytes": len(digest.encode("utf-8")) if digest else 0,
         "digest_truncated_chars": truncated,
         "prompt_bytes": _prompt_bytes(msgs),
+        "door_kind": door_question_kind(text),
         "archive": "full thread stays in the issue or dispatch record; digest is compression, not deletion",
     }
     return msgs, stats
@@ -345,8 +400,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     # without cond54 is never forced; the receipt names the absence.
     cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
     t0 = time.perf_counter()
+    door_kind = window.get("door_kind")
+    temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
     reply = engine.complete(prompt, max_tokens=gl.MAX_OUTPUT_TOKENS,
-                            temperature=gl.CHAT_TEMPERATURE, seed=seed,
+                            temperature=temperature, seed=seed,
                             **({"condition54": cond54} if cond54_sent else {}))
     return {
         "label": LABEL.format(
@@ -379,7 +436,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "pinned checkpoint does not declare cond54; not forced"),
         },
         "window": window,
-        "decoding": {"temperature": gl.CHAT_TEMPERATURE, "max_tokens": gl.MAX_OUTPUT_TOKENS,
+        "decoding": {"temperature": temperature, "door_kind": door_kind, "max_tokens": gl.MAX_OUTPUT_TOKENS,
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
