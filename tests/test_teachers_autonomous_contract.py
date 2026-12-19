@@ -38,3 +38,20 @@ def test_idle_teachers_always_leave_a_receipt():
     assert "skipped:no_azure_storage" in script
     assert "no_lessons_stored" in script
     assert "zeref-idle-teachers-${{ github.run_id }}" in workflow
+
+
+def test_idle_teacher_receipt_names_the_rejection_stage():
+    script = read("apps/beastbox-cloud/scripts/idle-teacher-lessons.mjs")
+    router = read("apps/beastbox-cloud/lib/companion/teacher-router.mjs")
+    # Counts per stage and exact HTTP status, never a bare stored=0.
+    for field in ("counts", "errors", "screen_reasons", "models_tried",
+                  "dead_models", "last_error", "hint", "storage_target"):
+        assert field in script, field
+    # The ranked walk must reach a working fallback below failing models.
+    assert "teacherAttemptOrder" in script
+    assert "teacherAttemptOrder" in router
+    assert "order.slice(0,3)" not in script
+    # Teachers stay labeled, never beast voice; screen stays in the path.
+    assert "TEACHER_NOT_BEAST_VOICE" in script
+    assert "SHARED_TEACHER_AUTO" in script
+    assert "screenText(reply)" in script
