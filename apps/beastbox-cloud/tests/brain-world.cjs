@@ -21,10 +21,15 @@ function invariant(session){
  return {id:session.beast.qbeast.profile.id,qbeast:session.beast.qbeast,genome:session.beast.genome,xp:session.beast.xp,bond:session.beast.bond,stage:session.beast.stage,mind:session.mind};
 }
 async function checkRooms(page){
- const nav=page.getByRole('navigation',{name:'Universe rooms'});
+ const pathname=new URL(page.url()).pathname;
+ const home=pathname==='/';
+ const nav=page.getByRole('navigation',{name:home?'Beast Box journey':'Universe rooms'});
  await expect(nav).toBeVisible();
  const hrefs=await nav.getByRole('link').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
- assert.deepEqual(hrefs,rooms);
+ const expected=home
+  ? ['/spark/index.html','/beast-cage','/sol-game','/beast-cage/field','/brain-bay','/research','/workspace']
+  : rooms;
+ assert.deepEqual(hrefs,expected,home?'Homepage journey links':'Universe room links');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Page must fit the viewport');
 }
 
@@ -68,10 +73,10 @@ async function checkRooms(page){
   await expect(dialog.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
   await expect(dialog.getByText(/teacher: Beast Box free host/)).toBeVisible();
   assert.equal(guestCalls.length,0);assert.equal(loopbackCalls.length,0);
-  const visibleNavCount=await page.getByRole('navigation',{name:'Universe rooms'}).count();
+  const visibleNavCount=await page.getByRole('navigation',{name:/Beast Box journey|Universe rooms/}).count();
   if(visibleNavCount){
    const debug=await page.evaluate(()=>{
-    const nav=document.querySelector('nav[aria-label="Universe rooms"]');
+    const nav=document.querySelector('nav[aria-label="Beast Box journey"], nav[aria-label="Universe rooms"]');
     const dialog=document.querySelector('[data-companion-chat-overlay]');
     const chain=[];for(let node=nav;node&&chain.length<10;node=node.parentElement)chain.push({tag:node.tagName,id:node.id,inert:node.inert,ariaHidden:node.getAttribute('aria-hidden')});
     return {width:innerWidth,mobile:matchMedia('(max-width:700px)').matches,fullscreen:document.fullscreenElement?.tagName||null,modal:dialog?.getAttribute('aria-modal'),dialogHidden:dialog?.hidden,hostCount:document.querySelectorAll('[data-companion-chat-host]').length,body:Array.from(document.body.children).map(x=>({tag:x.tagName,id:x.id,inert:x.inert,chatHost:x.hasAttribute('data-companion-chat-host')})),chain};
@@ -166,7 +171,7 @@ async function checkRooms(page){
 
   await dialog.getByRole('button',{name:'Close chat'}).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('navigation',{name:'Universe rooms'}).getByRole('link',{name:'SETTINGS',exact:true}).click();
+  await page.getByRole('navigation',{name:'Beast Box journey'}).getByRole('link',{name:'SETTINGS',exact:true}).click();
   await expect(page.getByRole('heading',{name:/A little quieter/})).toBeVisible();
   const mute=page.getByRole('switch',{name:'Mute website sound'});
   await expect(mute).toHaveAttribute('aria-checked','false');
