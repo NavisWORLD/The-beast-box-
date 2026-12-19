@@ -771,7 +771,7 @@ def test_wikidata_fallback_rejects_a_surname_for_a_bare_concept_question():
         if "duckduckgo.com" in request.full_url:
             return Response({"AbstractText": "", "AbstractSource": "", "AbstractURL": ""})
         if "wikipedia.org/api/rest_v1" in request.full_url:
-            return Response({"type": "disambiguation", "extract": "Several meanings.",
+            return Response({"type": "standard", "extract": "Blocker is a family name.",
                              "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Blocker"}}})
         return Response({"search": [{"id": "Q16803045", "label": "Blocker",
                                       "description": "family name",
