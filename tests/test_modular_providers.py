@@ -1,7 +1,7 @@
 import io
 import json
 
-from beastbox.providers import (
+from beastbox.model_providers import (
     PROVIDERS, ProviderSettings, fold_context, generate, list_models,
     parse_stream_chunk, provider_by_id, redact_key,
 )
