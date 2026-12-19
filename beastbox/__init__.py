@@ -40,4 +40,4 @@ __all__ = [
     "HISTORICAL_ALIASES",
 ]
 
-__version__ = "0.8.0"
+__version__ = "0.7.1"
