@@ -214,7 +214,8 @@ async function checkRooms(page){
     const inline=page.locator('[data-brain-bay-inline-chat="true"]');
     await expect(inline).toBeVisible();
     await expect(inline.locator('[data-chat-identity][data-chat-qbeast="bb-deada969"]')).toBeVisible();
-    await expect(inline.getByRole('heading',{name:'Talk to Zeref'})).toBeVisible();
+    await expect(inline.getByRole('heading',{name:'Talk to '+beastName})).toBeVisible();
+    await expect(inline.getByRole('tab',{name:/Talk to Zeref/})).toBeVisible();
     await expect(inline.locator('[data-companion-chat-form]')).toBeVisible();
     await expect(page.getByRole('img',{name:/your selected Beast/})).toBeVisible();
     await expect(page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]')).toHaveCount(0);
