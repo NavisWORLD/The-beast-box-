@@ -54,6 +54,7 @@ import hashlib
 import json
 import math
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +81,14 @@ except Exception:  # pragma: no cover - sibling import by path
         import zeref_spark_live_bridge as _spark_bridge
     except Exception:
         _spark_bridge = None
+
+# Spark receipt bridge (scripts/zeref_spark_receipt_bridge.py). The
+# production spark step from the published HER54 receipt, labeled with
+# source and age, so workflows attest the live step without the box.
+try:
+    import zeref_spark_receipt_bridge as _spark_receipt
+except Exception:  # pragma: no cover
+    _spark_receipt = None
 
 # Spark brain injector (scripts/zeref_spark_injector.py). The injector
 # runs concurrently with the forever runner and appends hash-chained
@@ -490,7 +499,7 @@ def initial_state() -> dict:
 
 def run_cycle(state: dict, study_event: dict | None = None,
               dice_table=None, pin: dict | None = None,
-              spark_live=None, injection_receipts=None,
+              spark_live=None, injection_receipts=None, spark_receipt=None,
               field_overrides: dict | None = None) -> tuple[dict, dict]:
     """Run one appetite cycle. Returns (cycle_record, new_state).
 
@@ -660,6 +669,25 @@ def run_cycle(state: dict, study_event: dict | None = None,
             spark_amplitude = float(payload["branch_value"])
             spark_source = "spark-brain-injector"
 
+    # Stage 3d: published spark receipt. When no live vector feed ran,
+    # attest the production spark step from the HER54 receipt with its
+    # source and age. Applied is False: no vector rides this receipt.
+    if spark_live_block is None and spark_receipt is not None:
+        receipt = spark_receipt
+        if isinstance(receipt, (str, Path)) and _spark_receipt is not None:
+            receipt = _spark_receipt.read_spark_receipt(receipt)
+        if isinstance(receipt, dict) and receipt.get("source"):
+            spark_live_block = {
+                "source": receipt["source"],
+                "live_step": receipt.get("live_step"),
+                "step": receipt.get("live_step"),
+                "step_at": receipt.get("step_at"),
+                "age_s": receipt.get("age_s"),
+                "fresh": bool(receipt.get("fresh")),
+                "stale": bool(receipt.get("stale")),
+                "applied": False,
+            }
+
     # Stage 4: Hebbian plasticity (study mode only; heartbeat invents no text).
     # The live Spark branch amplitude scales the learning rate: f in
     # [1, 2] from beastbox/spark_hebb.py, applied to the whole update
@@ -754,8 +782,11 @@ def run_cycle(state: dict, study_event: dict | None = None,
     new_state["ledger"] = ledger
     new_state["memory"] = memory
 
+    cycle_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    new_state["last_cycle_ts"] = cycle_ts
     record = {
         "schema": SCHEMA,
+        "ts": cycle_ts,
         "tick": tick,
         "mode": mode,
         "genesis": GENESIS_ID,
@@ -818,6 +849,10 @@ def main(argv=None) -> int:
                              "heartbeat mode (only a fresh newest receipt "
                              "is used; stale or missing means spark_live "
                              "null and the cycle proceeds)")
+    parser.add_argument("--spark-receipt",
+                        help="HER54 receipt or normalized spark receipt "
+                             "JSON (attests the production spark step "
+                             "with source and age)")
     parser.add_argument("--out", required=True, help="cycle record JSON")
     args = parser.parse_args(argv)
 
@@ -834,7 +869,8 @@ def main(argv=None) -> int:
         record, new_state = run_cycle(state, study_event=event,
                                       dice_table=args.dice_table, pin=pin,
                                       spark_live=spark_arg,
-                                      injection_receipts=args.injection_receipts)
+                                      injection_receipts=args.injection_receipts,
+                                      spark_receipt=args.spark_receipt)
     except Exception as exc:  # fail-closed: write nothing
         print("appetite cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
