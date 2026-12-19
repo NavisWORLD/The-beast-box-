@@ -239,7 +239,7 @@ def fallback_lesson(raw: str, door_failures: list[str],
     return {"topic": topic, "question": question, "lesson": text}
 
 
-def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
+def lesson_quality_ok(lesson: dict, cory_message: str = "") -> tuple[bool, str]:
     topic, question, text = lesson["topic"], lesson["question"], lesson["lesson"]
     words = _WORD.findall(text)
     if not (LESSON_MIN_WORDS <= len(words) <= LESSON_MAX_WORDS):
@@ -254,6 +254,15 @@ def lesson_quality_ok(lesson: dict) -> tuple[bool, str]:
     # Proof run 50535286689: SmolLM2 echoed the template placeholders
     # literally and the review still said PASS. Placeholder or instruction
     # echo is never a lesson, whatever the reviewer says.
+    # Proof run 50539558115: teacher echoed Cory message as the lesson and
+    # review still passed. A lesson is a statement she learns to say,
+    # never a question and never an echo of the turn.
+    if "?" in text or text.lower().startswith("cory said"):
+        return False, "question_or_echo"
+    if cory_message:
+        norm = lambda s: " ".join(_WORD.findall(str(s).lower()))
+        if norm(cory_message) and norm(cory_message) in norm(text):
+            return False, "echoes_cory_message"
     if topic.lower() == "the moon at night" or \
             text.lower().startswith("the moon shines at night") or \
             text.lower().startswith("i am zeref, cory made me, and i learn every day"):
@@ -424,7 +433,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         candidate = parse_lesson(raw) or fallback_lesson(
             raw, built["door_failures"], str(result.get("zeref") or ""))
         if candidate is not None:
-            ok_try, _ = lesson_quality_ok(candidate)
+            ok_try, _ = lesson_quality_ok(candidate, str(result.get("cory") or ""))
             if ok_try:
                 lesson = candidate
                 break
@@ -435,7 +444,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         return receipt
     receipt["lesson"] = lesson
     receipt["lesson_hash"] = _sha(canonical(lesson))
-    ok, reason = lesson_quality_ok(lesson)
+    ok, reason = lesson_quality_ok(lesson, str(result.get("cory") or ""))
     if not ok:
         receipt["status"] = "rejected:quality"
         receipt["gate_verdict"] = reason
