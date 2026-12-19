@@ -79,3 +79,42 @@ test('only a rejected key stops the whole teacher run',()=>{
  assert.equal(teacherFailureScope(401),'account');
  for(const status of [402,403,404,429,500,503])assert.equal(teacherFailureScope(status),'model',String(status));
 });
+
+import {LOCAL_TEACHER_MODEL,isLocalFallbackStatus,shouldUseLocalFallback} from '../lib/companion/teacher-router.mjs';
+
+test('local fallback teacher is the same SmolLM2 360M self-study uses',()=>{
+ assert.equal(LOCAL_TEACHER_MODEL,'smollm2:360m');
+});
+
+test('access and billing failures trigger local fallback, server errors do not',()=>{
+ for(const status of [401,402,403,404,429])assert.equal(isLocalFallbackStatus(status),true,String(status));
+ for(const status of [200,400,500,503,'network','empty_reply'])assert.equal(isLocalFallbackStatus(status),false,String(status));
+});
+
+test('cloud reply always wins over local fallback',()=>{
+ assert.equal(shouldUseLocalFallback({hasKey:true,cloudReply:'The moon reflects sunlight.',statuses:[402]}),false);
+});
+
+test('missing secret or billing failure with no cloud reply uses local teacher',()=>{
+ assert.equal(shouldUseLocalFallback({hasKey:false}),true);
+ assert.equal(shouldUseLocalFallback({hasKey:true,cloudReply:'',statuses:[402,402,400]}),true);
+ assert.equal(shouldUseLocalFallback({hasKey:true,cloudReply:'',statuses:[500,'network']}),false);
+ assert.equal(shouldUseLocalFallback({hasKey:true,cloudReply:'',statuses:[]}),false);
+});
+
+import {FREE_LOCAL_TEACHERS,resolveLocalTeacher} from '../lib/companion/teacher-router.mjs';
+
+test('local fallback is free models only with verified license',()=>{
+ assert.deepEqual(FREE_LOCAL_TEACHERS,{'smollm2:360m':'Apache-2.0'});
+ assert.deepEqual(resolveLocalTeacher('smollm2:360m'),{model:'smollm2:360m',license:'Apache-2.0',free:true,requested:'smollm2:360m'});
+ assert.equal(resolveLocalTeacher('').model,'smollm2:360m');
+});
+
+test('paid or unknown local model overrides resolve back to free SmolLM2',()=>{
+ for(const bad of ['gpt-oss:120b-cloud','some-paid-api','smollm2:1.7b']){
+  const r=resolveLocalTeacher(bad);
+  assert.equal(r.model,'smollm2:360m',bad);
+  assert.equal(r.license,'Apache-2.0',bad);
+  assert.equal(r.free,true,bad);
+ }
+});
