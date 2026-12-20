@@ -1,29 +1,30 @@
 {
  "disk_free_mb": 74675,
  "last_batch": {
-  "grad_norm": 7.560864448547363,
+  "grad_norm": 5.006207466125488,
   "sources": {
    "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 1,
-   "zeref-knowledge-002": 1,
+   "zeref-dad-voice-001": 1,
    "zeref-lessons-003": 1,
-   "zeref-lessons-005": 2,
-   "zeref-lessons-006": 4,
-   "zeref-qa-001": 1,
-   "zeref-world-001": 1
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 3,
+   "zeref-reviewed-dialogue": 1,
+   "zeref-warm-001": 1,
+   "zeref-world-001": 2
   },
-  "step": 45
+  "step": 49
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.965259552001953, \"sources\": {\"game\": 4, \"pretrain\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 3, \"zeref-lyrics-001\": 1, \"zeref-talk-001\": 1, \"zeref-world-001\": 2}, \"step\": 43}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.871082782745361, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 4, \"game\": 4, \"pretrain\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 2, \"zeref-lyrics-001\": 2, \"zeref-music-features-002\": 1}, \"step\": 44}",
-  "ZEREF_006_BATCH={\"grad_norm\": 7.560864448547363, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1, \"zeref-world-001\": 1}, \"step\": 45}"
+  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 48, \"chat_nll\": 3.4860325443744657}",
+  "ZEREF_006_INCYCLE_CHAT={\"step\": 48, \"chat_nll\": 3.5112427949905394, \"lr\": 1.9058784998318274e-05}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.006207466125488, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 1, \"zeref-dad-voice-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 3, \"zeref-reviewed-dialogue\": 1, \"zeref-warm-001\": 1, \"zeref-world-001\": 2}, \"step\": 49}"
  ],
- "log_bytes": 226085,
- "mem_available_mb": 9697,
+ "log_bytes": 227477,
+ "mem_available_mb": 9698,
  "run_id": "50575663625",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5363,
- "ts": 1797748884.1941328
+ "ts": 1797748945.6990614
 }
