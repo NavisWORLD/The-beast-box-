@@ -1,0 +1,628 @@
+{
+ "counters": {
+  "S_world_mutations": 6,
+  "S_world_ticks": 12
+ },
+ "hebbian": [
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ ],
+ "last_action": {
+  "kind": "MOVE",
+  "mutated": false,
+  "node": "watchtower"
+ },
+ "last_state12": [
+  -0.017019829862064656,
+  0.02885759909818931,
+  0.14605268801048465,
+  -0.0008005653626347899,
+  0.020213160042191845,
+  0.000596685210058979,
+  1.0,
+  0.389950848148912,
+  0.5357768967553318,
+  0.7028083806789666,
+  0.267094126179213,
+  0.007048940211700979
+ ],
+ "memory": {
+  "adjacent_ids": [
+   "fort",
+   "beacon_ridge",
+   "mist_hollow"
+  ],
+  "confusion_residual": 0.0,
+  "current_node": "watchtower",
+  "recent": [
+   {
+    "action": "MOVE",
+    "node": "beacon_ridge",
+    "tick": 10
+   },
+   {
+    "action": "INSPECT",
+    "node": "beacon_ridge",
+    "tick": 11
+   },
+   {
+    "action": "MOVE",
+    "node": "watchtower",
+    "tick": 12
+   }
+  ],
+  "recent_nodes": [
+   "watchtower",
+   "fort",
+   "fort",
+   "fort",
+   "fort",
+   "beacon_ridge",
+   "beacon_ridge",
+   "watchtower"
+  ],
+  "visited_nodes": [
+   "fort",
+   "stone_cairn",
+   "watchtower",
+   "beacon_ridge"
+  ]
+ },
+ "node": "watchtower",
+ "nodes": [
+  {
+   "adjacent_ids": [
+    "watchtower",
+    "stone_cairn",
+    "beacon_ridge"
+   ],
+   "entities": [
+    {
+     "entity_id": "fort_beacon",
+     "inspected_count": 2,
+     "kind": "beacon",
+     "state": "lit",
+     "stones": 0
+    },
+    {
+     "entity_id": "fort_banner",
+     "inspected_count": 0,
+     "kind": "banner",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.3,
+    "flow_rate": 0.1,
+    "light_flux": 0.55,
+    "magnetic_drift": 0.6,
+    "thermal_gradient": 0.45
+   },
+   "name": "The Fort",
+   "node_id": "fort"
+  },
+  {
+   "adjacent_ids": [
+    "fort",
+    "beacon_ridge",
+    "mist_hollow"
+   ],
+   "entities": [
+    {
+     "entity_id": "watchtower_lens",
+     "inspected_count": 0,
+     "kind": "lens",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.35,
+    "flow_rate": 0.05,
+    "light_flux": 0.8,
+    "magnetic_drift": 0.55,
+    "thermal_gradient": 0.4
+   },
+   "name": "Watchtower",
+   "node_id": "watchtower"
+  },
+  {
+   "adjacent_ids": [
+    "fort",
+    "watchtower",
+    "echo_gorge"
+   ],
+   "entities": [
+    {
+     "entity_id": "ridge_signal",
+     "inspected_count": 1,
+     "kind": "beacon",
+     "state": "unlit",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.45,
+    "flow_rate": 0.05,
+    "light_flux": 0.75,
+    "magnetic_drift": 0.7,
+    "thermal_gradient": 0.35
+   },
+   "name": "Beacon Ridge",
+   "node_id": "beacon_ridge"
+  },
+  {
+   "adjacent_ids": [
+    "beacon_ridge",
+    "mist_hollow",
+    "cove_basin"
+   ],
+   "entities": [
+    {
+     "entity_id": "gorge_echo",
+     "inspected_count": 0,
+     "kind": "bell",
+     "state": "silent",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.85,
+    "flow_rate": 0.2,
+    "light_flux": 0.35,
+    "magnetic_drift": 0.5,
+    "thermal_gradient": 0.3
+   },
+   "name": "Echo Gorge",
+   "node_id": "echo_gorge"
+  },
+  {
+   "adjacent_ids": [
+    "watchtower",
+    "echo_gorge",
+    "reeds_bend",
+    "stone_cairn"
+   ],
+   "entities": [
+    {
+     "entity_id": "hollow_mist",
+     "inspected_count": 0,
+     "kind": "mist",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.55,
+    "flow_rate": 0.3,
+    "light_flux": 0.25,
+    "magnetic_drift": 0.45,
+    "thermal_gradient": 0.35
+   },
+   "name": "Mist Hollow",
+   "node_id": "mist_hollow"
+  },
+  {
+   "adjacent_ids": [
+    "mist_hollow",
+    "driftwood_shore",
+    "river"
+   ],
+   "entities": [
+    {
+     "entity_id": "reeds_flute",
+     "inspected_count": 0,
+     "kind": "flute",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.5,
+    "flow_rate": 0.65,
+    "light_flux": 0.45,
+    "magnetic_drift": 0.35,
+    "thermal_gradient": 0.4
+   },
+   "name": "Reeds Bend",
+   "node_id": "reeds_bend"
+  },
+  {
+   "adjacent_ids": [
+    "reeds_bend",
+    "river",
+    "cove_basin"
+   ],
+   "entities": [
+    {
+     "entity_id": "weathered_log",
+     "inspected_count": 0,
+     "kind": "log",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.6,
+    "flow_rate": 0.7,
+    "light_flux": 0.6,
+    "magnetic_drift": 0.3,
+    "thermal_gradient": 0.45
+   },
+   "name": "Driftwood Shore",
+   "node_id": "driftwood_shore"
+  },
+  {
+   "adjacent_ids": [
+    "reeds_bend",
+    "driftwood_shore",
+    "island"
+   ],
+   "entities": [
+    {
+     "entity_id": "river_bell",
+     "inspected_count": 0,
+     "kind": "bell",
+     "state": "silent",
+     "stones": 0
+    },
+    {
+     "entity_id": "river_stone",
+     "inspected_count": 0,
+     "kind": "stone",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.65,
+    "flow_rate": 0.95,
+    "light_flux": 0.65,
+    "magnetic_drift": 0.25,
+    "thermal_gradient": 0.4
+   },
+   "name": "The River",
+   "node_id": "river"
+  },
+  {
+   "adjacent_ids": [
+    "river",
+    "cove_basin",
+    "starlight_clearing"
+   ],
+   "entities": [
+    {
+     "entity_id": "island_cairn",
+     "inspected_count": 0,
+     "kind": "cairn",
+     "state": "stacked",
+     "stones": 0
+    },
+    {
+     "entity_id": "island_shell",
+     "inspected_count": 0,
+     "kind": "shell",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.4,
+    "flow_rate": 0.5,
+    "light_flux": 0.7,
+    "magnetic_drift": 0.65,
+    "thermal_gradient": 0.5
+   },
+   "name": "The Island",
+   "node_id": "island"
+  },
+  {
+   "adjacent_ids": [
+    "driftwood_shore",
+    "echo_gorge",
+    "island",
+    "starlight_clearing"
+   ],
+   "entities": [
+    {
+     "entity_id": "basin_pool",
+     "inspected_count": 0,
+     "kind": "pool",
+     "state": "present",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.45,
+    "flow_rate": 0.8,
+    "light_flux": 0.5,
+    "magnetic_drift": 0.4,
+    "thermal_gradient": 0.35
+   },
+   "name": "Cove Basin",
+   "node_id": "cove_basin"
+  },
+  {
+   "adjacent_ids": [
+    "island",
+    "cove_basin",
+    "stone_cairn"
+   ],
+   "entities": [
+    {
+     "entity_id": "clearing_stones",
+     "inspected_count": 0,
+     "kind": "cairn",
+     "state": "stacked",
+     "stones": 0
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.25,
+    "flow_rate": 0.1,
+    "light_flux": 0.9,
+    "magnetic_drift": 0.8,
+    "thermal_gradient": 0.3
+   },
+   "name": "Starlight Clearing",
+   "node_id": "starlight_clearing"
+  },
+  {
+   "adjacent_ids": [
+    "starlight_clearing",
+    "fort",
+    "mist_hollow"
+   ],
+   "entities": [
+    {
+     "entity_id": "stone_marker",
+     "inspected_count": 0,
+     "kind": "cairn",
+     "state": "stacked",
+     "stones": 5
+    }
+   ],
+   "fields": {
+    "acoustic_energy": 0.3,
+    "flow_rate": 0.15,
+    "light_flux": 0.4,
+    "magnetic_drift": 0.75,
+    "thermal_gradient": 0.55
+   },
+   "name": "Stone Cairn",
+   "node_id": "stone_cairn"
+  }
+ ],
+ "pin_step": 47664,
+ "schema": "zeref-world-state-v1",
+ "seed": "zeref-world-001",
+ "spark": {
+  "n54": [
+   0.34455799387986547,
+   0.15904361034370493,
+   0.15550738868680675,
+   0.06072856447403116,
+   0.03290273435855738,
+   0.002386740840235916,
+   0.2536636219522661,
+   0.08828562790987879,
+   0.14310758702132728,
+   0.14456685604919928,
+   0.06837650471685217,
+   0.028195760846803915,
+   -0.00805845067956798,
+   0.0004938929966393111,
+   -0.012359001146800401,
+   -0.02286776295413087,
+   -0.035130099588174764,
+   0.0034317179169275256,
+   -0.02600787015349076,
+   -0.008057441040893003,
+   -0.016054056460838944,
+   0.05159654867762279,
+   -0.19579711930357166,
+   -0.16801648503827682,
+   0.04981121025743898,
+   0.08866555940167631,
+   -0.0694112534211028,
+   0.013042779569357286,
+   -0.01277770021434877,
+   -0.01237327598761383,
+   -0.005987484021115409,
+   0.0183247326815873,
+   -0.03647028763819255,
+   0.02035524462960265,
+   0.03770926067566207,
+   -0.030026276775211205,
+   -0.009558660039186312,
+   -0.035620085338677415,
+   0.00940430187799155,
+   0.006262537104765726,
+   -0.02149206706541003,
+   -0.021988192424636097,
+   -0.033587778213896594,
+   -0.013991204120990626,
+   -0.004714598605051827,
+   0.010988663343235748,
+   0.01287286016339915,
+   -0.021780188666295237,
+   0.0064678941819035175,
+   0.06706203511178686,
+   0.007155138308226137,
+   0.008336631871495621,
+   -0.0194127046876493,
+   0.005100301927713954
+  ],
+  "n_scalar": 0.0,
+  "p": 0.934600256779917,
+  "steps": 12
+ },
+ "tick": 12
+}
