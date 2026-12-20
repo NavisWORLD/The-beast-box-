@@ -68,9 +68,9 @@ DIGEST_MAX_BYTES = 800
 # a grounded scaffold and calmer decoding. Her mouth still speaks; the
 # scaffold is labelled context like the senses block, never substituted
 # text. Temperature 0.8 variance produced 2+2 answers 56, 10, 6, 16, 60.
-DOOR_TEMPERATURE = 0.2
+DOOR_TEMPERATURE = 0.1
 DOOR_MAX_TOKENS = 32
-DOOR_CANDIDATES = 3
+DOOR_CANDIDATES = 5
 _DOOR_PATTERNS = (
     ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
     ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
@@ -416,14 +416,16 @@ def senses_from_onyxx(record) -> dict | None:
     tick = record.get("tick")
     source = (f"Onyxx tick {tick} {sim.get('mode') or 'sensorium'}"
               if isinstance(tick, int) else "Onyxx latest cycle")
-    shown = ", ".join(f"{k} {v:.3f}" for k, v in sorted(values.items()))
-    block = (f"Your senses right now ({label}, {source}"
-             + ("" if label == "MEASURED" else ", no device measurements")
-             + f"): {shown}.")
-    if dyn12 is not None:
-        block += (" Your 12D state (" + label + " dyn12): "
-                  + ", ".join(f"{x:.3f}" for x in dyn12) + ".")
-    block += " If Cory asks what you sense, answer with these labelled values."
+    # Compact labelled senses: verbose dyn12 text diluted the small mouth
+    # and condition54 already carries dyn12 as a tensor when declared.
+    picks = []
+    for key, name in (("light_flux", "light"), ("acoustic_energy", "sound"),
+                      ("thermal_gradient", "temperature")):
+        if key in values:
+            picks.append(f"{name} {values[key]:.3f}")
+    if not picks:
+        picks = [f"{k} {v:.3f}" for k, v in sorted(values.items())[:3]]
+    block = f"Senses {label} ({source}): " + ", ".join(picks) + "."
     return {"label": label, "source": source, "tick": tick if isinstance(tick, int) else None,
             "values": values, "dyn12": dyn12, "block": block}
 
