@@ -565,6 +565,17 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
     without those decisions remain readable. This is a curiosity trigger, not
     synthetic confusion.
     """
+    # Recent curiosity only. The workflow feeds every chooser file
+    # since October, and novelty ranking over that archive mined
+    # obscure stale fragments (cour 2026-12-20 run 50654937489,
+    # crys run 50661382335, both novelty 1.0, both narration_failed
+    # 12/12 or 6/6) while her current picks were cosmos, lost,
+    # comfort, stone. A topic she chose this week is curiosity; a
+    # fragment from weeks ago is archive mining.
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    cutoff = reference - timedelta(days=7)
     candidates = []
     for path in paths:
         if not path.is_file():
@@ -589,6 +600,13 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
             if not isinstance(picks, list):
                 continue
             stamp = str(record.get("run_at_utc") or "")
+            stamp_value = _parse_ts(stamp)
+            if stamp_value is not None:
+                if stamp_value.tzinfo is None:
+                    stamp_value = stamp_value.replace(
+                        tzinfo=timezone.utc)
+                if stamp_value < cutoff:
+                    continue
             for item in picks:
                 if not isinstance(item, list) or not item:
                     continue
@@ -668,7 +686,7 @@ def _is_name_description(abstract: str, query: str) -> bool:
     # for the common word lot. Bare concept questions must not learn a
     # namesake biography or gazetteer entry.
     if re.match(
-        r"^\s*[A-Z][\w-]+\s+(?:was|is)\s+(?:a|an|the)\s+"
+        r"^\s*[A-Z][\w-]+\s+(?:was|were|is|are)\s+(?:a|an|the)\s+"
         r"(?:person|man|woman|town|city|village|municipality)\b",
         first_sentence):
         return True
@@ -681,7 +699,7 @@ def _is_name_description(abstract: str, query: str) -> bool:
     # A bare common-word question must not learn a titled work. Asking
     # about the category itself ("What is the album?") stays allowed.
     work = re.search(
-        r"\b(?:is|was)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,5}?"
+        r"\b(?:is|are|was|were)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,5}?"
         r"(album|film|movie|song|single|novel|book|band|"
         r"television series|video game)\b",
         str(abstract)[:400], re.IGNORECASE)
