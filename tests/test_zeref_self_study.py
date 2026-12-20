@@ -1184,6 +1184,20 @@ def test_namesake_person_lead_is_rejected():
         "Warm is the opposite of cool.", "What is the warm?")
 
 
+def test_namesake_creative_work_lead_is_rejected():
+    # Run 50550836040: remember resolved to a live album namesake.
+    assert S._is_name_description(
+        "Remember is the first live album by an American singer.",
+        "What is the remember?")
+    assert S._is_name_description(
+        "Bound is a 1996 film directed by someone.", "What is the bound?")
+    # Asking about the category itself stays allowed.
+    assert not S._is_name_description(
+        "An album is a collection of songs.", "What is the album?")
+    assert not S._is_name_description(
+        "Warm is the opposite of cool.", "What is the warm?")
+
+
 def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     # Regression 2026-12-19 run 50538618376: narration_attempts referenced
     # an undefined attempts name, crashing study with an empty receipt.
