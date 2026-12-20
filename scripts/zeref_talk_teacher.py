@@ -526,10 +526,12 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         prompt = built["prompt"] if attempt == 1 else (
             "Your last answer was not a lesson. Answer with three lines "
             "only, filled in with your own words, no angle brackets:\n"
-            "TOPIC: who Zeref is\n"
-            "QUESTION: Who are you, Zeref?\n"
-            "LESSON: I am Zeref, Cory made me, and I learn every day.\n"
-            "That was an example shape. Now write a different lesson using "
+            "TOPIC: the moon at night\n"
+            "QUESTION: Does the moon shine at night?\n"
+            "LESSON: The moon shines at night and I like its soft light.\n"
+            "That was an example shape, do not copy it. Talk run "
+            "50564837931 copied the old identity example and was rejected "
+            "example_echo. Now write a different lesson using "
             "only these grounded facts: " +
             json.dumps(built["facts"], ensure_ascii=False) +
             "\nTeach her to: " + door_goals(built["door_failures"]) +
