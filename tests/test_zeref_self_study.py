@@ -132,9 +132,13 @@ def test_wikipedia_summary_fallback_when_duckduckgo_has_no_abstract():
         })
 
     result = S.fetch_abstract("What is the corner?", opener=opener)
-    assert len(calls) == 2
+    # Single word: Simple English and Wiktionary are tried before the
+    # exact enwiki title; the fake only answers enwiki, so it lands last.
+    assert len(calls) == 4
     assert "duckduckgo.com" in calls[0]
-    assert "wikipedia.org/api/rest_v1/page/summary/Corner" in calls[1]
+    assert "simple.wikipedia.org" in calls[1]
+    assert "en.wiktionary.org" in calls[2]
+    assert "en.wikipedia.org/api/rest_v1/page/summary/Corner" in calls[3]
     assert result == {
         "abstract": "A corner is a point where two edges meet.",
         "url": "https://en.wikipedia.org/wiki/Corner",
@@ -296,7 +300,7 @@ def test_recorded_zeref_curiosity_triggers_study_without_faking_confusion(tmp_pa
     assert receipt["study_trigger"] == "self_curiosity"
     assert receipt["turns_seen"] == 0
     assert receipt["confusion_before"] == 0.0
-    assert receipt["question"] == "What is the apple?"
+    assert receipt["question"] == "What does apple mean?"
     entries = S._load_jsonl(ledger)
     assert len(entries) == 1
     assert entries[0]["study_trigger"] == "self_curiosity"
@@ -1224,7 +1228,7 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     monkeypatch.setitem(sys.modules, "zeref_talk_github", fake)
     # Invalid first reply spends no teacher review; PASS gates the valid one.
     reviews = iter(["teach notes", "PASS\nsupported"])
-    monkeypatch.setattr(S, "_smollm_teacher", lambda prompt, model="smollm2:360m": next(reviews))
+    monkeypatch.setattr(S, "_smollm_teacher", lambda prompt, model="smollm2:360m", **kw: next(reviews))
     out = S.narrate_with_pinned_zeref(
         "bright", "Bright means emitting much light.", "What is the bright?",
         Path("asset.tar.gz"))
@@ -1259,7 +1263,7 @@ def test_short_notes_bounds_mouth_prompt():
     long_notes = " ".join(
         f"Sentence {i} carries some teacher detail here." for i in range(30))
     short = S._short_notes(long_notes)
-    assert len(short) <= 240
+    assert len(short) <= 150
     assert short.startswith("Sentence 0")
 
 
@@ -1393,3 +1397,68 @@ def test_teacher_notes_ride_system_scaffold_not_user_turn():
                in m["content"] for m in msgs)
     assert all("Forgiveness is letting go" not in m["content"]
                for m in msgs if m["role"] == "user")
+
+
+def test_study_prompt_variants_all_grammatical_topic_in_user_turn():
+    # Old variant 1 reused "What is the forgive?" and variant 2
+    # duplicated variant 0; one third of attempts were a broken shape.
+    forms = [S.study_prompt("forgive", "What is the forgive?",
+                            "Forgiveness is letting go of hurt.", v)[0]
+             for v in range(3)]
+    assert forms == ["What does forgive mean?",
+                     "What is forgive?",
+                     "Tell me what forgive means."]
+    assert len(set(forms)) == 3
+
+
+def test_short_notes_first_clause_only():
+    notes = ("Forgiveness is the intentional and voluntary process by "
+             "which one who has felt wronged changes their feelings "
+             "towards the offender (a long parenthetical aside here), "
+             "and overcomes the impact of the offense. More follows.")
+    short = S._short_notes(notes)
+    assert len(short) <= 150
+    assert "parenthetical" not in short
+    assert "More follows" not in short
+
+
+def test_extra_lesson_rows_count_as_coverage(tmp_path):
+    # A word admitted as a clean Talk/dictionary lesson is coverage.
+    # Study used to read only lessons-006 and burned slots on forgive.
+    extra = tmp_path / "talk-lessons.jsonl"
+    extra.write_text(json.dumps({
+        "user": "What does forgive mean?",
+        "assistant": "Forgive means to pardon."}) + "\n")
+    rows = S._load_lessons(extra)
+    assert S.coverage_gap("forgive", rows) < 1.0
+    assert S.topic_novelty("forgive", rows, [], NOW)["novelty"] < 1.0
+
+
+def test_single_word_source_prefers_simple_and_wiktionary():
+    # Exact enwiki for a verb resolves to a dense concept article the
+    # pinned mouth could not narrate; Wiktionary is one short sentence.
+    calls = []
+    def opener(request, timeout=0):
+        url = request.full_url
+        calls.append(url)
+        class Resp:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                if "en.wiktionary.org" in url:
+                    return json.dumps({"en": [{
+                        "partOfSpeech": "Verb",
+                        "definitions": [{"definition":
+                                         "To pardon (someone)."}]}]}
+                    ).encode()
+                if "simple.wikipedia.org" in url:
+                    return json.dumps({"type": "missing"}).encode()
+                return json.dumps({"AbstractText": "",
+                                   "AbstractSource": "",
+                                   "AbstractURL": ""}).encode()
+        return Resp()
+    source = S.fetch_abstract("What does forgive mean?", opener=opener)
+    assert source["source"] == "Wiktionary"
+    assert not any("en.wikipedia.org/api" in call for call in calls)
