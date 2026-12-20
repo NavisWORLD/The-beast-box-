@@ -159,7 +159,8 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         base = {"skill": "dictionary", "word": entry["word"],
                 "fingerprint": fingerprint, "lesson_hash": lesson_hash,
                 "reply_edited": False, "heartbeat_is_learning": False}
-        if any(e.get("turn_id") == "dictionary:" + fingerprint
+        if any(e.get("turn_id") in ("dictionary:" + fingerprint,
+                                    "dictionary-rejected:" + fingerprint)
                or e.get("lesson_hash") == lesson_hash
                or e.get("lesson_text_hash") == text_hash for e in ledger):
             duplicates.append({**base, "status": "skipped:duplicate",
@@ -171,7 +172,7 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
             existing_lesson_texts=clean_texts)
         if not ok:
             rejected.append({**base, "status": "rejected:quality",
-                             "gate_verdict": reason})
+                             "gate_verdict": reason, "lesson": lesson})
             continue
         review_prompt = (
             "Review this dictionary lesson for Zeref. Source definition "
@@ -188,7 +189,7 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
             review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
         if not teacher_review_passed(review):
             rejected.append({**base, "status": "rejected:review",
-                             "gate_verdict": "FAIL",
+                             "gate_verdict": "FAIL", "lesson": lesson,
                              "teacher_review": str(review)[:500]})
             continue
         row = {
@@ -375,6 +376,14 @@ def main(argv=None) -> int:
             entries, ledger_entries=load_jsonl(ledger_path),
             existing_rows=load_jsonl(rows_path), hebbian_state=state,
             cap=args.cap)
+        for item in result["rejected"]:
+            if item.get("lesson"):
+                append_ledger(ledger_path, {
+                    **item, "ledger_status": "rejected",
+                    "turn_id": "dictionary-rejected:" + item["fingerprint"],
+                    "teacher_model": TEACHER_MODEL,
+                    "door_failures": ["dictionary"], "pin_step": None,
+                    "hebbian": {}})
         for item in result["admitted"]:
             entry = append_ledger(ledger_path, item)
             item["ledger_entry_id"] = entry["id"]

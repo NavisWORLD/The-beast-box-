@@ -93,3 +93,22 @@ def test_corpus_taught_rows_train_verbatim():
     corpus = (ROOT / "scripts" / "zeref_chat_corpus.py").read_text()
     assert "evidence/zeref-talk-lessons/dialogue.jsonl" in corpus
     assert "Validated TAUGHT rows train verbatim" in corpus
+
+
+def test_rejected_word_tombstone_unblocks_shelf():
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "FAIL\nno",
+        hebbian_fn=_heb, cap=2)
+    assert first["admitted"] == []
+    assert first["rejected"]
+    tombstones = [{
+        "turn_id": "dictionary-rejected:" + r["fingerprint"],
+        "lesson_hash": r["lesson_hash"], "status": "rejected"}
+        for r in first["rejected"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=tombstones, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {r["word"] for r in first["rejected"]})

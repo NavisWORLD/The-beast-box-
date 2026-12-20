@@ -681,12 +681,14 @@ def append_ledger(path: Path, receipt: dict) -> dict:
         "lesson_text_hash": receipt.get("lesson_text_hash"),
         "topic": receipt["lesson"]["topic"],
         "question": receipt["lesson"]["question"],
-        "status": "admitted",
+        "status": receipt.get("ledger_status") or "admitted",
         "gate_verdict": receipt["gate_verdict"],
         "teacher_model": receipt["teacher_model"],
         "door_failures": receipt["door_failures"],
-        "hebbian_delta_norm": receipt["hebbian"].get("weight_delta_norm"),
-        "weights_sha256": receipt["hebbian"].get("weights_sha256"),
+        "hebbian_delta_norm": (receipt.get("hebbian") or {}).get(
+            "weight_delta_norm"),
+        "weights_sha256": (receipt.get("hebbian") or {}).get(
+            "weights_sha256"),
         "pin_step": receipt["pin_step"],
     }
     digest = _sha(canonical(payload))

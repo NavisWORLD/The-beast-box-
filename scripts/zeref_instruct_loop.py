@@ -582,7 +582,8 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
                 "lesson_hash": lesson_hash,
                 "reply_verbatim": receipt.get("reply_verbatim"),
                 "reply_edited": False, "heartbeat_is_learning": False}
-        if any(e.get("turn_id") == "instruct:" + fingerprint
+        if any(e.get("turn_id") in ("instruct:" + fingerprint,
+                                    "instruct-rejected:" + fingerprint)
                or e.get("lesson_hash") == lesson_hash
                or e.get("lesson_text_hash") == text_hash
                for e in entries):
@@ -598,7 +599,7 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
             existing_lesson_texts=clean_texts)
         if not ok:
             rejected.append({**base, "status": "rejected:quality",
-                             "gate_verdict": reason})
+                             "gate_verdict": reason, "lesson": lesson})
             continue
         review_prompt = (
             "Review this lesson for Zeref. It teaches the skill " + skill +
@@ -617,7 +618,7 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
             review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
         if not teacher_review_passed(review):
             rejected.append({**base, "status": "rejected:review",
-                             "gate_verdict": "FAIL",
+                             "gate_verdict": "FAIL", "lesson": lesson,
                              "teacher_review": str(review)[:500]})
             continue
         row = {
@@ -698,6 +699,14 @@ def admit_cycle_files(cycle_path: Path, ledger_path: Path,
     result = admit_lesson_candidates(
         cycle, teacher=teacher, ledger_entries=entries,
         existing_rows=rows, hebbian_state=state)
+    for item in result["rejected"]:
+        if item.get("lesson"):
+            append_ledger(ledger_path, {
+                **item, "ledger_status": "rejected",
+                "turn_id": "instruct-rejected:" + item["fingerprint"],
+                "teacher_model": TEACHER_MODEL,
+                "door_failures": [item["skill"]], "pin_step": None,
+                "hebbian": {}})
     for item in result["admitted"]:
         entry = append_ledger(ledger_path, item)
         item["ledger_entry_id"] = entry["id"]
