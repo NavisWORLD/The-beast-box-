@@ -142,9 +142,10 @@ jobs:
           out.parent.mkdir(parents=True, exist_ok=True)
           out.write_text(json.dumps(cycle, indent=2) + "\n")
           print(f"proposals written: {len(cycle['proposals'])}")
+          pathlib.Path("/tmp/proposal-count").write_text(
+              str(len(cycle["proposals"])))
           PY
-          if [ -z "$(git status --porcelain -- \
-              docs/zeref-upgrade-diary evidence/instruct-loop)" ]; then
+          if [ "$(cat /tmp/proposal-count)" = "0" ]; then
             echo "no upgrade proposal this cycle, receipt in artifact"
             exit 0
           fi
