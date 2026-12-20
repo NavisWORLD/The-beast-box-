@@ -15,6 +15,7 @@ from rawrphos.inference.engine import Engine
 from rawrphos.training.checkpoint import (load_checkpoint,save_checkpoint,
                                             parameter_hash,rng_state,hash_file)
 from train_rawrphos_from_observed_native_play import prompt as _native_prompt,tokens,collate,nll,valid
+from zeref_training_recipe import CAND_SPECS,is_fresh_source,recipe_receipt,simulate
 GAME_MODE_TAG="[mode: game]\n"
 def prompt(row):
  # Explicit mode tag: game rows are never confused with "user:/assistant:" chat.
@@ -439,7 +440,7 @@ def grouped_backward(model,batch,y,m,game_n,cond):
   if not bool(torch.isfinite(part)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
   part.backward();total+=float(part.detach())
  return torch.tensor(total)
-def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0):
+def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
  from collections import defaultdict
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
@@ -518,6 +519,13 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   "pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":hash_file(PRETRAIN) if PRETRAIN.is_file() else None,
   "batch":BATCH,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
   "pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"game_pool_rows":len(pool)}
+ chat_pb=CHAT_PER_BATCH if chat_per_batch is None else chat_per_batch
+ pre_pb=PRETRAIN_PER_BATCH if pretrain_per_batch is None else pretrain_per_batch
+ eval_ev=EVAL_EVERY if eval_every is None else eval_every
+ chat_weights=None
+ if chat_pool and fresh_weight!=1.0:
+  chat_weights=torch.tensor([fresh_weight if is_fresh_source(r.get("source")) else 1.0 for r in chat_pool],dtype=torch.float)
+ print("ZEREF_006_RECIPE="+json.dumps({"chat_per_batch":chat_pb,"pretrain_per_batch":pre_pb,"eval_every":eval_ev,"fresh_weight":fresh_weight,"fresh_rows":sum(1 for r in chat_pool if is_fresh_source(r.get("source"))),"chat_rows":len(chat_pool)}),flush=True)
  t0=time.perf_counter();applied=0;attempted=0
  for n in range(UPDATES):
   if recovery_candidate is not None and n%EVAL_EVERY==0:
@@ -541,13 +549,18 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    idx.append(by[c][int(torch.randint(len(by[c]),(1,),generator=g))])
   game_n=len(idx)
   if chat_pool:
-   idx=idx[:BATCH-CHAT_PER_BATCH];game_n=len(idx)
+   idx=idx[:BATCH-chat_pb];game_n=len(idx)
   batch=[pool[i][1] for i in idx];src["game"]+=len(idx)
   if chat_pool:
-   cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(CHAT_PER_BATCH)];batch+=cb
+   if chat_weights is not None:
+    picks=torch.multinomial(chat_weights,chat_pb,replacement=True,generator=g)
+    cb=[chat_pool[int(i)] for i in picks]
+   else:
+    cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(chat_pb)]
+   batch+=cb
    for r in cb:src[r.get("source","chat")]+=1
-  if PRETRAIN_POOL and PRETRAIN_PER_BATCH>0:
-   batch+=[PRETRAIN_POOL[int(torch.randint(len(PRETRAIN_POOL),(1,),generator=g))] for _ in range(PRETRAIN_PER_BATCH)];src["pretrain"]+=PRETRAIN_PER_BATCH
+  if PRETRAIN_POOL and pre_pb>0:
+   batch+=[PRETRAIN_POOL[int(torch.randint(len(PRETRAIN_POOL),(1,),generator=g))] for _ in range(pre_pb)];src["pretrain"]+=pre_pb
   m12_on=MOUTH12 and model.config.cond54
   if m12_on:batch=M12.apply_dropout(batch,gm,M12.text_drop(),MOUTH12_INFO.setdefault("tally",{}))
   x,y,m=collate(batch)
@@ -601,7 +614,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if (n+1)%16==0:
    row={"step":n+1,"train_loss":float(loss.detach()),"anchor_drift":float(drift.detach()),"grad_norm":float(grad)}
    logs.append(row);print("ZEREF_006_REAL_CPU_UPDATE="+json.dumps(row),flush=True)
-  if chat_eval and (n+1)%EVAL_EVERY==0:
+  if chat_eval and (n+1)%eval_ev==0:
    c=chat_eval(model)
    if best is None or c<best[0]:best=(c,n+1,{k:v.detach().clone() for k,v in model.state_dict().items()})
    if ema is not None:  # 008: also score the running-average weights; same selection rule
@@ -690,7 +703,6 @@ def parent_proof():
 # The old grid only explored lr at or above 0.6x base with one fixed anchor. Specs are now
 # (lr_mult, lr_floor, anchor_mult) and explore below base lr plus stronger L2 anchor, so a
 # candidate can stay close enough to the parent language to pass the unchanged gate.
-CAND_SPECS=[(.25,.1,2.0),(.4,.1,1.0),(.6,.1,1.0),(1.0,.1,1.0),(.25,.1,4.0),(1.6,.3,1.0)]
 N_CANDIDATES=max(1,min(len(CAND_SPECS),int(os.environ.get("ZEREF_006_CANDIDATES","1"))))
 CAND_BUDGET_S=float(os.environ.get("ZEREF_006_CANDIDATE_BUDGET_S","0"))  # 0 = no extra cap; else stop starting new candidates after this
 # 2026-11-18 clock fix (split round). One slow variant must never kill a round again, so the workflow runs
@@ -728,12 +740,13 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
  if skip:
   print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps(skip),flush=True)
   save_json(CYCLE_DIR/f"candidate-{ci}.json",{"skipped":skip});return
- mult,floor,amult=CAND_SPECS[ci]
+ mult,floor,amult,chat_pb,pre_pb,eval_ev,fresh_w=CAND_SPECS[ci]
  cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
  t_c=time.perf_counter()
- m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult)
+ print("ZEREF_006_RECIPE_SIM="+json.dumps({"index":ci,"recipe":recipe_receipt(CAND_SPECS[ci]),"estimate":simulate(CAND_SPECS[ci],base_lr=LR)}),flush=True)
+ m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w)
  a_c=pair_nll(m_c,chat_t)
- rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+ rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
@@ -916,7 +929,7 @@ def main(recovery=False):
   opt.load_state_dict(recovered["state"]["optimizer"])
   torch_generator=torch.Generator();torch_generator.set_state(recovered["state"]["data_rng"])
   logs=[recovery_progress];sel_i=recovery_progress["candidate"] or 0
-  mult,floor,amult=CAND_SPECS[sel_i];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor,"anchor_mult":amult}
+  mult,floor,amult=CAND_SPECS[sel_i][:3];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[sel_i])}
   cands=[];control={"unavailable_in_recovery":True,"not_fabricated":True}
   print("ZEREF_ROUND_RECOVERY="+json.dumps(recovery_progress,sort_keys=True),flush=True)
  else:
@@ -943,12 +956,12 @@ def main(recovery=False):
   for ci in (range(N_CANDIDATES) if PHASE=="all" else ()):
    if ci>0 and CAND_BUDGET_S and time.perf_counter()-c_t0>CAND_BUDGET_S:
     print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps({"index":ci,"reason":"candidate time budget","budget_s":CAND_BUDGET_S}),flush=True);break
-   mult,floor=CAND_SPECS[ci]
+   mult,floor,amult,chat_pb,pre_pb,eval_ev,fresh_w=CAND_SPECS[ci]
    cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
    t_c=time.perf_counter()
-   m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci)
+   m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w)
    a_c=pair_nll(m_c,chat_t)
-   rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+   rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
     "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
    cands.append(rec);print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
    if best_c is None or a_c<best_c[0]:
