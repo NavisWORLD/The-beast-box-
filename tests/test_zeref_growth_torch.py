@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "models" / "rawrphos"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import torch  # noqa: E402
+import pytest  # noqa: E402
+torch = pytest.importorskip('torch')
 from rawrphos.architecture.model import (  # noqa: E402
     RawrphosConfig, RawrphosLM, grow_vocab, grow_width)
 import zeref_growth_lattice as lattice  # noqa: E402
