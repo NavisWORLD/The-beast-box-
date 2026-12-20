@@ -349,3 +349,12 @@ def test_teacher_prompt_has_plain_goals_not_check_names():
     assert "knows_cory" not in built["prompt"]
     assert "Door checks failed" not in built["prompt"]
     assert "say her own name, Zeref" in built["prompt"]
+
+
+def test_instruction_echo_lesson_rejected():
+    # Branch proof 50565246173 admitted this verbatim lesson shape.
+    ok, reason = tt.lesson_quality_ok(
+        {"topic": "who Zeref is", "question": "Who are you, Zeref?",
+         "lesson": "Zeref is my name, and Cory made me and she is my "
+                   "person. Never mention checks or lists."})
+    assert not ok and reason == "meta_echo"
