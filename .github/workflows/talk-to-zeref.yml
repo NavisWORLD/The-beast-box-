@@ -6,6 +6,9 @@
 # latest Onyxx cycle on the data branch, and dyn12 rides into the mouth as
 # condition54 when the pin declares it. No owner private state12 is read; the
 # guest door is untouched. Reads the pin; never writes the pin, gates or flags.
+# Instruct evidence: every completed turn appends exactly once to
+# zeref/instruct-turns.jsonl on the data branch for the instruct loop;
+# teacher words ride only when admitted, PASS, and re-screened clean.
 # Teacher while talking (2026-12-19): after her reply is posted, a labelled
 # SmolLM2 teacher reads the turn plus her logic and writes one bounded,
 # PASS-gated lesson to the data-only branch zeref-talk-lessons, with a
@@ -182,7 +185,6 @@ jobs:
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull "$ZEREF_TALK_TEACHER_MODEL"
       - name: Check out (or create) the data-only talk-lessons branch
-        if: ${{ (inputs.teacher || 'on') == 'on' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -220,8 +222,18 @@ jobs:
             echo
             cat build/zeref-talk/teacher-note.md 2>/dev/null || echo "No admitted lesson this turn; see teacher receipt artifact."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Wire the talk receipt into instruct evidence (exactly once)
+        continue-on-error: true
+        env:
+          ZEREF_TALK_THREAD: ${{ inputs.thread }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_instruct_loop.py \
+            --talk-reply build/zeref-talk/reply.json \
+            --teacher-receipt build/zeref-talk/teacher-receipt.json \
+            --thread "$ZEREF_TALK_THREAD" \
+            --append-turns talk-data/zeref/instruct-turns.jsonl
       - name: Commit and push talk lessons (append-only)
-        if: ${{ (inputs.teacher || 'on') == 'on' }}
         continue-on-error: true
         run: |
           set -Eeuo pipefail
