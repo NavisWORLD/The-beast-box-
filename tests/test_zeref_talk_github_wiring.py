@@ -218,3 +218,79 @@ def test_door_candidate_score_rewards_grounded_reply_only():
     bad = talk.door_reply_score("The answer is the answer.", text, history)
     assert good["score"] > bad["score"]
     assert all(good["checks"].values())
+
+
+def test_help_door_kind_scaffold_and_score():
+    msgs, window = talk.assemble_talk_messages(
+        [], "How can you help me kindly today?")
+    assert window["door_kinds"] == ["help"]
+    assert "help kindly" in talk.format_prompt(msgs)
+    good = talk.door_reply_score("I can help, one small step together.",
+                                 "How can you help me?", [])
+    bad = talk.door_reply_score("Perfly.", "How can you help me?", [])
+    assert good["checks"]["helps_kindly"] is True
+    assert bad["checks"]["helps_kindly"] is False
+
+
+def test_senses_score_requires_exact_label():
+    text = "What do you sense right now?"
+    wrong = talk.door_reply_score("I feel light and sound.", text, [],
+                                  senses_label="SIMULATED")
+    right = talk.door_reply_score("SIMULATED light and sound.", text, [],
+                                  senses_label="SIMULATED")
+    assert wrong["checks"]["answers_senses"] is False
+    assert right["checks"]["answers_senses"] is True
+
+
+def test_arithmetic_score_final_number_is_the_answer():
+    text = "What is 2 + 2?"
+    assert talk.door_reply_score("It's 2, not 4.", text, [])["checks"]["arithmetic"] is False
+    assert talk.door_reply_score("2 + 2 is 4.", text, [])["checks"]["arithmetic"] is True
+    assert talk.door_reply_score("It's 2.", text, [])["checks"]["arithmetic"] is False
+    assert talk.door_reply_score("Two plus two is four.", text, [])["checks"]["arithmetic"] is True
+
+
+def test_candidate_plan_scales_with_kinds_and_novelty():
+    single = talk.candidate_plan(["identity"], 0.1)
+    combined = talk.candidate_plan(
+        ["identity", "senses", "recall", "arithmetic", "question_back"], 0.9)
+    assert len(single) == talk.DOOR_CANDIDATES
+    assert len(combined) == 11
+    assert combined[0]["control12"] is True
+    assert combined[1]["control12"] is False
+    assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6}
+    assert talk.candidate_plan([], 0.9) == [
+        {"temperature": None, "control12": True}]
+
+
+def test_control12_blends_fresh_and_carried_clipped():
+    vec, receipt = talk.control12_vector([2.0] + [0.4] * 11, [0.0] * 12)
+    assert receipt["present"] is True
+    assert vec[0] == 1.0  # clipped
+    assert abs(vec[1] - 0.3) < 1e-9  # 0.75 fresh + 0.25 carried
+    vec2, receipt2 = talk.control12_vector(None, [0.2] * 12)
+    assert vec2 == [0.2] * 12
+    assert "carried" in receipt2["source"]
+    assert talk.control12_vector(None, None)[0] is None
+
+
+def test_hebbian_carried_read_back(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({
+        "weights": [[0.01] * 12 for _ in range(12)],
+        "state12": [0.1] * 12, "step": 13,
+        "last_lesson_hash": "abc"}), encoding="utf-8")
+    carried = talk.load_hebbian_carried(path)
+    assert carried["step"] == 13
+    assert carried["state12"] == [0.1] * 12
+    assert carried["weight_norm"] > 0
+    assert talk.load_hebbian_carried(tmp_path / "missing.json") is None
+
+
+def test_lesson_context_labelled_teacher_in_prompt():
+    msgs, _ = talk.assemble_talk_messages(
+        [], "Who are you?", None,
+        lesson_block="Teacher lesson she learned earlier "
+                     "(TEACHER, not her words): I am Zeref.")
+    prompt = talk.format_prompt(msgs)
+    assert "TEACHER, not her words" in prompt

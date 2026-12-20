@@ -68,8 +68,12 @@ def test_script_has_no_fallback_and_honest_label():
     assert "SIMULATED" in labelled and "50864" in labelled
     assert "nothing was substituted" in m.EMPTY_NOTE
     code = src.split('"""', 2)[2]  # skip the module docstring, which names what is NOT used
-    for banned in ("openai", "anthropic", "state12", "identity.json", "conscious", "fallback ="):
+    for banned in ("openai", "anthropic", "identity.json", "conscious", "fallback ="):
         assert banned not in code.lower(), banned
+    # Carried Talk Hebbian state12 (data branch, 2026-12-20 mouth wiring) is
+    # her own learned state, not owner private state: it may ride the
+    # control12 lane only labelled CARRIED, never as fresh senses.
+    assert '"CARRIED"' in code and "talk Hebbian state12" in code
 
 
 def test_prompt_format_matches_server_chat_path():
