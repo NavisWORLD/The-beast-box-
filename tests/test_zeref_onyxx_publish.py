@@ -87,3 +87,51 @@ class OnyxxPublisherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnyxxLedgerRotationTests(unittest.TestCase):
+    def test_rotation_archives_segment_and_chain_continues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tick in range(1, 6):
+                publisher.append_cycle(root, cycle(tick, tick), rotate_bytes=1)
+            manifest = json.loads((root / "onyxx-ledger-manifest.json").read_text())
+            self.assertEqual(manifest["schema"], "zeref-onyxx-ledger-manifest/v1")
+            self.assertIsNone(manifest["lifetime_ceiling"])
+            self.assertEqual(manifest["total_records"], 5)
+            self.assertGreaterEqual(manifest["segment_count"], 3)
+            self.assertEqual(manifest["last_tick"], 5)
+            total = manifest["active_records"] + sum(
+                s["records"] for s in manifest["segments"])
+            self.assertEqual(total, 5)
+            for segment in manifest["segments"]:
+                data = (root / segment["file"]).read_bytes()
+                self.assertEqual(len(data), segment["bytes"])
+            # Next append still verifies segment hashes and the chain.
+            result = publisher.append_cycle(root, cycle(6, 6), rotate_bytes=1)
+            self.assertEqual(result["total_records"], 6)
+            active = [json.loads(x) for x in
+                      (root / "onyxx-cycles.jsonl").read_text().splitlines() if x.strip()]
+            self.assertEqual(active[-1]["tick"], 6)
+
+    def test_tampered_segment_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tick in range(1, 4):
+                publisher.append_cycle(root, cycle(tick, tick), rotate_bytes=1)
+            manifest = json.loads((root / "onyxx-ledger-manifest.json").read_text())
+            segment = root / manifest["segments"][0]["file"]
+            segment.write_bytes(segment.read_bytes() + b" ")
+            with self.assertRaises(ValueError):
+                publisher.append_cycle(root, cycle(4, 4), rotate_bytes=1)
+
+    def test_manifest_counters_grow_without_rotation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = publisher.append_cycle(root, cycle(1, 1))
+            second = publisher.append_cycle(root, cycle(2, 2))
+            self.assertEqual(first["total_records"], 1)
+            self.assertEqual(second["total_records"], 2)
+            self.assertGreater(second["total_bytes"], first["total_bytes"])
+            self.assertEqual(second["segment_count"], 0)
+            self.assertIsNone(second["rotated_segment"])

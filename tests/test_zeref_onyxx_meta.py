@@ -80,6 +80,22 @@ class OnyxxMetaTests(unittest.TestCase):
             zeref_onyxx_meta.build_meta(sample_record(), "1", "owner/repo", "a" * 40,
                                         "not-a-hash", "genesis")
 
+    def test_cadence_and_ledger_counters_are_published(self):
+        meta = zeref_onyxx_meta.build_meta(
+            sample_record(), "1", "owner/repo", "a" * 40, "d" * 64, "genesis",
+            ledger_counters={"total_records": 140, "total_bytes": 1115881,
+                             "segment_count": 2, "active_bytes": 12345})
+        self.assertEqual(meta["cadence"]["expected_interval_s"], 300)
+        self.assertEqual(meta["cadence"]["stale_after_s"], 900)
+        self.assertTrue(meta["cadence"]["heartbeat_never_learning"])
+        self.assertEqual(meta["ledger"]["total_records"], 140)
+        self.assertEqual(meta["ledger"]["segment_count"], 2)
+        self.assertIsNone(meta["ledger"]["lifetime_ceiling"])
+        self.assertEqual(meta["ledger"]["manifest_file"],
+                         "onyxx-ledger-manifest.json")
+        bare = self.build()
+        self.assertIsNone(bare["ledger"]["total_records"])
+
     def test_live_workflow_publishes_ledger_before_meta(self):
         workflow = (ROOT / ".github/workflows/zeref-onyxx-layer.yml").read_text(encoding="utf-8")
         self.assertIn("cron: '2-57/5 * * * *'", workflow)
@@ -88,6 +104,9 @@ class OnyxxMetaTests(unittest.TestCase):
         self.assertLess(publish, meta)
         self.assertIn("--ledger-record-hash", workflow)
         self.assertIn("--ledger-prev-hash", workflow)
+        self.assertIn('"Zeref diary loop (forever pocket)"', workflow)
+        self.assertIn("onyxx-ledger-manifest.json", workflow)
+        self.assertIn("--ledger-total-records", workflow)
 
 
     def test_simulated_heartbeat_is_reported_explicitly(self):
