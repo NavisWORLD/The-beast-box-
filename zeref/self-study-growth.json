@@ -1,11 +1,11 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 2,
-    "ledger_entries": 54,
-    "native_attempts": 9,
-    "teacher_review_pass_rate": 0.222222,
+    "comparable_topic_trajectories": 3,
+    "ledger_entries": 55,
+    "native_attempts": 10,
+    "teacher_review_pass_rate": 0.2,
     "teacher_review_passes": 2,
-    "teacher_reviews": 9
+    "teacher_reviews": 10
   },
   "latest_attempts": [
     {
@@ -124,6 +124,19 @@
       "timestamp": "2026-12-20T01:33:42.718569Z",
       "topic": "remember",
       "word_count": 16
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "8477aaa55f12f1c4",
+      "lexical_diversity": 0.73913,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.285714,
+      "source_url": "https://en.wiktionary.org/wiki/remember",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-20T02:40:01.707706Z",
+      "topic": "remember",
+      "word_count": 23
     }
   ],
   "ledger_chain_verified": true,
@@ -157,6 +170,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://www.wikidata.org/wiki/Q410943",
       "topic": "blocker"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.285714,
+      "source_term_coverage_delta": -0.142857,
+      "source_url": "https://en.wiktionary.org/wiki/remember",
+      "topic": "remember"
     }
   ]
 }
