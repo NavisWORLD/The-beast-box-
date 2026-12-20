@@ -129,10 +129,12 @@ def _event_for_entry(entry):
         event["novelty"] = entry["novelty"]
     # Carry narrator provenance so Appetite applies the pinned narration
     # screen, not the legacy template screen that rejects her own words.
-    provenance = entry.get("narration_provenance") or {}
-    event["narrator"] = row.get("narrator")
-    event["teacher_review_passed"] = provenance.get("teacher_review_passed")
-    event["source_excerpt"] = provenance.get("source_excerpt") or ""
+    if row.get("narrator") == "pinned-rawrphos":
+        provenance = entry.get("narration_provenance") or {}
+        event["narrator"] = "pinned-rawrphos"
+        event["teacher_review_passed"] = provenance.get(
+            "teacher_review_passed")
+        event["source_excerpt"] = provenance.get("source_excerpt") or ""
     return event
 
 

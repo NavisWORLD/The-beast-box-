@@ -1312,4 +1312,4 @@ def test_selector_consumed_fingerprint_includes_novelty():
         ensure_ascii=False).encode("utf-8")).hexdigest()
     assert SEL.select_event([entry], consumed_hashes=[fingerprint]) is None
     assert SEL.select_event([entry])["event_id"] == "event1"
-    assert event["narrator"] is None
+    assert "narrator" not in event
