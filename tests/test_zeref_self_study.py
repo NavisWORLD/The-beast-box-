@@ -313,7 +313,7 @@ def test_curiosity_picker_skips_identity_and_previously_attempted_topics(tmp_pat
         "run_at_utc": "2026-11-22T15:00:00Z",
         "picks": [["zeref", "identity topic"], ["54d", "dimension only"], ["HER54", "internal code"], ["apple", "first"], ["moon", "second"]],
     }) + "\n")
-    picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"])
+    picked = S.pick_curiosity_question([curiosity], [], ["What is the apple?"], now=NOW)
     assert picked["topic"] == "moon"
     assert picked["trigger"] == "self_curiosity"
     assert picked["confusion"] is None
@@ -769,7 +769,9 @@ def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_
         {"topic": "passenger", "kept_for_lessons": True, "url": "https://en.wikipedia.org/wiki/Passenger"},
     ]
     curiosity.write_text("".join(json.dumps(row) + "\n" for row in records))
-    picked = S.pick_curiosity_question([curiosity], [], [])
+    picked = S.pick_curiosity_question(
+        [curiosity], [], [],
+        now=datetime(2026, 12, 19, tzinfo=timezone.utc))
     assert picked is not None
     assert picked["topic"] == "passenger"
     assert picked["trigger"] == "self_curiosity"
@@ -1352,3 +1354,28 @@ def test_selector_consumed_fingerprint_novelty_receipt_dict():
         ensure_ascii=False).encode("utf-8")).hexdigest()
     assert SEL.select_event([entry], consumed_hashes=[fingerprint]) is None
     assert SEL.select_event([entry])["event_id"] == "event2"
+
+
+def test_curiosity_picker_ignores_stale_archive_topics(tmp_path):
+    # Live 2026-12-20: archive mining picked cour then crys, novelty
+    # 1.0 stale fragments, narration_failed every attempt, while her
+    # current chooser picks were common words.
+    curiosity = tmp_path / "chooses.jsonl"
+    records = [
+        {"run_at_utc": "2026-10-31T00:00:00Z",
+         "picks": [["crys", "stale fragment"]]},
+        {"run_at_utc": "2026-11-22T00:00:00Z",
+         "picks": [["stone", "current pick"]]},
+    ]
+    curiosity.write_text(
+        "".join(json.dumps(row) + "\n" for row in records))
+    picked = S.pick_curiosity_question(
+        [curiosity], [], [], prior_entries=[], now=NOW)
+    assert picked is not None
+    assert picked["topic"] == "stone"
+
+
+def test_namesake_band_with_are_is_rejected():
+    assert S._is_name_description(
+        "Crys are a Welsh heavy rock band from Resolven.",
+        "What is the crys?")
