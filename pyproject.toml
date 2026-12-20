@@ -47,6 +47,9 @@ zeref = "beastbox.cypher.easy_ollama:main"
 beast-arms = "beastbox.arms.cli:main"
 beastbox-muse = "beastbox_muse.cli:main"
 
+[project.gui-scripts]
+beastbox-desktop-gui = "beastbox.desktop:main"
+
 [tool.setuptools]
 include-package-data = false
 

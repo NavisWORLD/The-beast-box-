@@ -27,3 +27,13 @@ def test_readme_documents_one_line_install():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "pip install git+https://github.com/NavisWORLD/The-beast-box-.git" in readme
     assert "pip install cosmos-beast-box" in readme
+
+
+def test_desktop_entry_points_and_smoke_are_wired():
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'beastbox-desktop = "beastbox.desktop:main"' in text
+    assert 'beastbox-desktop-gui = "beastbox.desktop:main"' in text
+    workflow = (ROOT / ".github" / "workflows" / "package.yml").read_text(encoding="utf-8")
+    assert "beastbox-desktop --smoke" in workflow
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "beastbox-desktop --data-dir ./my-beast" in readme

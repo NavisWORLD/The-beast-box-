@@ -412,6 +412,24 @@ hardware required. The PyPI name `cosmos-beast-box` is reserved for this
 package; once published, `pip install cosmos-beast-box` will be the same
 install in shorter form.
 
+## Desktop app, local download
+
+The same install ships a desktop window over the durable local runtime:
+
+```bash
+pip install git+https://github.com/NavisWORLD/The-beast-box-.git
+beastbox-desktop --smoke --data-dir ./my-beast
+beastbox-desktop --data-dir ./my-beast
+```
+
+`--smoke` is a headless continuity proof: it commits one reference-fixture
+turn, restarts the runtime, and checks the same system id with the turn
+advanced by one. Reference is a deterministic fixture, not a trained
+model. For a local model, run Ollama and launch with
+`beastbox-desktop --provider ollama --model <installed-model>`.
+On Windows, `beastbox-desktop-gui` opens the window without a console.
+Your data stays in the directory you choose and is never overwritten.
+
 ## Run locally
 
 ```bash
