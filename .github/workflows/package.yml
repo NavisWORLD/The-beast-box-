@@ -33,6 +33,9 @@ jobs:
           HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime init --data-dir ./my-beast
           HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime chat "Remember the sunflower code is marigold" --data-dir ./my-beast
           HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime inspect --data-dir ./my-beast
+          /tmp/clean-beast/bin/beastbox-desktop --help
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox-desktop --smoke --data-dir ./desktop-beast
+          test -x /tmp/clean-beast/bin/beastbox-desktop-gui
           /tmp/clean-beast/bin/python -c "from beastbox.routing import ROUTING_PATH; assert ROUTING_PATH.exists(), ROUTING_PATH"
       - uses: actions/upload-artifact@v4
         with:
