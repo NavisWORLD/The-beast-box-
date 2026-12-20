@@ -1228,3 +1228,17 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     assert "one short sentence" in prompts[0]
     assert "Start your sentence with the word Bright." in prompts[0]
     assert S.NARRATION_ATTEMPTS == 6
+
+
+def test_zero_novelty_confusion_yields_to_novel_curiosity():
+    ask = {"topic": "ask", "novelty": 0.0}
+    moon = {"topic": "moon", "novelty": 0.5}
+    assert S.prefer_novel_curiosity([ask], moon) == [moon, ask]
+
+
+def test_novel_confusion_keeps_priority():
+    moon = {"topic": "moon", "novelty": 0.5}
+    ask = {"topic": "ask", "novelty": 0.0}
+    assert S.prefer_novel_curiosity([moon], ask) == [moon]
+    assert S.prefer_novel_curiosity([ask], None) == [ask]
+    assert S.prefer_novel_curiosity([ask], {"topic": "ask", "novelty": 0.5}) == [ask]
