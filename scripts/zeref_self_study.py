@@ -527,6 +527,28 @@ def window_confusion(turns: list[dict]) -> float:
     return round(sum(vals) / len(vals), 4)
 
 
+def prefer_novel_curiosity(candidates: list[dict], curiosity: dict | None) -> list[dict]:
+    """Zero-novelty confusion must not burn the slot over real novelty.
+
+    Observed confusion stays first priority while it carries any novelty.
+    But when every confused candidate is already fully covered
+    (novelty 0, e.g. common words like "ask" saturating lesson coverage)
+    and her own chooser recorded a genuinely novel topic, study the
+    novel topic first. The confused candidates stay behind it in the
+    admission list, so nothing is deleted and the receipt still shows
+    the precheck order. Live proof 2026-12-20: topic "ask", novelty 0,
+    burned two consecutive slots narration_failed.
+    """
+    if curiosity is None:
+        return candidates
+    if float(curiosity.get("novelty") or 0.0) <= 0.0:
+        return candidates
+    if any(float(c.get("novelty") or 0.0) > 0.0 for c in candidates):
+        return candidates
+    if any(c.get("topic") == curiosity.get("topic") for c in candidates):
+        return candidates
+    return [curiosity, *candidates]
+
 def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                             prior_questions: list[str], prior_entries: list[dict] | None = None,
                             now: datetime | None = None) -> dict | None:
@@ -1470,9 +1492,11 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
     candidates = pick_questions(turns, lesson_rows, prior_questions, entries, now_local, limit=5)
+    curiosity = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
     if not candidates:
-        curiosity = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
         candidates = [curiosity] if curiosity is not None else []
+    else:
+        candidates = prefer_novel_curiosity(candidates, curiosity)
     if not candidates:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
