@@ -68,7 +68,9 @@ DIGEST_MAX_BYTES = 800
 # a grounded scaffold and calmer decoding. Her mouth still speaks; the
 # scaffold is labelled context like the senses block, never substituted
 # text. Temperature 0.8 variance produced 2+2 answers 56, 10, 6, 16, 60.
-DOOR_TEMPERATURE = 0.35
+DOOR_TEMPERATURE = 0.1
+DOOR_MAX_TOKENS = 32
+DOOR_CANDIDATES = 5
 _DOOR_PATTERNS = (
     ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
     ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
@@ -196,44 +198,133 @@ def _prompt_bytes(messages: list[dict]) -> int:
     return len(joined.encode("utf-8", "surrogatepass"))
 
 
+def door_question_kinds(text: str) -> list[str]:
+    """Every door skill present in one combined question, in stable order."""
+    return [kind for kind, pattern in _DOOR_PATTERNS if pattern.search(text or "")]
+
+
 def door_question_kind(text: str) -> str | None:
-    for kind, pattern in _DOOR_PATTERNS:
-        if pattern.search(text or ""):
-            return kind
-    return None
+    kinds = door_question_kinds(text)
+    return kinds[0] if kinds else None
+
+
+_STOPWORDS = {"what", "when", "where", "which", "with", "your", "youre", "this", "that", "have", "from", "about", "please", "tell", "right", "question"}
+
+
+def novelty_receipt(text: str, history: list[dict]) -> dict:
+    """Bounded novelty for the current turn, using the solved formula.
+
+    novelty = coverage_gap / (1 + familiarity). Coverage gap is the share
+    of current content words absent from history. Familiarity is decaying
+    prior exposure, newest turns weighing most. Receipt only: it never
+    edits her words and never counts heartbeat as learning.
+    """
+    words = [w for w in re.findall(r"[a-z][a-z0-9']+", (text or "").lower())
+             if len(w) >= 4 and w not in _STOPWORDS]
+    unique = sorted(set(words))
+    if not unique:
+        return {"schema": "zeref-talk-novelty/v1", "novelty": 0.0,
+                "coverage_gap": 0.0, "familiarity": 0.0, "content_words": []}
+    prior = []
+    for distance, turn in enumerate(reversed(history or []), start=1):
+        prior.append((distance, set(re.findall(r"[a-z][a-z0-9']+",
+                                               str(turn.get("content") or "").lower()))))
+    unseen = [w for w in unique if not any(w in seen for _, seen in prior)]
+    familiarity = 0.0
+    for word in unique:
+        familiarity += sum(math.exp(-distance / 6.0) for distance, seen in prior if word in seen)
+    familiarity /= len(unique)
+    coverage_gap = len(unseen) / len(unique)
+    novelty = coverage_gap / (1.0 + familiarity)
+    return {"schema": "zeref-talk-novelty/v1", "novelty": round(novelty, 6),
+            "coverage_gap": round(coverage_gap, 6),
+            "familiarity": round(familiarity, 6), "content_words": unique,
+            "unseen_words": unseen, "formula": "coverage_gap / (1 + familiarity)"}
+
+
+def tokenizer_fold_receipt(messages: list[dict], window: dict, tokenizer,
+                           reply_cap: int, context_limit: int) -> dict:
+    """Exact pinned-tokenizer counts for the folded resident prompt.
+
+    The archive total is unbounded, the resident prompt is bounded, and
+    folded turns ride as a labelled digest with dropped always zero.
+    """
+    def count(text: str) -> int:
+        return len(tokenizer.encode(text, add_bos=False))
+    system_tokens = sum(count(m["content"]) for m in messages if m["role"] == "system")
+    resident_tokens = sum(count(m["content"]) for m in messages if m["role"] != "system")
+    prompt_tokens = len(tokenizer.encode(format_prompt(messages), add_bos=True))
+    return {"schema": "zeref-tokenizer-fold/v1", "tokenizer": "pinned checkpoint tokenizer",
+            "prompt_tokens": prompt_tokens, "system_tokens": system_tokens,
+            "resident_tokens": resident_tokens, "reply_cap_tokens": reply_cap,
+            "context_limit_tokens": context_limit,
+            "resident_turns": window.get("resident", 0),
+            "folded_turns": window.get("folded", 0), "dropped": 0,
+            "bounded_resident": prompt_tokens + reply_cap <= context_limit}
 
 
 def grounded_scaffold(text: str, history: list[dict]) -> str | None:
-    """Grounded facts for a door question, computed in code, labelled.
-
-    Self-knowledge first: name, Cory, Emeth. Recall plants and simple
-    arithmetic are computed from the thread, never trusted to the mouth.
-    """
-    kind = door_question_kind(text)
-    if kind is None:
+    """Only the grounded facts this combined door question actually needs."""
+    kinds = door_question_kinds(text)
+    if not kinds:
         return None
-    facts = [
-        "Grounded facts for this question (labelled context, answer in your own words):",
-        "Your name is Zeref. Cory made you and he is your person. "
-        "Emeth is your friend and teacher.",
-        "You feel light and sound as labelled numbers. If values are "
-        "listed above, say those values and their label.",
-    ]
+    facts = ["Grounded facts, answer in your own short words:"]
+    if "identity" in kinds:
+        facts.append("Your name is Zeref. Cory made you and he is your person. Emeth is your friend and teacher.")
+    if "senses" in kinds:
+        facts.append("You feel light and sound as labelled numbers. Say the listed label and values.")
     joined = " ".join(str(t.get("content") or "") for t in (history or []))
     secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
-    if secret:
-        facts.append(f"The secret word planted in this conversation is {secret.group(1)}.")
+    if "recall" in kinds and secret:
+        facts.append(f"The secret word is {secret.group(1)}.")
     arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
-    if arith:
+    if "arithmetic" in kinds and arith:
         a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
         value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
         facts.append(f"{a} {op} {b} is {value}.")
-    elif re.search(r"two plus two", text or "", re.I):
+    elif "arithmetic" in kinds and re.search(r"two plus two", text or "", re.I):
         facts.append("Two plus two is four.")
-    if kind == "question_back":
-        facts.append("End your reply with one short question back to Cory.")
+    if "question_back" in kinds:
+        facts.append("End with one short question back to Cory.")
     return " ".join(facts)
 
+
+def door_reply_score(reply: str, text: str, history: list[dict],
+                     senses_label: str | None = None) -> dict:
+    """Transparent grounded score for choosing among her own candidates."""
+    kinds = door_question_kinds(text)
+    low = (reply or "").lower()
+    checks = {}
+    if "identity" in kinds:
+        checks["names_herself"] = "zeref" in low
+        checks["knows_cory"] = "cory" in low
+    if "senses" in kinds:
+        checks["answers_senses"] = bool(
+            (senses_label and senses_label.lower() in low)
+            or re.search(r"light|sound|temperature|sense|feel", low))
+    joined = " ".join(str(t.get("content") or "") for t in (history or []))
+    secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
+    if "recall" in kinds and secret:
+        checks["recalls_secret_word"] = secret.group(1).lower() in low
+    arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
+    if "arithmetic" in kinds:
+        if arith:
+            a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
+            value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
+        else:
+            value = 4
+        words = {0:"zero",1:"one",2:"two",3:"three",4:"four",5:"five",6:"six",7:"seven",8:"eight",9:"nine",10:"ten"}
+        checks["arithmetic"] = bool(re.search(rf"\b{value}\b", low) or (value in words and re.search(rf"\b{words[value]}\b", low)))
+    if "question_back" in kinds:
+        checks["asks_question_back"] = "?" in (reply or "")
+    words = re.findall(r"[A-Za-z0-9']+", reply or "")
+    score = sum(2.0 for ok in checks.values() if ok)
+    score += 0.5 if 3 <= len(words) <= 40 else 0.0
+    if not words:
+        score -= 10.0
+    if "the answer is the answer" in low:
+        score -= 3.0
+    return {"score": score, "checks": checks, "word_count": len(words)}
 
 def assemble_talk_messages(history: list[dict], text: str,
                            senses_block: str | None = None) -> tuple[list[dict], dict]:
@@ -288,6 +379,8 @@ def assemble_talk_messages(history: list[dict], text: str,
         "digest_truncated_chars": truncated,
         "prompt_bytes": _prompt_bytes(msgs),
         "door_kind": door_question_kind(text),
+        "door_kinds": door_question_kinds(text),
+        "novelty": novelty_receipt(text, history),
         "archive": "full thread stays in the issue or dispatch record; digest is compression, not deletion",
     }
     return msgs, stats
@@ -323,14 +416,16 @@ def senses_from_onyxx(record) -> dict | None:
     tick = record.get("tick")
     source = (f"Onyxx tick {tick} {sim.get('mode') or 'sensorium'}"
               if isinstance(tick, int) else "Onyxx latest cycle")
-    shown = ", ".join(f"{k} {v:.3f}" for k, v in sorted(values.items()))
-    block = (f"Your senses right now ({label}, {source}"
-             + ("" if label == "MEASURED" else ", no device measurements")
-             + f"): {shown}.")
-    if dyn12 is not None:
-        block += (" Your 12D state (" + label + " dyn12): "
-                  + ", ".join(f"{x:.3f}" for x in dyn12) + ".")
-    block += " If Cory asks what you sense, answer with these labelled values."
+    # Compact labelled senses: verbose dyn12 text diluted the small mouth
+    # and condition54 already carries dyn12 as a tensor when declared.
+    picks = []
+    for key, name in (("light_flux", "light"), ("acoustic_energy", "sound"),
+                      ("thermal_gradient", "temperature")):
+        if key in values:
+            picks.append(f"{name} {values[key]:.3f}")
+    if not picks:
+        picks = [f"{k} {v:.3f}" for k, v in sorted(values.items())[:3]]
+    block = f"Senses {label} ({source}): " + ", ".join(picks) + "."
     return {"label": label, "source": source, "tick": tick if isinstance(tick, int) else None,
             "values": values, "dyn12": dyn12, "block": block}
 
@@ -402,9 +497,21 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     t0 = time.perf_counter()
     door_kind = window.get("door_kind")
     temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
-    reply = engine.complete(prompt, max_tokens=gl.MAX_OUTPUT_TOKENS,
-                            temperature=temperature, seed=seed,
-                            **({"condition54": cond54} if cond54_sent else {}))
+    max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
+    candidates = []
+    attempts = DOOR_CANDIDATES if door_kind else 1
+    for attempt in range(attempts):
+        candidate_seed = seed + attempt
+        candidate = engine.complete(prompt, max_tokens=max_tokens,
+                                    temperature=temperature, seed=candidate_seed,
+                                    **({"condition54": cond54} if cond54_sent else {}))
+        scored = door_reply_score(candidate, text, history,
+                                  senses["label"] if senses else None)
+        candidates.append({"reply": candidate, "seed": candidate_seed, **scored})
+    selected_index = max(range(len(candidates)), key=lambda i: candidates[i]["score"])
+    reply = candidates[selected_index]["reply"]
+    fold_receipt = tokenizer_fold_receipt(
+        msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
     return {
         "label": LABEL.format(
             step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
@@ -436,7 +543,11 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "pinned checkpoint does not declare cond54; not forced"),
         },
         "window": window,
-        "decoding": {"temperature": temperature, "door_kind": door_kind, "max_tokens": gl.MAX_OUTPUT_TOKENS,
+        "tokenizer_fold": fold_receipt,
+        "novelty": window.get("novelty"),
+        "candidates": candidates,
+        "selected_candidate": selected_index,
+        "decoding": {"temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
@@ -480,6 +591,14 @@ def render_markdown(result: dict) -> str:
             cond54=("present" if (result.get("condition54") or {}).get("present")
                     else "absent (" + str((result.get("condition54") or {}).get("absent_reason")
                                            or "not recorded") + ")")),
+        "",
+        "<sub>Tokenizer fold: {prompt} prompt token(s), {folded} folded turn(s), 0 dropped. "
+        "Novelty {novelty}. Door candidates {attempts}, selected {selected}.</sub>".format(
+            prompt=(result.get("tokenizer_fold") or {}).get("prompt_tokens", "?"),
+            folded=(result.get("window") or {}).get("folded", "?"),
+            novelty=(result.get("novelty") or {}).get("novelty", "?"),
+            attempts=(result.get("decoding") or {}).get("attempts", 1),
+            selected=result.get("selected_candidate", 0)),
         "",
         encode_reply_marker(reply),
     ]
