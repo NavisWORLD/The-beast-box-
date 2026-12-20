@@ -1,11 +1,11 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 3,
-    "ledger_entries": 57,
-    "native_attempts": 12,
-    "teacher_review_pass_rate": 0.166667,
+    "comparable_topic_trajectories": 4,
+    "ledger_entries": 58,
+    "native_attempts": 13,
+    "teacher_review_pass_rate": 0.153846,
     "teacher_review_passes": 2,
-    "teacher_reviews": 12
+    "teacher_reviews": 13
   },
   "latest_attempts": [
     {
@@ -163,6 +163,19 @@
       "timestamp": "2026-12-20T05:02:30.900429Z",
       "topic": "ask",
       "word_count": 22
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "941d5b6f6e734345",
+      "lexical_diversity": 0.888889,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.052632,
+      "source_url": "https://simple.wikipedia.org/wiki/Question",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-20T06:58:50.218763Z",
+      "topic": "ask",
+      "word_count": 18
     }
   ],
   "ledger_chain_verified": true,
@@ -175,6 +188,17 @@
   },
   "schema": "zeref-growth-metrics/v1",
   "trajectories": [
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.052632,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://simple.wikipedia.org/wiki/Question",
+      "topic": "ask"
+    },
     {
       "attempts": 2,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
