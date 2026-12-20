@@ -1,5 +1,7 @@
 name: CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)
-# One job per UTC day (20 QPU s server cap, skips when plan remaining < cap + 60 s reserve, no rerun resubmits).
+# One job per UTC day. Bounded spend, unbounded record: 20 QPU s server cap, instance accepted only
+# when limit/consumed/remaining are read from the IBM preflight receipt, consumed + 20 <= limit and
+# remaining >= 20; unknown fails closed. No rerun resubmits.
 # Verified results are appended to the data-only branch `chsh-game-data` (history.json + latest.json),
 # which the site reads; main is never pushed and no deploy is triggered. Not a loophole-free Bell test.
 on:
@@ -17,6 +19,8 @@ on:
       - '.github/workflows/chsh-game-daily-ibm.yml'
       - 'scripts/chsh_game/**'
       - 'tests/test_chsh_game.py'
+      - 'scripts/ibm_open_plan_preflight.py'
+      - 'tests/test_ibm_open_plan_preflight.py'
 permissions:
   contents: read
 concurrency:
@@ -32,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest tests/test_chsh_game.py -v
+      - run: python -m unittest tests/test_chsh_game.py tests/test_ibm_open_plan_preflight.py -v
   chsh-game:
     needs: tests
     if: ${{ github.event_name != 'pull_request' }}
@@ -55,7 +59,7 @@ jobs:
         run: |
           d=$(date -u +%Y%m%d)
           if curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/chsh-game-data/history.json" 2>/dev/null | grep -q "\"date_utc\": \"$d\""; then echo "done=1" >> "$GITHUB_OUTPUT"; echo "Already published $d"; fi
-      - name: One small CHSH-game job per UTC day (20 QPU s cap, 60 s plan reserve)
+      - name: One small CHSH-game job per UTC day (bounded 20 QPU s daily cap, fail closed)
         if: ${{ !inputs.dry_run && steps.guard.outputs.done != '1' }}
         env:
           IBM_QUANTUM_TOKEN: ${{ secrets.IBM_QUANTUM_TOKEN }}
