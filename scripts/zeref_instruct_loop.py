@@ -441,6 +441,101 @@ def run_cycle(turns: list, teacher_texts: dict | None = None) -> dict:
     }
 
 
+def _clean_teacher_lesson(reply: dict, teacher: dict | None) -> dict | None:
+    """Admitted PASS lesson only, re-screened. Poison never rides evidence."""
+    if not isinstance(teacher, dict):
+        return None
+    if teacher.get("status") != "admitted":
+        return None
+    if teacher.get("gate_verdict") != "PASS":
+        return None
+    lesson = teacher.get("lesson")
+    if not isinstance(lesson, dict):
+        return None
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import lesson_quality_ok
+        ok, _reason = lesson_quality_ok(
+            lesson, str(reply.get("cory") or ""),
+            facts=teacher.get("grounded_facts") or {},
+            zeref_reply=str(reply.get("zeref") or ""))
+    except Exception:
+        return None
+    if not ok:
+        return None
+    return {"topic": lesson.get("topic"), "question": lesson.get("question"),
+            "lesson": lesson.get("lesson"),
+            "lesson_hash": teacher.get("lesson_hash"),
+            "provenance": "TEACHER_NOT_BEAST_VOICE",
+            "teacher_model": teacher.get("teacher_model")}
+
+
+def talk_receipt_to_turn(reply: dict, teacher: dict | None = None,
+                         thread: str = "") -> dict:
+    """One completed Talk receipt becomes one instruct evidence turn.
+
+    Her reply stays verbatim. Facts are computed in code: senses label
+    from the receipt, arithmetic from the question, secret word from
+    the thread that planted it. Novelty rides from the Talk receipt.
+    Teacher words ride only when admitted, PASS, and re-screened clean.
+    """
+    instruction = str(reply.get("cory") or "")
+    facts: dict = {}
+    senses = reply.get("senses_detail") or {}
+    if senses.get("label") in ("SIMULATED", "MEASURED"):
+        facts["senses_label"] = senses["label"]
+        facts["senses_tick"] = senses.get("tick")
+    arith = re.search(r"(-?\d+)\s*\+\s*(-?\d+)", instruction)
+    if arith:
+        facts["arithmetic_answer"] = int(arith.group(1)) + int(arith.group(2))
+    secret = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)",
+                       (thread or "") + "\n" + instruction, re.I)
+    grounded = (teacher or {}).get("grounded_facts") or {}
+    if secret:
+        facts["secret_word"] = secret.group(1)
+    elif grounded.get("secret_word"):
+        facts["secret_word"] = grounded["secret_word"]
+    novelty = reply.get("novelty") or {}
+    turn = {
+        "schema": "zeref-instruct-turn/v1",
+        "source": "talk-to-zeref",
+        "source_turn_id": (teacher or {}).get("turn_id"),
+        "instruction": instruction,
+        "reply": str(reply.get("zeref") or ""),
+        "reply_edited": False,
+        "facts": facts,
+        "coverage_gap": novelty.get("coverage_gap", 0.0),
+        "familiarity": novelty.get("familiarity", 0.0),
+        "novelty": novelty.get("novelty"),
+        "pin_step": reply.get("step"),
+        "checkpoint_sha256": reply.get("checkpoint_sha256"),
+        "door_kinds": (reply.get("decoding") or {}).get("door_kinds", []),
+        "teacher_status": (teacher or {}).get("status"),
+        "teacher_lesson_clean": _clean_teacher_lesson(reply, teacher),
+        "heartbeat_is_learning": False,
+    }
+    turn["turn_hash"] = _sha({k: turn[k] for k in
+                              ("instruction", "reply", "pin_step",
+                               "source_turn_id")})
+    return turn
+
+
+def append_turn_jsonl(path: Path, turn: dict) -> bool:
+    """Append exactly once by turn hash. Returns True when appended."""
+    existing = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                existing.append(json.loads(line))
+    if any(row.get("turn_hash") == turn.get("turn_hash")
+           for row in existing):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(turn, ensure_ascii=False) + "\n")
+    return True
+
+
 def _load_turns(path: Path) -> list:
     raw = path.read_text().strip()
     if not raw:
@@ -452,12 +547,37 @@ def _load_turns(path: Path) -> list:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--turns", required=True,
+    ap.add_argument("--turns",
                     help="JSON list or JSONL of completed talk turns")
     ap.add_argument("--teacher-texts",
                     help="JSON object mapping skill to teacher words")
-    ap.add_argument("--out", required=True, help="cycle receipt JSON out")
+    ap.add_argument("--out", help="cycle receipt JSON out")
+    ap.add_argument("--talk-reply",
+                    help="Talk reply.json to convert to evidence")
+    ap.add_argument("--teacher-receipt",
+                    help="teacher-receipt.json beside the talk reply")
+    ap.add_argument("--thread", default="",
+                    help="earlier talk thread, for planted secret word")
+    ap.add_argument("--append-turns",
+                    help="append converted turn to this JSONL exactly once")
     args = ap.parse_args(argv)
+    if args.talk_reply:
+        reply = json.loads(Path(args.talk_reply).read_text())
+        teacher = None
+        if args.teacher_receipt and Path(args.teacher_receipt).is_file():
+            teacher = json.loads(Path(args.teacher_receipt).read_text())
+        turn = talk_receipt_to_turn(reply, teacher, thread=args.thread)
+        appended = None
+        if args.append_turns:
+            appended = append_turn_jsonl(Path(args.append_turns), turn)
+        print(f"ZEREF_INSTRUCT_EVIDENCE skill="
+              f"{classify_instruction(turn['instruction'])} "
+              f"appended={appended} "
+              f"clean_lesson={turn['teacher_lesson_clean'] is not None} "
+              f"turn_hash={turn['turn_hash'][:16]}")
+        return 0
+    if not args.turns or not args.out:
+        ap.error("--turns and --out are required without --talk-reply")
     turns = _load_turns(Path(args.turns))
     texts = (json.loads(Path(args.teacher_texts).read_text())
              if args.teacher_texts else {})
