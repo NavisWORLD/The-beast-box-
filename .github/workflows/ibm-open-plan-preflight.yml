@@ -31,10 +31,13 @@ jobs:
           IBM_QUANTUM_TOKEN: ${{ secrets.IBM_QUANTUM_TOKEN }}
         run: python scripts/ibm_open_plan_preflight.py
       - name: Save sanitized quota receipt
-        if: success()
+        # always(): a fail-closed run writes a sanitized failure receipt
+        # (observed limit/consumed/remaining, no credential material) and
+        # that receipt is the evidence needed to review the instance.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ibm-open-plan-readiness-${{ github.run_id }}
           path: _ibm_open_plan_preflight/receipt.json
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: ignore
