@@ -395,6 +395,42 @@ def teacher_review_passed(review: str) -> bool:
     return first.upper() == "PASS"
 
 
+def teacher_review_verdict(review: str) -> str | None:
+    """PASS, FAIL, or None when the reply carries no verdict at all.
+
+    Live dictionary and instruct runs 2026-12-20: SmolLM2-360M often
+    echoed the lesson back instead of a verdict (4 PASS in 31 review
+    attempts). An echo is a format failure, not a FAIL verdict, and
+    tombstoning it burned the word forever. None means no verdict was
+    given, so a bounded format retry is honest. A real FAIL is final.
+    """
+    stripped = str(review or "").strip()
+    first = stripped.splitlines()[0].strip().upper() if stripped else ""
+    return first if first in ("PASS", "FAIL") else None
+
+
+def review_with_format_retry(call, prompt: str, attempts: int = 3):
+    """Teacher review with bounded retry on format failure only.
+
+    Admission still needs exact first-line PASS. Retry happens only
+    when the reply starts with neither PASS nor FAIL, never after a
+    FAIL verdict. Returns (review, tries). Exceptions propagate to
+    the caller, which already fails closed.
+    """
+    review = ""
+    for tries in range(1, max(1, attempts) + 1):
+        text = prompt if tries == 1 else (
+            prompt + "\nYour last reply did not start with PASS or "
+            "FAIL, so it gave no verdict. Reply again. Your entire "
+            "first line must be a single token, either PASS or FAIL. "
+            "Then one short reason.\n"
+            "Verdict, first line PASS or FAIL:")
+        review = call(text)
+        if teacher_review_verdict(review) is not None:
+            return review, tries
+    return review, max(1, attempts)
+
+
 def ollama_teacher(prompt: str, model: str = DEFAULT_MODEL,
                    timeout_s: float = 45.0) -> str:
     """Local labelled teacher. It never speaks as Zeref."""
@@ -598,12 +634,15 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         "or FAIL. Then one short reason.\n"
         "Grounded facts: " + json.dumps(built["facts"], ensure_ascii=False) + "\n"
         f"Topic: {lesson['topic']}\nQuestion: {lesson['question']}\n"
-        f"Lesson: {lesson['lesson']}")
+        f"Lesson: {lesson['lesson']}\n"
+        "Verdict, first line PASS or FAIL:")
     try:
-        review = call(review_prompt)
+        review, review_tries = review_with_format_retry(call, review_prompt)
     except Exception as exc:
         review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+        review_tries = 1
     receipt["teacher_review"] = str(review)[:500]
+    receipt["teacher_review_attempts"] = review_tries
     if not teacher_review_passed(review):
         receipt["status"] = "rejected:review"
         receipt["gate_verdict"] = "FAIL"
