@@ -18,3 +18,21 @@ def test_appetite_runner_revalidates_after_runtime_changes():
     assert "branches: [main]" in push
     assert "scripts/zeref_appetite_loop.py" in push
     assert "world/**" in push
+
+
+ONYXX = ROOT / ".github" / "workflows" / "zeref-onyxx-layer.yml"
+TABLE_SHA256 = "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5"
+
+
+def test_recorded_dice_table_fuels_appetite_and_onyxx_cycles():
+    # Cory 2026-12-20: recorded workloads fuel the whole body, signal,
+    # and layers. The 11,354,112-shot RECORDED table must be fetched
+    # sha-verified and passed to both cycles, never left as a missing
+    # draw (latest pre-fix Onyxx tick recorded drawn=false).
+    for workflow, build in ((WORKFLOW, "build/appetite"), (ONYXX, "build/onyxx")):
+        text = workflow.read_text(encoding="utf-8")
+        assert TABLE_SHA256 in text
+        assert "emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin" in text
+        assert f"--dice-table {build}/quantum-dice-table.bin" in text
+        assert "11,354,112 recorded shots, RECORDED" in text
+        assert "\u2014" not in text
