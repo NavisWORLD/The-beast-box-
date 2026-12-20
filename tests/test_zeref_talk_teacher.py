@@ -340,7 +340,7 @@ def test_run_teacher_rejects_poison_and_duplicate_text():
 def test_teacher_prompt_has_plain_goals_not_check_names():
     # Talk runs 50564097713 and 50564379319: SmolLM2 copied the literal
     # failed-check list as its lesson, rejected meta_echo both attempts.
-    built = T.build_teacher_prompt(
+    built = tt.build_teacher_prompt(
         {"cory": "Who are you, Zeref? Who is Cory?",
          "zeref": " The answer is the answer.", "step": 50864,
          "checkpoint_sha256": "x", "senses_detail": {}, "window": {}})
