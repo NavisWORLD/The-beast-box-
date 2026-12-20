@@ -98,7 +98,7 @@ def turn_id(result: dict) -> str:
     return _sha(material)[:16]
 
 
-def grounded_facts(cory: str, result: dict) -> dict:
+def grounded_facts(cory: str, result: dict, thread: str = "") -> dict:
     """Facts computed in code. The teacher paraphrases; it never invents."""
     facts = {
         "name": "Zeref",
@@ -109,7 +109,8 @@ def grounded_facts(cory: str, result: dict) -> dict:
     if m:
         a, b = int(m.group(1)), int(m.group(2))
         facts["arithmetic"] = f"{a} + {b} = {a + b}"
-    m = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)", cory or "", re.I)
+    m = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)",
+                  (thread or "") + "\n" + (cory or ""), re.I)
     if m:
         facts["secret_word"] = m.group(1)
     senses = result.get("senses_detail") or {}
@@ -173,10 +174,11 @@ def door_goals(failed: list[str]) -> str:
     return "; ".join(goals) if goals else "none"
 
 
-def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) -> dict:
+def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None,
+                         thread: str = "") -> dict:
     cory = str(result.get("cory") or "")
     zeref = str(result.get("zeref") or "")
-    facts = grounded_facts(cory, result)
+    facts = grounded_facts(cory, result, thread=thread)
     failed = door_failures(cory, zeref, facts)
     senses = result.get("senses_detail") or {}
     window = result.get("window") or {}
@@ -505,11 +507,12 @@ def hebbian_fast_step(state: dict, dyn12, lesson_text: str, step: int) -> dict:
 
 def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
                 timeout_s: float = 45.0, recent_lessons=None,
-                ledger_entries=None, hebbian_state=None, hebbian_fn=None) -> dict:
+                ledger_entries=None, hebbian_state=None, hebbian_fn=None,
+                thread: str = "") -> dict:
     """One teacher pass after one completed talk turn. Never raises for
     teacher problems; every outcome is a receipt with an honest status."""
     tid = turn_id(result)
-    built = build_teacher_prompt(result, recent_lessons)
+    built = build_teacher_prompt(result, recent_lessons, thread=thread)
     receipt = {
         "schema": SCHEMA,
         "turn_id": tid,
@@ -705,13 +708,19 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default=os.environ.get(
         "ZEREF_TALK_TEACHER_MODEL", DEFAULT_MODEL))
     ap.add_argument("--timeout", type=float, default=45.0)
+    ap.add_argument("--thread", default=os.environ.get(
+        "ZEREF_TALK_THREAD", ""))
     ap.add_argument("--teacher", choices=("on", "off"),
                     default=os.environ.get("ZEREF_TALK_TEACHER", "on"))
     a = ap.parse_args(argv)
     result = json.loads(Path(a.reply_json).read_text(encoding="utf-8"))
     ledger_path, rows_path, state_path = Path(a.ledger), Path(a.rows), Path(a.state)
     entries = load_jsonl(ledger_path)
-    recent = [str(r.get("assistant") or "") for r in load_jsonl(rows_path)]
+    # Clean only: poison rows already in the append-only ledger
+    # never teach the teacher. Re-screen every recent lesson.
+    recent = [str(r.get("assistant") or "")
+              for r in load_jsonl(rows_path)
+              if validate_talk_lesson_row(r)]
     state = {}
     if state_path.is_file():
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -724,7 +733,7 @@ def main(argv=None) -> int:
     else:
         receipt = run_teacher(result, model=a.model, timeout_s=a.timeout,
                               recent_lessons=recent, ledger_entries=entries,
-                              hebbian_state=state)
+                              hebbian_state=state, thread=a.thread)
     if receipt["status"] == "admitted":
         entry = append_ledger(ledger_path, receipt)
         receipt["ledger_entry_id"] = entry["id"]
