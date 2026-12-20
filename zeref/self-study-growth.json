@@ -1,26 +1,13 @@
 {
   "counts": {
     "comparable_topic_trajectories": 5,
-    "ledger_entries": 65,
-    "native_attempts": 20,
-    "teacher_review_pass_rate": 0.1,
+    "ledger_entries": 66,
+    "native_attempts": 21,
+    "teacher_review_pass_rate": 0.095238,
     "teacher_review_passes": 2,
-    "teacher_reviews": 20
+    "teacher_reviews": 21
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "40fd937f0dea27fc",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.333333,
-      "source_url": "https://www.wikidata.org/wiki/Q16803045",
-      "status": "narration_failed",
-      "teacher_review": "pass",
-      "timestamp": "2026-12-18T23:33:54.076850Z",
-      "topic": "blocker",
-      "word_count": 14
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "aa4b717213ace9a8",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-20T22:20:14.282050Z",
       "topic": "sense",
       "word_count": 12
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "3d54b8eaae97b344",
+      "lexical_diversity": 0.882353,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.105263,
+      "source_url": "https://simple.wikipedia.org/wiki/Question",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-20T23:22:12.209009Z",
+      "topic": "ask",
+      "word_count": 17
     }
   ],
   "ledger_chain_verified": true,
@@ -280,13 +280,13 @@
   "schema": "zeref-growth-metrics/v1",
   "trajectories": [
     {
-      "attempts": 2,
+      "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "first_review": "fail",
       "latest_review": "fail",
       "review_transition": "no_verified_transition",
-      "revisit_source_term_coverage": 0.052632,
-      "source_term_coverage_delta": 0.0,
+      "revisit_source_term_coverage": 0.105263,
+      "source_term_coverage_delta": 0.052631,
       "source_url": "https://simple.wikipedia.org/wiki/Question",
       "topic": "ask"
     },
