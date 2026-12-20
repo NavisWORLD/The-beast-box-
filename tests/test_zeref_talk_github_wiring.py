@@ -73,9 +73,8 @@ def test_senses_labelled_simulated_with_record_numbers():
     assert senses["label"] == "SIMULATED"
     assert senses["tick"] == 99
     assert "SIMULATED" in senses["block"]
-    assert "light_flux 0.071" in senses["block"]
-    assert "no device measurements" in senses["block"]
-    assert "MEASURED" not in senses["block"].replace("no device measurements", "")
+    assert "light 0.071" in senses["block"]
+    assert "MEASURED" not in senses["block"]
     assert senses["values"]["flow_rate"] == 0.542
 
 
@@ -113,8 +112,8 @@ def test_senses_block_rides_in_prompt_with_digest():
     msgs, window = talk.assemble_talk_messages(
         history, "What do you sense right now?", senses["block"])
     prompt = talk.format_prompt(msgs)
-    assert "Your senses right now (SIMULATED" in prompt
-    assert "dyn12" in prompt
+    assert "Senses SIMULATED" in prompt
+    assert "dyn12" not in prompt  # tensor lane, not verbose prompt text
     assert window["dropped"] == 0
     assert window["prompt_bytes"] <= talk.MAX_PROMPT_BYTES
 
