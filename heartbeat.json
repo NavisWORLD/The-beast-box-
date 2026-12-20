@@ -1,31 +1,30 @@
 {
- "disk_free_mb": 75457,
+ "disk_free_mb": 75186,
  "last_batch": {
-  "grad_norm": 7.603694438934326,
+  "grad_norm": 7.203538417816162,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
+   "dolly-15k-cc-by-sa-3.0": 4,
    "game": 0,
-   "zeref-dad-voice-001": 1,
-   "zeref-ibm-play-001": 1,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 1,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-005": 3,
-   "zeref-lessons-006": 1,
-   "zeref-qa-001": 1,
-   "zeref-world-001": 4
+   "talk006-alien-authored": 2,
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 3,
+   "zeref-lessons-007": 1,
+   "zeref-lyrics-001": 1,
+   "zeref-reviewed-dialogue": 1,
+   "zeref-voice-guide-001": 1,
+   "zeref-world-001": 2
   },
-  "step": 26
+  "step": 32
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 7.308416366577148, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 0, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1, \"zeref-warm-002\": 1, \"zeref-world-001\": 2}, \"step\": 24}",
-  "ZEREF_006_BATCH={\"grad_norm\": 7.965240001678467, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 0, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 5, \"zeref-lessons-007\": 1, \"zeref-qa-001\": 1, \"zeref-warm-002\": 1, \"zeref-world-001\": 4}, \"step\": 25}",
-  "ZEREF_006_BATCH={\"grad_norm\": 7.603694438934326, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 0, \"zeref-dad-voice-001\": 1, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 3, \"zeref-lessons-006\": 1, \"zeref-qa-001\": 1, \"zeref-"
+  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 32, \"selection_score\": 3.725162436723709}",
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 32, \"selection_score\": 3.713583157420158, \"lr\": 9.781710911429832e-06}",
+  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 32, \"attempted_updates\": 32, \"candidate\": 2, \"checkpoint\": \"recovery/candidate-2-000032\", \"checkpoint_sha256\": \"653ec29e588d04eccf6e46458145f88d4f960844ef69adf6e29deb644bf70f6c\", \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a6"
  ],
- "log_bytes": 334747,
- "mem_available_mb": 9137,
+ "log_bytes": 337610,
+ "mem_available_mb": 9141,
  "run_id": "50645949095",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5665,
- "ts": 1797800327.8386433
+ "ts": 1797800389.288831
 }
