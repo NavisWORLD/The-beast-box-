@@ -19,12 +19,13 @@ def _heb(state, dyn, text, step):
             "state": {"weights": [], "state12": [0] * 12, "step": step}}
 
 
-def test_tranche_one_counts_honest():
+def test_tranche_counts_honest():
+    # Tranche 1 was 24; tranche 2 added the bounded 100 on 2026-12-20.
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 24
+    assert counts["entries"] == 124
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 24}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 124}
     assert counts["whole_dictionary_ingested"] is False
     assert counts["lifetime_ceiling"] is None
     for entry in entries:
@@ -171,3 +172,63 @@ def test_legacy_echo_tombstone_gets_one_honest_retry():
     assert len(retry["admitted"]) == 2
     assert {a["word"] for a in retry["admitted"]} == \
         {r["word"] for r in first["rejected"][:2]}
+
+
+def test_long_definition_lesson_shape_short_clause():
+    # Long definitions made the teacher echo instead of judging.
+    # The lesson keeps a short complete clause; the full definition
+    # stays on the shelf for the review prompt.
+    entry = {"word": "warm", "part_of_speech": "Adjective",
+             "definition": "Of a somewhat high temperature, often but "
+                           "not always connoting that the high "
+                           "temperature is pleasant rather than "
+                           "uncomfortable.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/warm",
+             "license": "CC-BY-SA-4.0"}
+    candidate = lesson_candidate(entry)
+    assert candidate["lesson"] == \
+        "Warm means of a somewhat high temperature."
+
+
+def test_every_shelf_lesson_passes_quality_screen():
+    from zeref_talk_teacher import lesson_quality_ok
+    for entry in load_entries(ENTRIES):
+        candidate = lesson_candidate(entry)
+        ok, reason = lesson_quality_ok(
+            {k: candidate[k] for k in ("topic", "question", "lesson")},
+            candidate["question"])
+        assert ok, (entry["word"], reason, candidate["lesson"])
+
+
+def test_quality_rejection_retries_bounded_not_fail_tombstone():
+    # A quality rejection is lesson shape, not a teacher FAIL verdict.
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    quality = [{"turn_id": "dictionary-quality:" + a["fingerprint"]}
+               for a in first["admitted"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=quality, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in retry["admitted"]} == \
+        {a["word"] for a in first["admitted"]}
+    blocked = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=quality + quality, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in blocked["admitted"]}.isdisjoint(
+        {a["word"] for a in first["admitted"]})
+
+
+def test_seen_counts_from_admitted_rows_rank_novelty():
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    rows = [a["row"] for a in first["admitted"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        existing_rows=rows, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {a["word"] for a in first["admitted"]})

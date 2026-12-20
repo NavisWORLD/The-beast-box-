@@ -150,6 +150,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           args=(--ledger study-data/zeref/self-study-ledger.jsonl --rows study-data/zeref/self-study-rows.jsonl
+                --extra-lessons evidence/zeref-talk-lessons/dialogue.jsonl
                 --zeref-asset "build/zeref-self-study/asset/$TAG.tar.gz")
           while read -r f; do args+=(--talk-log "$f"); done < build/self-study/reply-files.txt
           while IFS= read -r f; do args+=(--curiosity-log "$f"); done < <(find evidence/zeref-chooses-001 -maxdepth 1 -type f -name '*.jsonl' -print 2>/dev/null | sort)

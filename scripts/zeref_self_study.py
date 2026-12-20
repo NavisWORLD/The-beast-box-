@@ -477,16 +477,17 @@ def pick_questions(turns: list[dict], lesson_rows: list[dict],
             novelty = topic_novelty(phrase, lesson_rows, prior_entries or [], now)
             score = score_candidate(conf, novelty["novelty"], penalty)
             key = (-score, -novelty["novelty"], -conf, -idx, topic_index, phrase)
-            base_question = "What is the %s?" % phrase
-            alternate_question = "What does %s mean?" % phrase
-            # Exclude both stable phrasings before choosing a display form.
-            # Otherwise an attempted "What is the moon?" can be rewritten
-            # as "What does moon mean?" and accidentally studied again.
-            if norm(base_question) in attempted or norm(alternate_question) in attempted:
+            # Ledger question in the shape her lessons train. The old
+            # "What is the forgive?" form is ungrammatical for verbs and
+            # adjectives and pulled generic replies with the topic token
+            # missing. Exclude every stable phrasing before choosing, so
+            # an attempted topic cannot be rewritten and studied again.
+            forms = ["What does %s mean?" % phrase,
+                     "What is the %s?" % phrase,
+                     "What is %s?" % phrase]
+            if any(norm(form) in attempted for form in forms):
                 continue
-            question = (alternate_question
-                        if norm(base_question) == norm(turn.get("user") or "")
-                        else base_question)
+            question = forms[0]
             ranked.append((key, {
                     "question": question,
                     "search_query": question,
@@ -620,8 +621,10 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                     continue
                 if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                     continue
-                question = "What is the %s?" % topic
-                if any(norm(question) == norm(q) for q in prior_questions):
+                question = "What does %s mean?" % topic
+                forms = {norm(question), norm("What is the %s?" % topic),
+                         norm("What is %s?" % topic)}
+                if any(norm(q) in forms for q in prior_questions):
                     continue
                 if any(norm(question) == norm(row.get("user") or "") for row in lesson_rows):
                     continue
@@ -827,8 +830,14 @@ def fetch_abstract(query: str, opener=None) -> dict:
         str(query), flags=re.IGNORECASE,
     )
     topic = (match.group(1) or match.group(2)).strip() if match else None
-    if topic:
-        # Wikipedia page titles conventionally capitalize the first character.
+    # Single common words: Simple English and Wiktionary first. Exact
+    # enwiki titles for verbs and adjectives resolve to dense concept
+    # articles (forgive -> a long psychological lead paragraph) that the
+    # pinned mouth could not narrate in 42 attempts on 2026-12-20, while
+    # the Wiktionary definition is one short sentence. Multi-word topics
+    # keep exact-title first, where the article is the concept.
+    single_word = bool(topic) and " " not in topic
+    if topic and not single_word:
         exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
         if exact is not None:
             return exact
@@ -884,6 +893,11 @@ def fetch_abstract(query: str, opener=None) -> dict:
                         "source": "Wiktionary",
                         "license": "CC-BY-SA-4.0",
                     }
+
+    if topic and single_word:
+        exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
+        if exact is not None:
+            return exact
 
     wikidata_error = None
     if topic:
@@ -1309,7 +1323,8 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
 
 
 
-def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
+def _smollm_teacher(prompt: str, model: str = "smollm2:360m",
+                    num_predict: int = 180) -> str:
     """Call the local, explicitly labeled teacher model. It never speaks as Zeref."""
     payload = json.dumps({
         "model": model,
@@ -1318,7 +1333,7 @@ def _smollm_teacher(prompt: str, model: str = "smollm2:360m") -> str:
             {"role": "system", "content": "You are Zeref's teacher, not Zeref. Be concise, factual, and use only the supplied source notes."},
             {"role": "user", "content": prompt},
         ],
-        "options": {"temperature": 0.2, "num_predict": 180},
+        "options": {"temperature": 0.2, "num_predict": num_predict},
     }).encode("utf-8")
     request = urllib.request.Request(
         "http://127.0.0.1:11434/api/chat",
@@ -1340,52 +1355,55 @@ def _teacher_review_passed(review: str) -> bool:
     return first_line.upper() == "PASS"
 
 
-def _short_notes(text: str, cap: int = 240) -> str:
-    """First sentence or two of teacher/source notes, bounded for the mouth.
+def _short_notes(text: str, cap: int = 150) -> str:
+    """One short clause of teacher notes, bounded for the mouth.
 
-    The pinned mouth is small and trained on short answers. Feeding 400
-    chars of teacher notes plus 400 chars of source notes buried the one
-    instruction and produced off-topic replies. The full notes still ride
-    the teacher review and provenance; only her prompt is bounded.
+    The pinned mouth is small and trained on short answers. Feeding 240
+    chars of teacher notes buried the one question and produced off-topic
+    replies (2026-12-20, 42 attempts, topic token usually missing). The
+    full notes still ride the teacher review and provenance; only her
+    prompt is bounded, to the first sentence, parentheticals stripped,
+    cut at a clause boundary when still long.
     """
     flat = " ".join(str(text or "").split())
-    if len(flat) <= cap:
-        return flat
-    sentences = re.split(r"(?<=[.!?])\s+", flat)
-    out = ""
-    for sentence in sentences:
-        candidate = (out + " " + sentence).strip()
-        if len(candidate) > cap:
-            break
-        out = candidate
-        if len(out) >= cap // 2:
-            break
-    return out or flat[:cap].rsplit(" ", 1)[0].strip()
+    flat = re.sub(r"\([^)]*\)", "", flat)
+    flat = " ".join(flat.split())
+    if not flat:
+        return ""
+    first = re.split(r"(?<=[.!?])\s+", flat)[0].strip()
+    if len(first) <= cap:
+        return first
+    for sep in (";", ":", ","):
+        head = first.split(sep, 1)[0].strip()
+        if 40 <= len(head) <= cap:
+            return head.rstrip(".") + "."
+    return first[:cap].rsplit(" ", 1)[0].strip().rstrip(",;:") + "."
 
 
 def study_prompt(topic: str, question: str, teacher_reply: str,
-                 variant: int = 0) -> str:
+                 variant: int = 0) -> tuple[str, str]:
     """Mouth prompt in the shape her lessons train: a simple question.
 
     Meta instructions ("answer in one short sentence, starting with
     X") are out of distribution for the pinned mouth and pulled
-    generic template replies with the topic token missing (run
-    50654937489, 6/6). Her corpus answers "What does X mean?" with
-    "X means ...", so the prompt asks that, with teacher notes
-    labelled TEACHER in the system scaffold, never her voice and
-    never inside the user turn. Variants rotate the question form
-    across bounded attempts; her reply stays verbatim either way.
+    generic template replies with the topic token missing. Her corpus
+    answers "What does X mean?" with "X means ...", so every variant
+    asks that shape, grammatically, with the topic token in the user
+    turn. The old variant 1 reused the ledger question verbatim
+    ("What is the forgive?") and variant 2 duplicated variant 0, so
+    one third of attempts were spent on a broken prompt shape.
+    Teacher notes stay labelled TEACHER in the system scaffold, never
+    her voice and never inside the user turn. Her reply stays
+    verbatim either way; the same narration screen and exact
+    first-line teacher PASS decide admission.
     """
     notes = _short_notes(teacher_reply)
-    mean_q = "What does " + topic + " mean?"
-    # Returns (user question, system teacher block). Notes inside the
-    # user turn failed 30/30 across three runs; the system scaffold
-    # lane is where grounded facts already reach her mouth.
-    teacher_block = ("Grounded facts, answer in your own short words. "
+    forms = ("What does " + topic + " mean?",
+             "What is " + topic + "?",
+             "Tell me what " + topic + " means.")
+    teacher_block = ("Grounded facts. "
                      "Teacher notes (TEACHER, not your voice): " + notes)
-    if variant % 3 == 1:
-        return question, teacher_block
-    return mean_q, teacher_block
+    return forms[variant % len(forms)], teacher_block
 
 
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
@@ -1398,9 +1416,10 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     excerpt = " ".join(str(abstract or "").split())[:1100]
     try:
         teacher_reply = _smollm_teacher(
-            "Teach the concept " + topic + " using only these source notes. "
-            "Give a short, accurate explanation and key facts.\nSource notes: " + excerpt,
-            teacher_model,
+            "Teach the word " + topic + " using only these source notes. "
+            "Reply with one short sentence under 18 words, plain words, "
+            "no examples.\nSource notes: " + excerpt,
+            teacher_model, num_predict=80,
         )
     except Exception as exc:
         return {
@@ -1487,7 +1506,8 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "\nVerdict, first line PASS or FAIL:")
         try:
             teacher_review, review_tries = review_with_format_retry(
-                lambda text: _smollm_teacher(text, teacher_model),
+                lambda text: _smollm_teacher(text, teacher_model,
+                                             num_predict=80),
                 review_prompt)
         except Exception as exc:
             teacher_review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
@@ -1541,7 +1561,8 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
         fetcher=None, dry_run: bool = False,
-        curiosity_logs: list[Path] | None = None, narrator=None) -> dict:
+        curiosity_logs: list[Path] | None = None, narrator=None,
+        extra_lesson_paths: list[Path] | None = None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -1582,6 +1603,13 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
                 receipt["cooldown_s"] = COOLDOWN_S
                 return receipt
     lesson_rows = _load_lessons(lessons_path)
+    # Admitted Talk and dictionary lessons are coverage too. Study used
+    # to read only lessons-006, so a word already admitted as a clean
+    # definition lesson (forgive, 2026-12-20) still measured novelty
+    # near 1 and burned three study slots narration_failed.
+    for extra_path in extra_lesson_paths or []:
+        if Path(extra_path).is_file():
+            lesson_rows = lesson_rows + _load_lessons(Path(extra_path))
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
@@ -1721,6 +1749,8 @@ def main(argv=None) -> int:
     p.add_argument("--talk-log", action="append", default=[], help="talk turns JSONL (repeatable)")
     p.add_argument("--curiosity-log", action="append", default=[], help="Zeref-chooses JSONL (repeatable)")
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
+    p.add_argument("--extra-lessons", action="append", default=[],
+                   help="admitted lesson rows that also count as coverage (repeatable)")
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--zeref-asset", required=True,
@@ -1736,7 +1766,8 @@ def main(argv=None) -> int:
                       [Path(t) for t in args.talk_log], Path(args.lessons),
                       Path(args.screen) if args.screen else None, dry_run=args.dry_run,
                       curiosity_logs=[Path(t) for t in args.curiosity_log],
-                      narrator=narrator)
+                      narrator=narrator,
+                      extra_lesson_paths=[Path(t) for t in args.extra_lessons])
     except Exception as exc:  # fail closed with a receipt, never an empty one
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
