@@ -56,7 +56,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           python -m pip install --quiet pytest
-          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py tests/test_parse_12d_evidence_report.py -q
+          # tests/test_parse_12d_evidence_report.py was planned (PR 2 in
+          # scripts/verify_world_sandbox_pr.sh) but never landed on main;
+          # naming it made pytest exit 4 on every pulse run (26 of 26).
+          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py -q
       - name: Install runtime (CPU torch, repo)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
