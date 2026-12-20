@@ -133,7 +133,8 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from zeref_talk_teacher import (
         canonical, hebbian_fast_step, lesson_quality_ok, lesson_text_hash,
-        ollama_teacher, teacher_review_passed, validate_talk_lesson_row)
+        ollama_teacher, review_with_format_retry, teacher_review_passed,
+        teacher_review_verdict, validate_talk_lesson_row)
 
     call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
     ledger = list(ledger_entries or [])
@@ -159,10 +160,18 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         base = {"skill": "dictionary", "word": entry["word"],
                 "fingerprint": fingerprint, "lesson_hash": lesson_hash,
                 "reply_edited": False, "heartbeat_is_learning": False}
+        # A format failure (echo, no verdict) is not a FAIL. It gets
+        # bounded retries across cycles before it tombstones, so one
+        # echo cannot burn a word, and a word the teacher can never
+        # judge still unblocks the shelf after two format cycles.
+        format_failures = sum(
+            1 for e in ledger
+            if e.get("turn_id") == "dictionary-review-format:" + fingerprint)
         if any(e.get("turn_id") in ("dictionary:" + fingerprint,
                                     "dictionary-rejected:" + fingerprint)
                or e.get("lesson_hash") == lesson_hash
-               or e.get("lesson_text_hash") == text_hash for e in ledger):
+               or e.get("lesson_text_hash") == text_hash for e in ledger) \
+                or format_failures >= 2:
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
             continue
@@ -182,15 +191,23 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
             "must be a single token, either PASS or FAIL. Then one short "
             "reason.\nTopic: " + lesson["topic"] +
             "\nQuestion: " + lesson["question"] +
-            "\nLesson: " + lesson["lesson"])
+            "\nLesson: " + lesson["lesson"] +
+            "\nVerdict, first line PASS or FAIL:")
         try:
-            review = call(review_prompt)
+            review, review_tries = review_with_format_retry(
+                call, review_prompt)
         except Exception as exc:
             review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            review_tries = 1
         if not teacher_review_passed(review):
-            rejected.append({**base, "status": "rejected:review",
-                             "gate_verdict": "FAIL", "lesson": lesson,
-                             "teacher_review": str(review)[:500]})
+            verdict = teacher_review_verdict(review)
+            rejected.append({
+                **base,
+                "status": ("rejected:review" if verdict == "FAIL"
+                           else "rejected:review_format"),
+                "gate_verdict": "FAIL", "lesson": lesson,
+                "teacher_review": str(review)[:500],
+                "teacher_review_attempts": review_tries})
             continue
         row = {
             "mode": "chat", "source": "zeref-talk-teacher",
@@ -236,6 +253,7 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         admitted.append({**base, "status": "admitted",
                          "gate_verdict": "PASS",
                          "teacher_review": str(review)[:500],
+                         "teacher_review_attempts": review_tries,
                          "lesson": lesson, "row": row, "hebbian": hebbian,
                          "turn_id": "dictionary:" + fingerprint,
                          "teacher_model": TEACHER_MODEL,
@@ -378,9 +396,14 @@ def main(argv=None) -> int:
             cap=args.cap)
         for item in result["rejected"]:
             if item.get("lesson"):
+                format_only = item.get("status") == "rejected:review_format"
                 append_ledger(ledger_path, {
-                    **item, "ledger_status": "rejected",
-                    "turn_id": "dictionary-rejected:" + item["fingerprint"],
+                    **item,
+                    "ledger_status": ("rejected_review_format" if format_only
+                                      else "rejected"),
+                    "turn_id": (("dictionary-review-format:"
+                                 if format_only else "dictionary-rejected:")
+                                + item["fingerprint"]),
                     "teacher_model": TEACHER_MODEL,
                     "door_failures": ["dictionary"], "pin_step": None,
                     "hebbian": {}})
