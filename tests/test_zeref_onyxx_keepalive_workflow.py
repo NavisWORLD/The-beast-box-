@@ -27,3 +27,8 @@ def test_only_dispatches_the_existing_onyxx_layer_and_never_writes():
                   "zeref-self-study.yml", "zeref-spark-loop.yml"):
         assert f"gh workflow run {other}" not in TEXT
     assert "\u2014" not in TEXT
+
+
+def test_pr_contract_runs_do_not_mask_a_stale_cycle():
+    assert "--branch main" in TEXT
+    assert 'select(.event != "pull_request")' in TEXT
