@@ -9,6 +9,15 @@ import math
 from pathlib import Path
 
 
+def _counter(counters, key):
+    if not isinstance(counters, dict):
+        return None
+    value = counters.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
 def _finite(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
@@ -23,9 +32,14 @@ def _sha256(value, label):
     return value
 
 
+EXPECTED_INTERVAL_S = 300
+STALE_AFTER_S = 900
+
+
 def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                ledger_record_hash: str, ledger_prev_hash: str,
-               generated_at: str | None = None) -> dict:
+               generated_at: str | None = None,
+               ledger_counters: dict | None = None) -> dict:
     if not isinstance(record, dict) or record.get("schema") != "zeref-onyxx-layer-cycle/v1":
         raise ValueError("record is not a Zeref Onyxx cycle")
     if record.get("chain_verified") is not True:
@@ -86,6 +100,20 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             "record_hash": ledger_record_hash,
             "prev_hash": ledger_prev_hash,
             "verified": True,
+            "manifest_file": "onyxx-ledger-manifest.json",
+            "total_records": _counter(ledger_counters, "total_records"),
+            "total_bytes": _counter(ledger_counters, "total_bytes"),
+            "segment_count": _counter(ledger_counters, "segment_count"),
+            "active_bytes": _counter(ledger_counters, "active_bytes"),
+            "lifetime_ceiling": None,
+        },
+        "cadence": {
+            "expected_interval_s": EXPECTED_INTERVAL_S,
+            "stale_after_s": STALE_AFTER_S,
+            "heartbeat_never_learning": True,
+            "note": "Schedule plus appetite and diary workflow triggers. "
+                    "GitHub may throttle scheduled runs; a cycle older "
+                    "than stale_after_s must be labeled STALE with its age.",
         },
         "world_spark": {
             "status": "active",
@@ -126,10 +154,21 @@ def main(argv=None):
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--ledger-record-hash", required=True)
     parser.add_argument("--ledger-prev-hash", required=True)
+    parser.add_argument("--ledger-total-records", type=int)
+    parser.add_argument("--ledger-total-bytes", type=int)
+    parser.add_argument("--ledger-segment-count", type=int)
+    parser.add_argument("--ledger-active-bytes", type=int)
     args = parser.parse_args(argv)
     record = json.loads(Path(args.record).read_text(encoding="utf-8"))
+    counters = {
+        "total_records": args.ledger_total_records,
+        "total_bytes": args.ledger_total_bytes,
+        "segment_count": args.ledger_segment_count,
+        "active_bytes": args.ledger_active_bytes,
+    }
     meta = build_meta(record, args.run_id, args.repository, args.source_commit,
-                      args.ledger_record_hash, args.ledger_prev_hash)
+                      args.ledger_record_hash, args.ledger_prev_hash,
+                      ledger_counters=counters)
     payload = json.dumps(meta, sort_keys=True, indent=2) + "\n"
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(payload, encoding="utf-8")
