@@ -639,10 +639,25 @@ def _is_name_description(abstract: str, query: str) -> bool:
     # Namesake person/place lead: "Lot was a person in the biblical..."
     # for the common word lot. Bare concept questions must not learn a
     # namesake biography or gazetteer entry.
-    return bool(re.match(
+    if re.match(
         r"^\s*[A-Z][\w-]+\s+(?:was|is)\s+(?:a|an|the)\s+"
         r"(?:person|man|woman|town|city|village|municipality)\b",
-        first_sentence))
+        first_sentence):
+        return True
+    # Creative-work namesake: run 50550836040 resolved the verb remember
+    # to a Janis Ian live album ("is the first live album") before the
+    # Wiktionary verb definition could run, and narration rightly failed.
+    # A bare common-word question must not learn a titled work. Asking
+    # about the category itself ("What is the album?") stays allowed.
+    work = re.search(
+        r"\b(?:is|was)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,5}?"
+        r"(album|film|movie|song|single|novel|book|band|"
+        r"television series|video game)\b",
+        first_sentence, re.IGNORECASE)
+    if work and not re.search(r"\b" + re.escape(work.group(1)) + r"\b",
+                              str(query), re.IGNORECASE):
+        return True
+    return False
 
 
 def topic_variants(topic: str) -> list[str]:
