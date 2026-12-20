@@ -1,30 +1,29 @@
 {
  "disk_free_mb": 73314,
  "last_batch": {
-  "grad_norm": 6.7202372550964355,
+  "grad_norm": 4.951050758361816,
   "sources": {
    "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 1,
-   "zeref-dad-voice-001": 1,
-   "zeref-identity-001": 2,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-005": 1,
-   "zeref-lessons-006": 2,
-   "zeref-voice-guide-001": 1,
+   "zeref-identity-001": 1,
+   "zeref-lessons-004": 1,
+   "zeref-lessons-006": 5,
+   "zeref-reviewed-dialogue": 1,
+   "zeref-warm-001": 1,
    "zeref-world-001": 1
   },
-  "step": 208
+  "step": 212
  },
  "last_lines": [
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 208, \"train_loss\": 2.308345317840576, \"anchor_drift\": 0.04263143241405487, \"grad_norm\": 6.7202372550964355}",
-  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 208, \"chat_nll\": 3.477855008840561}",
-  "ZEREF_006_INCYCLE_CHAT={\"step\": 208, \"chat_nll\": 3.5100262916088103, \"lr\": 6.993008067030788e-06}"
+  "ZEREF_006_BATCH={\"grad_norm\": 5.111566543579102, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 1, \"zeref-identity-001\": 2, \"zeref-knowledge-002\": 2, \"zeref-lessons-006\": 4, \"zeref-lessons-007\": 1, \"zeref-lyrics-001\": 1}, \"step\": 210}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.360844612121582, \"sources\": {\"game\": 4, \"pretrain\": 1, \"zeref-funny-001\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 1, \"zeref-world-001\": 3}, \"step\": 211}",
+  "ZEREF_006_BATCH={\"grad_norm\": 4.951050758361816, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 5, \"zeref-reviewed-dialogue\": 1, \"zeref-warm-001\": 1, \"zeref-world-001\": 1}, \"step\": 212}"
  ],
- "log_bytes": 281924,
- "mem_available_mb": 9600,
+ "log_bytes": 282910,
+ "mem_available_mb": 9587,
  "run_id": "50584987802",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5489,
- "ts": 1797769622.1007335
+ "trainer_rss_mb": 5490,
+ "ts": 1797769683.8584259
 }
