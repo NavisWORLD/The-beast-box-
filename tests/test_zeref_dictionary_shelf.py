@@ -103,7 +103,7 @@ def test_rejected_word_tombstone_unblocks_shelf():
     assert first["admitted"] == []
     assert first["rejected"]
     tombstones = [{
-        "turn_id": "dictionary-rejected:" + r["fingerprint"],
+        "turn_id": "dictionary-rejected-v2:" + r["fingerprint"],
         "lesson_hash": r["lesson_hash"], "status": "rejected"}
         for r in first["rejected"]]
     nxt = admit_dictionary_candidates(
@@ -152,3 +152,22 @@ def test_review_format_failure_does_not_tombstone_at_once():
     assert len(nxt["admitted"]) == 2
     assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
         {r["word"] for r in result["rejected"]})
+
+
+def test_legacy_echo_tombstone_gets_one_honest_retry():
+    # Tranche 1 live: 4 admitted, 20 echo rejections tombstoned
+    # before format retry existed. Legacy tombstones do not block;
+    # admitted lesson hashes still block exactly once.
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "FAIL\nno",
+        hebbian_fn=_heb, cap=2)
+    legacy = [{"turn_id": "dictionary-rejected:" + r["fingerprint"],
+               "lesson_hash": r["lesson_hash"], "status": "rejected"}
+              for r in first["rejected"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=legacy, hebbian_fn=_heb, cap=2)
+    assert len(retry["admitted"]) == 2
+    assert {a["word"] for a in retry["admitted"]} == \
+        {r["word"] for r in first["rejected"][:2]}

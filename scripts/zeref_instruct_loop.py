@@ -586,11 +586,19 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
         format_failures = sum(
             1 for e in entries
             if e.get("turn_id") == "instruct-review-format:" + fingerprint)
-        if any(e.get("turn_id") in ("instruct:" + fingerprint,
-                                    "instruct-rejected:" + fingerprint)
-               or e.get("lesson_hash") == lesson_hash
-               or e.get("lesson_text_hash") == text_hash
-               for e in entries):
+        # Same rule as dictionary: admitted entries block exactly
+        # once, pre-format-retry rejection tombstones (teacher echo,
+        # no verdict) get one honest retry, new FAIL tombstones v2.
+        admitted_block = any(
+            e.get("status") in (None, "admitted") and (
+                e.get("turn_id") == "instruct:" + fingerprint
+                or e.get("lesson_hash") == lesson_hash
+                or e.get("lesson_text_hash") == text_hash)
+            for e in entries)
+        tombstone_block = any(
+            e.get("turn_id") == "instruct-rejected-v2:" + fingerprint
+            for e in entries)
+        if admitted_block or tombstone_block or format_failures >= 2:
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
             continue
@@ -720,7 +728,7 @@ def admit_cycle_files(cycle_path: Path, ledger_path: Path,
                 "ledger_status": ("rejected_review_format" if format_only
                                   else "rejected"),
                 "turn_id": (("instruct-review-format:"
-                             if format_only else "instruct-rejected:")
+                             if format_only else "instruct-rejected-v2:")
                             + item["fingerprint"]),
                 "teacher_model": TEACHER_MODEL,
                 "door_failures": [item["skill"]], "pin_step": None,

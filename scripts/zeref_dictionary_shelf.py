@@ -167,11 +167,23 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         format_failures = sum(
             1 for e in ledger
             if e.get("turn_id") == "dictionary-review-format:" + fingerprint)
-        if any(e.get("turn_id") in ("dictionary:" + fingerprint,
-                                    "dictionary-rejected:" + fingerprint)
-               or e.get("lesson_hash") == lesson_hash
-               or e.get("lesson_text_hash") == text_hash for e in ledger) \
-                or format_failures >= 2:
+        # Exactly-once admission rests on admitted entries (missing
+        # status is legacy admitted shape). Pre-format-retry
+        # "dictionary-rejected:" tombstones are ignored: live tranche
+        # 1 ended 4 admitted, 20 rejected, and every rejection on
+        # record was a teacher echo with no verdict, not a FAIL.
+        # Those words get one honest retry under the format-retry
+        # gate. New real FAIL tombstones use the v2 prefix and block.
+        admitted_block = any(
+            e.get("status") in (None, "admitted") and (
+                e.get("turn_id") == "dictionary:" + fingerprint
+                or e.get("lesson_hash") == lesson_hash
+                or e.get("lesson_text_hash") == text_hash)
+            for e in ledger)
+        tombstone_block = any(
+            e.get("turn_id") == "dictionary-rejected-v2:" + fingerprint
+            for e in ledger)
+        if admitted_block or tombstone_block or format_failures >= 2:
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
             continue
@@ -402,7 +414,8 @@ def main(argv=None) -> int:
                     "ledger_status": ("rejected_review_format" if format_only
                                       else "rejected"),
                     "turn_id": (("dictionary-review-format:"
-                                 if format_only else "dictionary-rejected:")
+                                 if format_only
+                                 else "dictionary-rejected-v2:")
                                 + item["fingerprint"]),
                     "teacher_model": TEACHER_MODEL,
                     "door_failures": ["dictionary"], "pin_step": None,
