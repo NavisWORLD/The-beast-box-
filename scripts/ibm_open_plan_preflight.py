@@ -38,10 +38,23 @@ def quota_receipt(usage: dict[str, Any], instance_ref: str) -> dict[str, Any]:
 
     # If a Pay-As-You-Go or unbounded instance slips through selection,
     # do not represent it as the owner's free ten-minute allowance.
+    # The observed numbers ride in the error so a fail-closed run records
+    # what IBM actually reported (limit/consumed/remaining are quota
+    # seconds, not credential material). The guard itself is unchanged:
+    # anything other than a confirmed 600-second limit still refuses,
+    # and no submission is permitted on this path.
     if limit != OPEN_PLAN_LIMIT_SECONDS:
-        raise ValueError("Selected instance has no confirmed 600-second Open Plan limit")
+        raise ValueError(
+            "Selected instance has no confirmed 600-second Open Plan limit "
+            f"(observed limit_seconds={limit:g} consumed_seconds={consumed:g} "
+            f"remaining_seconds={remaining:g}); no submission permitted"
+        )
     if consumed > limit or remaining > limit or remaining > limit - consumed + 1:
-        raise ValueError("IBM usage metrics disagree; no submission permitted")
+        raise ValueError(
+            "IBM usage metrics disagree "
+            f"(observed limit_seconds={limit:g} consumed_seconds={consumed:g} "
+            f"remaining_seconds={remaining:g}); no submission permitted"
+        )
     if usage.get("usage_limit_reached") is True and remaining > 0:
         raise ValueError("IBM marks the limit reached despite positive remaining time")
 
@@ -85,9 +98,26 @@ def run() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    receipt = run()
     destination = Path("_ibm_open_plan_preflight/receipt.json")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        receipt = run()
+    except Exception as exc:
+        # Sanitized failure receipt: error type and message only, with the
+        # token value stripped if it ever appeared. Still fails closed.
+        token = os.environ.get("IBM_QUANTUM_TOKEN", "")
+        message = str(exc)[:500].replace(token, "[REDACTED]") if token else str(exc)[:500]
+        destination.write_text(json.dumps({
+            "schema": SCHEMA,
+            "observed_utc": datetime.now(timezone.utc).isoformat(),
+            "status": "failed_closed",
+            "error_type": type(exc).__name__,
+            "error_message": message,
+            "hardware_jobs_submitted": 0,
+            "submit_enabled": False,
+            "credential_material_recorded": False,
+        }, sort_keys=True, indent=2) + "\n", encoding="utf8")
+        raise
     destination.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n", encoding="utf8")
     print(json.dumps({k: receipt[k] for k in (
         "schema", "open_plan_limit_seconds", "already_consumed_seconds",

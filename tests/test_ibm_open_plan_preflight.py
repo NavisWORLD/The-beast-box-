@@ -51,5 +51,24 @@ class OpenPlanSafetyTests(unittest.TestCase):
                 mod.quota_receipt(case, "sample-instance")
 
 
+    def test_non_600_limit_error_records_observed_numbers_and_fails_closed(self):
+        with self.assertRaises(ValueError) as ctx:
+            mod.quota_receipt(
+                {
+                    "usage_limit_seconds": 180,
+                    "usage_consumed_seconds": 10,
+                    "usage_remaining_seconds": 170,
+                },
+                "sample-instance",
+            )
+        message = str(ctx.exception)
+        self.assertIn("no confirmed 600-second Open Plan limit", message)
+        self.assertIn("limit_seconds=180", message)
+        self.assertIn("consumed_seconds=10", message)
+        self.assertIn("remaining_seconds=170", message)
+        self.assertIn("no submission permitted", message)
+        self.assertNotIn("sample-instance", message)
+
+
 if __name__ == "__main__":
     unittest.main()
