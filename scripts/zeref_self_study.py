@@ -116,7 +116,7 @@ TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 # other failure, or one hard topic wins every run forever (blocker,
 # 2026-12-18/19: four narration failures, penalty pinned at 0.0).
 PINNED_NARRATION_FREE_RETRIES = 2
-NARRATION_ATTEMPTS = 3  # bounded fresh-seed resamples of her own mouth per run
+NARRATION_ATTEMPTS = 6  # bounded fresh-seed resamples of her own mouth per run
 NOVELTY_SCHEMA = "zeref-novelty/v1"
 # Familiarity is not a lifetime ban. A studied topic is strongly familiar at
 # first, then the discount halves every 30 days so a later revisit can become
@@ -1333,12 +1333,17 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "edited": False,
             "narration_attempts": [],
         }
+    # Runs 50550836040, 50565249100 and 50571350313: the long multi-part
+    # prompt pulled the pinned mouth off topic (topic token missing, valid
+    # narration false on all 3 attempts each run) even with a clean source.
+    # One short instruction with a sentence start she can complete keeps the
+    # same screen and exact first-line teacher PASS; her words stay verbatim
+    # and unedited, and no teacher text is admitted as her narration.
     prompt = (
-        "I am studying " + topic + ". Explain " + topic + " in your own words. "
-        "Your teacher gave you these notes. Check them against the source notes, then explain "
-        "the idea in your own words. Include the topic by name. Do not copy a sentence. "
-        "Keep your explanation clear and concise.\\nTeacher notes: " + teacher_reply[:650] +
-        "\\nSource notes: " + excerpt
+        "Teacher notes: " + teacher_reply[:400] + chr(10) +
+        "Source notes: " + excerpt[:400] + chr(10) +
+        "Now explain " + topic + " in one short sentence in your own words. "
+        "Start your sentence with the word " + topic.split()[0].capitalize() + "."
     )
     identity = "bb-deada969"
     run_id = os.environ.get("GITHUB_RUN_ID", "local")

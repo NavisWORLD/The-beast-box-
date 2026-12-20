@@ -1206,7 +1206,9 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     fake = types.ModuleType("zeref_talk_github")
     fake.load_pin = lambda: {}
     fake.verify_and_extract = lambda asset, pin, dest: dest
+    prompts = []
     def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False):
+        prompts.append(prompt)
         return {"zeref": next(replies), "step": 50864, "checkpoint_sha256": "x",
                 "release_tag": "t", "release_asset_sha256": "y",
                 "release_asset_verified": True, "decoding": {"seed": seed},
@@ -1223,3 +1225,6 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     assert len(out["narration_attempts"]) == 2
     assert out["narration_attempts"][0]["teacher_review_passed"] is False
     assert out["narration_attempts"][1]["valid_narration"] is True
+    assert "one short sentence" in prompts[0]
+    assert "Start your sentence with the word Bright." in prompts[0]
+    assert S.NARRATION_ATTEMPTS == 6
