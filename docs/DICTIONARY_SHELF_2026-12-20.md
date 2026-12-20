@@ -1,0 +1,30 @@
+# Dictionary shelf
+
+Cory, 2026-12-20: "give zeref the whole English dictionary ... we gotta
+give information".
+
+The shelf is a licensed reference she retrieves from and measures
+novelty coverage against. It is not raw training volume. Definition
+lessons leave the shelf at a bounded rate, 2 per instruct cycle, and
+flow through the same rails as Talk and instruct lessons:
+
+quality screen, exactly-once ledger, teacher review with exact
+first-line PASS, one Hebbian fast-weight step, reviewed landing
+bridge, talk-lessons corpus EXTRA cap 0.02 repeat 3. Dictionary volume
+cannot drown chat register or retention because the cap, not the shelf
+size, sets training share.
+
+Source and license ride every entry. Tranche 1 is 24 Wiktionary
+entries, CC-BY-SA-4.0, each with its entry URL, in
+evidence/zeref-dictionary-shelf/entries.jsonl with counts in
+manifest.json. The whole English dictionary is not ingested yet, and
+the manifest says so. Whole-dictionary path: drop in a full English
+wordlist or Wiktionary title dump, run
+scripts/zeref_dictionary_shelf.py --ingest-words <file> with a bounded
+per-run cap, repeat. Ingest is exactly once by word and part of
+speech, semantic-fit filtered (no symbol codes, no proper-noun case
+forms), and counts receipt every run. No lifetime ceiling.
+
+Novelty coverage uses the same law as study and Talk:
+coverage_gap = 1 / (1 + seen), novelty = coverage_gap / (1 + familiarity).
+Unseen words rank first for definition lessons.

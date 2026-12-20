@@ -1207,8 +1207,10 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     fake.load_pin = lambda: {}
     fake.verify_and_extract = lambda asset, pin, dest: dest
     prompts = []
-    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False):
+    profiles = []
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat"):
         prompts.append(prompt)
+        profiles.append(decoding_profile)
         return {"zeref": next(replies), "step": 50864, "checkpoint_sha256": "x",
                 "release_tag": "t", "release_asset_sha256": "y",
                 "release_asset_verified": True, "decoding": {"seed": seed},
@@ -1216,7 +1218,8 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
                 "edited": False}
     fake.talk = fake_talk
     monkeypatch.setitem(sys.modules, "zeref_talk_github", fake)
-    reviews = iter(["teach notes", "FAIL\nno", "PASS\nsupported"])
+    # Invalid first reply spends no teacher review; PASS gates the valid one.
+    reviews = iter(["teach notes", "PASS\nsupported"])
     monkeypatch.setattr(S, "_smollm_teacher", lambda prompt, model="smollm2:360m": next(reviews))
     out = S.narrate_with_pinned_zeref(
         "bright", "Bright means emitting much light.", "What is the bright?",
@@ -1226,7 +1229,9 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     assert out["narration_attempts"][0]["teacher_review_passed"] is False
     assert out["narration_attempts"][1]["valid_narration"] is True
     assert "one short sentence" in prompts[0]
-    assert "Start your sentence with the word Bright." in prompts[0]
+    assert "starting with Bright." in prompts[0]
+    assert "Teacher notes (TEACHER, not your voice)" in prompts[0]
+    assert profiles == ["study", "study"]
     assert S.NARRATION_ATTEMPTS == 6
 
 
@@ -1242,3 +1247,69 @@ def test_novel_confusion_keeps_priority():
     assert S.prefer_novel_curiosity([moon], ask) == [moon]
     assert S.prefer_novel_curiosity([ask], None) == [ask]
     assert S.prefer_novel_curiosity([ask], {"topic": "ask", "novelty": 0.5}) == [ask]
+
+
+def test_short_notes_bounds_mouth_prompt():
+    long_notes = " ".join(
+        f"Sentence {i} carries some teacher detail here." for i in range(30))
+    short = S._short_notes(long_notes)
+    assert len(short) <= 240
+    assert short.startswith("Sentence 0")
+
+
+def test_appetite_accepts_valid_pinned_narration_not_legacy_template():
+    # Largest downstream break: Appetite rechecked pinned narration
+    # with the legacy "The <topic> is ..." template, rejecting her
+    # valid own-words reply and blocking Hebbian learning forever.
+    import zeref_appetite_loop as A
+    event = {
+        "event_id": "abc", "question": "What is the bright?",
+        "narration": "Bright means emitting much light and shining warmly.",
+        "source": "https://en.wiktionary.org/wiki/bright",
+        "source_label": "wiktionary", "license": "CC-BY-SA-4.0",
+        "topic": "bright", "confusion": 1.0, "novelty": 0.5,
+        "narrator": "pinned-rawrphos", "teacher_review_passed": True,
+        "source_excerpt": "Emitting much light; visually dazzling.",
+    }
+    normalized = A.validate_study_event(event)
+    assert normalized["novelty"] == 0.5
+    no_pass = dict(event, teacher_review_passed=False)
+    try:
+        A.validate_study_event(no_pass)
+        raise AssertionError("pinned narration without PASS admitted")
+    except ValueError:
+        pass
+
+
+def test_selector_consumed_fingerprint_includes_novelty():
+    # Selector fingerprint omitted novelty while Appetite included it,
+    # so hash-only exactly-once missed novelty-bearing events.
+    import hashlib
+    import json as _json
+    import zeref_select_study_event as SEL
+    entry = {
+        "status": "studied", "hash": "event1", "topic": "academy",
+        "question": "What is the academy?",
+        "source": "wikipedia",
+        "source_url": "https://en.wikipedia.org/wiki/Academy",
+        "license": "CC-BY-SA-4.0", "confusion_before": 1.0,
+        "novelty": 0.5,
+        "taught_row": {
+            "label": "TAUGHT", "mode": "chat",
+            "source": "zeref-self-study-taught",
+            "user": "What is the academy?",
+            "assistant": "The academy is an institution of tertiary education.",
+            "origin": "https://en.wikipedia.org/wiki/Academy",
+            "license": "CC-BY-SA-4.0"},
+    }
+    event = SEL._event_for_entry(entry)
+    shape = {"event_id": "event1", "question": entry["question"],
+             "narration": entry["taught_row"]["assistant"],
+             "source": entry["source_url"], "license": "CC-BY-SA-4.0",
+             "topic": "academy", "confusion": 1.0, "novelty": 0.5}
+    fingerprint = hashlib.sha256(_json.dumps(
+        shape, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert SEL.select_event([entry], consumed_hashes=[fingerprint]) is None
+    assert SEL.select_event([entry])["event_id"] == "event1"
+    assert event["narrator"] is None

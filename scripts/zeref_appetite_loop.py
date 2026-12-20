@@ -65,7 +65,7 @@ from zeref_license_registry import (
     APPETITE_ACCEPTED_LICENSES, STUDY_LICENSES,
     is_approved_study_origin, is_approved_study_source,
 )
-from zeref_study_quality import is_valid_narration
+from zeref_study_quality import is_valid_narration, is_valid_zeref_narration
 
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
 # forever-runner checkpoint and adds one Spark step into stage 3. The
@@ -283,6 +283,11 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
         "topic": entry.get("topic") or "",
         "confusion": entry.get("confusion_before"),
         "novelty": entry.get("novelty"),
+        "narrator": row.get("narrator"),
+        "teacher_review_passed": (entry.get("narration_provenance") or {}).get(
+            "teacher_review_passed"),
+        "source_excerpt": (entry.get("narration_provenance") or {}).get(
+            "source_excerpt") or "",
     }
 
 
@@ -340,7 +345,20 @@ def validate_study_event(event: dict) -> dict:
             raise ValueError("study event source and license do not match the shared registry")
     if event.get("event_id") and event.get("source_label"):
         topic = str(event.get("topic") or "").strip()
-        if not topic or not is_valid_narration(topic, narration):
+        if event.get("narrator") == "pinned-rawrphos":
+            # Her own words screen, same as the selector. The legacy
+            # template screen below requires "The <topic> is ..." and
+            # rejected every valid pinned narration, blocking Hebbian
+            # learning and re-emitting the same event forever.
+            if event.get("teacher_review_passed") is not True:
+                raise ValueError("pinned narration needs teacher PASS")
+            valid = bool(topic) and is_valid_zeref_narration(
+                topic, narration, str(event.get("source_excerpt") or ""))
+        elif event.get("narrator") is None:
+            valid = bool(topic) and is_valid_narration(topic, narration)
+        else:
+            valid = False
+        if not valid:
             raise ValueError("self-study topic or narration failed quality admission")
     normalized = {
         "event_id": str(event.get("event_id") or ""),

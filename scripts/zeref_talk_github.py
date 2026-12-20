@@ -71,6 +71,11 @@ DIGEST_MAX_BYTES = 800
 DOOR_TEMPERATURE = 0.1
 DOOR_MAX_TOKENS = 32
 DOOR_CANDIDATES = 5
+# Study narration is a grounded one-sentence explanation, not open chat.
+# Chat temperature 0.8 and a 64-token budget pulled the tiny mouth into
+# "The answer is 14." style replies that fail the narration screen.
+STUDY_TEMPERATURE = 0.1
+STUDY_MAX_TOKENS = 32
 _DOOR_PATTERNS = (
     ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
     ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
@@ -469,7 +474,8 @@ def verify_and_extract(asset: Path, pin: dict, dest: Path) -> Path:
 
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
          seed: int | None = None, threads: int = 4, asset_verified: bool = False,
-         onyxx_record: dict | None = None, senses_enabled: bool = True) -> dict:
+         onyxx_record: dict | None = None, senses_enabled: bool = True,
+         decoding_profile: str = "chat") -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -496,10 +502,16 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
     t0 = time.perf_counter()
     door_kind = window.get("door_kind")
-    temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
-    max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
+    if decoding_profile not in ("chat", "study"):
+        raise ValueError(f"unknown decoding profile: {decoding_profile}")
+    if decoding_profile == "study":
+        temperature = STUDY_TEMPERATURE
+        max_tokens = STUDY_MAX_TOKENS
+    else:
+        temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
+        max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
     candidates = []
-    attempts = DOOR_CANDIDATES if door_kind else 1
+    attempts = DOOR_CANDIDATES if door_kind and decoding_profile == "chat" else 1
     for attempt in range(attempts):
         candidate_seed = seed + attempt
         candidate = engine.complete(prompt, max_tokens=max_tokens,
@@ -547,7 +559,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "novelty": window.get("novelty"),
         "candidates": candidates,
         "selected_candidate": selected_index,
-        "decoding": {"temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample",
+        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},

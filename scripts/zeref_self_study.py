@@ -1316,6 +1316,29 @@ def _teacher_review_passed(review: str) -> bool:
     return first_line.upper() == "PASS"
 
 
+def _short_notes(text: str, cap: int = 240) -> str:
+    """First sentence or two of teacher/source notes, bounded for the mouth.
+
+    The pinned mouth is small and trained on short answers. Feeding 400
+    chars of teacher notes plus 400 chars of source notes buried the one
+    instruction and produced off-topic replies. The full notes still ride
+    the teacher review and provenance; only her prompt is bounded.
+    """
+    flat = " ".join(str(text or "").split())
+    if len(flat) <= cap:
+        return flat
+    sentences = re.split(r"(?<=[.!?])\s+", flat)
+    out = ""
+    for sentence in sentences:
+        candidate = (out + " " + sentence).strip()
+        if len(candidate) > cap:
+            break
+        out = candidate
+        if len(out) >= cap // 2:
+            break
+    return out or flat[:cap].rsplit(" ", 1)[0].strip()
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -1326,7 +1349,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     try:
         teacher_reply = _smollm_teacher(
             "Teach the concept " + topic + " using only these source notes. "
-            "Give a short, accurate explanation and key facts.\\nSource notes: " + excerpt,
+            "Give a short, accurate explanation and key facts.\nSource notes: " + excerpt,
             teacher_model,
         )
     except Exception as exc:
@@ -1362,10 +1385,10 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     # same screen and exact first-line teacher PASS; her words stay verbatim
     # and unedited, and no teacher text is admitted as her narration.
     prompt = (
-        "Teacher notes: " + teacher_reply[:400] + chr(10) +
-        "Source notes: " + excerpt[:400] + chr(10) +
-        "Now explain " + topic + " in one short sentence in your own words. "
-        "Start your sentence with the word " + topic.split()[0].capitalize() + "."
+        "Teacher notes (TEACHER, not your voice): " +
+        _short_notes(teacher_reply) + chr(10) +
+        question + " Answer in one short sentence in your own words, "
+        "starting with " + topic.split()[0].capitalize() + "."
     )
     identity = "bb-deada969"
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
@@ -1383,20 +1406,28 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         seed = base_seed + attempt_index
         try:
             result = talk(str(checkpoint), pin, [], prompt, identity,
-                          seed=seed, threads=4, asset_verified=True)
+                          seed=seed, threads=4, asset_verified=True,
+                          decoding_profile="study")
         except Exception as exc:
             attempts.append({"attempt": attempt_index + 1, "seed": seed,
                              "error": type(exc).__name__ + ":" + str(exc)[:160],
                              "teacher_review_passed": False})
             continue
         raw_reply = result["zeref"]
+        if not is_valid_zeref_narration(topic, raw_reply, abstract):
+            attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "valid_narration": False,
+                             "teacher_review_passed": False,
+                             "reply": raw_reply[:200]})
+            passed = False
+            continue
         try:
             teacher_review = _smollm_teacher(
                 "Review the learner explanation. Compare every factual claim with the source notes. "
                 "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
                 "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
-                "Use PASS only when the explanation is factually supported. Then give one short reason.\\n"
-                "Source notes: " + excerpt + "\\nTeacher notes: " + teacher_reply[:650] +
+                "Use PASS only when the explanation is factually supported. Then give one short reason.\n"
+                "Source notes: " + excerpt + "\nTeacher notes: " + teacher_reply[:650] +
                 "\\nZeref explanation: " + raw_reply[:700],
                 teacher_model,
             )
