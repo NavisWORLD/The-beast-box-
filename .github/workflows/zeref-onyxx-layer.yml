@@ -144,6 +144,16 @@ jobs:
           else
             echo "diary branch unavailable; CNS quantum role records no attached receipt"
           fi
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
+          curl -fsSL --max-time 120 -o build/onyxx/quantum-dice-table.bin \
+            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          ACTUAL=$(sha256sum build/onyxx/quantum-dice-table.bin | cut -d' ' -f1)
+          [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
+          echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
       - name: Run one Onyxx cycle and publish its ledger pointers
         id: cycle
         run: |
@@ -158,7 +168,7 @@ jobs:
           if [ -s build/onyxx/her54-receipt.json ]; then
             python3 scripts/zeref_spark_receipt_bridge.py --receipt build/onyxx/her54-receipt.json --out build/onyxx/spark-receipt.json || true
           fi
-          args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
+          args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/onyxx/quantum-dice-table.bin)
           if [ -s build/onyxx/merged-state.json ]; then args+=(--state-in build/onyxx/merged-state.json);
           elif [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
           if [ -s build/onyxx/spark-receipt.json ]; then args+=(--spark-receipt build/onyxx/spark-receipt.json); fi
