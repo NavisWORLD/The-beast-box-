@@ -1,11 +1,11 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 4,
-    "ledger_entries": 62,
-    "native_attempts": 17,
-    "teacher_review_pass_rate": 0.117647,
+    "comparable_topic_trajectories": 5,
+    "ledger_entries": 63,
+    "native_attempts": 18,
+    "teacher_review_pass_rate": 0.111111,
     "teacher_review_passes": 2,
-    "teacher_reviews": 17
+    "teacher_reviews": 18
   },
   "latest_attempts": [
     {
@@ -228,6 +228,19 @@
       "timestamp": "2026-12-20T18:13:16.342442Z",
       "topic": "crys",
       "word_count": 13
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "8f5768dc8a9b95b7",
+      "lexical_diversity": 0.863636,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.028986,
+      "source_url": "https://en.wikipedia.org/wiki/Forgiveness",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-20T19:14:27.249701Z",
+      "topic": "forgive",
+      "word_count": 22
     }
   ],
   "ledger_chain_verified": true,
@@ -272,6 +285,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://www.wikidata.org/wiki/Q410943",
       "topic": "blocker"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.028986,
+      "source_term_coverage_delta": 0.028986,
+      "source_url": "https://en.wikipedia.org/wiki/Forgiveness",
+      "topic": "forgive"
     },
     {
       "attempts": 2,
