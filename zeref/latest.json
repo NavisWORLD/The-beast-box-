@@ -10,8 +10,8 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2125,
- "xp": 26045,
+ "tick": 2126,
+ "xp": 26057,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
@@ -23,24 +23,24 @@
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1993,
+  "Rift Gate": 1995,
   "Lattice Arch": 952,
-  "Echo Prism": 2203,
+  "Echo Prism": 2204,
   "Tidewell": 986,
   "Quartz Choir": 670,
-  "Violet Shard": 1595,
+  "Violet Shard": 1596,
   "Selene Pool": 216
  },
- "last_tick_at": "2026-12-20T07:33:21.773Z",
- "last_entry_hash": "baf06fef44fc959336bc3b31485ac1942b9d2f53267900464f16dad37609f522",
- "universe_growth": 1002,
+ "last_tick_at": "2026-12-20T08:13:15.538Z",
+ "last_entry_hash": "2ae2d76688efdebd5d25db85743d506bad66f251f48e892ce6876022cdc7ce29",
+ "universe_growth": 1003,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29651,
+  "moves_succeeded": 29665,
   "moves_blocked": 1564,
   "blocked_rate": 0.05,
   "favorite_spot": "Lattice Arch",
@@ -51,7 +51,7 @@
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 17741,
+  "decisions": 17752,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,93 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2126,
+   "at": "2026-12-20T08:13:15.538Z",
+   "hour_local": 2,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 100,
+    "signal": 50,
+    "memory": 100,
+    "resonance": 97
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 12,
+   "xp": 26057,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "5a8ed828-fc3c-11f1-8000-7ced8dc21f90",
+    "job_name": "zeref-diary-tick-2126-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 1,
+     "101": 125,
+     "110": 130
+    },
+    "counts_sha256": "f6204c8f5b14d81f99f5e5524c01ea319a95a3e80c77ef87f351dddddb3e3530",
+    "circuit_params": {
+     "energy": 3.141593,
+     "signal": 1.570796,
+     "resonance": 3.047345
+    },
+    "quil_sha256": "1d95f37e993f60868ae79cb95919c1395dcaf4e90160d05f7eecb227261a693e"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 14,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 5,
+     "rest": 1,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Lattice Arch",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1003,
+   "thought": {
+    "text": "No, Earth is not a game about a real thing on its senses or two styles.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "baf06fef44fc959336bc3b31485ac1942b9d2f53267900464f16dad37609f522",
+   "hash": "2ae2d76688efdebd5d25db85743d506bad66f251f48e892ce6876022cdc7ce29"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1029,98 +1116,8 @@
    },
    "prev_hash": "ff7cdb557874d7d84661e37605474dc6cab5a156a3e2f360c59b59357b9b7620",
    "hash": "757fd349456bfebff2314071f81ac64e1080136217a4c668521050fbf0b598f7"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2114,
-   "at": "2026-12-20T00:40:48.815Z",
-   "hour_local": 18,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 56,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 94
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Lattice Arch",
-    "Quartz Choir",
-    "Rift Gate",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 480,
-   "xp_gain": 14,
-   "xp": 25895,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "24088d74-fbfd-11f1-8000-e4fade239a3b",
-    "job_name": "zeref-diary-tick-2114-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 1,
-     "101": 63,
-     "110": 104,
-     "111": 1,
-     "001": 45,
-     "010": 42
-    },
-    "counts_sha256": "41421f975bc55f663e0c9f81a59518c41344cf8adf0461b8e0a18e5e10f99f1d",
-    "circuit_params": {
-     "energy": 1.916372,
-     "signal": 1.53938,
-     "resonance": 2.953097
-    },
-    "quil_sha256": "ff6c75272335c65610556f9a64c67104b9f762e79535187d7249c37d991fb18f"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 15,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 2,
-     "visit": 4
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 991,
-   "thought": {
-    "text": "A story is that what one means like, while a person is unsure and the cosmic sound means a place or a place of orcula.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "d9d9ea59b9548135ae3c385bc6372d83f4f253f047cdc80eaed11cca6dc4345e",
-   "hash": "ff7cdb557874d7d84661e37605474dc6cab5a156a3e2f360c59b59357b9b7620"
   }
  ],
- "generated_at": "2026-12-20T07:33:21.773Z",
+ "generated_at": "2026-12-20T08:13:15.538Z",
  "thought_source_note": "rawrphos-local"
 }
