@@ -616,7 +616,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
          seed: int | None = None, threads: int = 4, asset_verified: bool = False,
          onyxx_record: dict | None = None, senses_enabled: bool = True,
          hebbian_state_path=None, talk_rows_path=None,
-         decoding_profile: str = "chat") -> dict:
+         decoding_profile: str = "chat",
+         temperature_override: float | None = None) -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -666,7 +667,13 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     if decoding_profile not in ("chat", "study"):
         raise ValueError(f"unknown decoding profile: {decoding_profile}")
     if decoding_profile == "study":
-        temperature = STUDY_TEMPERATURE
+        # Bounded ladder from the study loop: near-greedy 0.1 alone
+        # produced the same generic template 6/6 on 2026-12-20
+        # (topic "cour", every reply "The answer is ..."). The loop
+        # resamples her own verbatim words across temperatures and
+        # the same screen plus exact PASS still decide admission.
+        temperature = (STUDY_TEMPERATURE if temperature_override is None
+                       else max(0.0, min(1.0, float(temperature_override))))
         max_tokens = STUDY_MAX_TOKENS
     else:
         temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
@@ -675,7 +682,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     plan = candidate_plan(window.get("door_kinds") or [], novelty_value)
     if decoding_profile == "study":
         # Study resamples across seeds itself; one calm candidate here.
-        plan = [{"temperature": STUDY_TEMPERATURE, "control12": True}]
+        plan = [{"temperature": temperature, "control12": True}]
     candidates = []
     attempts = len(plan)
     for attempt, step in enumerate(plan):
