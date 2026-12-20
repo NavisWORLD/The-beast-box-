@@ -192,3 +192,18 @@ def test_talk_evidence_clean_teacher_only_and_dedupe(tmp_path):
     assert append_turn_jsonl(path, turn) is True
     assert append_turn_jsonl(path, turn) is False
     assert len(path.read_text().strip().splitlines()) == 1
+
+
+def test_workflow_no_proposal_cycle_exits_before_git_add():
+    # Regression run 50623184797: no proposals meant
+    # docs/zeref-upgrade-diary did not exist, yet the step wrote
+    # evidence and ran git add on both paths, exit 128. The count
+    # guard must exit before any git add.
+    from pathlib import Path
+    workflow = Path(
+        ".github/workflows/zeref-instruct-loop.yml").read_text()
+    guard = workflow.index('if [ "$(cat /tmp/proposal-count)" = "0" ]')
+    git_add = workflow.index(
+        "git add docs/zeref-upgrade-diary evidence/instruct-loop")
+    assert guard < git_add
+    assert "no upgrade proposal this cycle" in workflow
