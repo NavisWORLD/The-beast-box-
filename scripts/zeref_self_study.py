@@ -1372,19 +1372,20 @@ def study_prompt(topic: str, question: str, teacher_reply: str,
     generic template replies with the topic token missing (run
     50654937489, 6/6). Her corpus answers "What does X mean?" with
     "X means ...", so the prompt asks that, with teacher notes
-    labelled TEACHER, never her voice. Variants rotate across
-    bounded attempts; her reply stays verbatim either way.
+    labelled TEACHER in the system scaffold, never her voice and
+    never inside the user turn. Variants rotate the question form
+    across bounded attempts; her reply stays verbatim either way.
     """
     notes = _short_notes(teacher_reply)
     mean_q = "What does " + topic + " mean?"
+    # Returns (user question, system teacher block). Notes inside the
+    # user turn failed 30/30 across three runs; the system scaffold
+    # lane is where grounded facts already reach her mouth.
+    teacher_block = ("Grounded facts, answer in your own short words. "
+                     "Teacher notes (TEACHER, not your voice): " + notes)
     if variant % 3 == 1:
-        return ("Teacher notes (TEACHER, not your voice): " + notes +
-                chr(10) + question)
-    if variant % 3 == 2:
-        return (mean_q + chr(10) +
-                "Teacher notes (TEACHER, not your voice): " + notes)
-    return ("Teacher notes (TEACHER, not your voice): " + notes +
-            chr(10) + mean_q)
+        return question, teacher_block
+    return mean_q, teacher_block
 
 
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
@@ -1451,12 +1452,14 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         temperature = NARRATION_TEMPERATURES[
             attempt_index % len(NARRATION_TEMPERATURES)]
         variant = attempt_index % 3
-        prompt = study_prompt(topic, question, teacher_reply, variant)
+        prompt, teacher_block = study_prompt(
+            topic, question, teacher_reply, variant)
         try:
             result = talk(str(checkpoint), pin, [], prompt, identity,
                           seed=seed, threads=4, asset_verified=True,
                           decoding_profile="study",
-                          temperature_override=temperature)
+                          temperature_override=temperature,
+                          teacher_block=teacher_block)
         except Exception as exc:
             attempts.append({"attempt": attempt_index + 1, "seed": seed,
                              "temperature": temperature,
