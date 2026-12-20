@@ -89,3 +89,23 @@ def test_full_cycle_rails():
     assert cycle["rails"]["teacher_license"] == "Apache-2.0"
     for p in cycle["proposals"]:
         assert screen_proposal(p) == []
+
+
+def test_existing_queue_carries_forward_exactly_once():
+    first = run_cycle(RECEIPTS, {})
+    assert first["proposals"] == []
+    texts = {e["fingerprint"]: "Bounded fix note." for e in first["queue"]}
+    second = run_cycle(RECEIPTS, texts, existing_queue=first["queue"])
+    assert len(second["queue"]) == len(first["queue"])
+    assert len(second["proposals"]) == len(first["queue"])
+    third = run_cycle(RECEIPTS, texts, existing_queue=second["queue"])
+    assert len(third["queue"]) == len(first["queue"])
+    assert third["proposals"] == []
+
+
+def test_workflow_feeds_the_landed_queue_back_in():
+    workflow = (Path(__file__).resolve().parents[1]
+                / ".github/workflows/zeref-self-repair.yml").read_text()
+    assert "load_existing_queue" in workflow
+    assert "--existing-cycle evidence/self-repair/latest-cycle.json" in workflow
+    assert 'entry["state"] == "queued"' in workflow
