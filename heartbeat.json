@@ -1,28 +1,29 @@
 {
  "disk_free_mb": 70698,
  "last_batch": {
-  "grad_norm": 9.948196411132812,
+  "grad_norm": 9.778925895690918,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 2,
+   "dolly-15k-cc-by-sa-3.0": 4,
    "game": 2,
-   "zeref-dad-voice-001": 1,
+   "zeref-funny-001": 1,
+   "zeref-ibm-play-001": 1,
    "zeref-knowledge-002": 1,
-   "zeref-lessons-004": 4,
    "zeref-lessons-005": 2,
-   "zeref-lessons-006": 3,
-   "zeref-lyrics-001": 1
+   "zeref-lessons-006": 1,
+   "zeref-qa-001": 1,
+   "zeref-world-001": 3
   },
-  "step": 176
+  "step": 182
  },
  "last_lines": [
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 176, \"train_loss\": 2.667954444885254, \"anchor_drift\": 0.010497000999748707, \"grad_norm\": 9.948196411132812}",
-  "ZEREF_006_INCYCLE_EMA_CHAT={\"step\": 176, \"chat_nll\": 3.5151773786544798}",
-  "ZEREF_006_INCYCLE_CHAT={\"step\": 176, \"chat_nll\": 3.512123369574547, \"lr\": 6.8295453695055475e-06}"
+  "ZEREF_006_BATCH={\"grad_norm\": 5.110558032989502, \"sources\": {\"game\": 2, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 7, \"zeref-music-001\": 1, \"zeref-world-001\": 2}, \"step\": 180}",
+  "ZEREF_006_BATCH={\"grad_norm\": 6.8984174728393555, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 2, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-music-001\": 1, \"zeref-qa-001\": 1}, \"step\": 181}",
+  "ZEREF_006_BATCH={\"grad_norm\": 9.778925895690918, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 4, \"game\": 2, \"zeref-funny-001\": 1, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 1, \"zeref-qa-001\": 1, \"zeref-world-001\": 3}, \"step\": 182}"
  ],
- "log_bytes": 374793,
- "mem_available_mb": 9605,
+ "log_bytes": 376351,
+ "mem_available_mb": 9590,
  "run_id": "50625873733",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5495,
- "ts": 1797789463.0555742
+ "trainer_rss_mb": 5526,
+ "ts": 1797789524.5935295
 }
