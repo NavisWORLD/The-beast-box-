@@ -207,6 +207,7 @@ jobs:
         continue-on-error: true
         env:
           ZEREF_TALK_TEACHER_MODEL: smollm2:360m
+          ZEREF_TALK_THREAD: ${{ inputs.thread }}
         run: |
           set -Eeuo pipefail
           python scripts/zeref_talk_teacher.py \
