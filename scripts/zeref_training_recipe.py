@@ -28,7 +28,12 @@ CAND_SPECS = [
     (0.40, 0.10, 1.0, 12, 1, 16, 4.0),
     (0.60, 0.10, 1.0, 12, 2, 32, 1.0),
 ]
-FRESH_SOURCE_MARKERS = ("talk-lessons", "growing-self-study", "lessons-007")
+# Corpus rows preserve the row source field, not the EXTRA file path.
+# Talk rows say zeref-talk-teacher and self-study rows say
+# zeref-self-study-taught, so path-shaped markers alone left fresh
+# lessons at weight 1.0 in every recipe candidate.
+FRESH_SOURCE_MARKERS = ("talk-lessons", "growing-self-study", "lessons-007",
+                        "zeref-talk-teacher", "zeref-self-study-taught")
 GATE_BARS = {"chat_a": 3.368182819703221, "chat_b": 3.4995815868794913,
              "retention": 4.549}
 PIN_CHAT_A = GATE_BARS["chat_a"] / 1.005
