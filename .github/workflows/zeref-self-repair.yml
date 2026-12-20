@@ -88,9 +88,10 @@ jobs:
             --receipts /tmp/receipts.json \
             --teacher-texts /tmp/teacher-texts.json \
             --out /tmp/cycle.json
-          python3 -m pytest tests/test_zeref_self_repair.py -q || \
-            python3 -m unittest discover -s tests \
-              -p 'test_zeref_self_repair.py'
+          # Tests are plain pytest functions; unittest collects
+          # none of them and exits 5, so install pytest instead.
+          python3 -m pip install --quiet pytest
+          python3 -m pytest tests/test_zeref_self_repair.py -q
       - name: Write proposals and open PR for Emeth merge-watch
         env:
           GH_TOKEN: ${{ github.token }}
