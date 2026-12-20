@@ -39,3 +39,13 @@ def test_candidate_grid_varies_mix_and_fresh_weight():
     assert any(x[3] >= 14 and x[4] == 0 for x in s)
     assert max(x[6] for x in s) >= 8.0
     assert min(x[5] for x in s) <= 16
+
+
+def test_first_four_no_hot_weak_anchor_candidate():
+    # The lr 0.4 anchor 1 chat 12 candidate won set A and failed B plus
+    # retention in runs 50575663625 and 50584987802. It must not sit in
+    # the workflow window of four again.
+    s = specs()[:4]
+    assert all(x[2] >= 4.0 for x in s)
+    assert all(x[3] >= 14 and x[4] == 0 for x in s)
+    assert all(x[0] <= 0.30 for x in s)

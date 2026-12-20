@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Training recipe math for 006 candidates. Pure python, no torch.
 
-Root cause measured 2026-12-19: gentle LR fixed retention (4.135 to 4.505,
-bar 4.549) but chat still regressed (A 3.430 vs bar 3.368, B 3.527 vs bar
-3.500). Batch was 4 game + 12 chat + 2 pretrain rows, decision loss extra on
-game rows, chat sampled uniformly from about 10029 rows so about 42 fresh
-rows were 0.42 percent of chat draws, about 16 fresh draws in a whole round.
-The pull away from chat register dominated the fresh signal. Candidates now
-vary mix and fresh weight and eval cadence, not only LR and anchor. Gate,
-pin, selection rule and step lineage unchanged. Simulation below is an
-estimate for ranking recipes, never a gate substitute.
+Root cause measured 2026-12-19 and 2026-12-20: gentle LR fixed retention
+once (4.135 to 4.505, bar 4.549) but chat still regressed. Then recipe runs
+50575663625 and 50584987802 both selected candidate 1 (lr_mult 0.4, anchor 1,
+chat 12, pretrain 1, fresh weight 4) because selection was lowest set-A NLL
+only. It won A (3.452 and 3.447, bar 3.368) while paying on fresh set B
+(3.516 and 3.556, bar 3.500) and retention (4.685 and 4.677, bar 4.549).
+The anchored chat-heavy candidates were never gated, so their B and
+retention stayed unknown. Selection now scores A plus retention excess over
+the unchanged retention bar, measured in-cycle on the restored snapshot.
+Set B stays fresh and gate-only, never a selection input. The first four
+candidates are all anchored and chat-heavy, because the hot weak-anchor
+candidate won A and failed the gate twice. Simulation below is an estimate
+for ranking recipes, never a gate substitute.
 """
 from __future__ import annotations
 import math
@@ -18,11 +22,11 @@ import math
 #  eval_every, fresh_weight)
 CAND_SPECS = [
     (0.25, 0.10, 4.0, 14, 0, 16, 12.0),
+    (0.15, 0.10, 6.0, 15, 0, 16, 12.0),
+    (0.20, 0.05, 6.0, 16, 0, 16, 16.0),
+    (0.30, 0.05, 4.0, 14, 0, 16, 8.0),
     (0.40, 0.10, 1.0, 12, 1, 16, 4.0),
-    (0.30, 0.05, 4.0, 14, 0, 16, 12.0),
     (0.60, 0.10, 1.0, 12, 2, 32, 1.0),
-    (0.25, 0.10, 4.0, 14, 0, 16, 8.0),
-    (1.60, 0.30, 1.0, 12, 2, 32, 1.0),
 ]
 FRESH_SOURCE_MARKERS = ("talk-lessons", "growing-self-study", "lessons-007")
 GATE_BARS = {"chat_a": 3.368182819703221, "chat_b": 3.4995815868794913,
@@ -82,3 +86,40 @@ def recipe_receipt(spec):
     keys = ("lr_mult", "lr_floor", "anchor_mult", "chat_per_batch",
             "pretrain_per_batch", "eval_every", "fresh_weight")
     return dict(zip(keys, spec))
+
+
+def selection_score(chat_a_nll, retention_nll,
+                    retention_bar=None):
+    """Composite selection: set A plus retention excess over the bar.
+
+    Lower is better. A candidate that wins A by drifting language
+    retention past the unchanged gate bar pays the full excess, so the
+    two rejected 2026-12-20 selections score 3.452 + 0.136 = 3.588 and
+    3.447 + 0.128 = 3.575 instead of winning on A alone. Set B is never
+    an input here; it stays the fresh gate check.
+    """
+    bar = GATE_BARS["retention"] if retention_bar is None else retention_bar
+    return float(chat_a_nll) + max(0.0, float(retention_nll) - float(bar))
+
+def select_candidate(records):
+    """Lowest composite selection score wins; ties keep the earlier index."""
+    def key(rec):
+        score = rec.get("selection_score")
+        if score is None:
+            score = selection_score(rec["chat_a_nll"], rec["retention_nll"])
+        return (float(score), int(rec.get("index", 0)))
+    return min(records, key=key)
+
+def hebbian_lr(candidate_lr, base_lr, hebbian_lr=0.0003):
+    """Scale the Hebbian dose with the candidate dose, never above base.
+
+    The Hebbian group used a fixed 3e-4 for every candidate, so a gentle
+    0.25x candidate still took the full Hebbian dose while its base and
+    gear groups scaled down. Dose now connects across parameter groups:
+    0.25x candidate, 0.25x Hebbian LR. Hotter candidates cap at the
+    original Hebbian LR, never above it.
+    """
+    if not base_lr:
+        return float(hebbian_lr)
+    ratio = min(1.0, float(candidate_lr) / float(base_lr))
+    return float(hebbian_lr) * ratio
