@@ -135,7 +135,15 @@ def extra_slice(path,frac,repeat,base_rows,held):
    # else in the file is skipped, never trained on.
    from zeref_self_study_training import validate_self_study_row
    if not validate_self_study_row(r):continue
-  q=r["user"].strip();a=persona_style(r["assistant"].strip())
+  q=r["user"].strip()
+  # Validated TAUGHT rows train verbatim. persona_style truncates to two
+  # sentences and would cut "Rawr." off the identity lesson and the
+  # measured line off the senses lesson after admission already screened
+  # the full text. Other extra sources keep the persona trim.
+  a=(r["assistant"].strip() if path in (
+      "evidence/zeref-talk-lessons/dialogue.jsonl",
+      "evidence/zeref-growing-self-study/dialogue.jsonl")
+     else persona_style(r["assistant"].strip()))
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
   for k in("lyrics_source","song","numbers","label","license","origin"):

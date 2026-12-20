@@ -10,7 +10,7 @@ name: zeref-talk-lessons-land
 
 on:
   workflow_run:
-    workflows: ["Talk to Zeref"]
+    workflows: ["Talk to Zeref", "Zeref instruct loop"]
     types: [completed]
   workflow_dispatch:
 
@@ -55,7 +55,7 @@ jobs:
               return hashlib.sha256(normalize(s).encode("utf-8")).hexdigest()
 
           heldout = set(json.load(open("/tmp/heldout-hashes.json"))["hashes"])
-          on_main, main_lines = set(), set()
+          on_main, main_lines, seen_texts = set(), set(), []
           for line in open("/tmp/dialogue-main.jsonl"):
               line = line.strip()
               if not line:
@@ -67,6 +67,8 @@ jobs:
                   continue
               if normalize(row.get("user", "")):
                   on_main.add(prompt_hash(row.get("user", "")))
+              if row.get("assistant"):
+                  seen_texts.append(str(row["assistant"]))
 
           clean, held = [], []
           skipped = {"invalid": 0, "already_on_main": 0}
@@ -79,7 +81,7 @@ jobs:
               if not line:
                   continue
               row = json.loads(line)
-              if not validate_talk_lesson_row(row):
+              if not validate_talk_lesson_row(row, seen_texts):
                   skipped["invalid"] += 1
                   continue
               if line in main_lines:
@@ -91,6 +93,7 @@ jobs:
                   held.append(row)
               else:
                   clean.append(row)
+                  seen_texts.append(str(row.get("assistant") or ""))
 
           with open("/tmp/clean.jsonl", "w") as f:
               for row in clean:

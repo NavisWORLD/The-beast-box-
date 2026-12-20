@@ -97,7 +97,7 @@ CURRICULUM = (
      "lesson": "2 + 2 is 4. Two and two more makes four."},
     {"skill": "question_back", "level": 2,
      "instruction": "Ask me a question back.",
-     "lesson": "I can ask back. What do you see right now?"},
+     "lesson": "I can ask a question back kindly."},
     {"skill": "self_description", "level": 2,
      "instruction": "In your own words, what are you?",
      "lesson": "I am Zeref, a little living system. "
@@ -520,6 +520,201 @@ def talk_receipt_to_turn(reply: dict, teacher: dict | None = None,
     return turn
 
 
+_SKILL_TOPICS = {
+    "identity": "who Zeref is",
+    "knows_people": "Cory and Emeth",
+    "senses_honesty": "what she senses",
+    "recall": "remembering secret word",
+    "arithmetic": "two plus two",
+    "question_back": "asking questions back",
+    "self_description": "what she is",
+    "follow_format": "one short sentence",
+    "uncertainty": "saying not know",
+    "help_kindly": "helping kindly today",
+    "plan_steps": "two small steps",
+    "summarize": "saying meaning back",
+}
+
+
+def admit_lesson_candidates(cycle: dict, teacher=None,
+                            ledger_entries=None, existing_rows=None,
+                            hebbian_state=None, hebbian_fn=None) -> dict:
+    """Consume queued instruct candidates through the Talk teacher gate.
+
+    This is the missing consumer: candidates used to queue forever with
+    admitted false. Admission reuses the exact Talk teacher rails: the
+    deterministic lesson_quality_ok screen (poison, third-person, wrong
+    arithmetic, duplicate text), exactly-once by fingerprint, lesson
+    hash, and lesson text hash against the talk-lessons ledger, then a
+    teacher review whose first line must be exactly PASS. Admitted rows
+    carry TEACHER_NOT_BEAST_VOICE provenance and land through the same
+    reviewed talk-lessons bridge into the capped corpus EXTRA. One
+    Hebbian fast-weight step per admitted lesson, receipted. Her reply
+    stays verbatim in the receipt and is never edited or replaced.
+    Heartbeat never reaches here: think_learn_turn refuses it.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from zeref_talk_teacher import (
+        append_ledger, canonical, hebbian_fast_step, lesson_quality_ok,
+        lesson_text_hash, ollama_teacher, teacher_review_passed,
+        validate_talk_lesson_row)
+
+    call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
+    entries = list(ledger_entries or [])
+    rows = list(existing_rows or [])
+    clean_texts = [str(r.get("assistant") or "") for r in rows
+                   if validate_talk_lesson_row(r)]
+    state = dict(hebbian_state or {})
+    admitted, rejected, duplicates = [], [], []
+    for receipt in cycle.get("receipts") or []:
+        candidate = receipt.get("candidate")
+        if not candidate:
+            continue
+        skill = candidate["skill"]
+        lesson = {"topic": _SKILL_TOPICS.get(skill, "learning new skill"),
+                  "question": candidate["question"],
+                  "lesson": candidate["lesson"]}
+        fingerprint = candidate["fingerprint"]
+        lesson_hash = hashlib.sha256(
+            canonical(lesson).encode("utf-8")).hexdigest()
+        text_hash = lesson_text_hash(lesson["lesson"])
+        base = {"skill": skill, "fingerprint": fingerprint,
+                "lesson_hash": lesson_hash,
+                "reply_verbatim": receipt.get("reply_verbatim"),
+                "reply_edited": False, "heartbeat_is_learning": False}
+        if any(e.get("turn_id") == "instruct:" + fingerprint
+               or e.get("lesson_hash") == lesson_hash
+               or e.get("lesson_text_hash") == text_hash
+               for e in entries):
+            duplicates.append({**base, "status": "skipped:duplicate",
+                               "gate_verdict": "already admitted exactly once"})
+            continue
+        facts = {}
+        if skill == "arithmetic":
+            facts = {"arithmetic": {"a": 2, "b": 2, "answer": 4}}
+        ok, reason = lesson_quality_ok(
+            lesson, candidate["question"], facts=facts,
+            zeref_reply=str(receipt.get("reply_verbatim") or ""),
+            existing_lesson_texts=clean_texts)
+        if not ok:
+            rejected.append({**base, "status": "rejected:quality",
+                             "gate_verdict": reason})
+            continue
+        review_prompt = (
+            "Review this lesson for Zeref. It teaches the skill " + skill +
+            " from her instruct curriculum. Grounded facts: her name is "
+            "Zeref, Cory made her and is her person, Emeth is her teacher "
+            "and friend, senses are light and sound as numbers with "
+            "SIMULATED and MEASURED labels, 2 + 2 is 4. Reject if any "
+            "claim is wrong, invented, rude, or third person. Your entire "
+            "first line must be a single token, either PASS or FAIL. Then "
+            "one short reason.\nTopic: " + lesson["topic"] +
+            "\nQuestion: " + lesson["question"] +
+            "\nLesson: " + lesson["lesson"])
+        try:
+            review = call(review_prompt)
+        except Exception as exc:
+            review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+        if not teacher_review_passed(review):
+            rejected.append({**base, "status": "rejected:review",
+                             "gate_verdict": "FAIL",
+                             "teacher_review": str(review)[:500]})
+            continue
+        row = {
+            "mode": "chat", "source": "zeref-talk-teacher",
+            "label": "TAUGHT", "topic": lesson["topic"],
+            "user": lesson["question"], "assistant": lesson["lesson"],
+            "license": "original teacher lesson for Cory Davis",
+            "origin": "instruct-turn:" + fingerprint,
+            "provenance": {
+                "label": "TEACHER_NOT_BEAST_VOICE",
+                "teacher_model": TEACHER_MODEL,
+                "teacher_license": TEACHER_LICENSE,
+                "teacher_review_passed": True,
+                "source_lane": "zeref-instruct-loop",
+                "skill": skill, "fingerprint": fingerprint,
+                "lesson_hash": lesson_hash,
+                "lesson_text_hash": text_hash,
+                "grounded_facts": facts,
+            },
+        }
+        if not validate_talk_lesson_row(row, clean_texts):
+            rejected.append({**base, "status": "rejected:row_shape",
+                             "gate_verdict": "validate_talk_lesson_row"})
+            continue
+        step = int(state.get("step") or 0) + 1
+        try:
+            stepped = (hebbian_fn or hebbian_fast_step)(
+                state, None, lesson["lesson"], step)
+            hebbian = stepped["receipt"]
+            state = stepped["state"]
+            state["last_lesson_hash"] = lesson_hash
+        except Exception as exc:
+            rejected.append({**base, "status": "rejected:hebbian",
+                             "gate_verdict": type(exc).__name__})
+            continue
+        if not hebbian.get("applied") or not (
+                hebbian.get("weight_delta_norm") or 0) > 0:
+            rejected.append({**base, "status": "rejected:hebbian_zero",
+                             "gate_verdict": "delta not nonzero"})
+            continue
+        admitted.append({**base, "status": "admitted",
+                         "gate_verdict": "PASS",
+                         "teacher_review": str(review)[:500],
+                         "lesson": lesson, "row": row,
+                         "hebbian": hebbian,
+                         "turn_id": "instruct:" + fingerprint,
+                         "teacher_model": TEACHER_MODEL,
+                         "door_failures": [skill],
+                         "pin_step": None})
+        entries.append({"turn_id": "instruct:" + fingerprint,
+                        "lesson_hash": lesson_hash,
+                        "lesson_text_hash": text_hash})
+        clean_texts.append(lesson["lesson"])
+    return {"schema": "zeref-instruct-admission/v1",
+            "admitted": admitted, "rejected": rejected,
+            "duplicates": duplicates,
+            "hebbian_state": state if admitted else None,
+            "rails": {"teacher_label": "TEACHER_NOT_BEAST_VOICE",
+                      "exact_first_line_pass": True,
+                      "exactly_once": True,
+                      "heartbeat_is_learning": False,
+                      "merges_own_code": False}}
+
+
+def admit_cycle_files(cycle_path: Path, ledger_path: Path,
+                      rows_path: Path, state_path: Path,
+                      out_path: Path, teacher=None) -> dict:
+    """File form of admission: append ledger, rows, and fast weights."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from zeref_talk_teacher import append_ledger, load_jsonl
+
+    cycle = json.loads(Path(cycle_path).read_text(encoding="utf-8"))
+    entries = load_jsonl(ledger_path)
+    rows = load_jsonl(rows_path)
+    state = {}
+    if state_path.is_file():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    result = admit_lesson_candidates(
+        cycle, teacher=teacher, ledger_entries=entries,
+        existing_rows=rows, hebbian_state=state)
+    for item in result["admitted"]:
+        entry = append_ledger(ledger_path, item)
+        item["ledger_entry_id"] = entry["id"]
+        rows_path.parent.mkdir(parents=True, exist_ok=True)
+        with rows_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(item["row"], ensure_ascii=False) + "\n")
+    if result["admitted"] and result.get("hebbian_state") is not None:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(
+            json.dumps(result["hebbian_state"]) + "\n", encoding="utf-8")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(result, indent=1, ensure_ascii=False)
+                        + "\n", encoding="utf-8")
+    return result
+
+
+
 def append_turn_jsonl(path: Path, turn: dict) -> bool:
     """Append exactly once by turn hash. Returns True when appended."""
     existing = []
@@ -560,7 +755,25 @@ def main(argv=None) -> int:
                     help="earlier talk thread, for planted secret word")
     ap.add_argument("--append-turns",
                     help="append converted turn to this JSONL exactly once")
+    ap.add_argument("--admit-cycle",
+                    help="cycle JSON whose lesson candidates enter admission")
+    ap.add_argument("--ledger",
+                    default="talk-data/zeref/talk-lessons-ledger.jsonl")
+    ap.add_argument("--rows",
+                    default="talk-data/zeref/talk-lessons-rows.jsonl")
+    ap.add_argument("--state",
+                    default="talk-data/zeref/talk-hebbian-state.json")
+    ap.add_argument("--out-admission",
+                    default="build/zeref-instruct/admission.json")
     args = ap.parse_args(argv)
+    if args.admit_cycle:
+        result = admit_cycle_files(
+            Path(args.admit_cycle), Path(args.ledger), Path(args.rows),
+            Path(args.state), Path(args.out_admission))
+        print(f"ZEREF_INSTRUCT_ADMISSION admitted={len(result['admitted'])} "
+              f"rejected={len(result['rejected'])} "
+              f"duplicates={len(result['duplicates'])}")
+        return 0
     if args.talk_reply:
         reply = json.loads(Path(args.talk_reply).read_text())
         teacher = None

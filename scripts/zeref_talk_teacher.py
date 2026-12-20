@@ -431,7 +431,7 @@ def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
     if not isinstance(row.get("license"), str) or not row["license"].strip():
         return False
     if not isinstance(row.get("origin"), str) \
-            or not row["origin"].startswith("talk-turn:"):
+            or not row["origin"].startswith(("talk-turn:", "instruct-turn:", "dictionary-turn:")):
         return False
     prov = row.get("provenance")
     if not isinstance(prov, dict):

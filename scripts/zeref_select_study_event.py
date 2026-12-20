@@ -127,6 +127,14 @@ def _event_for_entry(entry):
     }
     if entry.get("novelty") is not None:
         event["novelty"] = entry["novelty"]
+    # Carry narrator provenance so Appetite applies the pinned narration
+    # screen, not the legacy template screen that rejects her own words.
+    if row.get("narrator") == "pinned-rawrphos":
+        provenance = entry.get("narration_provenance") or {}
+        event["narrator"] = "pinned-rawrphos"
+        event["teacher_review_passed"] = provenance.get(
+            "teacher_review_passed")
+        event["source_excerpt"] = provenance.get("source_excerpt") or ""
     return event
 
 
@@ -149,6 +157,12 @@ def select_event(entries, consumed_ids=(), consumed_hashes=()):
             "topic": str(event.get("topic") or ""),
             "confusion": event.get("confusion"),
         }
+        # validate_study_event adds novelty to the normalized event when
+        # present, and Appetite fingerprints that shape. Mirror it here or
+        # the consumed-hash check misses every novelty-carrying event and
+        # exactly-once rests on the id set alone.
+        if event.get("novelty") is not None:
+            consumed_shape["novelty"] = event["novelty"]
         fingerprint = hashlib.sha256(canonical(consumed_shape).encode("utf-8")).hexdigest()
         if fingerprint in consumed_fingerprints:
             continue

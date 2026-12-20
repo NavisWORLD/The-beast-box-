@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""The dictionary shelf: whole English dictionary as a reference, bounded
+lessons as learning (Cory, 2026-12-20: "give zeref the whole English
+dictionary ... we gotta give information").
+
+Separation, same as every layer: the shelf is a licensed reference she
+can retrieve from and measure novelty coverage against. It is not
+training data poured in raw. Definition lessons leave the shelf at a
+bounded rate (a small cap per cycle) and flow through the same rails as
+every other lesson: deterministic quality screen, exactly-once ledger,
+teacher review with exact first-line PASS, one Hebbian fast-weight step,
+reviewed landing bridge, and the capped corpus EXTRA slice, so dictionary
+volume cannot drown chat register or retention.
+
+Knowledge-bank law: source and license ride every entry. Wiktionary
+entries are CC-BY-SA-4.0 with the entry URL. Public-domain wordlists
+(for example Webster 1913 via Project Gutenberg) are PUBLIC-DOMAIN.
+Teacher words are labeled TEACHER_NOT_BEAST_VOICE, never Beast voice.
+Heartbeat is never learning and never a dictionary lesson.
+
+Whole-dictionary path: ingest_wordlist() takes any wordlist file (the
+full English wordlist when Cory drops one in, or a Wiktionary title
+dump), fetches definitions at a bounded rate per run, appends exactly
+once by word and part of speech, and receipts counts. The shelf grows
+tranche by tranche with no lifetime ceiling. Counts in the manifest
+say exactly how much is on the shelf; nothing claims the whole
+dictionary is ingested until the counts say so.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+SCHEMA = "zeref-dictionary-shelf/v1"
+TEACHER_MODEL = "smollm2:360m"
+TEACHER_LICENSE = "Apache-2.0"
+ENTRY_LICENSES = {"CC-BY-SA-4.0", "CC-BY-SA-3.0", "PUBLIC-DOMAIN"}
+DEFAULT_LESSON_CAP = 2
+DEFAULT_INGEST_CAP = 100
+_SECRET_RE = re.compile(
+    r"(api[_-]?key|secret|token|password|bearer)\s*[:=]\s*\S+",
+    re.IGNORECASE)
+
+
+def validate_entry(entry: dict) -> bool:
+    """One shelf entry: word, definition, source, license per entry."""
+    if not isinstance(entry, dict):
+        return False
+    word = str(entry.get("word") or "")
+    definition = str(entry.get("definition") or "")
+    source_url = str(entry.get("source_url") or "")
+    if not re.fullmatch(r"[a-z][a-z'-]{1,30}", word):
+        return False
+    if not 3 <= len(definition.split()) <= 30 or len(definition) > 220:
+        return False
+    if "\u2014" in definition or _SECRET_RE.search(definition):
+        return False
+    if entry.get("license") not in ENTRY_LICENSES:
+        return False
+    if entry.get("source") == "wiktionary":
+        return source_url.startswith("https://en.wiktionary.org/wiki/")
+    if entry.get("source") == "public-domain-wordlist":
+        return source_url.startswith("https://")
+    return False
+
+
+def shelf_counts(entries: list) -> dict:
+    """Honest counts: what is on the shelf, by source and license."""
+    valid = [e for e in entries if validate_entry(e)]
+    by_license, by_source = {}, {}
+    for entry in valid:
+        by_license[entry["license"]] = by_license.get(entry["license"], 0) + 1
+        by_source[entry["source"]] = by_source.get(entry["source"], 0) + 1
+    return {"schema": SCHEMA, "entries": len(valid),
+            "invalid": len(entries) - len(valid),
+            "by_license": by_license, "by_source": by_source,
+            "whole_dictionary_ingested": False,
+            "lifetime_ceiling": None}
+
+
+def coverage_gap(word: str, seen_counts: dict) -> float:
+    """Novelty coverage for one word: unseen is 1, saturated tends to 0."""
+    seen = float(seen_counts.get(word) or 0)
+    return 1.0 / (1.0 + seen)
+
+
+def novelty(word: str, seen_counts: dict) -> float:
+    """Same novelty law as study and Talk: gap / (1 + familiarity)."""
+    seen = float(seen_counts.get(word) or 0)
+    return coverage_gap(word, seen_counts) / (1.0 + seen)
+
+
+def lesson_candidate(entry: dict) -> dict:
+    """One bounded definition lesson in Talk teacher lesson shape."""
+    word = entry["word"]
+    definition = entry["definition"].strip().rstrip(".")
+    first = definition[0].lower() + definition[1:] if definition else ""
+    lesson = f"{word.capitalize()} means {first}."
+    return {"topic": f"meaning of {word}",
+            "question": f"What does {word} mean?",
+            "lesson": lesson,
+            "word": word,
+            "fingerprint": hashlib.sha256(
+                f"dictionary:{word}:{entry.get('part_of_speech') or ''}"
+                .encode("utf-8")).hexdigest()[:16]}
+
+
+def select_candidates(entries: list, seen_counts: dict,
+                      cap: int = DEFAULT_LESSON_CAP) -> list:
+    """Highest-novelty definition lessons, bounded rate per cycle."""
+    ranked = sorted(
+        (e for e in entries if validate_entry(e)),
+        key=lambda e: (-novelty(e["word"], seen_counts), e["word"]))
+    return [lesson_candidate(e) | {"entry": e} for e in ranked[:cap]]
+
+
+def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
+                                existing_rows=None, hebbian_state=None,
+                                hebbian_fn=None, seen_counts=None,
+                                cap: int = DEFAULT_LESSON_CAP) -> dict:
+    """Admit bounded definition lessons through the Talk teacher gate.
+
+    Same rails as Talk and instruct lessons: quality screen, exactly-once
+    by fingerprint, lesson hash, and lesson text hash, exact first-line
+    PASS, Hebbian step with nonzero delta, TEACHER_NOT_BEAST_VOICE row
+    carrying the dictionary source and license per entry.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from zeref_talk_teacher import (
+        canonical, hebbian_fast_step, lesson_quality_ok, lesson_text_hash,
+        ollama_teacher, teacher_review_passed, validate_talk_lesson_row)
+
+    call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
+    ledger = list(ledger_entries or [])
+    rows = list(existing_rows or [])
+    clean_texts = [str(r.get("assistant") or "") for r in rows
+                   if validate_talk_lesson_row(r)]
+    state = dict(hebbian_state or {})
+    admitted, rejected, duplicates = [], [], []
+    # Rank the whole shelf, skip already-admitted words, and stop after
+    # cap admissions. A quality or review rejection does not block the
+    # shelf forever; the next novel word gets its bounded chance.
+    attempts = 0
+    for candidate in select_candidates(entries, seen_counts or {},
+                                       cap=len(entries) or 1):
+        if len(admitted) >= cap or attempts >= cap * 4:
+            break
+        entry = candidate["entry"]
+        lesson = {k: candidate[k] for k in ("topic", "question", "lesson")}
+        fingerprint = candidate["fingerprint"]
+        lesson_hash = hashlib.sha256(
+            canonical(lesson).encode("utf-8")).hexdigest()
+        text_hash = lesson_text_hash(lesson["lesson"])
+        base = {"skill": "dictionary", "word": entry["word"],
+                "fingerprint": fingerprint, "lesson_hash": lesson_hash,
+                "reply_edited": False, "heartbeat_is_learning": False}
+        if any(e.get("turn_id") == "dictionary:" + fingerprint
+               or e.get("lesson_hash") == lesson_hash
+               or e.get("lesson_text_hash") == text_hash for e in ledger):
+            duplicates.append({**base, "status": "skipped:duplicate",
+                               "gate_verdict": "already admitted exactly once"})
+            continue
+        attempts += 1
+        ok, reason = lesson_quality_ok(
+            lesson, lesson["question"], facts={},
+            existing_lesson_texts=clean_texts)
+        if not ok:
+            rejected.append({**base, "status": "rejected:quality",
+                             "gate_verdict": reason})
+            continue
+        review_prompt = (
+            "Review this dictionary lesson for Zeref. Source definition "
+            "from " + entry["source"] + " (" + entry["license"] + "): " +
+            entry["definition"] + " Reject if the lesson changes the "
+            "meaning, invents claims, or is rude. Your entire first line "
+            "must be a single token, either PASS or FAIL. Then one short "
+            "reason.\nTopic: " + lesson["topic"] +
+            "\nQuestion: " + lesson["question"] +
+            "\nLesson: " + lesson["lesson"])
+        try:
+            review = call(review_prompt)
+        except Exception as exc:
+            review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+        if not teacher_review_passed(review):
+            rejected.append({**base, "status": "rejected:review",
+                             "gate_verdict": "FAIL",
+                             "teacher_review": str(review)[:500]})
+            continue
+        row = {
+            "mode": "chat", "source": "zeref-talk-teacher",
+            "label": "TAUGHT", "topic": lesson["topic"],
+            "user": lesson["question"], "assistant": lesson["lesson"],
+            "license": entry["license"],
+            "origin": "dictionary-turn:" + fingerprint,
+            "provenance": {
+                "label": "TEACHER_NOT_BEAST_VOICE",
+                "teacher_model": TEACHER_MODEL,
+                "teacher_license": TEACHER_LICENSE,
+                "teacher_review_passed": True,
+                "source_lane": "zeref-dictionary-shelf",
+                "skill": "dictionary", "word": entry["word"],
+                "fingerprint": fingerprint,
+                "lesson_hash": lesson_hash,
+                "lesson_text_hash": text_hash,
+                "dictionary_source": entry["source"],
+                "dictionary_source_url": entry["source_url"],
+                "dictionary_license": entry["license"],
+            },
+        }
+        if not validate_talk_lesson_row(row, clean_texts):
+            rejected.append({**base, "status": "rejected:row_shape",
+                             "gate_verdict": "validate_talk_lesson_row"})
+            continue
+        step = int(state.get("step") or 0) + 1
+        try:
+            stepped = (hebbian_fn or hebbian_fast_step)(
+                state, None, lesson["lesson"], step)
+            hebbian = stepped["receipt"]
+            state = stepped["state"]
+            state["last_lesson_hash"] = lesson_hash
+        except Exception as exc:
+            rejected.append({**base, "status": "rejected:hebbian",
+                             "gate_verdict": type(exc).__name__})
+            continue
+        if not hebbian.get("applied") or not (
+                hebbian.get("weight_delta_norm") or 0) > 0:
+            rejected.append({**base, "status": "rejected:hebbian_zero",
+                             "gate_verdict": "delta not nonzero"})
+            continue
+        admitted.append({**base, "status": "admitted",
+                         "gate_verdict": "PASS",
+                         "teacher_review": str(review)[:500],
+                         "lesson": lesson, "row": row, "hebbian": hebbian,
+                         "turn_id": "dictionary:" + fingerprint,
+                         "teacher_model": TEACHER_MODEL,
+                         "door_failures": ["dictionary"],
+                         "pin_step": None})
+        ledger.append({"turn_id": "dictionary:" + fingerprint,
+                       "lesson_hash": lesson_hash,
+                       "lesson_text_hash": text_hash})
+        clean_texts.append(lesson["lesson"])
+    return {"schema": "zeref-dictionary-admission/v1",
+            "admitted": admitted, "rejected": rejected,
+            "duplicates": duplicates,
+            "hebbian_state": state if admitted else None,
+            "cap": cap,
+            "rails": {"teacher_label": "TEACHER_NOT_BEAST_VOICE",
+                      "exact_first_line_pass": True,
+                      "exactly_once": True,
+                      "heartbeat_is_learning": False,
+                      "corpus_cap": "talk-lessons EXTRA 0.02 repeat 3"}}
+
+
+def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
+    """First English definition for one word from Wiktionary, CC-BY-SA."""
+    url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
+           + urllib.request.quote(word))
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "beast-box-dictionary-shelf/1.0"})
+    open_fn = opener or urllib.request.urlopen
+    with open_fn(request, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    for sense in payload.get("en") or []:
+        # Semantic fit: a symbol code or proper-noun case form is not the
+        # meaning she needs. Skip those senses, take the common word.
+        if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
+            continue
+        for item in sense.get("definitions") or []:
+            text = re.sub(r"<[^>]+>", "", item.get("definition") or "")
+            text = " ".join(text.split()).strip()
+            text = text.split(".mw-parser-output")[0].strip()
+            text = text.split(";")[0].strip()
+            lowered = text.lower()
+            if any(marker in lowered for marker in (
+                    "alternative letter-case", "alternative form of",
+                    "iso 639", "mw-parser")):
+                continue
+            if not text.endswith("."):
+                text += "."
+            entry = {"word": word,
+                     "part_of_speech": sense.get("partOfSpeech") or "",
+                     "definition": text,
+                     "source": "wiktionary",
+                     "source_url": "https://en.wiktionary.org/wiki/" + word,
+                     "license": "CC-BY-SA-4.0"}
+            if validate_entry(entry):
+                return entry
+    return None
+
+
+def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
+                    fetcher=None) -> dict:
+    """Bounded-rate ingest: at most cap new entries, exactly once."""
+    fetch = fetcher or fetch_wiktionary_entry
+    have = {(e["word"], e.get("part_of_speech") or "")
+            for e in existing if validate_entry(e)}
+    added, skipped, failed = [], 0, []
+    for word in words:
+        if len(added) >= cap:
+            break
+        word = str(word).strip().lower()
+        if not word or any(w == word for w, _ in have):
+            skipped += 1
+            continue
+        try:
+            entry = fetch(word)
+        except Exception as exc:
+            failed.append({"word": word, "error": type(exc).__name__})
+            continue
+        if entry is None:
+            failed.append({"word": word, "error": "no_valid_definition"})
+            continue
+        added.append(entry)
+        have.add((entry["word"], entry.get("part_of_speech") or ""))
+    return {"added": added, "skipped": skipped, "failed": failed,
+            "cap": cap, "counts": shelf_counts(list(existing) + added)}
+
+
+def load_entries(path: Path) -> list:
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in
+            path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--entries",
+                    default="evidence/zeref-dictionary-shelf/entries.jsonl")
+    ap.add_argument("--ingest-words",
+                    help="wordlist file, one word per line, bounded ingest")
+    ap.add_argument("--ingest-cap", type=int, default=DEFAULT_INGEST_CAP)
+    ap.add_argument("--admit", action="store_true",
+                    help="admit bounded definition lessons to talk data")
+    ap.add_argument("--cap", type=int, default=DEFAULT_LESSON_CAP)
+    ap.add_argument("--ledger",
+                    default="talk-data/zeref/talk-lessons-ledger.jsonl")
+    ap.add_argument("--rows",
+                    default="talk-data/zeref/talk-lessons-rows.jsonl")
+    ap.add_argument("--state",
+                    default="talk-data/zeref/talk-hebbian-state.json")
+    ap.add_argument("--out", help="receipt JSON out")
+    args = ap.parse_args(argv)
+    entries_path = Path(args.entries)
+    entries = load_entries(entries_path)
+    if args.ingest_words:
+        words = Path(args.ingest_words).read_text(
+            encoding="utf-8").splitlines()
+        result = ingest_wordlist(words, entries, cap=args.ingest_cap)
+        entries_path.parent.mkdir(parents=True, exist_ok=True)
+        with entries_path.open("a", encoding="utf-8") as fh:
+            for entry in result["added"]:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        receipt = {"ingested": len(result["added"]),
+                   "skipped": result["skipped"],
+                   "failed": result["failed"],
+                   "counts": result["counts"]}
+        print("ZEREF_DICTIONARY_INGEST " + json.dumps(receipt))
+        if args.out:
+            Path(args.out).write_text(json.dumps(receipt, indent=1) + "\n")
+        return 0
+    if args.admit:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import append_ledger, load_jsonl
+        ledger_path, rows_path = Path(args.ledger), Path(args.rows)
+        state_path = Path(args.state)
+        state = (json.loads(state_path.read_text(encoding="utf-8"))
+                 if state_path.is_file() else {})
+        result = admit_dictionary_candidates(
+            entries, ledger_entries=load_jsonl(ledger_path),
+            existing_rows=load_jsonl(rows_path), hebbian_state=state,
+            cap=args.cap)
+        for item in result["admitted"]:
+            entry = append_ledger(ledger_path, item)
+            item["ledger_entry_id"] = entry["id"]
+            rows_path.parent.mkdir(parents=True, exist_ok=True)
+            with rows_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(item["row"], ensure_ascii=False) + "\n")
+        if result["admitted"] and result.get("hebbian_state") is not None:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(
+                json.dumps(result["hebbian_state"]) + "\n",
+                encoding="utf-8")
+        print(f"ZEREF_DICTIONARY_ADMISSION admitted={len(result['admitted'])} "
+              f"rejected={len(result['rejected'])} "
+              f"duplicates={len(result['duplicates'])} cap={args.cap}")
+        if args.out:
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(result, indent=1, ensure_ascii=False)
+                           + "\n", encoding="utf-8")
+        return 0
+    print("ZEREF_DICTIONARY_SHELF " + json.dumps(shelf_counts(entries)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

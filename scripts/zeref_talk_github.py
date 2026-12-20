@@ -71,6 +71,9 @@ DIGEST_MAX_BYTES = 800
 DOOR_TEMPERATURE = 0.1
 DOOR_MAX_TOKENS = 32
 DOOR_CANDIDATES = 5
+# Study narration is a grounded one-sentence explanation, not open chat.
+STUDY_TEMPERATURE = 0.1
+STUDY_MAX_TOKENS = 32
 _DOOR_PATTERNS = (
     ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
     ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
@@ -612,7 +615,8 @@ def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
          seed: int | None = None, threads: int = 4, asset_verified: bool = False,
          onyxx_record: dict | None = None, senses_enabled: bool = True,
-         hebbian_state_path=None, talk_rows_path=None) -> dict:
+         hebbian_state_path=None, talk_rows_path=None,
+         decoding_profile: str = "chat") -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -659,10 +663,19 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
     t0 = time.perf_counter()
     door_kind = window.get("door_kind")
-    temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
-    max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
+    if decoding_profile not in ("chat", "study"):
+        raise ValueError(f"unknown decoding profile: {decoding_profile}")
+    if decoding_profile == "study":
+        temperature = STUDY_TEMPERATURE
+        max_tokens = STUDY_MAX_TOKENS
+    else:
+        temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
+        max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
     novelty_value = (window.get("novelty") or {}).get("novelty") or 0.0
     plan = candidate_plan(window.get("door_kinds") or [], novelty_value)
+    if decoding_profile == "study":
+        # Study resamples across seeds itself; one calm candidate here.
+        plan = [{"temperature": STUDY_TEMPERATURE, "control12": True}]
     candidates = []
     attempts = len(plan)
     for attempt, step in enumerate(plan):
@@ -731,7 +744,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "novelty": window.get("novelty"),
         "candidates": candidates,
         "selected_candidate": selected_index,
-        "decoding": {"temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_plan": plan, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample, control12 connected when senses on",
+        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_plan": plan, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample, control12 connected when senses on",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},

@@ -1,0 +1,95 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from zeref_dictionary_shelf import (  # noqa: E402
+    admit_dictionary_candidates, coverage_gap, ingest_wordlist,
+    lesson_candidate, load_entries, novelty, shelf_counts,
+    validate_entry)
+from zeref_talk_teacher import validate_talk_lesson_row  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+ENTRIES = ROOT / "evidence" / "zeref-dictionary-shelf" / "entries.jsonl"
+
+
+def _heb(state, dyn, text, step):
+    return {"receipt": {"applied": True, "weight_delta_norm": 0.01,
+                        "step": step},
+            "state": {"weights": [], "state12": [0] * 12, "step": step}}
+
+
+def test_tranche_one_counts_honest():
+    entries = load_entries(ENTRIES)
+    counts = shelf_counts(entries)
+    assert counts["entries"] == 24
+    assert counts["invalid"] == 0
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 24}
+    assert counts["whole_dictionary_ingested"] is False
+    assert counts["lifetime_ceiling"] is None
+    for entry in entries:
+        assert validate_entry(entry)
+        assert entry["source_url"].startswith(
+            "https://en.wiktionary.org/wiki/")
+
+
+def test_novelty_coverage_law():
+    assert coverage_gap("bright", {}) == 1.0
+    assert novelty("bright", {}) == 1.0
+    assert novelty("bright", {"bright": 3}) < novelty("bright", {})
+
+
+def test_bounded_admission_exactly_once_and_progression():
+    entries = load_entries(ENTRIES)
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    assert len(result["admitted"]) == 2
+    for item in result["admitted"]:
+        assert validate_talk_lesson_row(item["row"])
+        assert item["row"]["license"] == "CC-BY-SA-4.0"
+        assert item["row"]["provenance"]["dictionary_source_url"]
+        assert item["hebbian"]["weight_delta_norm"] > 0
+    ledger = [{"turn_id": a["turn_id"], "lesson_hash": a["lesson_hash"]}
+              for a in result["admitted"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=ledger, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {a["word"] for a in result["admitted"]})
+
+
+def test_ingest_bounded_and_exactly_once():
+    def fetch(word):
+        return {"word": word, "part_of_speech": "Noun",
+                "definition": "A test definition with enough words here.",
+                "source": "wiktionary",
+                "source_url": "https://en.wiktionary.org/wiki/" + word,
+                "license": "CC-BY-SA-4.0"}
+    result = ingest_wordlist(
+        ["alpha", "beta", "gamma"], [], cap=2, fetcher=fetch)
+    assert len(result["added"]) == 2
+    again = ingest_wordlist(
+        ["alpha", "beta", "gamma"], result["added"], cap=2,
+        fetcher=fetch)
+    assert [e["word"] for e in again["added"]] == ["gamma"]
+
+
+def test_lesson_candidate_shape():
+    entry = {"word": "bright", "part_of_speech": "Adjective",
+             "definition": "Emitting much light.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/bright",
+             "license": "CC-BY-SA-4.0"}
+    candidate = lesson_candidate(entry)
+    assert candidate["lesson"] == "Bright means emitting much light."
+    assert candidate["topic"] == "meaning of bright"
+
+
+def test_corpus_taught_rows_train_verbatim():
+    # persona_style truncates to two sentences and would cut "Rawr."
+    # off the identity lesson after admission screened the full text.
+    corpus = (ROOT / "scripts" / "zeref_chat_corpus.py").read_text()
+    assert "evidence/zeref-talk-lessons/dialogue.jsonl" in corpus
+    assert "Validated TAUGHT rows train verbatim" in corpus

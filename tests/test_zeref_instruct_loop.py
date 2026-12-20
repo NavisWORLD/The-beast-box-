@@ -207,3 +207,74 @@ def test_workflow_no_proposal_cycle_exits_before_git_add():
         "git add docs/zeref-upgrade-diary evidence/instruct-loop")
     assert guard < git_add
     assert "no upgrade proposal this cycle" in workflow
+
+
+def _heb_stub(state, dyn, text, step):
+    return {"receipt": {"applied": True, "weight_delta_norm": 0.01,
+                        "step": step},
+            "state": {"weights": [], "state12": [0] * 12, "step": step}}
+
+
+def test_lesson_candidates_admitted_through_talk_teacher_gate():
+    # The missing consumer: candidates queued forever with admitted
+    # false. Admission must screen, PASS, Hebbian-step, and label
+    # TEACHER, with her reply verbatim.
+    from zeref_instruct_loop import admit_lesson_candidates, run_cycle
+    from zeref_talk_teacher import validate_talk_lesson_row
+    turns = [
+        {"instruction": "Hello Zeref, who are you?",
+         "reply": " I'm Zeref.", "coverage_gap": 1.0},
+        {"instruction": "What is 2 + 2?", "reply": " It's 2.",
+         "facts": {"arithmetic_answer": 4}},
+        {"instruction": "Can you ask me a question back?",
+         "reply": " No. I'm not sure."},
+    ]
+    cycle = run_cycle(turns)
+    result = admit_lesson_candidates(
+        cycle, teacher=lambda prompt: "PASS\nok", hebbian_fn=_heb_stub)
+    assert [a["skill"] for a in result["admitted"]] == [
+        "identity", "arithmetic", "question_back"]
+    for item in result["admitted"]:
+        assert item["gate_verdict"] == "PASS"
+        assert item["hebbian"]["weight_delta_norm"] > 0
+        assert item["reply_edited"] is False
+        assert validate_talk_lesson_row(item["row"])
+        assert item["row"]["provenance"]["label"] == \
+            "TEACHER_NOT_BEAST_VOICE"
+    assert result["admitted"][0]["row"]["assistant"] == \
+        "I am Zeref. Cory made me. Rawr."
+    # Exactly once: second admission of the same cycle admits nothing.
+    ledger = [{"turn_id": a["turn_id"], "lesson_hash": a["lesson_hash"]}
+              for a in result["admitted"]]
+    again = admit_lesson_candidates(
+        cycle, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=ledger, hebbian_fn=_heb_stub)
+    assert again["admitted"] == []
+    assert len(again["duplicates"]) == 3
+
+
+def test_lesson_candidates_rejected_without_exact_pass():
+    from zeref_instruct_loop import admit_lesson_candidates, run_cycle
+    cycle = run_cycle([{"instruction": "What is 2 + 2?",
+                        "reply": " It's 2.",
+                        "facts": {"arithmetic_answer": 4}}])
+    for review in ("FAIL\nno", "PASS-ish\nnot exact",
+                   "The lesson looks PASS to me"):
+        result = admit_lesson_candidates(
+            cycle, teacher=lambda prompt, r=review: r,
+            hebbian_fn=_heb_stub)
+        assert result["admitted"] == []
+        assert result["rejected"][0]["status"] == "rejected:review"
+
+
+def test_workflow_admits_candidates_and_dictionary_lessons():
+    from pathlib import Path
+    workflow = Path(
+        ".github/workflows/zeref-instruct-loop.yml").read_text()
+    assert "--admit-cycle /tmp/cycle.json" in workflow
+    assert "zeref_dictionary_shelf.py" in workflow
+    assert "candidate-count" in workflow
+    land = Path(
+        ".github/workflows/zeref-talk-lessons-land.yml").read_text()
+    assert '"Zeref instruct loop"' in land
+    assert "seen_texts" in land
