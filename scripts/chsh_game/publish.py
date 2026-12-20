@@ -24,12 +24,18 @@ def verify(d):
     assert s["wins"] == d["quantum"]["wins"] and len(x) == len(bits), "win rate does not recompute"
     return s
 
+def already_recorded(hist, date_utc, job_id):
+    """Date ledger exactly-once check: one CHSH job per UTC day, ever.
+    The ledger is append-only; a second same-day result is skipped, never
+    replacing or deleting the recorded entry."""
+    return any(e["job_id"] == job_id or e["date_utc"] == date_utc for e in hist["entries"])
+
 def publish(src: Path, out: Path):
     d = json.loads(src.read_text()); s = verify(d)
     out.mkdir(parents=True, exist_ok=True)
     hp = out / "history.json"
     hist = json.loads(hp.read_text()) if hp.exists() else {"schema": "navisworld-chsh-game-history-v1", "label": "CHSH game (Bell nonlocality)", "entries": []}
-    if any(e["job_id"] == d["job_id"] or e["date_utc"] == d["date_utc"] for e in hist["entries"]):
+    if already_recorded(hist, d["date_utc"], d["job_id"]):
         print("ALREADY_PUBLISHED", d["job_id"]); return False
     hist["entries"].append({"date_utc": d["date_utc"], "job_id": d["job_id"], "backend": d["backend"], "rounds": s["rounds"],
                             "wins": s["wins"], "win_rate": s["win_rate"], "standard_error": s["standard_error"],
