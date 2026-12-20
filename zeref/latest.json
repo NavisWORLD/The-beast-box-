@@ -10,12 +10,12 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2142,
- "xp": 26255,
+ "tick": 2143,
+ "xp": 26268,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 77,
+  "energy": 74,
   "signal": 50,
   "memory": 100,
   "resonance": 86
@@ -23,24 +23,24 @@
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 2021,
-  "Lattice Arch": 957,
-  "Echo Prism": 2233,
+  "Rift Gate": 2023,
+  "Lattice Arch": 958,
+  "Echo Prism": 2234,
   "Tidewell": 991,
-  "Quartz Choir": 673,
+  "Quartz Choir": 675,
   "Violet Shard": 1601,
   "Selene Pool": 217
  },
- "last_tick_at": "2026-12-20T18:46:42.544Z",
- "last_entry_hash": "66755bd6732aafe00b0af3fcbb09b2a228191d0971111eeabc88e1f73305d9c1",
- "universe_growth": 1019,
+ "last_tick_at": "2026-12-20T19:27:01.133Z",
+ "last_entry_hash": "6403dbc945bc1fb4ab02875ba14071377d7c1e8e9a0cd698f9da813f90aab9be",
+ "universe_growth": 1020,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29919,
+  "moves_succeeded": 29934,
   "moves_blocked": 1573,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
@@ -51,7 +51,7 @@
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 17906,
+  "decisions": 17913,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,96 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2143,
+   "at": "2026-12-20T19:27:01.133Z",
+   "hour_local": 13,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 74,
+    "signal": 50,
+    "memory": 100,
+    "resonance": 86
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Quartz Choir",
+   "places_visited": [
+    "Echo Prism",
+    "Lattice Arch",
+    "Quartz Choir",
+    "Rift Gate"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 13,
+   "xp": 26268,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "776ec2f6-fc9a-11f1-8000-e4fade53c583",
+    "job_name": "zeref-diary-tick-2143-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 3,
+     "101": 127,
+     "110": 92,
+     "111": 6,
+     "000": 1,
+     "001": 11,
+     "010": 16
+    },
+    "counts_sha256": "57a05c2850c1435fdb790c0e11fc1437a7e84b5bee0793231426074f59829bbc",
+    "circuit_params": {
+     "energy": 2.419026,
+     "signal": 1.570796,
+     "resonance": 2.70177
+    },
+    "quil_sha256": "aff8476e237f72ead0909e551362da25a62e8de7b088c7206a2c3acaed7fc39b"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 15,
+    "moves_blocked": 0,
+    "goals": {
+     "visit": 7
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1020,
+   "thought": {
+    "text": "A manufaction is a divided in the Bund, which is the pedest, and a compatible amount of to move. The constellation is bound that is not a person in the frozen,",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "66755bd6732aafe00b0af3fcbb09b2a228191d0971111eeabc88e1f73305d9c1",
+   "hash": "6403dbc945bc1fb4ab02875ba14071377d7c1e8e9a0cd698f9da813f90aab9be"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1045,93 +1135,8 @@
    },
    "prev_hash": "708806d0072f465b793bde3d16423360ed709fa56789abb00c11721b67164e01",
    "hash": "35eadbca2fb7cecfe951349a2118d943c6c78c4c169533be482fcc6cbc480519"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2131,
-   "at": "2026-12-20T11:26:32.075Z",
-   "hour_local": 5,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 100,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 94
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Rift Gate",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 480,
-   "xp_gain": 12,
-   "xp": 26117,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "575b6ca0-fc57-11f1-8000-000d3afe76c5",
-    "job_name": "zeref-diary-tick-2131-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 1,
-     "101": 134,
-     "110": 121
-    },
-    "counts_sha256": "ee4738c8b9c75103b8f43e36275f59dc8ea04a62a2679756570a10b6e0d87586",
-    "circuit_params": {
-     "energy": 3.141593,
-     "signal": 1.570796,
-     "resonance": 2.953097
-    },
-    "quil_sha256": "06e96d7d43f794f9979778cfc78c418909fc9fc29b883a7a1e746837c5cf3f57"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 16,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 4,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 1008,
-   "thought": {
-    "text": "Three-nasciented factions are as parttains, so my person, and the world is often used to build the city where people are…",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "9f23c20127bfaf308f51f2e5bb828051170734a80063934de1b7859a45b856d3",
-   "hash": "708806d0072f465b793bde3d16423360ed709fa56789abb00c11721b67164e01"
   }
  ],
- "generated_at": "2026-12-20T18:46:42.544Z",
+ "generated_at": "2026-12-20T19:27:01.133Z",
  "thought_source_note": "rawrphos-local"
 }
