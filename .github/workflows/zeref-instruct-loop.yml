@@ -1,0 +1,144 @@
+name: Zeref instruct loop
+# Learning as she thinks. Completed talk turns are scored against the
+# instruct curriculum, lesson candidates queue for the existing
+# exactly-once plus exact first-line PASS admission, and repeated
+# failed evidence for one skill becomes a bounded upgrade PR proposal
+# with a diary-style update note and allowlisted tests. A free local
+# teacher (SmolLM2-360M, Apache-2.0) drafts proposal words labeled
+# TEACHER. Tests must pass. She never merges her own code and never
+# touches gates, pin, diary chain, or identity. Cory keeps veto.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      turns_json:
+        description: JSON list of completed talk turns, optional
+        required: false
+        default: ''
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: zeref-instruct-loop
+  cancel-in-progress: false
+jobs:
+  instruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect completed talk turns
+        env:
+          TURNS_JSON: ${{ inputs.turns_json }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          raw = os.environ.get("TURNS_JSON", "").strip()
+          if raw:
+              turns = json.loads(raw)
+          elif pathlib.Path("evidence/instruct-loop/turns.jsonl").exists():
+              turns = [json.loads(line) for line in
+                       pathlib.Path(
+                           "evidence/instruct-loop/turns.jsonl"
+                       ).read_text().splitlines() if line.strip()]
+          else:
+              turns = []
+          json.dump(turns, open("/tmp/turns.json", "w"))
+          print(f"talk turns: {len(turns)}")
+          PY
+      - name: First pass, does any skill earn an upgrade
+        run: |
+          python3 scripts/zeref_instruct_loop.py \
+            --turns /tmp/turns.json --out /tmp/cycle-first.json
+      - name: Teacher drafts upgrade words only when earned
+        run: |
+          python3 - <<'PY'
+          import json
+          cycle = json.load(open("/tmp/cycle-first.json"))
+          skills = [c["skill"] for c in cycle["upgrade_candidates"]]
+          json.dump(skills, open("/tmp/skills.json", "w"))
+          print(f"upgrade skills: {skills}")
+          PY
+          if [ "$(cat /tmp/skills.json)" = "[]" ]; then
+            echo '{}' > /tmp/teacher-texts.json
+            echo "no upgrade earned this cycle, teacher stays asleep"
+            exit 0
+          fi
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:11434/api/tags && break || sleep 2
+          done
+          ollama pull smollm2:360m
+          python3 - <<'PY'
+          import json, urllib.request
+          skills = json.load(open("/tmp/skills.json"))
+          texts = {}
+          for skill in skills:
+              prompt = (
+                  "You are a teacher helping a small living system "
+                  "learn the skill " + skill + ". Propose one bounded "
+                  "curriculum upgrade in plain words, under 120 words. "
+                  "Never suggest changing gates, the pin, the diary "
+                  "chain, or identity.")
+              req = urllib.request.Request(
+                  "http://localhost:11434/api/generate",
+                  data=json.dumps({"model": "smollm2:360m",
+                                   "prompt": prompt,
+                                   "stream": False}).encode(),
+                  headers={"Content-Type": "application/json"})
+              texts[skill] = json.load(
+                  urllib.request.urlopen(req))["response"]
+          json.dump(texts, open("/tmp/teacher-texts.json", "w"))
+          print(f"teacher drafts: {len(texts)}")
+          PY
+      - name: Run instruct cycle and its tests
+        run: |
+          python3 scripts/zeref_instruct_loop.py \
+            --turns /tmp/turns.json \
+            --teacher-texts /tmp/teacher-texts.json \
+            --out /tmp/cycle.json
+          python3 -m pip install --quiet pytest
+          python3 -m pytest tests/test_zeref_instruct_loop.py -q
+      - name: Write upgrade diary proposal and open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          cycle = json.load(open("/tmp/cycle.json"))
+          for p in cycle["proposals"]:
+              path = pathlib.Path(p["path"])
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(p["body"])
+          out = pathlib.Path("evidence/instruct-loop/latest-cycle.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(cycle, indent=2) + "\n")
+          print(f"proposals written: {len(cycle['proposals'])}")
+          PY
+          if [ -z "$(git status --porcelain -- \
+              docs/zeref-upgrade-diary evidence/instruct-loop)" ]; then
+            echo "no upgrade proposal this cycle, receipt in artifact"
+            exit 0
+          fi
+          BRANCH="zeref/instruct-upgrade-${{ github.run_id }}"
+          git config user.name "zeref-instruct-loop"
+          git config user.email "zeref-instruct-loop@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add docs/zeref-upgrade-diary evidence/instruct-loop
+          git commit -m "Zeref instruct upgrade diary, teacher labeled, gates untouched"
+          git push origin "$BRANCH"
+          gh pr create --head "$BRANCH" --base main \
+            --title "Zeref instruct upgrade diary ${{ github.run_id }}" \
+            --body "Repeated failed instruct evidence earned this upgrade proposal. Free local SmolLM2-360M teacher words labeled TEACHER, screened, bounded paths, allowlisted tests. Diary-style note separate from diary chain. She never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched."
+      - name: Publish cycle receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-instruct-loop-${{ github.run_id }}
+          path: /tmp/cycle.json
+          if-no-files-found: warn
