@@ -365,7 +365,8 @@ def door_reply_score(reply: str, text: str, history: list[dict],
 
 def assemble_talk_messages(history: list[dict], text: str,
                            senses_block: str | None = None,
-                           lesson_block: str | None = None) -> tuple[list[dict], dict]:
+                           lesson_block: str | None = None,
+                           teacher_block: str | None = None) -> tuple[list[dict], dict]:
     """Digest of older turns + labelled senses + resident window + current text.
 
     Returns (messages, window_stats). window_stats receipts resident,
@@ -389,6 +390,13 @@ def assemble_talk_messages(history: list[dict], text: str,
             msgs.append({"role": "system", "content": scaffold})
         if lesson_block:
             msgs.append({"role": "system", "content": lesson_block})
+        if teacher_block:
+            # Study teacher notes ride the system scaffold lane, like
+            # grounded facts, never inside the user turn. Inside the
+            # user turn the mouth treated notes as Cory talking and
+            # replied conversationally with the topic token missing
+            # (runs 50654937489, 50661382335, 50667893617).
+            msgs.append({"role": "system", "content": teacher_block})
         msgs.extend(resident)
         msgs.append({"role": "user", "content": text})
         return msgs
@@ -617,7 +625,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
          onyxx_record: dict | None = None, senses_enabled: bool = True,
          hebbian_state_path=None, talk_rows_path=None,
          decoding_profile: str = "chat",
-         temperature_override: float | None = None) -> dict:
+         temperature_override: float | None = None,
+         teacher_block: str | None = None) -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -642,7 +651,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                            f"{sum(carried['state12']) / 12:.3f}."}
     msgs, window = assemble_talk_messages(
         history, text, senses["block"] if senses else None,
-        lesson_block=lesson_block)
+        lesson_block=lesson_block, teacher_block=teacher_block)
     cond54 = condition54_from_dyn12(senses["dyn12"]) if senses else None
     control12, control12_receipt = control12_vector(
         senses["dyn12"] if senses else None,

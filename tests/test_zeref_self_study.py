@@ -1211,7 +1211,7 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     prompts = []
     profiles = []
     temps = []
-    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat", temperature_override=None):
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat", temperature_override=None, teacher_block=None):
         prompts.append(prompt)
         profiles.append(decoding_profile)
         temps.append(temperature_override)
@@ -1233,9 +1233,8 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     assert out["narration_attempts"][0]["teacher_review_passed"] is False
     assert out["narration_attempts"][1]["valid_narration"] is True
     # Simple question shape her lessons train, no meta instruction.
-    assert "What does bright mean?" in prompts[0]
+    assert prompts[0] == "What does bright mean?"
     assert "one short sentence" not in prompts[0]
-    assert "Teacher notes (TEACHER, not your voice)" in prompts[0]
     assert profiles == ["study", "study"]
     assert temps == [0.1, 0.35]
     assert S.NARRATION_ATTEMPTS == 12
@@ -1379,3 +1378,18 @@ def test_namesake_band_with_are_is_rejected():
     assert S._is_name_description(
         "Crys are a Welsh heavy rock band from Resolven.",
         "What is the crys?")
+
+
+def test_teacher_notes_ride_system_scaffold_not_user_turn():
+    import zeref_talk_github as TG
+    question, block = S.study_prompt(
+        "forgive", "What is the forgive?",
+        "Forgiveness is letting go of hurt.", 0)
+    assert question == "What does forgive mean?"
+    assert "TEACHER, not your voice" in block
+    msgs, _ = TG.assemble_talk_messages([], question, teacher_block=block)
+    assert msgs[-1] == {"role": "user", "content": question}
+    assert any(m["role"] == "system" and "Forgiveness is letting go"
+               in m["content"] for m in msgs)
+    assert all("Forgiveness is letting go" not in m["content"]
+               for m in msgs if m["role"] == "user")
