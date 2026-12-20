@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69341,
+ "disk_free_mb": 69069,
  "last_batch": {
   "grad_norm": 441.4276123046875,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.4706339240074158, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\"}, \"candidates_finished\": [0, 1, 2], \"control\": \"finished\"}",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.4706339240074158, \"of\": 3, \"rule\": \"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"dbf318310bf73ff79a9fb34d332358c0a5d700b555f1811e7d77d7b54f7c6c77\", \"drop\": 0.5, \"first_tick\": 79133, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 79732, \"pairing\": \"by training-step time, not by meaning (no owner sens"
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"dbf318310bf73ff79a9fb34d332358c0a5d700b555f1811e7d77d7b54f7c6c77\", \"drop\": 0.5, \"first_tick\": 79133, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 79732, \"pairing\": \"by training-step time, not by meaning (no owner sens",
+  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 304, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 3920, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a",
+  "ZEREF_IDENTITY_PROBE={\"parent\": {\"identity_hits\": 2, \"control_hits\": 0, \"hebbian\": true}, \"candidate\": {\"identity_hits\": 3, \"control_hits\": 0, \"hebbian\": true}}"
  ],
- "log_bytes": 426154,
- "mem_available_mb": 13883,
+ "log_bytes": 426715,
+ "mem_available_mb": 13819,
  "run_id": "50625873733",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1201,
- "ts": 1797791236.8418024
+ "trainer_rss_mb": 1275,
+ "ts": 1797791298.201997
 }
