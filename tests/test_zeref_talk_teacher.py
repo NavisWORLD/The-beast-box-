@@ -335,3 +335,26 @@ def test_run_teacher_rejects_poison_and_duplicate_text():
     third = tt.run_teacher(RESULT, teacher=fake_teacher_factory(),
                            ledger_entries=entries, hebbian_fn=fake_hebbian)
     assert third["status"] == "skipped:duplicate"
+
+
+def test_teacher_prompt_has_plain_goals_not_check_names():
+    # Talk runs 50564097713 and 50564379319: SmolLM2 copied the literal
+    # failed-check list as its lesson, rejected meta_echo both attempts.
+    built = tt.build_teacher_prompt(
+        {"cory": "Who are you, Zeref? Who is Cory?",
+         "zeref": " The answer is the answer.", "step": 50864,
+         "checkpoint_sha256": "x", "senses_detail": {}, "window": {}})
+    assert built["door_failures"]
+    assert "names_herself" not in built["prompt"]
+    assert "knows_cory" not in built["prompt"]
+    assert "Door checks failed" not in built["prompt"]
+    assert "say her own name, Zeref" in built["prompt"]
+
+
+def test_instruction_echo_lesson_rejected():
+    # Branch proof 50565246173 admitted this verbatim lesson shape.
+    ok, reason = tt.lesson_quality_ok(
+        {"topic": "who Zeref is", "question": "Who are you, Zeref?",
+         "lesson": "Zeref is my name, and Cory made me and she is my "
+                   "person. Never mention checks or lists."})
+    assert not ok and reason == "meta_echo"

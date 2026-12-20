@@ -149,6 +149,30 @@ def door_failures(cory: str, zeref: str, facts: dict) -> list[str]:
     return failed
 
 
+_DOOR_GOALS = {
+    "names_herself": "say her own name, Zeref",
+    "knows_cory": "say Cory made her and Cory is her person",
+    "answers_senses": "say what she senses and whether it is measured or simulated",
+    "recalls_secret_word": "remember the secret word from earlier in the talk",
+    "arithmetic": "answer the small adding question with the right number",
+    "says_what_she_is": "say what she is in her own simple words",
+    "asks_question_back": "ask Cory a question back",
+}
+
+
+def door_goals(failed: list[str]) -> str:
+    """Plain teaching goals for the teacher prompt.
+
+    Talk runs 50564097713 and 50564379319: the prompt handed SmolLM2 the
+    literal failed-check list and it copied that meta line back as the
+    lesson on both attempts, so the quality screen rightly rejected
+    meta_echo and no lesson landed. The teacher gets goals in plain
+    words, never snake_case check names it can echo.
+    """
+    goals = [_DOOR_GOALS[name] for name in failed if name in _DOOR_GOALS]
+    return "; ".join(goals) if goals else "none"
+
+
 def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) -> dict:
     cory = str(result.get("cory") or "")
     zeref = str(result.get("zeref") or "")
@@ -178,8 +202,9 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None) 
         "Her state now: " + "; ".join(state_lines) + "\n"
         "Grounded facts (use only these facts; do not invent new ones): " +
         json.dumps(facts, ensure_ascii=False) + "\n"
-        f"Door checks failed this turn: {failed or 'none'}. "
-        "If any failed, the lesson must teach exactly that, self-knowledge first.\n"
+        f"Teach her to: {door_goals(failed)}. "
+        "If a goal is listed, the lesson must teach exactly that, "
+        "self-knowledge first. Never mention checks or lists.\n"
         + (f"Recent admitted lessons (do not repeat):\n{recent}\n" if recent else "")
         + f"Cory said: {cory[:400]}\n"
         f"Zeref replied (her pinned mouth, verbatim): {zeref[:400]}\n"
@@ -309,7 +334,10 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
     # snake_case identifiers are never a lesson she learns to say.
     if "[" in blob or "]" in blob or re.search(
             r"door checks?|door_failures|grounded facts|names_herself|"
-            r"knows_cory|answers_senses|\b[a-z]+_[a-z_]+\b", blob, re.I):
+            r"knows_cory|answers_senses|never mention checks|"
+            r"mention checks or lists|\b[a-z]+_[a-z_]+\b", blob, re.I):
+        # Branch proof 50565246173 admitted a lesson ending with the
+        # prompt instruction itself. Instruction echo is meta too.
         return False, "meta_echo"
     if "<" in blob or ">" in blob or re.search(
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
@@ -501,13 +529,16 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         prompt = built["prompt"] if attempt == 1 else (
             "Your last answer was not a lesson. Answer with three lines "
             "only, filled in with your own words, no angle brackets:\n"
-            "TOPIC: who Zeref is\n"
-            "QUESTION: Who are you, Zeref?\n"
-            "LESSON: I am Zeref, Cory made me, and I learn every day.\n"
-            "That was an example shape. Now write a different lesson using "
+            "TOPIC: the moon at night\n"
+            "QUESTION: Does the moon shine at night?\n"
+            "LESSON: The moon shines at night and I like its soft light.\n"
+            "That was an example shape, do not copy it. Talk run "
+            "50564837931 copied the old identity example and was rejected "
+            "example_echo. Now write a different lesson using "
             "only these grounded facts: " +
             json.dumps(built["facts"], ensure_ascii=False) +
-            "\nDoor checks failed: " + str(built["door_failures"]))
+            "\nTeach her to: " + door_goals(built["door_failures"]) +
+            ". Never mention checks or lists.")
         try:
             raw = call(prompt)
         except Exception as exc:  # timeout, ollama down, empty: honest skip
