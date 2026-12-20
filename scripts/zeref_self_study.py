@@ -116,7 +116,13 @@ TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 # other failure, or one hard topic wins every run forever (blocker,
 # 2026-12-18/19: four narration failures, penalty pinned at 0.0).
 PINNED_NARRATION_FREE_RETRIES = 2
-NARRATION_ATTEMPTS = 6  # bounded fresh-seed resamples of her own mouth per run
+NARRATION_ATTEMPTS = 12  # bounded fresh-seed resamples of her own mouth per run
+# Temperature ladder across attempts. Near-greedy 0.1 alone gave the
+# same generic template 6/6 on run 50654937489 (topic "cour", every
+# reply "The answer is ...", topic token missing). Resampling her own
+# verbatim words warmer is not screen loosening: the same narration
+# screen and exact first-line teacher PASS still decide admission.
+NARRATION_TEMPERATURES = (0.1, 0.35, 0.6, 0.35, 0.6, 0.8)
 NOVELTY_SCHEMA = "zeref-novelty/v1"
 # Familiarity is not a lifetime ban. A studied topic is strongly familiar at
 # first, then the discount halves every 30 days so a later revisit can become
@@ -1339,10 +1345,35 @@ def _short_notes(text: str, cap: int = 240) -> str:
     return out or flat[:cap].rsplit(" ", 1)[0].strip()
 
 
+def study_prompt(topic: str, question: str, teacher_reply: str,
+                 variant: int = 0) -> str:
+    """Mouth prompt in the shape her lessons train: a simple question.
+
+    Meta instructions ("answer in one short sentence, starting with
+    X") are out of distribution for the pinned mouth and pulled
+    generic template replies with the topic token missing (run
+    50654937489, 6/6). Her corpus answers "What does X mean?" with
+    "X means ...", so the prompt asks that, with teacher notes
+    labelled TEACHER, never her voice. Variants rotate across
+    bounded attempts; her reply stays verbatim either way.
+    """
+    notes = _short_notes(teacher_reply)
+    mean_q = "What does " + topic + " mean?"
+    if variant % 3 == 1:
+        return ("Teacher notes (TEACHER, not your voice): " + notes +
+                chr(10) + question)
+    if variant % 3 == 2:
+        return (mean_q + chr(10) +
+                "Teacher notes (TEACHER, not your voice): " + notes)
+    return ("Teacher notes (TEACHER, not your voice): " + notes +
+            chr(10) + mean_q)
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
     from zeref_talk_github import load_pin, talk, verify_and_extract
+    from zeref_talk_teacher import review_with_format_retry
 
     teacher_model = os.environ.get("ZEREF_STUDY_TEACHER_MODEL", "smollm2:360m")
     excerpt = " ".join(str(abstract or "").split())[:1100]
@@ -1384,12 +1415,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     # One short instruction with a sentence start she can complete keeps the
     # same screen and exact first-line teacher PASS; her words stay verbatim
     # and unedited, and no teacher text is admitted as her narration.
-    prompt = (
-        "Teacher notes (TEACHER, not your voice): " +
-        _short_notes(teacher_reply) + chr(10) +
-        question + " Answer in one short sentence in your own words, "
-        "starting with " + topic.split()[0].capitalize() + "."
-    )
+    # Prompt shape lives in study_prompt; variants rotate per attempt.
     identity = "bb-deada969"
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
     seed_material = identity + ":" + question + ":" + run_id
@@ -1404,40 +1430,56 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     passed = False
     for attempt_index in range(NARRATION_ATTEMPTS):
         seed = base_seed + attempt_index
+        temperature = NARRATION_TEMPERATURES[
+            attempt_index % len(NARRATION_TEMPERATURES)]
+        variant = attempt_index % 3
+        prompt = study_prompt(topic, question, teacher_reply, variant)
         try:
             result = talk(str(checkpoint), pin, [], prompt, identity,
                           seed=seed, threads=4, asset_verified=True,
-                          decoding_profile="study")
+                          decoding_profile="study",
+                          temperature_override=temperature)
         except Exception as exc:
             attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "temperature": temperature,
+                             "prompt_variant": variant,
                              "error": type(exc).__name__ + ":" + str(exc)[:160],
                              "teacher_review_passed": False})
             continue
         raw_reply = result["zeref"]
         if not is_valid_zeref_narration(topic, raw_reply, abstract):
             attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "temperature": temperature,
+                             "prompt_variant": variant,
                              "valid_narration": False,
                              "teacher_review_passed": False,
                              "reply": raw_reply[:200]})
             passed = False
             continue
+        review_prompt = (
+            "Review the learner explanation. Compare every factual claim with the source notes. "
+            "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
+            "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
+            "Use PASS only when the explanation is factually supported. Then give one short reason.\n"
+            "Source notes: " + excerpt + "\nTeacher notes: " + teacher_reply[:650] +
+            "\nZeref explanation: " + raw_reply[:700] +
+            "\nVerdict, first line PASS or FAIL:")
         try:
-            teacher_review = _smollm_teacher(
-                "Review the learner explanation. Compare every factual claim with the source notes. "
-                "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
-                "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
-                "Use PASS only when the explanation is factually supported. Then give one short reason.\n"
-                "Source notes: " + excerpt + "\nTeacher notes: " + teacher_reply[:650] +
-                "\\nZeref explanation: " + raw_reply[:700],
-                teacher_model,
-            )
+            teacher_review, review_tries = review_with_format_retry(
+                lambda text: _smollm_teacher(text, teacher_model),
+                review_prompt)
         except Exception as exc:
-            teacher_review = "FAIL\\nTeacher review unavailable: " + type(exc).__name__
+            teacher_review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            review_tries = 1
         passed = _teacher_review_passed(teacher_review)
         valid = is_valid_zeref_narration(topic, raw_reply, abstract)
         attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                         "temperature": temperature,
+                         "prompt_variant": variant,
                          "valid_narration": valid,
-                         "teacher_review_passed": passed})
+                         "teacher_review_passed": passed,
+                         "teacher_review_attempts": review_tries,
+                         "reply": raw_reply[:200]})
         if valid and passed:
             break
     if result is None:
