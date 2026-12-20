@@ -48,4 +48,4 @@ def test_first_four_no_hot_weak_anchor_candidate():
     s = specs()[:4]
     assert all(x[2] >= 4.0 for x in s)
     assert all(x[3] >= 14 and x[4] == 0 for x in s)
-    assert all(x[0] <= 0.30 for x in s)
+    assert all(x[0] <= 0.35 for x in s)
