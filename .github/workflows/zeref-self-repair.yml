@@ -88,9 +88,10 @@ jobs:
             --receipts /tmp/receipts.json \
             --teacher-texts /tmp/teacher-texts.json \
             --out /tmp/cycle.json
-          python3 -m pytest tests/test_zeref_self_repair.py -q || \
-            python3 -m unittest discover -s tests \
-              -p 'test_zeref_self_repair.py'
+          # Tests are plain pytest functions; unittest collects
+          # none of them and exits 5, so install pytest instead.
+          python3 -m pip install --quiet pytest
+          python3 -m pytest tests/test_zeref_self_repair.py -q
       - name: Write proposals and open PR for Emeth merge-watch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,7 +108,10 @@ jobs:
           out.write_text(json.dumps(cycle, indent=2) + "\n")
           print(f"proposals written: {len(cycle['proposals'])}")
           PY
-          if git diff --quiet && git diff --cached --quiet; then
+          # Proposal files are new and untracked, so git diff
+          # cannot see them; ask status for the bounded paths.
+          if [ -z "$(git status --porcelain -- \
+              docs/repair-proposals evidence/self-repair)" ]; then
             echo "no proposals this cycle, queue receipt only in artifact"
             exit 0
           fi
