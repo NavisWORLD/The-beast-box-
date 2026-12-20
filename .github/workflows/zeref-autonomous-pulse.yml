@@ -109,9 +109,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || echo "no sandbox-log branch yet; starting from seed"
-          if git rev-parse --verify origin/zeref/world-sandbox-log >/dev/null 2>&1; then
-            git checkout origin/zeref/world-sandbox-log -- evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl evidence/zeref-world-sandbox/graduated_hashes.json 2>/dev/null || echo "sandbox-log branch has no state yet; starting from seed"
+          git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null || echo "no sandbox-log branch yet; starting from seed"
+          if git rev-parse --verify -q origin/zeref/world-sandbox-log >/dev/null; then
+            # Check out each state file separately. One combined checkout
+            # fails atomically when a listed file is absent on sandbox-log
+            # (graduated_hashes.json is not there), which silently restarted
+            # the world chain from seed every pulse instead of continuing it.
+            for f in world_state.json world_chain.jsonl graduated_hashes.json staged_taught_rows.jsonl staged_taught_provenance.jsonl world_diary.jsonl pending_study_queries.jsonl; do
+              git checkout origin/zeref/world-sandbox-log -- "evidence/zeref-world-sandbox/$f" 2>/dev/null || echo "no $f on sandbox-log yet"
+            done
           fi
           python3 scripts/zeref_autonomous_pulse.py \
             --ticks "${{ inputs.ticks || 12 }}" \
@@ -147,7 +153,7 @@ jobs:
           rm -rf /tmp/pulse-out && mkdir -p /tmp/pulse-out
           cp -a evidence/zeref-world-sandbox /tmp/pulse-out/
           cp -a public/live_telemetry /tmp/pulse-out/
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || true
+          git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null || true
           if git rev-parse --verify -q origin/zeref/world-sandbox-log >/dev/null; then
             git checkout -f -B zeref/world-sandbox-log origin/zeref/world-sandbox-log
           else
