@@ -2,7 +2,8 @@ import math, random, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from zeref_training_recipe import (CAND_SPECS, GATE_BARS, fresh_share,
-    is_fresh_source, lr_dose, mix_pull, simulate)
+    hebbian_lr, is_fresh_source, lr_dose, mix_pull, select_candidate,
+    selection_score, simulate)
 from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
 
 def test_specs_shape_and_first_four_are_gentle():
@@ -49,3 +50,43 @@ def test_novelty_and_growth_no_ceiling():
     grown, cfg2 = grow_vocab(grown, cfg2, add=16)
     man = manifest_v2(grown, cfg2)
     assert man["max_parameters"] is None and man["parameter_count"] > 0
+
+
+def test_selection_composite_punishes_retention_drift():
+    # Rejected selections 50575663625 and 50584987802 won A alone and
+    # failed retention. Composite must charge the full excess.
+    assert abs(selection_score(3.4522657483816146, 4.685149669647217)
+               - 3.588415418028831) < 1e-12
+    assert abs(selection_score(3.447080252170563, 4.677432537078857)
+               - 3.57551278924942) < 1e-12
+    # At or under the retention bar there is no penalty.
+    assert selection_score(3.485, GATE_BARS["retention"]) == 3.485
+    assert selection_score(3.485, 4.20) == 3.485
+
+def test_select_candidate_anchored_beats_hot_a_winner():
+    # Lead recipe A from run 50575663625 with retention at the bar must
+    # beat the hot candidate that actually got selected and rejected.
+    hot = {"index": 1, "chat_a_nll": 3.4522657483816146,
+           "retention_nll": 4.685149669647217}
+    lead = {"index": 0, "chat_a_nll": 3.485486023426056,
+            "retention_nll": GATE_BARS["retention"]}
+    assert select_candidate([lead, hot])["index"] == 0
+    hot2 = {"index": 1, "chat_a_nll": 3.447080252170563,
+            "retention_nll": 4.677432537078857}
+    lead2 = {"index": 2, "chat_a_nll": 3.455106408596039,
+             "retention_nll": GATE_BARS["retention"]}
+    assert select_candidate([hot2, lead2])["index"] == 2
+
+def test_first_four_candidates_anchored_chat_heavy():
+    for spec in CAND_SPECS[:4]:
+        lr_mult, _floor, anchor, chat_pb, pre_pb, _eval, _fresh = spec
+        assert lr_mult <= 0.30
+        assert anchor >= 4.0
+        assert chat_pb >= 14 and pre_pb == 0
+
+def test_hebbian_dose_scales_with_candidate():
+    assert hebbian_lr(5e-5, 5e-5) == 0.0003
+    assert abs(hebbian_lr(1.25e-5, 5e-5) - 7.5e-5) < 1e-15
+    assert abs(hebbian_lr(0.75e-5, 5e-5) - 4.5e-5) < 1e-15
+    # Hotter than base never raises the Hebbian dose.
+    assert hebbian_lr(1e-4, 5e-5) == 0.0003
