@@ -27,6 +27,7 @@ def test_expansion_preserves_outputs_and_grows():
     manifest = manifest_v2(s3, c3)
     assert manifest["parameter_count"] == count_parameters(s3)
     assert manifest["max_parameters"] is None and manifest["max_layers"] is None
+    assert manifest["max_width"] is None and manifest["max_vocab"] is None
     print("params", n0, "->", count_parameters(s3))
 
 def test_repeated_growth_no_lifetime_ceiling():
