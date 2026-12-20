@@ -15,6 +15,8 @@ def test_fresh_share_math():
     assert abs(fresh_share(42, 10029, 1.0) - 42 / 10029) < 1e-12
     assert fresh_share(42, 10029, 12.0) > 0.04
     assert is_fresh_source("zeref-talk-lessons")
+    assert is_fresh_source("zeref-talk-teacher")
+    assert is_fresh_source("zeref-self-study-taught")
     assert not is_fresh_source("dolly-15k-cc-by-sa-3.0")
 
 def test_mix_pull_and_dose_monotonic():
