@@ -14,6 +14,20 @@ Set B stays fresh and gate-only, never a selection input. The first four
 candidates are all anchored and chat-heavy, because the hot weak-anchor
 candidate won A and failed the gate twice. Simulation below is an estimate
 for ranking recipes, never a gate substitute.
+
+Composite proof run 50645949095 (2026-12-20, head 180ec0664abb): candidate
+0 (0.25, anchor 4, chat 14, fresh 12) selected at composite 3.4739525861,
+A 3.4739525861 vs bar 3.3681828197, B 3.5919881129 vs bar 3.4995815869,
+retention 4.5283327103 vs bar 4.549, held. Candidates 1 to 3 scored
+composite 3.5746259860, 3.6643455658, 3.7101059703: gentler, more anchored
+(at mult 4 to 6), more chat and higher fresh weight did not help, because
+anchor drift was only 0.0133 sum-squared at the winning step 64, so the
+anchor loss was about 0.027 against a train loss near 3. Anchor mult 20
+makes that term about 0.13, a real constraint. Fresh rows in that round
+were 12 of 10326 (share 0.0137693632 at weight 12); the marker fix and the
+landed talk lessons raise fresh rows to about 28, and weight 20 gives share
+0.0515748757. Next grid keeps the winner as candidate 0, then varies anchor
+strength and dose around it. Bars unchanged, set B never selects.
 """
 from __future__ import annotations
 import math
@@ -21,10 +35,10 @@ import math
 # (lr_mult, lr_floor, anchor_mult, chat_per_batch, pretrain_per_batch,
 #  eval_every, fresh_weight)
 CAND_SPECS = [
-    (0.25, 0.10, 4.0, 14, 0, 16, 12.0),
-    (0.15, 0.10, 6.0, 15, 0, 16, 12.0),
-    (0.20, 0.05, 6.0, 16, 0, 16, 16.0),
-    (0.30, 0.05, 4.0, 14, 0, 16, 8.0),
+    (0.25, 0.10, 4.0, 14, 0, 16, 20.0),
+    (0.25, 0.10, 20.0, 14, 0, 16, 20.0),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
+    (0.35, 0.05, 20.0, 14, 0, 16, 12.0),
     (0.40, 0.10, 1.0, 12, 1, 16, 4.0),
     (0.60, 0.10, 1.0, 12, 2, 32, 1.0),
 ]
@@ -59,7 +73,7 @@ def mix_pull(chat_per_batch, pretrain_per_batch, batch=16):
     total = game + chat_per_batch + pretrain_per_batch
     return (game * 1.5 + pretrain_per_batch) / max(1, total)
 
-def simulate(spec, base_lr=5e-5, fresh_rows=42, pool_rows=10029, steps=320):
+def simulate(spec, base_lr=5e-5, fresh_rows=28, pool_rows=10326, steps=320):
     """Rank estimate fitted to the three gentle-grid observations.
 
     deltaA model: pull drift grows with dose squared over anchor, fresh and
