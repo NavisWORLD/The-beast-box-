@@ -55,7 +55,12 @@ jobs:
       - name: Test suite
         run: |
           set -Eeuo pipefail
-          python -m pip install --quiet pytest
+          # numpy is required at collection time: test_zeref_world_tick
+          # imports scripts.zeref_world_tick, which imports
+          # world.spark_sensor, which imports numpy at top level. Installing
+          # only pytest made pytest exit 2 (ModuleNotFoundError: numpy) on
+          # every pulse run, before any pulse step could run.
+          python -m pip install --quiet pytest numpy
           # tests/test_parse_12d_evidence_report.py was planned (PR 2 in
           # scripts/verify_world_sandbox_pr.sh) but never landed on main;
           # naming it made pytest exit 4 on every pulse run (26 of 26).
