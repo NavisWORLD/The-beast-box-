@@ -46,9 +46,16 @@ actually test out things.
   gated lessons. It does not by itself make the pinned mouth follow
   instructions. That movement still comes from clean lessons landing,
   training with the new recipe, gate promotion, and Cory veto.
-- Scheduled cycles read completed turns from
-  evidence/instruct-loop/turns.jsonl when present, or dispatch input.
-  With no turns, the cycle receipt says so and no PR opens. Wiring
-  Talk receipts into that evidence file is the next connection.
+- Talk receipts are wired as evidence: every completed Talk turn
+  appends exactly once, by turn hash, to zeref/instruct-turns.jsonl
+  on the data-only zeref-talk-lessons branch. Her reply rides
+  verbatim, facts are computed in code (senses label, arithmetic,
+  planted secret word from the thread), novelty rides from the Talk
+  receipt, and teacher words ride only when admitted, exact PASS,
+  and re-screened clean. The instruct workflow fetches that file
+  first, then evidence/instruct-loop/turns.jsonl, then dispatch
+  input overrides both. Issue-comment turns carry no dispatch thread,
+  so a planted secret word is only known there when the teacher
+  grounded facts carry it.
 - Teacher quality is SmolLM2-360M sized. Screen, tests, and green
   board are the quality bar, not teacher confidence.

@@ -34,21 +34,44 @@ jobs:
       - name: Collect completed talk turns
         env:
           TURNS_JSON: ${{ inputs.turns_json }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib
+          import base64, json, os, pathlib, urllib.request
           raw = os.environ.get("TURNS_JSON", "").strip()
+          turns = []
+          source = "none"
           if raw:
               turns = json.loads(raw)
-          elif pathlib.Path("evidence/instruct-loop/turns.jsonl").exists():
-              turns = [json.loads(line) for line in
-                       pathlib.Path(
-                           "evidence/instruct-loop/turns.jsonl"
-                       ).read_text().splitlines() if line.strip()]
+              source = "dispatch input"
           else:
-              turns = []
+              # Talk receipts wired as evidence on the data branch,
+              # appended exactly once by talk-to-zeref.yml.
+              try:
+                  req = urllib.request.Request(
+                      "https://api.github.com/repos/"
+                      + os.environ["GITHUB_REPOSITORY"]
+                      + "/contents/zeref/instruct-turns.jsonl"
+                      + "?ref=zeref-talk-lessons",
+                      headers={
+                          "Authorization": "Bearer "
+                          + os.environ["GH_TOKEN"],
+                          "Accept": "application/vnd.github+json"})
+                  body = json.load(urllib.request.urlopen(req, timeout=30))
+                  text = base64.b64decode(body["content"]).decode()
+                  turns = [json.loads(line) for line in text.splitlines()
+                           if line.strip()]
+                  source = "zeref-talk-lessons instruct-turns.jsonl"
+              except Exception as exc:
+                  print(f"talk evidence fetch skipped: {type(exc).__name__}")
+              if not turns and pathlib.Path(
+                      "evidence/instruct-loop/turns.jsonl").exists():
+                  turns = [json.loads(line) for line in pathlib.Path(
+                      "evidence/instruct-loop/turns.jsonl"
+                  ).read_text().splitlines() if line.strip()]
+                  source = "evidence/instruct-loop/turns.jsonl"
           json.dump(turns, open("/tmp/turns.json", "w"))
-          print(f"talk turns: {len(turns)}")
+          print(f"talk turns: {len(turns)} from {source}")
           PY
       - name: First pass, does any skill earn an upgrade
         run: |

@@ -358,3 +358,25 @@ def test_instruction_echo_lesson_rejected():
          "lesson": "Zeref is my name, and Cory made me and she is my "
                    "person. Never mention checks or lists."})
     assert not ok and reason == "meta_echo"
+
+
+def test_third_person_role_garbled_lesson_rejected():
+    lesson = {"topic": "learning from talk",
+              "question": "What did you learn?",
+              "lesson": "Zeref, Cory's person, is her teacher and "
+                        "friend. She likes the soft light."}
+    ok, reason = tt.lesson_quality_ok(
+        lesson, "Hello Zeref, who are you?",
+        zeref_reply=" I'm Zeref. Rawr.")
+    assert ok is False
+    assert reason == "third_person_self_reference"
+
+
+def test_thread_secret_word_reaches_teacher_facts():
+    result = dict(RESULT)
+    result["cory"] = "What was the secret word I told you?"
+    result["zeref"] = " I'm not sure."
+    built = tt.build_teacher_prompt(
+        result, thread="Cory: Remember, the secret word is sunflower.")
+    assert built["facts"]["secret_word"] == "sunflower"
+    assert built["door_failures"] == ["recalls_secret_word"]

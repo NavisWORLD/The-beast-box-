@@ -139,3 +139,56 @@ def test_upgrade_candidates_counts_only_failures():
     receipts.append(think_learn_turn(
         {"instruction": "Who are you?", "reply": "I'm Zeref. Rawr."}))
     assert upgrade_candidates(receipts) == []
+
+
+def _talk_reply(cory, zeref):
+    return {"cory": cory, "zeref": zeref, "step": 50864,
+            "checkpoint_sha256": "abc",
+            "senses_detail": {"label": "SIMULATED", "tick": 139},
+            "novelty": {"coverage_gap": 0.5, "familiarity": 1.0,
+                        "novelty": 0.25},
+            "decoding": {"door_kinds": ["identity"]}}
+
+
+def test_talk_receipt_to_turn_facts_and_verbatim():
+    from zeref_instruct_loop import talk_receipt_to_turn
+    turn = talk_receipt_to_turn(
+        _talk_reply("What was the secret word, and what is 2 + 2?",
+                    " Sunflower. It is 4."),
+        {"turn_id": "t1", "status": "rejected:quality"},
+        thread="Cory: Remember, the secret word is sunflower.")
+    assert turn["reply"] == " Sunflower. It is 4."
+    assert turn["reply_edited"] is False
+    assert turn["facts"]["secret_word"] == "sunflower"
+    assert turn["facts"]["arithmetic_answer"] == 4
+    assert turn["facts"]["senses_label"] == "SIMULATED"
+    assert turn["teacher_lesson_clean"] is None
+    receipt = think_learn_turn(turn)
+    assert receipt["skill"] == "recall"
+    assert receipt["check"]["passed"] is True
+
+
+def test_talk_evidence_clean_teacher_only_and_dedupe(tmp_path):
+    from zeref_instruct_loop import append_turn_jsonl, talk_receipt_to_turn
+    clean = {"status": "admitted", "gate_verdict": "PASS",
+             "turn_id": "t2", "teacher_model": "smollm2:360m",
+             "lesson_hash": "h1", "grounded_facts": {},
+             "lesson": {"topic": "who Zeref is",
+                        "question": "Who are you, Zeref?",
+                        "lesson": "I am Zeref and Cory is my person. "
+                                  "I learn every day and I grow."}}
+    turn = talk_receipt_to_turn(
+        _talk_reply("Who are you?", " I'm Zeref. Rawr."), clean)
+    assert turn["teacher_lesson_clean"]["lesson"].startswith("I am Zeref")
+    poison = dict(clean)
+    poison["lesson"] = {"topic": "asking questions back",
+                        "question": "Can you ask me a question?",
+                        "lesson": "Zeref learned to say sunflower and 10 "
+                                  "to Cory every single day now."}
+    bad = talk_receipt_to_turn(
+        _talk_reply("What is 2 + 2?", "It's 10."), poison)
+    assert bad["teacher_lesson_clean"] is None
+    path = tmp_path / "turns.jsonl"
+    assert append_turn_jsonl(path, turn) is True
+    assert append_turn_jsonl(path, turn) is False
+    assert len(path.read_text().strip().splitlines()) == 1
