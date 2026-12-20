@@ -108,7 +108,10 @@ jobs:
           out.write_text(json.dumps(cycle, indent=2) + "\n")
           print(f"proposals written: {len(cycle['proposals'])}")
           PY
-          if git diff --quiet && git diff --cached --quiet; then
+          # Proposal files are new and untracked, so git diff
+          # cannot see them; ask status for the bounded paths.
+          if [ -z "$(git status --porcelain -- \
+              docs/repair-proposals evidence/self-repair)" ]; then
             echo "no proposals this cycle, queue receipt only in artifact"
             exit 0
           fi
