@@ -370,3 +370,13 @@ def test_third_person_role_garbled_lesson_rejected():
         zeref_reply=" I'm Zeref. Rawr.")
     assert ok is False
     assert reason == "third_person_self_reference"
+
+
+def test_thread_secret_word_reaches_teacher_facts():
+    result = dict(RESULT)
+    result["cory"] = "What was the secret word I told you?"
+    result["zeref"] = " I'm not sure."
+    built = tt.build_teacher_prompt(
+        result, thread="Cory: Remember, the secret word is sunflower.")
+    assert built["facts"]["secret_word"] == "sunflower"
+    assert built["door_failures"] == ["recalls_secret_word"]
