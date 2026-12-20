@@ -136,6 +136,10 @@ test('2026-10-25 multi-candidate rounds keep Gate v2 unchanged and select on set
  assert.ok(!t.includes('64-cycle training budget cap'),'64-cycle cap must stay removed');
  assert.match(w,/ZEREF_006_CANDIDATES: '4'/);
  assert.match(w,/cron: '17 \*\/6 \* \* \*'/);
+ assert.ok(w.includes("ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}"),'width growth flag reaches trainer, default off');
+ assert.ok(w.includes("ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}"),'vocab growth flag reaches trainer, default off');
+ assert.ok(w.includes('ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROWTH_WIP_IN'),'growth flags exported to every phase');
+ assert.ok(t.includes('"fresh_rows":sum(1 for r in chat_pool if is_fresh_source'),'fresh row count in candidate and report receipts');
 });
 
 test('006 training threads are 4 and reply eval outside the trainer stays at 2',()=>{
