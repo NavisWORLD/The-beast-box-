@@ -843,16 +843,11 @@ def fetch_abstract(query: str, opener=None) -> dict:
             return exact
 
     if topic:
-        # Simple English first: short sentences narrate far more reliably
-        # than dense lead paragraphs, and common words have pages there.
-        for variant in topic_variants(topic):
-            simple = read_summary(variant[:1].upper() + variant[1:],
-                                  host="simple.wikipedia.org",
-                                  source_name="Simple English Wikipedia")
-            if simple is not None:
-                return simple
-        # Wiktionary for word topics: adjectives, verbs and inflected
-        # forms that encyclopedias do not carry as articles.
+        # Wiktionary first for word topics: adjectives, verbs and
+        # inflected forms that encyclopedias do not carry as
+        # articles, and Simple English redirects verbs to a
+        # neighbouring concept (ask -> Question, topic token absent
+        # from the notes, narration impossible).
         for variant in topic_variants(topic):
             wikt_url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
                         + urllib.parse.quote(variant, safe=""))
@@ -894,6 +889,14 @@ def fetch_abstract(query: str, opener=None) -> dict:
                         "license": "CC-BY-SA-4.0",
                     }
 
+        # Simple English next: short sentences narrate far more reliably
+        # than dense lead paragraphs, and common words have pages there.
+        for variant in topic_variants(topic):
+            simple = read_summary(variant[:1].upper() + variant[1:],
+                                  host="simple.wikipedia.org",
+                                  source_name="Simple English Wikipedia")
+            if simple is not None:
+                return simple
     if topic and single_word:
         exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
         if exact is not None:
@@ -1474,11 +1477,19 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         prompt, teacher_block = study_prompt(
             topic, question, teacher_reply, variant)
         try:
+            # Admitted lessons reach the study mouth as labelled
+            # TEACHER context, same lane as Talk. Existing workload
+            # fuel: a relevant clean lesson shows the answer shape
+            # her corpus trains, without substituting her words.
+            lesson_rows = ROOT / "evidence" / "zeref-talk-lessons" / "dialogue.jsonl"
             result = talk(str(checkpoint), pin, [], prompt, identity,
                           seed=seed, threads=4, asset_verified=True,
                           decoding_profile="study",
                           temperature_override=temperature,
-                          teacher_block=teacher_block)
+                          teacher_block=teacher_block,
+                          talk_rows_path=(str(lesson_rows)
+                                          if lesson_rows.is_file()
+                                          else None))
         except Exception as exc:
             attempts.append({"attempt": attempt_index + 1, "seed": seed,
                              "temperature": temperature,
@@ -1622,6 +1633,20 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     if not candidates:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
+    # A fully covered topic (coverage gap 0, novelty 0) is not a study
+    # event. Ask burned three slots narration_failed on 2026-12-20
+    # after its definition lesson was already admitted clean. Skip
+    # with a receipt, no ledger write, no cooldown burn, and let the
+    # next run pick from fresher turns or curiosity.
+    if all(float(c.get("novelty") or 0.0) <= 0.0 for c in candidates):
+        receipt["status"] = "skipped:covered_topic"
+        receipt["topic"] = candidates[0]["topic"]
+        receipt["question"] = candidates[0]["question"]
+        receipt["novelty"] = candidates[0].get("novelty")
+        receipt["coverage_gap"] = candidates[0].get("coverage_gap")
+        return receipt
+    candidates = [c for c in candidates
+                  if float(c.get("novelty") or 0.0) > 0.0] or candidates
     # Admission before selection: source-precheck the ranked candidates
     # and study the first with an approved open source. A topic with no
     # source is recorded in the receipt precheck list, not as a burned

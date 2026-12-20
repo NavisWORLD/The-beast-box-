@@ -567,16 +567,22 @@ def recent_clean_lesson(rows_path, text: str) -> dict | None:
         from zeref_talk_teacher import validate_talk_lesson_row
     except Exception:
         return None
-    words = set(re.findall(r"[a-z]{3,}", (text or "").lower()))
+    stop = {"what", "does", "mean", "means", "the", "and", "you",
+            "your", "how", "can", "tell", "ask", "question"}
+    words = set(re.findall(r"[a-z]{3,}", (text or "").lower())) - stop
     best = None
     for row in rows[-40:]:
         if not validate_talk_lesson_row(row):
             continue
-        lesson_text = str(row.get("assistant") or "")
+        lesson_text = " ".join(str(row.get(k) or "") for k in
+                               ("topic", "user", "assistant"))
         overlap = len(words & set(re.findall(r"[a-z]{3,}", lesson_text.lower())))
-        if best is None or overlap >= best[0]:
+        if best is None or overlap > best[0]:
             best = (overlap, row)
-    if best is None:
+    # Zero overlap is no lesson, not the last row. Door proof
+    # 2026-12-20: "What is 2 + 2?" carried the alone definition as
+    # lesson context because every row scored 0 and ties kept last.
+    if best is None or best[0] == 0:
         return None
     row = best[1]
     return {"topic": row.get("topic"),

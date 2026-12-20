@@ -294,3 +294,22 @@ def test_lesson_context_labelled_teacher_in_prompt():
                      "(TEACHER, not her words): I am Zeref.")
     prompt = talk.format_prompt(msgs)
     assert "TEACHER, not her words" in prompt
+
+
+def test_lesson_context_zero_overlap_is_no_lesson(tmp_path):
+    # Door proof 2026-12-20: arithmetic carried the alone definition
+    # because every row scored 0 and ties kept the last row.
+    rows = tmp_path / "rows.jsonl"
+    row = {"mode": "chat", "source": "zeref-talk-teacher",
+           "label": "TAUGHT", "topic": "meaning of alone",
+           "user": "What does alone mean?",
+           "assistant": "Alone means by oneself, solitary.",
+           "license": "CC-BY-SA-4.0",
+           "origin": "dictionary-turn:abc",
+           "provenance": {"label": "TEACHER_NOT_BEAST_VOICE",
+                          "teacher_model": "smollm2:360m",
+                          "teacher_review_passed": True}}
+    rows.write_text(json.dumps(row) + "\n")
+    assert talk.recent_clean_lesson(str(rows), "What is 2 + 2?") is None
+    hit = talk.recent_clean_lesson(str(rows), "What does alone mean?")
+    assert hit is not None and hit["topic"] == "meaning of alone"

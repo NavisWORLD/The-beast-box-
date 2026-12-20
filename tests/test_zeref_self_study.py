@@ -136,8 +136,8 @@ def test_wikipedia_summary_fallback_when_duckduckgo_has_no_abstract():
     # exact enwiki title; the fake only answers enwiki, so it lands last.
     assert len(calls) == 4
     assert "duckduckgo.com" in calls[0]
-    assert "simple.wikipedia.org" in calls[1]
-    assert "en.wiktionary.org" in calls[2]
+    assert "en.wiktionary.org" in calls[1]
+    assert "simple.wikipedia.org" in calls[2]
     assert "en.wikipedia.org/api/rest_v1/page/summary/Corner" in calls[3]
     assert result == {
         "abstract": "A corner is a point where two edges meet.",
@@ -588,7 +588,7 @@ def test_wikidata_cc0_fallback_when_duckduckgo_and_wikipedia_are_unreachable():
     # Simple English and Wiktionary are tried before Wikidata now; every
     # earlier source is unreachable in this fake, Wikidata still lands.
     assert "duckduckgo.com" in calls[0]
-    assert "wikipedia.org/api/rest_v1" in calls[1]
+    assert "en.wiktionary.org" in calls[1]
     assert any("simple.wikipedia.org" in call for call in calls)
     assert any("en.wiktionary.org" in call for call in calls)
     assert "wikidata.org/w/api.php" in calls[-1]
@@ -1215,7 +1215,7 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     prompts = []
     profiles = []
     temps = []
-    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat", temperature_override=None, teacher_block=None):
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat", temperature_override=None, teacher_block=None, talk_rows_path=None):
         prompts.append(prompt)
         profiles.append(decoding_profile)
         temps.append(temperature_override)
@@ -1462,3 +1462,17 @@ def test_single_word_source_prefers_simple_and_wiktionary():
     source = S.fetch_abstract("What does forgive mean?", opener=opener)
     assert source["source"] == "Wiktionary"
     assert not any("en.wikipedia.org/api" in call for call in calls)
+
+
+def test_covered_topic_skips_without_ledger_write(tmp_path):
+    # Ask burned three slots after its definition lesson was admitted.
+    lessons = [{"user": "What does ask mean?",
+                "assistant": "Ask means to request or petition."}] * 3
+    turns = [{"user": "What does ask mean?",
+              "assistant": "I don't know"}]
+    receipt, ledger, rows = _run(
+        tmp_path, turns, lessons=lessons,
+        fetcher=lambda q: APPLE_SOURCE)
+    assert receipt["status"] == "skipped:covered_topic"
+    assert receipt["topic"] == "ask"
+    assert not ledger.exists() or ledger.read_text() == ""
