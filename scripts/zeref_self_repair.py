@@ -363,12 +363,36 @@ def _load_jsonl(path: Path) -> list:
     return out
 
 
+def load_existing_queue(path) -> list:
+    """Load the queue from a previous cycle receipt, or return empty.
+
+    The queue only holds exactly-once across runs if the previous
+    cycle is fed back in. A missing or malformed file returns empty
+    rather than inventing entries; the workflow passes the landed
+    evidence/self-repair/latest-cycle.json when it exists.
+    """
+    if not path:
+        return []
+    try:
+        data = json.loads(Path(path).read_text())
+    except Exception:
+        return []
+    queue = data.get("queue") if isinstance(data, dict) else None
+    if not isinstance(queue, list):
+        return []
+    return [entry for entry in queue
+            if isinstance(entry, dict) and entry.get("fingerprint")]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--receipts", required=True,
                     help="JSON list or JSONL of Onyxx and workflow receipts")
     ap.add_argument("--teacher-texts",
                     help="JSON object mapping fingerprint to teacher words")
+    ap.add_argument("--existing-cycle",
+                    help="previous cycle receipt JSON whose queue is "
+                         "carried forward exactly-once")
     ap.add_argument("--out", required=True, help="cycle receipt JSON out")
     args = ap.parse_args(argv)
     raw = Path(args.receipts).read_text().strip()
@@ -376,7 +400,8 @@ def main(argv=None) -> int:
         Path(args.receipts))
     texts = (json.loads(Path(args.teacher_texts).read_text())
              if args.teacher_texts else {})
-    cycle = run_cycle(receipts, texts)
+    cycle = run_cycle(receipts, texts,
+                      existing_queue=load_existing_queue(args.existing_cycle))
     Path(args.out).write_text(json.dumps(cycle, indent=2) + "\n")
     print(f"ZEREF_SELF_REPAIR queued={len(cycle['queue'])} "
           f"proposals={len(cycle['proposals'])} "

@@ -1,0 +1,63 @@
+name: Zeref Onyxx keep-alive (chained; dispatches the Onyxx cycle on time)
+# GitHub scheduled cron is delayed or dropped for hours. The Onyxx
+# layer declares a 300 second expected interval and a 900 second stale
+# bound, but its every-5-minutes schedule produced no run for over
+# 3 hours on 2026-12-20, so cycles only advanced when the appetite or
+# diary workflows happened to trigger them. This run is chained like
+# the diary keep-alive: it queues the next run at its start
+# (concurrency keeps one running and one pending), then checks every
+# 2 minutes whether an Onyxx cycle has started in the last 600
+# seconds and dispatches ONE cycle of the existing
+# zeref-onyxx-layer.yml when it has not.
+# It writes no data, touches no diary, pin, gate, identity, study, or
+# teacher admission path, and holds no secrets beyond the workflow
+# token. Heartbeat cycles dispatched this way are never learning:
+# the Onyxx cycle itself records heartbeat mode and skips Hebbian
+# plasticity when no study event is available.
+on:
+  schedule:
+    - cron: '31 * * * *'
+  workflow_dispatch:
+    inputs:
+      run_seconds:
+        description: 'Seconds this run keeps watching (max 19800)'
+        required: false
+        default: '19200'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: zeref-onyxx-keepalive
+  cancel-in-progress: false
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Queue the next run now (it waits in the concurrency group until this one ends)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SECONDS: ${{ github.event.inputs.run_seconds || '19200' }}
+        run: |
+          case "$RUN_SECONDS" in ''|*[!0-9]*) RUN_SECONDS=19200;; esac
+          [ "$RUN_SECONDS" -gt 19800 ] && RUN_SECONDS=19800
+          echo "RUN_SECONDS=$RUN_SECONDS" >> "$GITHUB_ENV"
+          gh workflow run zeref-onyxx-keepalive.yml -R "${{ github.repository }}" -f run_seconds=19200 || echo "next-run dispatch failed; the hourly cron is the watchdog"
+      - name: Watch the Onyxx layer and dispatch a cycle when it is late
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          end=$(( $(date -u +%s) + RUN_SECONDS ))
+          while [ "$(date -u +%s)" -lt "$end" ]; do
+            last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml -L 1 --json createdAt -q '.[0].createdAt // ""' 2>/dev/null || echo "")
+            if [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -gt 600 ]; then
+                gh workflow run zeref-onyxx-layer.yml -R "$R" --ref main && echo "keep-alive: last Onyxx run ${age}s ago, dispatched one cycle" || echo "dispatch failed (will retry)"
+              fi
+            else
+              echo "could not read the Onyxx layer last run (will retry)"
+            fi
+            sleep 120
+          done

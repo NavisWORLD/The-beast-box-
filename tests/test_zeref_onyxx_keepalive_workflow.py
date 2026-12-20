@@ -1,0 +1,29 @@
+"""Contract for the chained Onyxx keep-alive.
+
+It only dispatches the existing Onyxx layer workflow when that layer
+is late against its own 900 second stale bound. It writes nothing
+and holds no secrets. Text-level checks only.
+"""
+from pathlib import Path
+
+TEXT = (Path(__file__).resolve().parents[1]
+        / ".github/workflows/zeref-onyxx-keepalive.yml").read_text()
+
+
+def test_chained_with_concurrency_and_an_hourly_cron_watchdog():
+    assert "group: zeref-onyxx-keepalive\n  cancel-in-progress: false" in TEXT
+    assert "- cron: '31 * * * *'" in TEXT and "workflow_dispatch:" in TEXT
+    assert "gh workflow run zeref-onyxx-keepalive.yml" in TEXT
+    assert "timeout-minutes: 345" in TEXT
+
+
+def test_only_dispatches_the_existing_onyxx_layer_and_never_writes():
+    assert "permissions:\n  actions: write\n  contents: read\n" in TEXT
+    assert "secrets." not in TEXT
+    assert "git push" not in TEXT and "git commit" not in TEXT
+    assert "gh workflow run zeref-onyxx-layer.yml" in TEXT
+    assert "-gt 600" in TEXT
+    for other in ("zeref-diary-loop.yml", "zeref-appetite-loop.yml",
+                  "zeref-self-study.yml", "zeref-spark-loop.yml"):
+        assert f"gh workflow run {other}" not in TEXT
+    assert "\u2014" not in TEXT

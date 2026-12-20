@@ -58,9 +58,12 @@ jobs:
           python3 - <<'PY'
           import json, sys, urllib.request
           sys.path.insert(0, "scripts")
-          from zeref_self_repair import build_queue
+          from zeref_self_repair import build_queue, load_existing_queue
           receipts = json.load(open("/tmp/receipts.json"))
-          queue = build_queue(receipts)[:3]
+          existing = load_existing_queue(
+              "evidence/self-repair/latest-cycle.json")
+          queue = [entry for entry in build_queue(receipts, existing)
+                   if entry["state"] == "queued"][:3]
           texts = {}
           for entry in queue:
               prompt = (
@@ -87,6 +90,7 @@ jobs:
           python3 scripts/zeref_self_repair.py \
             --receipts /tmp/receipts.json \
             --teacher-texts /tmp/teacher-texts.json \
+            --existing-cycle evidence/self-repair/latest-cycle.json \
             --out /tmp/cycle.json
           # Tests are plain pytest functions; unittest collects
           # none of them and exits 5, so install pytest instead.
