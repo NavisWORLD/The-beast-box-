@@ -334,7 +334,10 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
     # snake_case identifiers are never a lesson she learns to say.
     if "[" in blob or "]" in blob or re.search(
             r"door checks?|door_failures|grounded facts|names_herself|"
-            r"knows_cory|answers_senses|\b[a-z]+_[a-z_]+\b", blob, re.I):
+            r"knows_cory|answers_senses|never mention checks|"
+            r"mention checks or lists|\b[a-z]+_[a-z_]+\b", blob, re.I):
+        # Branch proof 50565246173 admitted a lesson ending with the
+        # prompt instruction itself. Instruction echo is meta too.
         return False, "meta_echo"
     if "<" in blob or ">" in blob or re.search(
             r"\b\d+ to \d+ words\b|what zeref learns to say|"
