@@ -15,7 +15,8 @@ from rawrphos.inference.engine import Engine
 from rawrphos.training.checkpoint import (load_checkpoint,save_checkpoint,
                                             parameter_hash,rng_state,hash_file)
 from train_rawrphos_from_observed_native_play import prompt as _native_prompt,tokens,collate,nll,valid
-from zeref_training_recipe import CAND_SPECS,is_fresh_source,recipe_receipt,simulate
+from zeref_training_recipe import (CAND_SPECS,hebbian_lr,is_fresh_source,
+ recipe_receipt,select_candidate,selection_score,simulate)
 GAME_MODE_TAG="[mode: game]\n"
 def prompt(row):
  # Explicit mode tag: game rows are never confused with "user:/assistant:" chat.
@@ -497,7 +498,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  groups_now=[base_opt]+([hebb] if hebb else [])+([gears] if gears else [])
  groups=[{"params":g_} for g_ in groups_now]
  lr=LR if lr is None else lr;min_frac=LR_MIN_FRACTION if min_frac is None else min_frac
- group_lrs=[lr]+([HEBBIAN_LR] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])
+ group_lrs=[lr]+([hebbian_lr(lr,LR,HEBBIAN_LR)] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])  # Hebbian dose scales with candidate dose, capped at HEBBIAN_LR
  if gears:print("ZEREF_GEAR_LR="+json.dumps({"mult":GEAR_LR_MULT,"lr":lr*GEAR_LR_MULT,"params":len(gears),
   "scalars":sum(p.numel() for p in gears),"anchored":True}),flush=True)
  opt=torch.optim.AdamW(groups,lr=lr,weight_decay=.01)
@@ -581,9 +582,10 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     pos=(y[k]!=-100).nonzero().flatten()
     dec.append((k,int(pos[DECISION_INDEX]),int(y[k,pos[DECISION_INDEX]])))
    logits=out["logits"]
-   dec_loss=torch.nn.functional.cross_entropy(torch.stack([logits[k,j] for k,j,_ in dec]),
-      torch.tensor([t for _,_,t in dec]))
-   loss=loss+DECISION_WEIGHT*dec_loss
+   if dec:  # chat-only batches (chat_per_batch == BATCH) have no game rows
+    dec_loss=torch.nn.functional.cross_entropy(torch.stack([logits[k,j] for k,j,_ in dec]),
+       torch.tensor([t for _,_,t in dec]))
+    loss=loss+DECISION_WEIGHT*dec_loss
    drift=sum(((p-a)**2).sum() for p,a in zip(base,anchor))
    total=loss+ANCHOR*anchor_mult*drift
    if not bool(torch.isfinite(total)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
@@ -619,10 +621,10 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    if best is None or c<best[0]:best=(c,n+1,{k:v.detach().clone() for k,v in model.state_dict().items()})
    if ema is not None:  # 008: also score the running-average weights; same selection rule
     live={k:v.detach().clone() for k,v in model.state_dict().items()};model.load_state_dict(ema);ce=chat_eval(model)
-    print("ZEREF_006_INCYCLE_EMA_CHAT="+json.dumps({"step":n+1,"chat_nll":ce}),flush=True)
+    print("ZEREF_006_INCYCLE_EMA_SELECTION="+json.dumps({"step":n+1,"selection_score":ce}),flush=True)
     if ce<best[0]:best=(ce,n+1,{k:v.clone() for k,v in ema.items()})
     model.load_state_dict(live)
-   print("ZEREF_006_INCYCLE_CHAT="+json.dumps({"step":n+1,"chat_nll":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
+   print("ZEREF_006_INCYCLE_SELECTION="+json.dumps({"step":n+1,"selection_score":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
  if recovery_candidate is not None:
   from zeref_round_recovery import save_snapshot
   # Save raw latest weights before the existing best-on-A selection restores an earlier state.
@@ -632,7 +634,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":attempted,"final":True}),flush=True)  # 2026-11-18: bookkeeping save, never fatal
  logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"elapsed_s":round(time.perf_counter()-t0,3)})
  if best is not None:
-  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_chat_nll":best[0]})
+  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_selection_score":best[0]})
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
@@ -694,7 +696,8 @@ def parent_proof():
 # gate-accepted training parent and differs only in a seed derived from the RECORDED order seed (no Math.random) and in lr / lr floor.
 # 2026-11-09: that parent is the newest approved cycle, not a re-growth of the frozen public pin.
 # The gate bar is the pin when ZEREF_006_PIN_DIR is set, re-scored here with pair_nll. The pin file is not a weight source.
-# Selection uses set A only (the in-cycle selection set, lowest NLL); fresh set B is never used to pick.
+# Selection uses the composite score: set A plus retention excess over the unchanged
+# retention bar, measured in-cycle. Fresh set B is never used to pick.
 # ONLY the selected candidate goes to the Gate v2 below (A within 0.5% of the re-scored pin; B within the
 # same 0.5% since the 2026-11-01 noise-tolerance fix, and B is still never used to select).
 # Spec = (lr multiplier, lr floor fraction). Index 0 is the previous single recipe (x1.0, floor 0.1).
@@ -725,7 +728,7 @@ def _merge_mouth12(infos):
  carried the LAST variant's info. Same here: the last step (in index order) that recorded one."""
  last=[i for i in infos if i]
  return dict(last[-1]) if last else {}
-def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed):
+def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention):
  """Train ONE candidate in its own process/step and fold it into the persisted best-in-cycle."""
  CYCLE_DIR.mkdir(parents=True,exist_ok=True)
  clock_p=CYCLE_DIR/"clock.json"
@@ -745,15 +748,15 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
  t_c=time.perf_counter()
  print("ZEREF_006_RECIPE_SIM="+json.dumps({"index":ci,"recipe":recipe_receipt(CAND_SPECS[ci]),"estimate":simulate(CAND_SPECS[ci],base_lr=LR)}),flush=True)
  m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w)
- a_c=pair_nll(m_c,chat_t)
- rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+ a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c)
+ rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]})
  best_p=CYCLE_DIR/"best.json"
  best=json.loads(best_p.read_text()) if best_p.is_file() else None
- if best is None or a_c<best["chat_a_nll"]:  # same rule as the single process: strictly lower set-A NLL wins, ties keep the earlier
+ if best is None or score_c<best.get("selection_score",best["chat_a_nll"]):  # composite wins, ties keep the earlier
   from dataclasses import asdict
   names={id(p):k for k,p in m_c.named_parameters()}
   tmp=CYCLE_DIR/"best-state.pt.tmp"
@@ -762,7 +765,7 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
    "data_rng":g_c.get_state(),"logs":l_c,"skipped":list(SKIPPED),"opt_resume":OPT_RESUME[-1] if OPT_RESUME else None,
    "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"index":ci},tmp)
   tmp.replace(CYCLE_DIR/"best-state.pt")  # atomic: a killed step never leaves a half-written best
-  best={"index":ci,"chat_a_nll":a_c,"parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}
+  best={"index":ci,"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}
   save_json(best_p,best)
  print("ZEREF_006_BEST_IN_CYCLE="+json.dumps(best,sort_keys=True),flush=True)
 def split_final_state(parent):
@@ -784,7 +787,7 @@ def split_final_state(parent):
  st=torch.load(CYCLE_DIR/"best-state.pt",map_location="cpu",weights_only=False)
  best=json.loads((CYCLE_DIR/"best.json").read_text())
  if st["parent_checkpoint_sha256"]!=parent["metadata"]["checkpoint_sha256"] or st["index"]!=best["index"]:raise ValueError("best-in-cycle state mismatch")
- if best["chat_a_nll"]!=min(c["chat_a_nll"] for c in cands):raise ValueError("best-in-cycle is not the lowest set-A candidate")
+ if best.get("selection_score")!=select_candidate(cands)["selection_score"]:raise ValueError("best-in-cycle is not the lowest composite candidate")
  model=RawrphosLM(RawrphosConfig(**st["config"]));model.load_state_dict(st["model"]);model.train()
  named=dict(model.named_parameters())
  opt=torch.optim.AdamW([{"params":[named[k] for k in g]} for g in st["optimizer_group_param_names"]],lr=LR,weight_decay=.01)
@@ -793,7 +796,7 @@ def split_final_state(parent):
  MOUTH12_INFO.clear();MOUTH12_INFO.update(_merge_mouth12(infos))
  print("ZEREF_006_SPLIT_ROUND="+json.dumps({"control":"finished" if cstate else "missing","candidates_finished":[c["index"] for c in cands],
   "best_in_cycle":best},sort_keys=True),flush=True)
- return control,cands,(best["chat_a_nll"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
+ return control,cands,(best["selection_score"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
 def main(recovery=False):
  global UPDATES
  now=time.perf_counter()
@@ -912,7 +915,7 @@ def main(recovery=False):
  chat_bar_b=max(.01,original_chat_b)*(1+CHAT_B_TOLERANCE) if SCORING else None
  # On/off comparison: identical recipe, only the batch-order seed differs.
  # The Rigetti-ordered model is ALWAYS the candidate (no cherry-picking).
- ce=lambda m:pair_nll(m,chat_t)  # best-in-cycle picked on the SAME yardstick as the gate
+ ce=lambda m:selection_score(pair_nll(m,chat_t),nll(m,retention))  # snapshot picked on A plus retention excess; B never selects
  from zeref_round_recovery import save_snapshot,load_snapshot
  recovery_progress=None
  if recovery:
@@ -949,7 +952,7 @@ def main(recovery=False):
     save_json(CYCLE_DIR/"clock.json",{"candidates_t0_unix":time.time(),"source":"control step finished"})
     print("ZEREF_006_CONTROL="+json.dumps(control,sort_keys=True),flush=True);return
   if PHASE=="candidate":
-   split_candidate_step(int(os.environ["ZEREF_006_PHASE_CANDIDATE"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed);return
+   split_candidate_step(int(os.environ["ZEREF_006_PHASE_CANDIDATE"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention);return
   if PHASE=="final":control,cands,best_c=split_final_state(parent)
   else:
    cands=[];best_c=None;c_t0=time.perf_counter()
@@ -960,18 +963,18 @@ def main(recovery=False):
    cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
    t_c=time.perf_counter()
    m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w)
-   a_c=pair_nll(m_c,chat_t)
-   rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+   a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c)
+   rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
     "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
    cands.append(rec);print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
-   if best_c is None or a_c<best_c[0]:
-    best_c=(a_c,ci,m_c,o_c,g_c,l_c,list(SKIPPED),OPT_RESUME[-1] if OPT_RESUME else None)
+   if best_c is None or score_c<best_c[0]:
+    best_c=(score_c,ci,m_c,o_c,g_c,l_c,list(SKIPPED),OPT_RESUME[-1] if OPT_RESUME else None)
    del m_c,o_c
   _,sel_i,model,opt,torch_generator,logs,_sk,_ol=best_c
   SKIPPED[:]=_sk
   if _ol is not None:OPT_RESUME.append(_ol)
   SEL=next(c for c in cands if c["index"]==sel_i);SEL_LR=SEL["lr"]  # == cands[sel_i] in the single process
-  print("ZEREF_006_CANDIDATE_SELECTED="+json.dumps({"index":sel_i,"chat_a_nll":SEL["chat_a_nll"],"of":len(cands),"rule":"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only"}),flush=True)
+  print("ZEREF_006_CANDIDATE_SELECTED="+json.dumps({"index":sel_i,"chat_a_nll":SEL["chat_a_nll"],"of":len(cands),"rule":"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only"}),flush=True)
  if not recovery and parameter_hash(model)==before_hash:raise AssertionError("Zeref weights never changed")
  new_held=nll(model,held_t)
  new_ret=nll(model,retention)
@@ -1087,7 +1090,7 @@ def main(recovery=False):
   "candidate_literal_heldout_replies":trial_out,
   "parent_literal_heldout_replies":parent_out,
   "gate":guard,"accepted_as_next_training_parent":accepted,
-  "candidates":cands,"selected_candidate":sel_i,"candidate_selection_rule":"lowest set-A NLL (in-cycle selection set). Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR*SEL.get("anchor_mult",1.0),"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
+  "candidates":cands,"selected_candidate":sel_i,"candidate_selection_rule":"lowest composite set-A NLL plus retention excess over the unchanged retention bar, measured in-cycle. Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR*SEL.get("anchor_mult",1.0),"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
     "replay_datasets":replay_digests,"replay_rows":len(replay),"chat_mix_sha256":chat_digest,"chat_rows":len(chat_pool),"pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":pretrain_digest,"pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"hebbian":bool(model.config.hebbian),"state_mode":model.config.state_mode,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
     "chat_before_nll":original_chat,"chat_after_nll":new_chat,"chat_gate_bar":chat_bar,"chat_gate_bar_with_tolerance":chat_bar_a,"chat_a_tolerance":CHAT_A_TOLERANCE,"gate_bar":gate_bar,"gate_bar_checkpoint_sha256":gate_bar_sha,
     "chat_b_before_nll":original_chat_b,"chat_b_after_nll":new_chat_b,"chat_b_tolerance":CHAT_B_TOLERANCE,"chat_gate_bar_b_with_tolerance":chat_bar_b,"chat_b_rule":"fresh set B (scripts/zeref_heldout_b.py), never trained or selected on; candidate must not be worse than the pin beyond the 0.5% seed-noise tolerance (2026-11-01)",
