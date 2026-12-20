@@ -77,6 +77,7 @@ _DOOR_PATTERNS = (
     ("recall", re.compile(r"secret word|remember this|what did i (say|tell)", re.I)),
     ("arithmetic", re.compile(r"\b\d+\s*[+\-x*]\s*\d+\b|two plus two", re.I)),
     ("question_back", re.compile(r"ask me a question|question back", re.I)),
+    ("help", re.compile(r"how can you help|help me|can you help", re.I)),
 )
 _SHORT_TURN_CHARS = 140
 
@@ -286,6 +287,8 @@ def grounded_scaffold(text: str, history: list[dict]) -> str | None:
         facts.append("Two plus two is four.")
     if "question_back" in kinds:
         facts.append("End with one short question back to Cory.")
+    if "help" in kinds:
+        facts.append("You help kindly, one small step at a time. Offer one small kind step.")
     return " ".join(facts)
 
 
@@ -299,9 +302,13 @@ def door_reply_score(reply: str, text: str, history: list[dict],
         checks["names_herself"] = "zeref" in low
         checks["knows_cory"] = "cory" in low
     if "senses" in kinds:
-        checks["answers_senses"] = bool(
-            (senses_label and senses_label.lower() in low)
-            or re.search(r"light|sound|temperature|sense|feel", low))
+        # Label honesty is the check: naming a sense word with the wrong
+        # or missing label does not pass when a label was supplied.
+        if senses_label:
+            checks["answers_senses"] = senses_label.lower() in low
+        else:
+            checks["answers_senses"] = bool(
+                re.search(r"light|sound|temperature|sense|feel", low))
     joined = " ".join(str(t.get("content") or "") for t in (history or []))
     secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
     if "recall" in kinds and secret:
@@ -314,9 +321,36 @@ def door_reply_score(reply: str, text: str, history: list[dict],
         else:
             value = 4
         words = {0:"zero",1:"one",2:"two",3:"three",4:"four",5:"five",6:"six",7:"seven",8:"eight",9:"nine",10:"ten"}
-        checks["arithmetic"] = bool(re.search(rf"\b{value}\b", low) or (value in words and re.search(rf"\b{words[value]}\b", low)))
+        # Her stated answer is the number after "is" or "=", else the
+        # final number. A negated right answer ("not 4") never passes.
+        negated = re.search(
+            rf"\bnot\s+({value}|{words.get(value, '')})\b", low)
+        stated = re.findall(
+            r"(?:is|=)\s*(\d+|zero|one|two|three|four|five|six|seven|"
+            r"eight|nine|ten)\b", low)
+        if negated:
+            checks["arithmetic"] = False
+        elif stated:
+            last = stated[-1]
+            checks["arithmetic"] = (
+                int(last) == value if last.isdigit()
+                else words.get(value) == last)
+        else:
+            digits = [int(n) for n in re.findall(r"\b\d+\b", low)]
+            if digits:
+                checks["arithmetic"] = digits[-1] == value
+            else:
+                checks["arithmetic"] = bool(
+                    value in words
+                    and re.search(rf"\b{words[value]}\b", low)
+                    and not any(re.search(rf"\b{w}\b", low)
+                                for n, w in words.items()
+                                if n != value and n > 2))
     if "question_back" in kinds:
         checks["asks_question_back"] = "?" in (reply or "")
+    if "help" in kinds:
+        checks["helps_kindly"] = bool(
+            re.search(r"help|kind|step|together|here", low))
     words = re.findall(r"[A-Za-z0-9']+", reply or "")
     score = sum(2.0 for ok in checks.values() if ok)
     score += 0.5 if 3 <= len(words) <= 40 else 0.0
@@ -327,7 +361,8 @@ def door_reply_score(reply: str, text: str, history: list[dict],
     return {"score": score, "checks": checks, "word_count": len(words)}
 
 def assemble_talk_messages(history: list[dict], text: str,
-                           senses_block: str | None = None) -> tuple[list[dict], dict]:
+                           senses_block: str | None = None,
+                           lesson_block: str | None = None) -> tuple[list[dict], dict]:
     """Digest of older turns + labelled senses + resident window + current text.
 
     Returns (messages, window_stats). window_stats receipts resident,
@@ -349,6 +384,8 @@ def assemble_talk_messages(history: list[dict], text: str,
         scaffold = grounded_scaffold(text, history)
         if scaffold:
             msgs.append({"role": "system", "content": scaffold})
+        if lesson_block:
+            msgs.append({"role": "system", "content": lesson_block})
         msgs.extend(resident)
         msgs.append({"role": "user", "content": text})
         return msgs
@@ -467,9 +504,115 @@ def verify_and_extract(asset: Path, pin: dict, dest: Path) -> Path:
     return ckpt
 
 
+def load_hebbian_carried(path) -> dict | None:
+    """Carried Talk Hebbian state from the data branch, read back into
+    serving. Shape {weights 12x12, state12, step, last_lesson_hash}.
+    Returns step, weight norm and state12, or None when unusable. The
+    weights themselves cannot enter the pinned mouth (no cond54 tensor
+    declared); state12 rides the control12 tensor lane, receipted."""
+    if not path:
+        return None
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    state12 = _finite_numbers(state.get("state12"), 12)
+    weights = state.get("weights")
+    norm = None
+    if isinstance(weights, list) and len(weights) == 12 and all(
+            isinstance(r, list) and len(r) == 12 for r in weights):
+        flat = [float(x) for r in weights for x in r
+                if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        if len(flat) == 144 and all(math.isfinite(x) for x in flat):
+            norm = round(math.sqrt(sum(x * x for x in flat)), 6)
+    if state12 is None and norm is None:
+        return None
+    return {"step": state.get("step") if isinstance(state.get("step"), int) else None,
+            "weight_norm": norm, "state12": state12,
+            "last_lesson_hash": state.get("last_lesson_hash")}
+
+
+def recent_clean_lesson(rows_path, text: str) -> dict | None:
+    """Most relevant recent admitted lesson, re-screened clean, as labelled
+    TEACHER context. Poison rows in the append-only file never reach the
+    mouth: every candidate row passes lesson_quality_ok again here."""
+    if not rows_path:
+        return None
+    try:
+        lines = Path(rows_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    rows = []
+    for line in lines:
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    try:
+        sys.path.insert(0, str(REPO / "scripts"))
+        from zeref_talk_teacher import validate_talk_lesson_row
+    except Exception:
+        return None
+    words = set(re.findall(r"[a-z]{3,}", (text or "").lower()))
+    best = None
+    for row in rows[-40:]:
+        if not validate_talk_lesson_row(row):
+            continue
+        lesson_text = str(row.get("assistant") or "")
+        overlap = len(words & set(re.findall(r"[a-z]{3,}", lesson_text.lower())))
+        if best is None or overlap >= best[0]:
+            best = (overlap, row)
+    if best is None:
+        return None
+    row = best[1]
+    return {"topic": row.get("topic"),
+            "lesson": str(row.get("assistant") or "")[:240],
+            "provenance": "TEACHER_NOT_BEAST_VOICE"}
+
+def candidate_plan(door_kinds: list, novelty: float) -> list[dict]:
+    """Decoding plan connected to difficulty: combined door questions and
+    high novelty earn more of her own verbatim candidates and a temperature
+    ladder for diversity. Selection stays grounded scoring, ties earliest.
+    Control12 candidates come first so a tie keeps the 12D-connected reply."""
+    if not door_kinds:
+        return [{"temperature": None, "control12": True}]
+    attempts = min(11, DOOR_CANDIDATES + 2 * max(0, len(door_kinds) - 1)
+                   + (2 if novelty >= 0.65 else 0))
+    temps = [DOOR_TEMPERATURE, 0.35, 0.6]
+    return [{"temperature": temps[i % len(temps)], "control12": i % 2 == 0}
+            for i in range(attempts)]
+
+
+def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
+    """12D tensor lane available on the current pin: Engine control_vector
+    drives state slots 0-11 even without cond54. Fresh dyn12 leads,
+    carried Hebbian state12 blends at 0.25 so learned state reaches the
+    mouth. Clipped to [-1, 1], labelled by source in the receipt."""
+    fresh = _finite_numbers(dyn12, 12)
+    carried = _finite_numbers(carried_state12, 12)
+    if fresh is None and carried is None:
+        return None, {"present": False, "source": None}
+    if fresh is not None and carried is not None:
+        vec = [max(-1.0, min(1.0, 0.75 * a + 0.25 * b))
+               for a, b in zip(fresh, carried)]
+        source = "fresh dyn12 0.75 + carried Hebbian state12 0.25"
+    elif fresh is not None:
+        vec = [max(-1.0, min(1.0, x)) for x in fresh]
+        source = "fresh dyn12"
+    else:
+        vec = [max(-1.0, min(1.0, x)) for x in carried]
+        source = "carried Hebbian state12 only, no fresh senses"
+    return vec, {"present": True, "source": source}
+
+
+
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
          seed: int | None = None, threads: int = 4, asset_verified: bool = False,
-         onyxx_record: dict | None = None, senses_enabled: bool = True) -> dict:
+         onyxx_record: dict | None = None, senses_enabled: bool = True,
+         hebbian_state_path=None, talk_rows_path=None) -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -479,9 +622,29 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         raise ValueError("empty message")
     # Feed off sends nothing: no senses block, no condition54 tensor.
     senses = senses_from_onyxx(onyxx_record) if senses_enabled else None
+    carried = load_hebbian_carried(hebbian_state_path)
+    lesson = recent_clean_lesson(talk_rows_path, text)
+    lesson_block = (
+        "Teacher lesson she learned earlier (TEACHER, not her words): "
+        + lesson["lesson"]) if lesson else None
+    if senses is None and senses_enabled and carried and carried["state12"]:
+        # No fresh record: carried Hebbian state12 rides labelled CARRIED,
+        # never dressed as fresh MEASURED or SIMULATED senses.
+        senses = {"label": "CARRIED", "source": "talk Hebbian state12",
+                  "tick": None, "values": {}, "dyn12": carried["state12"],
+                  "block": "Senses CARRIED (talk Hebbian state12, no fresh "
+                           "record): state12 mean "
+                           f"{sum(carried['state12']) / 12:.3f}."}
     msgs, window = assemble_talk_messages(
-        history, text, senses["block"] if senses else None)
+        history, text, senses["block"] if senses else None,
+        lesson_block=lesson_block)
     cond54 = condition54_from_dyn12(senses["dyn12"]) if senses else None
+    control12, control12_receipt = control12_vector(
+        senses["dyn12"] if senses else None,
+        carried["state12"] if carried else None)
+    if not senses_enabled:
+        control12, control12_receipt = None, {"present": False,
+                                              "source": "senses feed off"}
     prompt = format_prompt(msgs)
     if seed is None:
         seed = gl._request_seed(identity, text)
@@ -498,16 +661,30 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     door_kind = window.get("door_kind")
     temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
     max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
+    novelty_value = (window.get("novelty") or {}).get("novelty") or 0.0
+    plan = candidate_plan(window.get("door_kinds") or [], novelty_value)
     candidates = []
-    attempts = DOOR_CANDIDATES if door_kind else 1
-    for attempt in range(attempts):
+    attempts = len(plan)
+    for attempt, step in enumerate(plan):
         candidate_seed = seed + attempt
+        cand_temp = step["temperature"] if step["temperature"] is not None else temperature
+        kwargs = {}
+        if cond54_sent:
+            kwargs["condition54"] = cond54
+        elif step["control12"] and control12:
+            # 12D tensor lane the current pin actually has: control_vector
+            # drives state slots 0-11. Half the candidates carry it, half
+            # do not; grounded scoring chooses among her verbatim replies.
+            kwargs["control_vector"] = control12
         candidate = engine.complete(prompt, max_tokens=max_tokens,
-                                    temperature=temperature, seed=candidate_seed,
-                                    **({"condition54": cond54} if cond54_sent else {}))
+                                    temperature=cand_temp, seed=candidate_seed,
+                                    **kwargs)
         scored = door_reply_score(candidate, text, history,
                                   senses["label"] if senses else None)
-        candidates.append({"reply": candidate, "seed": candidate_seed, **scored})
+        candidates.append({"reply": candidate, "seed": candidate_seed,
+                           "temperature": cand_temp,
+                           "control12": "control_vector" in kwargs,
+                           "condition54": "condition54" in kwargs, **scored})
     selected_index = max(range(len(candidates)), key=lambda i: candidates[i]["score"])
     reply = candidates[selected_index]["reply"]
     fold_receipt = tokenizer_fold_receipt(
@@ -542,12 +719,19 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "no usable Onyxx dyn12" if not cond54 else
                               "pinned checkpoint does not declare cond54; not forced"),
         },
+        "control12": control12_receipt,
+        "hebbian_carried": ({"step": carried["step"],
+                             "weight_norm": carried["weight_norm"],
+                             "state12_present": carried["state12"] is not None,
+                             "last_lesson_hash": carried["last_lesson_hash"]}
+                            if carried else None),
+        "teacher_lesson_context": lesson,
         "window": window,
         "tokenizer_fold": fold_receipt,
         "novelty": window.get("novelty"),
         "candidates": candidates,
         "selected_candidate": selected_index,
-        "decoding": {"temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample",
+        "decoding": {"temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_plan": plan, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample, control12 connected when senses on",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
@@ -616,6 +800,8 @@ def main(argv=None) -> int:
     ap.add_argument("--issue-comments", help="JSON file of issue comments (issue trigger)")
     ap.add_argument("--current-comment-id", type=int, default=0)
     ap.add_argument("--onyxx-latest", help="fetched onyxx-latest.json (senses + dyn12 source)")
+    ap.add_argument("--hebbian-state", help="carried talk Hebbian state json from the data branch")
+    ap.add_argument("--talk-rows", help="admitted talk lesson rows jsonl from the data branch")
     ap.add_argument("--senses", choices=("on", "off"),
                     default=os.environ.get("ZEREF_TALK_SENSES", "on"),
                     help="senses feed; off sends no senses block and no condition54")
@@ -641,7 +827,9 @@ def main(argv=None) -> int:
     record = load_onyxx_record(a.onyxx_latest) if a.onyxx_latest else None
     result = talk(str(ckpt), pin, history, message, a.identity, a.seed, a.threads,
                   asset_verified=bool(a.asset), onyxx_record=record,
-                  senses_enabled=a.senses == "on")
+                  senses_enabled=a.senses == "on",
+                  hebbian_state_path=a.hebbian_state,
+                  talk_rows_path=a.talk_rows)
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))
