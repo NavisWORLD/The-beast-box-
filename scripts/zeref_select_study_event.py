@@ -158,11 +158,15 @@ def select_event(entries, consumed_ids=(), consumed_hashes=()):
             "confusion": event.get("confusion"),
         }
         # validate_study_event adds novelty to the normalized event when
-        # present, and Appetite fingerprints that shape. Mirror it here or
-        # the consumed-hash check misses every novelty-carrying event and
-        # exactly-once rests on the id set alone.
-        if event.get("novelty") is not None:
-            consumed_shape["novelty"] = event["novelty"]
+        # present, and Appetite fingerprints that shape. It extracts the
+        # bounded float from the novelty receipt dict, so mirror that
+        # extraction exactly or the consumed-hash check misses every
+        # novelty-carrying event and exactly-once rests on the id alone.
+        novelty = event.get("novelty")
+        if isinstance(novelty, dict):
+            novelty = novelty.get("novelty")
+        if isinstance(novelty, (int, float)) and not isinstance(novelty, bool):
+            consumed_shape["novelty"] = min(1.0, max(0.0, float(novelty)))
         fingerprint = hashlib.sha256(canonical(consumed_shape).encode("utf-8")).hexdigest()
         if fingerprint in consumed_fingerprints:
             continue
