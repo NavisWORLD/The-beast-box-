@@ -10,8 +10,8 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2126,
- "xp": 26057,
+ "tick": 2127,
+ "xp": 26069,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
@@ -23,24 +23,24 @@
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 1995,
+  "Rift Gate": 1996,
   "Lattice Arch": 952,
-  "Echo Prism": 2204,
-  "Tidewell": 986,
+  "Echo Prism": 2205,
+  "Tidewell": 987,
   "Quartz Choir": 670,
   "Violet Shard": 1596,
   "Selene Pool": 216
  },
- "last_tick_at": "2026-12-20T08:13:15.538Z",
- "last_entry_hash": "2ae2d76688efdebd5d25db85743d506bad66f251f48e892ce6876022cdc7ce29",
- "universe_growth": 1003,
+ "last_tick_at": "2026-12-20T08:53:23.956Z",
+ "last_entry_hash": "08151fc8fb9d100b7bb37ffbee7d2db8f3bc3cd3d68a7e38063062c4402a1159",
+ "universe_growth": 1004,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 29665,
+  "moves_succeeded": 29676,
   "moves_blocked": 1564,
   "blocked_rate": 0.05,
   "favorite_spot": "Lattice Arch",
@@ -51,7 +51,7 @@
    "rest": 0.05,
    "play": 1
   },
-  "decisions": 17752,
+  "decisions": 17766,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,93 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2127,
+   "at": "2026-12-20T08:53:23.956Z",
+   "hour_local": 2,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 100,
+    "signal": 50,
+    "memory": 100,
+    "resonance": 97
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Echo Prism",
+   "places_visited": [
+    "Echo Prism",
+    "Rift Gate",
+    "Tidewell"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 12,
+   "xp": 26069,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "f8227ad6-fc41-11f1-8000-000d3a4e8c42",
+    "job_name": "zeref-diary-tick-2127-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 137,
+     "110": 118,
+     "111": 1
+    },
+    "counts_sha256": "6d5ec0da4a7447468f02c67967e30af035136ff74a363eccbb70be85ab1ed2ba",
+    "circuit_params": {
+     "energy": 3.141593,
+     "signal": 1.570796,
+     "resonance": 3.047345
+    },
+    "quil_sha256": "1d95f37e993f60868ae79cb95919c1395dcaf4e90160d05f7eecb227261a693e"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 11,
+    "moves_blocked": 0,
+    "goals": {
+     "play": 10,
+     "rest": 1,
+     "visit": 3
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Lattice Arch",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 1
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1004,
+   "thought": {
+    "text": "Surran-pagledge is den, pianophant means a pairle. They are all about their person.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "2ae2d76688efdebd5d25db85743d506bad66f251f48e892ce6876022cdc7ce29",
+   "hash": "08151fc8fb9d100b7bb37ffbee7d2db8f3bc3cd3d68a7e38063062c4402a1159"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1027,97 +1114,8 @@
    },
    "prev_hash": "757fd349456bfebff2314071f81ac64e1080136217a4c668521050fbf0b598f7",
    "hash": "0b7be0bf12e27e66d12e3818e937b9d9ca6259fa6338d14c2e6a92b8c5861ae2"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2115,
-   "at": "2026-12-20T01:20:54.899Z",
-   "hour_local": 19,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 50,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 95
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 480,
-   "xp_gain": 14,
-   "xp": 25909,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "c31b6aa8-fc02-11f1-8000-000d3aed9ee6",
-    "job_name": "zeref-diary-tick-2115-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "101": 78,
-     "110": 79,
-     "111": 1,
-     "001": 47,
-     "010": 51
-    },
-    "counts_sha256": "3a4b5395a2e1bca37c751a849ff6c6364e6b0d212e9f9fef8ef2d0b9d46c098c",
-    "circuit_params": {
-     "energy": 1.759292,
-     "signal": 1.570796,
-     "resonance": 2.953097
-    },
-    "quil_sha256": "6083bdff866747e6498f24e8296a47253e30426f1abadb35a330bb6c8db9caa0"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 12,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 1,
-     "rest": 1,
-     "visit": 6
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Lattice Arch",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 992,
-   "thought": {
-    "text": "A pure is a thing in the world.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "ff7cdb557874d7d84661e37605474dc6cab5a156a3e2f360c59b59357b9b7620",
-   "hash": "757fd349456bfebff2314071f81ac64e1080136217a4c668521050fbf0b598f7"
   }
  ],
- "generated_at": "2026-12-20T08:13:15.538Z",
+ "generated_at": "2026-12-20T08:53:23.956Z",
  "thought_source_note": "rawrphos-local"
 }
