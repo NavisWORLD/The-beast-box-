@@ -95,10 +95,52 @@ def novelty(word: str, seen_counts: dict) -> float:
     return coverage_gap(word, seen_counts) / (1.0 + seen)
 
 
+def _lesson_definition(definition: str) -> str:
+    """Short lesson form of a shelf definition, meaning preserved.
+
+    Long definitions (warm 21 words, friend 24, question 24) made the
+    teacher review echo instead of judging, and parentheticals and
+    second sentences added claims to check. The lesson keeps the first
+    sentence, strips parentheticals, and when still long keeps the
+    first clause if that clause alone carries at least six words. The
+    full definition stays on the shelf and in the review prompt, so
+    the exact first-line PASS still judges against the source.
+    """
+    text = " ".join(str(definition or "").split())
+    text = re.sub(r"\([^)]*\)", "", text)
+    text = " ".join(text.split()).strip().rstrip(".")
+    text = re.sub(r"\s+([,;:])", r"\1", text)
+    first_sentence = re.split(r"(?<=[.!?])\s+", text)[0].strip().rstrip(".")
+    if len(first_sentence.split()) >= 4:
+        text = first_sentence
+    if len(text.split()) > 16:
+        # Cumulative clause cut: keep whole clauses until the lesson
+        # carries a complete short meaning, never a dangling fragment.
+        parts = re.split(r"([;:,])", text)
+        clauses = []
+        for i in range(0, len(parts) - 1, 2):
+            clauses.append(parts[i].strip())
+        clauses.append(parts[-1].strip())
+        kept = ""
+        for clause in clauses:
+            if not clause:
+                continue
+            candidate = (kept + ", " + clause) if kept else clause
+            if kept and len(candidate.split()) > 16:
+                break
+            kept = candidate
+            if len(kept.split()) >= 8:
+                break
+        if 5 <= len(kept.split()) < len(text.split()):
+            text = kept
+    text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
+    return text
+
+
 def lesson_candidate(entry: dict) -> dict:
     """One bounded definition lesson in Talk teacher lesson shape."""
     word = entry["word"]
-    definition = entry["definition"].strip().rstrip(".")
+    definition = _lesson_definition(entry["definition"])
     first = definition[0].lower() + definition[1:] if definition else ""
     lesson = f"{word.capitalize()} means {first}."
     return {"topic": f"meaning of {word}",
@@ -139,6 +181,18 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
     call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
     ledger = list(ledger_entries or [])
     rows = list(existing_rows or [])
+    if seen_counts is None:
+        # Novelty must see admitted lessons. The admit path used to pass
+        # no seen counts, so every word measured novelty 1 forever and
+        # ranking was alphabetical accident, not gap/(1+familiarity).
+        seen_counts = {}
+        for row in rows:
+            word = str((row.get("provenance") or {}).get("word") or "")
+            if not word and str(row.get("topic") or "").startswith(
+                    "meaning of "):
+                word = str(row["topic"])[len("meaning of "):].strip()
+            if word:
+                seen_counts[word] = seen_counts.get(word, 0) + 1
     clean_texts = [str(r.get("assistant") or "") for r in rows
                    if validate_talk_lesson_row(r)]
     state = dict(hebbian_state or {})
@@ -167,6 +221,12 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         format_failures = sum(
             1 for e in ledger
             if e.get("turn_id") == "dictionary-review-format:" + fingerprint)
+        # A quality rejection is a lesson-shape fact, not a teacher FAIL
+        # verdict. It retries after shape fixes, bounded at two cycles
+        # so a word the screen can never admit still unblocks the shelf.
+        quality_failures = sum(
+            1 for e in ledger
+            if e.get("turn_id") == "dictionary-quality:" + fingerprint)
         # Exactly-once admission rests on admitted entries (missing
         # status is legacy admitted shape). Pre-format-retry
         # "dictionary-rejected:" tombstones are ignored: live tranche
@@ -183,7 +243,8 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
         tombstone_block = any(
             e.get("turn_id") == "dictionary-rejected-v2:" + fingerprint
             for e in ledger)
-        if admitted_block or tombstone_block or format_failures >= 2:
+        if (admitted_block or tombstone_block or format_failures >= 2
+                or quality_failures >= 2):
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
             continue
@@ -288,7 +349,15 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
 
 
 def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
-    """First English definition for one word from Wiktionary, CC-BY-SA."""
+    """First English definition for one word from Wiktionary, CC-BY-SA.
+
+    The first clean sense wins, because Wiktionary orders senses by
+    commonness and the shortest sense is usually slang or obsolete
+    (stone as an adverb, garden as smoking). Definitions carrying
+    she/her can never pass the lesson quality screen, and obsolete or
+    form-of senses teach nothing, so they are skipped at ingest
+    instead of tombstoning the word later.
+    """
     url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
            + urllib.request.quote(word))
     request = urllib.request.Request(
@@ -296,6 +365,7 @@ def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
     open_fn = opener or urllib.request.urlopen
     with open_fn(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
+    candidates = []
     for sense in payload.get("en") or []:
         # Semantic fit: a symbol code or proper-noun case form is not the
         # meaning she needs. Skip those senses, take the common word.
@@ -309,7 +379,15 @@ def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
             lowered = text.lower()
             if any(marker in lowered for marker in (
                     "alternative letter-case", "alternative form of",
-                    "iso 639", "mw-parser")):
+                    "iso 639", "mw-parser", "simple past",
+                    "past participle", "present participle",
+                    "plural of", "third-person singular",
+                    "obsolete form of", "archaic form of",
+                    "alternative spelling of", "misspelling of")):
+                continue
+            if re.search(r"\b(she|her|hers)\b", lowered):
+                continue
+            if text.count("(") != text.count(")"):
                 continue
             if not text.endswith("."):
                 text += "."
@@ -320,8 +398,10 @@ def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
                      "source_url": "https://en.wiktionary.org/wiki/" + word,
                      "license": "CC-BY-SA-4.0"}
             if validate_entry(entry):
-                return entry
-    return None
+                candidates.append(entry)
+    if not candidates:
+        return None
+    return candidates[0]
 
 
 def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
@@ -408,15 +488,24 @@ def main(argv=None) -> int:
             cap=args.cap)
         for item in result["rejected"]:
             if item.get("lesson"):
-                format_only = item.get("status") == "rejected:review_format"
+                # Only a real teacher FAIL tombstones permanently.
+                # Format echoes and quality-shape rejections get their
+                # own bounded-retry prefixes; tombstoning them as FAIL
+                # burned words the teacher never judged.
+                status = item.get("status") or ""
+                if status == "rejected:review_format":
+                    prefix = "dictionary-review-format:"
+                    ledger_status = "rejected_review_format"
+                elif status == "rejected:review":
+                    prefix = "dictionary-rejected-v2:"
+                    ledger_status = "rejected"
+                else:
+                    prefix = "dictionary-quality:"
+                    ledger_status = "rejected_quality"
                 append_ledger(ledger_path, {
                     **item,
-                    "ledger_status": ("rejected_review_format" if format_only
-                                      else "rejected"),
-                    "turn_id": (("dictionary-review-format:"
-                                 if format_only
-                                 else "dictionary-rejected-v2:")
-                                + item["fingerprint"]),
+                    "ledger_status": ledger_status,
+                    "turn_id": prefix + item["fingerprint"],
                     "teacher_model": TEACHER_MODEL,
                     "door_failures": ["dictionary"], "pin_step": None,
                     "hebbian": {}})
