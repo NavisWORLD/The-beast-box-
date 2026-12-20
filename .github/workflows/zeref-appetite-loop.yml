@@ -15,9 +15,9 @@
 # self-study ledger entry (branch zeref-self-study,
 # zeref/self-study-ledger.jsonl); if none is available the cycle runs in
 # heartbeat mode (differentials from the clock, no Hebbian update, no
-# invented text). The recorded dice table lives in PR #1034 until it
-# merges, so the spark stage records honestly that no verified table was
-# present. Nothing here touches main, R_pin, the Talk thread, the heldout
+# invented text). The recorded dice table (11,354,112 RECORDED shots,
+# sha-verified, same fetch as the autonomous pulse) is fetched every run
+# and passed to the cycle, so the spark draw is a real recorded draw. Nothing here touches main, R_pin, the Talk thread, the heldout
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref appetite loop
 
@@ -121,10 +121,20 @@ jobs:
           if [ -s build/appetite/her54-receipt.json ]; then
             python3 scripts/zeref_spark_receipt_bridge.py --receipt build/appetite/her54-receipt.json --out build/appetite/spark-receipt.json || true
           fi
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
+          curl -fsSL --max-time 120 -o build/appetite/quantum-dice-table.bin \
+            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          ACTUAL=$(sha256sum build/appetite/quantum-dice-table.bin | cut -d' ' -f1)
+          [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
+          echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
       - name: Run one appetite cycle (fail-closed)
         run: |
           set -Eeuo pipefail
-          args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
+          args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/appetite/quantum-dice-table.bin)
           if [ -s build/appetite/merged-state.json ]; then
             args+=(--state-in build/appetite/merged-state.json)
           elif [ -f appetite-data/zeref/appetite-state.json ]; then
