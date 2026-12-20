@@ -352,6 +352,13 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
             r"^\s*zeref\b[^.]*\b(learned|learnt|learns|said|says)\b",
             text, re.I):
         return False, "third_person_learned_to_say"
+    # Talk session 2026-12-20 identity turn admitted a role-garbled
+    # third-person lesson: Zeref, Cory's person, is her teacher.
+    # Lessons are words she learns to say, first person or plain fact.
+    # Third-person self reference is never clean, review or not.
+    if re.search(r"^\s*zeref\b", text, re.I) or re.search(
+            r"\b(she|her|hers)\b", text, re.I):
+        return False, "third_person_self_reference"
     if existing_lesson_texts and _norm_text(text) in {
             _norm_text(t) for t in existing_lesson_texts if _norm_text(t)}:
         return False, "duplicate_lesson_text"
