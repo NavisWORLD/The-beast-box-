@@ -50,7 +50,7 @@ jobs:
         run: |
           end=$(( $(date -u +%s) + RUN_SECONDS ))
           while [ "$(date -u +%s)" -lt "$end" ]; do
-            last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml -L 1 --json createdAt -q '.[0].createdAt // ""' 2>/dev/null || echo "")
+            last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml --branch main -L 20 --json createdAt,event -q '[.[] | select(.event != "pull_request")][0].createdAt // ""' 2>/dev/null || echo "")
             if [ -n "$last" ]; then
               age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
               if [ "$age" -gt 600 ]; then
