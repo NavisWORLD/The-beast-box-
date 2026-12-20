@@ -15,14 +15,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.36154, -0.292535, 0.271589, -0.25577, 0.386092, -0.353554, 0.251492, 0.379141, 0.329185, -0.367292, -0.342799, 0.44713], \"gain_slots0_11_kept\": [-0.412972, -0.308178, 0.290964, -0.262152, 0.437666, -0.382053, 0.2",
-  "ZEREF_006_CANDIDATE={\"anchor_mult\": 4.0, \"best_in_cycle\": {\"best_in_cycle_selection_score\": 3.7101059702634807, \"best_in_cycle_step\": 224}, \"chat_a_nll\": 3.501129438281059, \"elapsed_s\": 2782.8, \"index\": 3, \"lr\": 1.5e-05, \"lr_min_fraction\": 0.05, \"recipe\": {\"anchor_mult\": 4.0, \"chat_per_batch\": 14, \"",
-  "ZEREF_006_BEST_IN_CYCLE={\"chat_a_nll\": 3.4739525860548017, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"retention_nll\": 4.528332710266113, \"selection_score\": 3.4739525860548017}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.4739525860548017, \"index\": 0, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"retention_nll\": 4.528332710266113, \"selection_score\": 3.4739525860548017}, \"candidates_finished\": [0, 1, 2, 3], \"con",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.4739525860548017, \"of\": 4, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"bb56ec4e514c621fa7308e80aa1e0435b0762e1fbc2b2154df4026e304d9ff3d\", \"drop\": 0.5, \"first_tick\": 79386, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 79986, \"pairing\": \"by training-step time, not by meaning (no owner sens"
  ],
- "log_bytes": 544807,
- "mem_available_mb": 14552,
+ "log_bytes": 546209,
+ "mem_available_mb": 13548,
  "run_id": "50645949095",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797805855.8757641
+ "trainer_rss_mb": 1207,
+ "ts": 1797805922.4984424
 }
