@@ -10,10 +10,22 @@ def test_specs_shape_and_first_four_are_gentle():
     assert all(len(s) == 7 for s in CAND_SPECS)
     assert all(s[0] <= 0.6 for s in CAND_SPECS[:4])
     assert CAND_SPECS[0][3] == 14 and CAND_SPECS[0][4] == 0
+    # Exact grid after proof run 50645949095: winner kept, then anchor
+    # strength and dose varied around it. Bars unchanged.
+    assert CAND_SPECS[:4] == [
+        (0.25, 0.10, 4.0, 14, 0, 16, 20.0),
+        (0.25, 0.10, 20.0, 14, 0, 16, 20.0),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
+        (0.35, 0.05, 20.0, 14, 0, 16, 12.0),
+    ]
 
 def test_fresh_share_math():
     assert abs(fresh_share(42, 10029, 1.0) - 42 / 10029) < 1e-12
     assert fresh_share(42, 10029, 12.0) > 0.04
+    # Proof round fresh share was tiny: 12 fresh rows of 10326 at weight 12.
+    assert abs(fresh_share(12, 10326, 12.0) - 0.013769363166953529) < 1e-15
+    # Marker fix plus landed talk lessons: about 28 fresh rows, weight 20.
+    assert abs(fresh_share(28, 10326, 20.0) - 0.05157487566771044) < 1e-15
     assert is_fresh_source("zeref-talk-lessons")
     assert is_fresh_source("zeref-talk-teacher")
     assert is_fresh_source("zeref-self-study-taught")
@@ -28,7 +40,11 @@ def test_simulation_ranks_new_recipe_above_old_and_is_honest():
     new = simulate(CAND_SPECS[0])
     assert new["chat_a_est"] < old["chat_a_est"]
     assert new["fresh_draws_est"] > 10 * old["fresh_draws_est"]
-    assert new["retention_est"] < GATE_BARS["retention"]
+    # Estimate only, and it does not claim a pass: A estimate stays above
+    # the unchanged bar, matching the held proof round.
+    assert abs(new["chat_a_est"] - 3.434665881248823) < 1e-12
+    assert abs(new["fresh_share"] - 0.05157487566771044) < 1e-15
+    assert new["passes_est"] is False
 
 def test_her54_bounded_invariant():
     rng = random.Random(7)
@@ -82,9 +98,12 @@ def test_select_candidate_anchored_beats_hot_a_winner():
 def test_first_four_candidates_anchored_chat_heavy():
     for spec in CAND_SPECS[:4]:
         lr_mult, _floor, anchor, chat_pb, pre_pb, _eval, _fresh = spec
-        assert lr_mult <= 0.30
+        assert lr_mult <= 0.35
         assert anchor >= 4.0
         assert chat_pb >= 14 and pre_pb == 0
+    # Anchor mult 4 to 6 was negligible in the proof round (drift 0.0133,
+    # anchor loss about 0.027). Three of four now test mult 20.
+    assert [s[2] for s in CAND_SPECS[:4]] == [4.0, 20.0, 20.0, 20.0]
 
 def test_hebbian_dose_scales_with_candidate():
     assert hebbian_lr(5e-5, 5e-5) == 0.0003
@@ -92,3 +111,41 @@ def test_hebbian_dose_scales_with_candidate():
     assert abs(hebbian_lr(0.75e-5, 5e-5) - 4.5e-5) < 1e-15
     # Hotter than base never raises the Hebbian dose.
     assert hebbian_lr(1e-4, 5e-5) == 0.0003
+
+
+def test_proof_run_50645949095_candidate_table_exact():
+    # First-hand scored report: candidate 0 selected, held on A and B,
+    # retention passed. Composite charges full retention excess.
+    proof = [
+        (0, 3.4739525860548017, 4.528332710266113, 3.4739525860548017, 64),
+        (1, 3.4759385508298872, 4.6476874351501465, 3.5746259859800333, 192),
+        (2, 3.4931188011169434, 4.720226764678955, 3.664345565795898, 208),
+        (3, 3.501129438281059, 4.757976531982422, 3.7101059702634807, 224),
+    ]
+    records = []
+    for index, chat_a, retention, composite, _step in proof:
+        assert abs(selection_score(chat_a, retention) - composite) < 1e-12
+        records.append({"index": index, "chat_a_nll": chat_a,
+                        "retention_nll": retention})
+    assert select_candidate(records)["index"] == 0
+    # Held margins against the unchanged bars, exact.
+    assert abs(proof[0][1] - GATE_BARS["chat_a"]
+               - 0.1057697663515807) < 1e-12
+    assert abs(3.591988112926483 - GATE_BARS["chat_b"]
+               - 0.0924065260469917) < 1e-12
+    assert abs(GATE_BARS["retention"] - proof[0][2]
+               - 0.020667289733887) < 1e-12
+
+
+def test_anchor_reference_captured_before_wip_resume():
+    # Proof round resumed a 315-step WIP in every variant; the anchor must
+    # reference the grown approved parent, not the drifted WIP weights.
+    src = (Path(__file__).resolve().parents[1]
+           / "scripts" / "zeref_continuation_006.py").read_text()
+    anchor_at = src.index("anchor=[p.detach().clone() for p in base]")
+    wip_at = src.index("model.load_state_dict(w[\"model\"])")
+    assert anchor_at < wip_at
+    assert '"anchor_reference":"grown_approved_parent_pre_wip"' in src
+    # Report recipe receipts come from the selected candidate, not globals.
+    assert 'SEL["recipe"]["chat_per_batch"]' in src
+    assert 'SEL["recipe"]["fresh_weight"]' in src
