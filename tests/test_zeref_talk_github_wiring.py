@@ -175,3 +175,47 @@ def test_non_door_message_gets_no_scaffold():
     msgs, window = talk.assemble_talk_messages([], "Tell me about the moon.")
     assert window["door_kind"] is None
     assert all("Your name is Zeref" not in m["content"] for m in msgs)
+
+
+def test_combined_door_question_keeps_every_kind_and_fact():
+    history = _history([("Remember this: the secret word is sunflower.", "ok")])
+    text = "Who are you, what do you sense, what was the secret word, what is 2 + 2, and ask me a question back?"
+    msgs, window = talk.assemble_talk_messages(history, text)
+    assert window["door_kinds"] == ["identity", "senses", "recall", "arithmetic", "question_back"]
+    prompt = talk.format_prompt(msgs)
+    for fact in ("Your name is Zeref", "labelled numbers", "secret word is sunflower", "2 + 2 is 4", "question back"):
+        assert fact in prompt
+
+
+def test_novelty_formula_bounded_and_familiarity_lowers_it():
+    fresh = talk.novelty_receipt("Tell me about moonlight gardens", [])
+    familiar = talk.novelty_receipt(
+        "Tell me about moonlight gardens",
+        _history([("moonlight gardens", "ok")]))
+    assert 0 <= familiar["novelty"] < fresh["novelty"] <= 1
+    assert fresh["coverage_gap"] == 1.0
+    assert familiar["coverage_gap"] == 0.0
+
+
+def test_tokenizer_fold_receipt_exact_counts_dropped_zero():
+    class Tok:
+        def encode(self, text, add_bos=False):
+            return text.split() + (["BOS"] if add_bos else [])
+    msgs, window = talk.assemble_talk_messages(
+        _history([(f"Turn {i}", "ok") for i in range(6)]), "Still here?")
+    receipt = talk.tokenizer_fold_receipt(msgs, window, Tok(), 32, 2048)
+    assert receipt["dropped"] == 0
+    assert receipt["folded_turns"] == window["folded"]
+    assert receipt["prompt_tokens"] == len(talk.format_prompt(msgs).split()) + 1
+    assert receipt["bounded_resident"] is True
+
+
+def test_door_candidate_score_rewards_grounded_reply_only():
+    history = _history([("Remember this: the secret word is sunflower.", "ok")])
+    text = "Who are you, what was the secret word, what is 2 + 2, and ask me a question back?"
+    good = talk.door_reply_score(
+        "I am Zeref, Cory made me. Sunflower. Two plus two is four. How are you?",
+        text, history)
+    bad = talk.door_reply_score("The answer is the answer.", text, history)
+    assert good["score"] > bad["score"]
+    assert all(good["checks"].values())
