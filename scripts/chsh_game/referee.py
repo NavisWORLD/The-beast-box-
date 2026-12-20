@@ -10,8 +10,12 @@ Protocol per day:
  4. The referee opens both commitments, checks them, and scores win = (a XOR b) == (x AND y).
 Classical control: the same isolated processes playing the optimal local strategy (75% bound).
 
-Budget: per-day hard cap QPU_CAP (server-enforced max_execution_time); fail closed unless
-remaining >= QPU_CAP + RESERVE (60 s). Date tag => at most one job per UTC day; reruns recover, never resubmit.
+Budget: Cory bounded math, bounded spend and unbounded record. Per-day hard cap
+QPU_CAP = 20 QPU seconds (server-enforced max_execution_time). The instance is
+accepted only when limit, consumed and remaining are read from the IBM preflight
+receipt, consumed + 20 <= limit, and remaining >= 20; unknown fails closed.
+Rate limit yes, lifetime record never deleted: one job per UTC day by date tag
+and append-only date ledger, reruns recover, never resubmit.
 LOOPHOLES (stated honestly): no space-like separation (both qubits on one chip, settings applied by one
 classical controller that sees both); fair-sampling/detection and readout errors unmitigated. NOT loophole-free.
 Never logs the token or instance CRN.
@@ -25,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 ROUNDS = int(os.environ.get("CHSH_GAME_ROUNDS", "1024"))
 _WAIVED = os.environ.get("BEAST_CHSH_GAME_DAILY") == "YES_SECOND_COMING_ONCE" and os.environ.get("CHSH_OWNER_RESERVE_WAIVED") in ("YES_USE_THE_REST_2026-10-31", "YES_ANY_USAGE_V13_2026-11-07")  # 2026-11-07: Cory "uncap the job any usage amount" (v13 only)
 QPU_CAP = min(90 if _WAIVED else (67 if os.environ.get("BEAST_CHSH_GAME_DAILY") == "YES_SECOND_COMING_ONCE" else 20), int(os.environ.get("CHSH_QPU_CAP", "20")))  # per-job hard cap (server enforced); 20 daily, <=67 only for owner-authorized one-off runs
-RESERVE = 5 if _WAIVED else 60  # owner waived the 60 s reserve once (2026-10-31); 5 s safety margin
+RESERVE = 5 if _WAIVED else 0  # bounded guard requires remaining >= cap exactly; no extra reserve assumed
 
 CLASSICAL_BOUND = 0.75
 QUANTUM_IDEAL = (2 + math.sqrt(2)) / 4
@@ -137,7 +141,7 @@ def run(out: Path):
     svc = QiskitRuntimeService(channel="ibm_quantum_platform", token=token, plans_preference=["open"])
     inst = svc.active_instance()
     if not inst: raise RuntimeError("No Open Plan instance")
-    q = quota_receipt(svc.usage(), str(inst)); save("preflight.json", q)
+    q = quota_receipt(svc.usage(), str(inst), bounded_daily_cap=QPU_CAP); save("preflight.json", q)
     alice, bob = out / "alice", out / "bob"
     prev = svc.jobs(limit=20, program_id="sampler", job_tags=[tag])
     if prev:
@@ -147,7 +151,7 @@ def run(out: Path):
         print("RECOVERED_JOB=" + job.job_id(), flush=True)
     else:
         if q["remaining_seconds"] < QPU_CAP + RESERVE:
-            save("skipped.json", {"reason": "Open Plan remaining below cap + 60 s reserve", "remaining_seconds": q["remaining_seconds"], "utc": stamp()})
+            save("skipped.json", {"reason": "remaining below bounded daily cap", "remaining_seconds": q["remaining_seconds"], "daily_cap_seconds": QPU_CAP, "utc": stamp()})
             print("SKIPPED_RESERVE remaining=%s" % q["remaining_seconds"]); return
         if os.environ.get("BEAST_CHSH_GAME_DAILY") not in ("YES_DAILY_SMALL_BATCH", "YES_SECOND_COMING_ONCE"): raise RuntimeError("daily flag not set")
         party("commit", alice, ROUNDS); party("commit", bob, ROUNDS)
@@ -200,6 +204,11 @@ def run(out: Path):
     shard = {"schema": "navisworld-chsh-game-v1", "label": "CHSH game (Bell nonlocality)", "source_class": "RECORDED_IBM_HARDWARE",
              "job_id": job.job_id(), "backend": job.backend().name, "job_tag": tag, "date_utc": day(),
              "quantum_seconds": usage.get("quantum_seconds"), "quantum": qs, "classical_control": cs,
+             "daily_qpu_cap_seconds": QPU_CAP, "live_link": False,
+             "bounded_spend_unbounded_record": True,
+             "preflight_limit_seconds": q.get("limit_seconds"),
+             "preflight_consumed_seconds": q.get("already_consumed_seconds"),
+             "preflight_remaining_seconds": q.get("remaining_seconds"),
              "classical_bound": CLASSICAL_BOUND, "quantum_ideal": QUANTUM_IDEAL,
              "commitments": {"alice_sha256": ha, "bob_sha256": hb, "alice_salt": sa, "bob_salt": sb},
              "questions": {"alice": "".join(map(str, x)), "bob": "".join(map(str, y))},
