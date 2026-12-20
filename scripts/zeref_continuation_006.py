@@ -315,6 +315,11 @@ def length_groups(lens,max_tokens=None):
  if flat!=list(range(n)):raise AssertionError("length grouping lost or duplicated a row")
  return groups
 GROW_LAYERS=int(os.environ.get("ZEREF_GROW_LAYERS","0"))  # set by scripts/zeref_growth_trigger.py on plateau
+# 2026-12-20 width/vocab growth (growth lattice wired into RawrphosLM):
+# function-preserving FFN width and vocab expansion, default 0 = exact old
+# training. Expanded tensors join the fresh group; same gate bars decide.
+GROW_WIDTH=int(os.environ.get("ZEREF_GROW_WIDTH","0"))
+GROW_VOCAB=int(os.environ.get("ZEREF_GROW_VOCAB","0"))
 # 009 unbounded growth: the only limits are physical. Time budget is detected at runtime; when hit,
 # training stops early, the best-so-far still faces the SAME gate, and the grown weights are saved
 # as a work-in-progress (WIP) resume point for the next round (never a pin, never a gate input).
@@ -473,11 +478,23 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
   hebb+=[p for p in model.parameters() if id(p) in fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
+ if GROW_WIDTH or GROW_VOCAB:
+  from rawrphos.architecture.model import grow_vocab,grow_width
+  fresh=set()
+  if GROW_WIDTH:
+   model,fw=grow_width(model,GROW_WIDTH);fresh|=fw
+   print("ZEREF_GROW_WIDTH="+json.dumps({"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"parameters":model.parameter_count()}),flush=True)
+  if GROW_VOCAB:
+   model,fv=grow_vocab(model,GROW_VOCAB);fresh|=fv
+   print("ZEREF_GROW_VOCAB="+json.dumps({"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"parameters":model.parameter_count()}),flush=True)
+  hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
+  hebb+=[p for p in model.parameters() if id(p) in fresh and id(p) not in _h]
+  hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
  if WIP_IN and os.path.isfile(WIP_IN):
   # 009: continue a grown-but-unfinished round (saved when a physical limit was hit). Only if it
   # descends from THIS approved parent and matches the grown shape; otherwise ignored.
   w=torch.load(WIP_IN,map_location="cpu",weights_only=False)
-  if w.get("parent_checkpoint_sha256")==parent["metadata"]["checkpoint_sha256"] and w.get("n_layers")==model.config.n_layers:
+  if w.get("parent_checkpoint_sha256")==parent["metadata"]["checkpoint_sha256"] and w.get("n_layers")==model.config.n_layers and w.get("ffn_hidden",0)==model.config.ffn_hidden and w.get("vocab_size",model.config.vocab_size)==model.config.vocab_size:
    model.load_state_dict(w["model"]);print("ZEREF_GROWTH_WIP_RESUMED="+json.dumps({"n_layers":w["n_layers"],"steps_done":w.get("steps_done")}),flush=True)
   else:print("ZEREF_GROWTH_WIP_IGNORED (different parent or shape)",flush=True)
  model.grad_checkpointing=GRAD_CKPT;model.grad_checkpointing_every=GRAD_CKPT_EVERY
@@ -534,7 +551,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":n}),flush=True)  # 2026-11-18: a bookkeeping save must never kill a round
   if TIME_BUDGET_S and time.perf_counter()-t0>TIME_BUDGET_S:
    LIMITS_HIT.append({"limit":"time","at_step":n,"budget_s":TIME_BUDGET_S})
-   try:torch.save({"model":{k:v.detach().clone() for k,v in model.state_dict().items()},"n_layers":model.config.n_layers,
+   try:torch.save({"model":{k:v.detach().clone() for k,v in model.state_dict().items()},"n_layers":model.config.n_layers,"ffn_hidden":model.config.ffn_hidden,"vocab_size":model.config.vocab_size,
     "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"steps_done":n},WIP_OUT)
    except Exception as exc:print("ZEREF_GROWTH_WIP_SAVE_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":n}),flush=True)  # 2026-11-18: the WIP save is bookkeeping; the best-so-far still faces the gate
    print("ZEREF_GROWTH_LIMIT_HIT="+json.dumps(LIMITS_HIT[-1]),flush=True);break
@@ -1015,8 +1032,14 @@ def main(recovery=False):
   "growth_recipe":"sqrt_balanced+replay+l2_anchor+rigetti_sim_order+chat_mix",
   "selected_candidate":sel_i,"candidates_trained":len(cands),
   "growth_limits_hit":LIMITS_HIT,
-  "capacity_growth_lineage":list(parent["metadata"].get("capacity_growth_lineage",[]))+([{"from_layers":parent["model"].config.n_layers,
-   "to_layers":parent["model"].config.n_layers+GROW_LAYERS,"method":"grow_depth_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_LAYERS else [])}
+  "capacity_growth_lineage":list(parent["metadata"].get("capacity_growth_lineage",[]))
+   +([{"from_layers":parent["model"].config.n_layers,
+   "to_layers":parent["model"].config.n_layers+GROW_LAYERS,"method":"grow_depth_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_LAYERS else [])
+   +([{"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"method":"grow_width_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_WIDTH else [])
+   +([{"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"method":"grow_vocab_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_VOCAB else []),
+  "growth_manifest_v2":__import__("zeref_growth_lattice").manifest_v2_from_shapes(
+   {k:list(v.shape) for k,v in model.state_dict().items()},model.config.to_dict(),
+   parent_sha256=parent["metadata"]["checkpoint_sha256"])}
  saved=save_checkpoint(temp,model,tokenizer,meta,
   {"optimizer":opt.state_dict(),"rng":rng_state(),"data_rng":torch_generator.get_state()})
  load_checkpoint(temp,expected_checkpoint_sha256=saved["checkpoint_sha256"],load_training_state=True)
