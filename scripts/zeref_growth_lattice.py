@@ -182,3 +182,31 @@ def cold_spill(hot, limit, cold=None):
 def restore_cold(hot, cold):
     merged = dict(cold["entries"]); merged.update(hot)
     return merged
+
+
+def manifest_v2_from_shapes(shapes, config, parent_sha256=None):
+    """Manifest v2 from real tensor shapes (torch state_dict shapes ride
+    here as lists). Parameter count recomputed from shapes, ceilings None:
+    rate limits yes, lifetime ceilings no."""
+    clean = {name: [int(d) for d in shape]
+             for name, shape in sorted(shapes.items())}
+    total = 0
+    for shape in clean.values():
+        n = 1
+        for d in shape:
+            n *= d
+        total += n
+    manifest = {
+        "schema": MANIFEST_SCHEMA,
+        "config": dict(config),
+        "shapes": clean,
+        "parameter_count": total,
+        "parent_sha256": parent_sha256,
+        "max_parameters": None,
+        "max_layers": None,
+        "max_width": None,
+        "max_vocab": None,
+        "lifetime_ceiling": None,
+    }
+    manifest["manifest_sha256"] = canonical_sha256(manifest)
+    return manifest

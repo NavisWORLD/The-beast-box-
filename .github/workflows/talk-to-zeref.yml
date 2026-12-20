@@ -135,6 +135,24 @@ jobs:
             rm -f build/zeref-talk/onyxx-latest.json.tmp
             echo "Onyxx latest unavailable; talk proceeds with no senses block and the receipt says so."
           fi
+      - name: Check out talk-lessons data branch before Talk (carried Hebbian state and clean lessons reach her mouth)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-talk-teacher[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          else
+            mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote"
+            mkdir -p apps/beastbox-cloud zeref
+            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
+            printf '# Zeref talk lessons (data only)\n\nAppend-only, hash-chained teacher-while-talking ledger (zeref/talk-lessons-ledger.jsonl), PASS-gated TAUGHT rows (zeref/talk-lessons-rows.jsonl), and carried Hebbian fast weights (zeref/talk-hebbian-state.json) written by .github/workflows/talk-to-zeref.yml on main. Rows join training only through the reviewed landing path. Deploys are disabled for this branch.\n' > README.md
+          fi
       - name: Zeref replies (pinned checkpoint, verbatim)
         env:
           TAG: ${{ steps.pin.outputs.tag }}
@@ -149,6 +167,12 @@ jobs:
                 --senses "$ZEREF_TALK_SENSES")
           if [ -f build/zeref-talk/onyxx-latest.json ]; then
             args+=(--onyxx-latest build/zeref-talk/onyxx-latest.json)
+          fi
+          if [ -f talk-data/zeref/talk-hebbian-state.json ]; then
+            args+=(--hebbian-state talk-data/zeref/talk-hebbian-state.json)
+          fi
+          if [ -f talk-data/zeref/talk-lessons-rows.jsonl ]; then
+            args+=(--talk-rows talk-data/zeref/talk-lessons-rows.jsonl)
           fi
           if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
             args+=(--issue-comments build/zeref-talk/comments.json --current-comment-id "$COMMENT_ID")
@@ -184,24 +208,6 @@ jobs:
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull "$ZEREF_TALK_TEACHER_MODEL"
-      - name: Check out (or create) the data-only talk-lessons branch
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -Eeuo pipefail
-          git config --global user.name 'zeref-talk-teacher[bot]'
-          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
-          else
-            mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote"
-            mkdir -p apps/beastbox-cloud zeref
-            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
-            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref talk lessons (data only)\n\nAppend-only, hash-chained teacher-while-talking ledger (zeref/talk-lessons-ledger.jsonl), PASS-gated TAUGHT rows (zeref/talk-lessons-rows.jsonl), and carried Hebbian fast weights (zeref/talk-hebbian-state.json) written by .github/workflows/talk-to-zeref.yml on main. Rows join training only through the reviewed landing path. Deploys are disabled for this branch.\n' > README.md
-          fi
       - name: Teacher learns from the completed turn
         if: ${{ (inputs.teacher || 'on') == 'on' }}
         continue-on-error: true

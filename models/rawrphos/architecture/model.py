@@ -41,6 +41,9 @@ class RawrphosConfig:
     # at ~1e-7 nats/token. cond54_direct adds a ZERO-initialised linear path from condition54
     # into the token stream (identical logits at upgrade). Off = exact old model.
     cond54_direct: bool = False
+    # 2026-12-20 additive: explicit FFN hidden width for function-preserving
+    # width growth. 0 = derived phi width, exact old model and config bytes.
+    ffn_hidden: int = 0
 
     def __post_init__(self):
         if type(self.hebbian) is not bool or type(self.hebbian_dim) is not int or self.hebbian_dim<1:
@@ -56,6 +59,7 @@ class RawrphosConfig:
         if type(self.cond54) is not bool or (self.cond54 and self.state_mode!='tri'): raise ValueError('cond54 needs state_mode tri')
         if type(self.cond54_direct) is not bool or (self.cond54_direct and not self.cond54): raise ValueError('cond54_direct needs cond54')
         if self.state_dim != 12: raise ValueError('this architecture implements dyn12 only')
+        if type(self.ffn_hidden) is not int or self.ffn_hidden<0: raise ValueError('invalid ffn_hidden')
         if self.attention_mode not in {'dyn12','standard','zero_gate','frozen_state','shuffled_state'}:
             raise ValueError('unsupported attention mode')
         if not 0 < self.gate_init < 1 or not math.isfinite(self.sigma_init) or self.sigma_init <= 0:
@@ -70,6 +74,7 @@ class RawrphosConfig:
         if self.state_mode=='dyn12': d.pop('state_mode')
         if not self.cond54: d.pop('cond54')  # byte-identical config.json for non-conditioned checkpoints
         if not self.cond54_direct: d.pop('cond54_direct')  # byte-identical config.json without the direct path
+        if not self.ffn_hidden: d.pop('ffn_hidden')  # byte-identical config.json at derived width
         return d
     @classmethod
     def from_dict(cls, value): return cls(**value)
@@ -208,7 +213,7 @@ class Block(nn.Module):
     def __init__(self,c,final=False):
         super().__init__(); self.n1=RMSNorm(c.d_model); self.n2=RMSNorm(c.d_model)
         self.attn=StateAttention(c)
-        hidden=int(c.d_model*((1+5**.5)/2))
+        hidden=c.ffn_hidden or int(c.d_model*((1+5**.5)/2))
         self.ffn=nn.Sequential(nn.Linear(c.d_model,hidden),nn.GELU(),nn.Linear(hidden,c.d_model))
         self.transition=None if final else (Trinity(c.d_model,c.state_dt) if c.state_mode=='tri' else Dyn12(c.state_dt))
     def forward(self,x,state,mask,past=None,return_attention=False):
@@ -410,4 +415,56 @@ def grow_depth(model,add=2):
     new.load_state_dict(tgt)
     fresh={id(p) for name,p in new.named_parameters()
            if name.startswith(f'blocks.{n-1}.transition.') or any(name.startswith(f'blocks.{i}.') for i in range(n,n+add))}
+    return new,fresh
+
+
+def _ffn_hidden(config):
+    return config.ffn_hidden or int(config.d_model*((1+5**.5)/2))
+
+def grow_width(model,add_hidden=32):
+    """Function-preserving FFN width growth. New hidden units have zero
+    input rows, zero bias and zero output columns, so logits are IDENTICAL
+    at growth time. Existing tensors keep their values in the old slice.
+    Returns (grown_model, fresh_parameter_ids): the expanded FFN tensors
+    join the fresh optimizer group, no anchor to their zero slice."""
+    if type(add_hidden) is not int or add_hidden<1: raise ValueError('grow_width adds >=1 hidden units (no size cap)')
+    c=model.config; old=_ffn_hidden(c); new_hidden=old+add_hidden
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),ffn_hidden=new_hidden)))
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'growth may only expand parameters ({k})')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k.endswith('.ffn.0.weight') and tgt[k].shape==(new_hidden,c.d_model):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+        elif k.endswith('.ffn.0.bias') and tgt[k].shape==(new_hidden,):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+        elif k.endswith('.ffn.2.weight') and tgt[k].shape==(c.d_model,new_hidden):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:old]=v
+        else:
+            raise ValueError(f'unexpected width growth shape ({k})')
+    new.load_state_dict(tgt)
+    fresh={id(p) for name,p in new.named_parameters() if '.ffn.0.' in name or '.ffn.2.weight' in name}
+    return new,fresh
+
+def grow_vocab(model,add=64):
+    """Function-preserving vocab growth. New embedding rows are zero, so
+    every old-token logit is IDENTICAL at growth time and new-token logits
+    are exactly 0 until training moves them; the tokenizer vocab cap in
+    Engine generation keeps untrained rows out of served sampling.
+    Returns (grown_model, fresh_parameter_ids)."""
+    if type(add) is not int or add<1: raise ValueError('grow_vocab adds >=1 rows (no size cap)')
+    c=model.config
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),vocab_size=c.vocab_size+add)))
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'growth may only expand parameters ({k})')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k=='token.weight' and tgt[k].shape==(c.vocab_size+add,c.d_model):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:c.vocab_size]=v
+        else:
+            raise ValueError(f'unexpected vocab growth shape ({k})')
+    new.load_state_dict(tgt)
+    fresh={id(p) for name,p in new.named_parameters() if name=='token.weight'}
     return new,fresh
