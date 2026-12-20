@@ -556,7 +556,8 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from zeref_talk_teacher import (
         append_ledger, canonical, hebbian_fast_step, lesson_quality_ok,
-        lesson_text_hash, ollama_teacher, teacher_review_passed,
+        lesson_text_hash, ollama_teacher, review_with_format_retry,
+        teacher_review_passed, teacher_review_verdict,
         validate_talk_lesson_row)
 
     call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
@@ -582,6 +583,9 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
                 "lesson_hash": lesson_hash,
                 "reply_verbatim": receipt.get("reply_verbatim"),
                 "reply_edited": False, "heartbeat_is_learning": False}
+        format_failures = sum(
+            1 for e in entries
+            if e.get("turn_id") == "instruct-review-format:" + fingerprint)
         if any(e.get("turn_id") in ("instruct:" + fingerprint,
                                     "instruct-rejected:" + fingerprint)
                or e.get("lesson_hash") == lesson_hash
@@ -611,15 +615,23 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
             "first line must be a single token, either PASS or FAIL. Then "
             "one short reason.\nTopic: " + lesson["topic"] +
             "\nQuestion: " + lesson["question"] +
-            "\nLesson: " + lesson["lesson"])
+            "\nLesson: " + lesson["lesson"] +
+            "\nVerdict, first line PASS or FAIL:")
         try:
-            review = call(review_prompt)
+            review, review_tries = review_with_format_retry(
+                call, review_prompt)
         except Exception as exc:
             review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            review_tries = 1
         if not teacher_review_passed(review):
-            rejected.append({**base, "status": "rejected:review",
-                             "gate_verdict": "FAIL", "lesson": lesson,
-                             "teacher_review": str(review)[:500]})
+            verdict = teacher_review_verdict(review)
+            rejected.append({
+                **base,
+                "status": ("rejected:review" if verdict == "FAIL"
+                           else "rejected:review_format"),
+                "gate_verdict": "FAIL", "lesson": lesson,
+                "teacher_review": str(review)[:500],
+                "teacher_review_attempts": review_tries})
             continue
         row = {
             "mode": "chat", "source": "zeref-talk-teacher",
@@ -662,6 +674,7 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
         admitted.append({**base, "status": "admitted",
                          "gate_verdict": "PASS",
                          "teacher_review": str(review)[:500],
+                         "teacher_review_attempts": review_tries,
                          "lesson": lesson, "row": row,
                          "hebbian": hebbian,
                          "turn_id": "instruct:" + fingerprint,
@@ -701,9 +714,14 @@ def admit_cycle_files(cycle_path: Path, ledger_path: Path,
         existing_rows=rows, hebbian_state=state)
     for item in result["rejected"]:
         if item.get("lesson"):
+            format_only = item.get("status") == "rejected:review_format"
             append_ledger(ledger_path, {
-                **item, "ledger_status": "rejected",
-                "turn_id": "instruct-rejected:" + item["fingerprint"],
+                **item,
+                "ledger_status": ("rejected_review_format" if format_only
+                                  else "rejected"),
+                "turn_id": (("instruct-review-format:"
+                             if format_only else "instruct-rejected:")
+                            + item["fingerprint"]),
                 "teacher_model": TEACHER_MODEL,
                 "door_failures": [item["skill"]], "pin_step": None,
                 "hebbian": {}})

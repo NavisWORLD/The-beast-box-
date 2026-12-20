@@ -258,13 +258,24 @@ def test_lesson_candidates_rejected_without_exact_pass():
     cycle = run_cycle([{"instruction": "What is 2 + 2?",
                         "reply": " It's 2.",
                         "facts": {"arithmetic_answer": 4}}])
-    for review in ("FAIL\nno", "PASS-ish\nnot exact",
-                   "The lesson looks PASS to me"):
+    for review, status in (("FAIL\nno", "rejected:review"),
+                           ("PASS-ish\nnot exact",
+                            "rejected:review_format"),
+                           ("The lesson looks PASS to me",
+                            "rejected:review_format")):
         result = admit_lesson_candidates(
             cycle, teacher=lambda prompt, r=review: r,
             hebbian_fn=_heb_stub)
         assert result["admitted"] == []
-        assert result["rejected"][0]["status"] == "rejected:review"
+        assert result["rejected"][0]["status"] == status
+    # Echo first (no verdict), then exact PASS: admitted, tries receipted.
+    replies = iter(["2 + 2 is 4. Two and two more makes four.",
+                    "PASS\nok"])
+    result = admit_lesson_candidates(
+        cycle, teacher=lambda prompt: next(replies),
+        hebbian_fn=_heb_stub)
+    assert len(result["admitted"]) == 1
+    assert result["admitted"][0]["teacher_review_attempts"] == 2
 
 
 def test_workflow_admits_candidates_and_dictionary_lessons():

@@ -112,3 +112,43 @@ def test_rejected_word_tombstone_unblocks_shelf():
     assert len(nxt["admitted"]) == 2
     assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
         {r["word"] for r in first["rejected"]})
+
+
+def test_review_echo_retries_then_pass_admits():
+    # Live 2026-12-20: teacher echoed the lesson instead of a verdict
+    # in most attempts. Echo is format failure, not FAIL.
+    entries = load_entries(ENTRIES)
+    replies = iter(["Answer means a response or reply.", "PASS\nok",
+                    "PASS\nok"])
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: next(replies),
+        hebbian_fn=_heb, cap=2)
+    assert len(result["admitted"]) == 2
+    assert result["admitted"][0]["teacher_review_attempts"] == 2
+
+
+def test_review_format_failure_does_not_tombstone_at_once():
+    entries = load_entries(ENTRIES)
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "echo with no verdict",
+        hebbian_fn=_heb, cap=2)
+    assert result["admitted"] == []
+    assert result["rejected"]
+    assert all(r["status"] == "rejected:review_format"
+               for r in result["rejected"])
+    assert all(r["teacher_review_attempts"] == 3
+               for r in result["rejected"])
+    # One prior format cycle: still retryable. Two: shelf unblocks.
+    one = [{"turn_id": "dictionary-review-format:" + r["fingerprint"]}
+           for r in result["rejected"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=one, hebbian_fn=_heb, cap=2)
+    assert len(retry["admitted"]) == 2
+    two = one + one
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=two, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {r["word"] for r in result["rejected"]})

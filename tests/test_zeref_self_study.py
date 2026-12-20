@@ -1208,9 +1208,11 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     fake.verify_and_extract = lambda asset, pin, dest: dest
     prompts = []
     profiles = []
-    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat"):
+    temps = []
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4, asset_verified=False, decoding_profile="chat", temperature_override=None):
         prompts.append(prompt)
         profiles.append(decoding_profile)
+        temps.append(temperature_override)
         return {"zeref": next(replies), "step": 50864, "checkpoint_sha256": "x",
                 "release_tag": "t", "release_asset_sha256": "y",
                 "release_asset_verified": True, "decoding": {"seed": seed},
@@ -1228,11 +1230,14 @@ def test_pinned_narration_retry_loop_receipts_attempts(monkeypatch):
     assert len(out["narration_attempts"]) == 2
     assert out["narration_attempts"][0]["teacher_review_passed"] is False
     assert out["narration_attempts"][1]["valid_narration"] is True
-    assert "one short sentence" in prompts[0]
-    assert "starting with Bright." in prompts[0]
+    # Simple question shape her lessons train, no meta instruction.
+    assert "What does bright mean?" in prompts[0]
+    assert "one short sentence" not in prompts[0]
     assert "Teacher notes (TEACHER, not your voice)" in prompts[0]
     assert profiles == ["study", "study"]
-    assert S.NARRATION_ATTEMPTS == 6
+    assert temps == [0.1, 0.35]
+    assert S.NARRATION_ATTEMPTS == 12
+    assert out["narration_attempts"][1]["temperature"] == 0.35
 
 
 def test_zero_novelty_confusion_yields_to_novel_curiosity():
@@ -1313,3 +1318,37 @@ def test_selector_consumed_fingerprint_includes_novelty():
     assert SEL.select_event([entry], consumed_hashes=[fingerprint]) is None
     assert SEL.select_event([entry])["event_id"] == "event1"
     assert "narrator" not in event
+
+
+def test_selector_consumed_fingerprint_novelty_receipt_dict():
+    # Real ledger novelty is a receipt dict; Appetite fingerprints the
+    # extracted float. Selector must mirror that or hash-only
+    # exactly-once misses every fresh study event.
+    import hashlib
+    import json as _json
+    import zeref_select_study_event as SEL
+    entry = {
+        "status": "studied", "hash": "event2", "topic": "academy",
+        "question": "What is the academy?",
+        "source": "wikipedia",
+        "source_url": "https://en.wikipedia.org/wiki/Academy",
+        "license": "CC-BY-SA-4.0", "confusion_before": 1.0,
+        "novelty": {"schema": "zeref-novelty/v1", "novelty": 0.5,
+                    "coverage_gap": 0.5, "familiarity": 0.0},
+        "taught_row": {
+            "label": "TAUGHT", "mode": "chat",
+            "source": "zeref-self-study-taught",
+            "user": "What is the academy?",
+            "assistant": "The academy is an institution of tertiary education.",
+            "origin": "https://en.wikipedia.org/wiki/Academy",
+            "license": "CC-BY-SA-4.0"},
+    }
+    shape = {"event_id": "event2", "question": entry["question"],
+             "narration": entry["taught_row"]["assistant"],
+             "source": entry["source_url"], "license": "CC-BY-SA-4.0",
+             "topic": "academy", "confusion": 1.0, "novelty": 0.5}
+    fingerprint = hashlib.sha256(_json.dumps(
+        shape, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert SEL.select_event([entry], consumed_hashes=[fingerprint]) is None
+    assert SEL.select_event([entry])["event_id"] == "event2"
