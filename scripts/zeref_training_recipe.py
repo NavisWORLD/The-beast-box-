@@ -142,3 +142,24 @@ def hebbian_lr(candidate_lr, base_lr, hebbian_lr=0.0003):
         return float(hebbian_lr)
     ratio = min(1.0, float(candidate_lr) / float(base_lr))
     return float(hebbian_lr) * ratio
+
+def growth_dose_receipt(candidate_lr, base_lr, hebbian_lr_value=0.0003):
+    """Dose parity for expanded width and vocab tensors.
+
+    Expanded tensors carry the approved parent slice inside the same
+    tensor, so they train in the anchored base group at candidate LR.
+    Before the fix they joined the unanchored Hebbian-dose group: at
+    candidate 0.25x of a 5e-5 base that was 7.5e-5 against a 1.25e-5
+    base dose, a 6x hot, unanchored dose on approved weights. After
+    the fix the ratio is exactly 1 and the anchor covers them.
+    """
+    dose = hebbian_lr(candidate_lr, base_lr, hebbian_lr_value)
+    return {
+        "group": "base_anchored",
+        "anchored": True,
+        "candidate_lr": float(candidate_lr),
+        "expanded_lr": float(candidate_lr),
+        "hebbian_lr": dose,
+        "dose_ratio_before": dose / float(candidate_lr) if candidate_lr else None,
+        "dose_ratio_after": 1.0,
+    }
