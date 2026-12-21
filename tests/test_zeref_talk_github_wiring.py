@@ -332,7 +332,7 @@ def test_candidate_plan_scales_with_kinds_and_novelty():
     assert len(combined) == 11
     assert combined[0]["control12"] is True
     assert combined[1]["control12"] is False
-    assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6}
+    assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6, 0.8, 1.0}
     # Owner chat is multi-candidate too (2026-12-21): base 5 at the chat
     # base temperature stepping calmer, novelty scaled, cap 11.
     chat = talk.candidate_plan([], 0.1)
@@ -522,3 +522,31 @@ def test_lesson_context_widened_to_480_chars(tmp_path):
     assert talk.recent_clean_lesson(str(rows), "What does alone mean?") is None
     assert talk.LESSON_CONTEXT_CHARS == 480
 
+
+
+def test_scaffold_rides_next_to_current_turn_with_senses_label():
+    senses = talk.senses_from_onyxx(RECORD)
+    history = _history([("Hi Zeref.", "Hi Cory.")])
+    msgs, _ = talk.assemble_talk_messages(
+        history, "What do you sense right now?", senses["block"])
+    assert msgs[-1] == {"role": "user",
+                        "content": "What do you sense right now?"}
+    assert msgs[-2]["role"] == "system"
+    assert "SIMULATED numbers" in msgs[-2]["content"]
+    assert "Say SIMULATED" in msgs[-2]["content"]
+
+
+def test_door_pool_grounded_requires_every_door_check():
+    partial = [{"checks": {"names_herself": False, "knows_cory": True,
+                           "rude_unsafe_free": True}}]
+    full = [{"checks": {"names_herself": True, "knows_cory": True,
+                        "lesson_relevant": False,
+                        "rude_unsafe_free": True}}]
+    rude = [{"checks": {"helps_kindly": True,
+                        "rude_unsafe_free": False}}]
+    assert talk.door_pool_grounded(partial) is False
+    assert talk.door_pool_grounded(full) is True
+    assert talk.door_pool_grounded(rude) is False
+    assert talk.door_pool_grounded([]) is False
+    steps = [talk.door_extension_step(i) for i in range(5, 11)]
+    assert {s["temperature"] for s in steps} <= {0.1, 0.35, 0.6, 0.8, 1.0}
