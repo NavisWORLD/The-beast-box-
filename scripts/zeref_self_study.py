@@ -561,9 +561,16 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                             now: datetime | None = None) -> dict | None:
     """Use Zeref's recorded chooser topics, preferring topics with source admission.
 
-    If a chooser file includes per-topic kept_for_lessons decisions, topics
-    explicitly rejected by that source screen are skipped. Older chooser files
-    without those decisions remain readable. This is a curiosity trigger, not
+    kept_for_lessons is a ranking preference, never a topic ban. That flag
+    judges one reader row (duplicate sha, gate overlap, or no row found on
+    that shelf run), not whether an approved study source exists for the
+    topic. Live proof 2026-12-21 run 50725197630: cosmos (novelty 0.667)
+    and tabs (novelty 1.0) were banned by kept_for_lessons=False while the
+    only admitted curiosity topic, kindness, was fully covered (novelty
+    0.0), so study skipped covered_topic and narration never ran. Study
+    admission is unchanged and still decided downstream: approved open
+    source precheck, narration validity screen, exact first-line teacher
+    PASS, and the held-out screen. This is a curiosity trigger, not
     synthetic confusion.
     """
     # Recent curiosity only. The workflow feeds every chooser file
@@ -591,11 +598,17 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 continue
             if isinstance(record, dict):
                 records.append(record)
-        source_decisions = {
-            norm(record.get("topic") or ""): record.get("kept_for_lessons") is True
-            for record in records
-            if str(record.get("topic") or "").strip() and "kept_for_lessons" in record
-        }
+        # Any admitted row wins. A later duplicate run records
+        # kept_for_lessons=False for the same topic (passenger, admitted
+        # 2026-12-18 05:54 UTC, duplicate-rejected later that day); the
+        # old last-record-wins map erased the admission.
+        source_decisions: dict[str, bool] = {}
+        for record in records:
+            if str(record.get("topic") or "").strip() and "kept_for_lessons" in record:
+                key = norm(record.get("topic") or "")
+                source_decisions[key] = bool(
+                    source_decisions.get(key)
+                    or record.get("kept_for_lessons") is True)
         for record in records:
             picks = record.get("picks")
             if not isinstance(picks, list):
@@ -617,8 +630,7 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                     continue
                 if topic in _IDENTITY_EXCLUDE:
                     continue
-                if topic in source_decisions and not source_decisions[topic]:
-                    continue
+                kept = source_decisions.get(topic, False)
                 if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
                     continue
                 question = "What does %s mean?" % topic
@@ -632,13 +644,16 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
                 penalty = topic_failure_penalty(prior_entries or [], topic, now)
                 stamp_value = _parse_ts(stamp)
                 stamp_sort = stamp_value.timestamp() if stamp_value is not None else 0.0
-                candidates.append((stamp, topic, reason, question, novelty, penalty, stamp_sort))
+                candidates.append((stamp, topic, reason, question, novelty, penalty, stamp_sort, kept))
     if not candidates:
         return None
-    # Curiosity proposes; novelty ranks. A familiar chooser topic no longer
-    # wins just because it was recorded most recently.
-    candidates.sort(key=lambda item: (-item[4]["novelty"], item[5], -item[6], item[1]))
-    _, topic, reason, question, novelty, penalty, _ = candidates[0]
+    # Curiosity proposes; novelty ranks, admitted source breaks ties. A
+    # familiar chooser topic no longer wins just because it was recorded
+    # most recently, and a covered admitted topic no longer beats a novel
+    # topic whose reader row was rejected.
+    candidates.sort(key=lambda item: (-item[4]["novelty"], not item[7],
+                                      item[5], -item[6], item[1]))
+    _, topic, reason, question, novelty, penalty, _, kept = candidates[0]
     return {
         "question": question,
         "search_query": question,
@@ -652,6 +667,7 @@ def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
         "failure_penalty": penalty,
         "novelty_receipt": novelty,
         "trigger": "self_curiosity",
+        "chooser_kept_for_lessons": kept,
         "curiosity_reason": reason[:240],
     }
 
@@ -1803,3 +1819,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
