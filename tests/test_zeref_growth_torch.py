@@ -324,6 +324,14 @@ def test_combined_width_vocab_body_growth_rollback_receipt():
                ".transition.drive.", ".transition.C.",
                ".transition.m42_12.", ".transition.m12_42.")))
     assert body_names
+    # Outer receipt the trainer checks first (continuation_006 line
+    # 544): default tolerance must also cover real-scale rounding.
+    outer = growth_rollback_receipt(
+        model, grown, torch.tensor([[0, 1, 2, 3]]))
+    assert outer["hash_verified"] is True
+    assert outer["function_preserving"] is True
+    assert outer["logit_tolerance"] == GROWTH_LOGIT_TOLERANCE
+    assert outer["max_abs_logit_diff"] <= GROWTH_LOGIT_TOLERANCE
     receipt = prove_growth_rollback(
         model, grown, candidate_lr=7.5e-6, base_lr=5e-5,
         anchor_mult=20.0, expanded_names=_expanded_names(grown),

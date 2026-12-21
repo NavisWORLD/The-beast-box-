@@ -651,7 +651,17 @@ def rollback_growth(grown,parent_config):
     rolled.load_state_dict(tgt)
     return rolled
 
-def growth_rollback_receipt(parent,grown,input_ids=None,tol=1e-6):
+# Default proof tolerance, same value as GROWTH_LOGIT_TOLERANCE in
+# scripts/zeref_growth_rollback.py. Zero-init growth is function
+# preserving in exact arithmetic; float32 reduction order changes with
+# shape, so real-scale diffs measure 5.245208740234375e-06 here
+# (run 50900712461, probe [[0,1,2,3]]) and 7.62939453125e-06 in the
+# train-step proof (run 50896553717). The old 1e-6 default marked the
+# grown model not function preserving and killed every candidate
+# before training. Hash rollback stays exact; gate bars unchanged.
+GROWTH_LOGIT_TOLERANCE=5e-5
+
+def growth_rollback_receipt(parent,grown,input_ids=None,tol=GROWTH_LOGIT_TOLERANCE):
     """Hash-verified, function-preserving proof for one growth step.
 
     Rolls the grown model back to the parent config and checks the
@@ -682,6 +692,7 @@ def growth_rollback_receipt(parent,grown,input_ids=None,tol=1e-6):
             parent.config.body_dim,grown.config.body_dim),
         'function_preserving':None,
         'max_abs_logit_diff':None,
+        'logit_tolerance':tol,
     }
     if input_ids is not None:
         was_training=(parent.training,grown.training,rolled.training)
