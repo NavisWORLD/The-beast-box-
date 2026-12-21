@@ -135,6 +135,21 @@ def default_sensors_path() -> Path | None:
 # feeds. Only these keys ever reach condition54.
 SIGHT_KEYS = ("brightness", "hue", "motion", "gazeX", "gazeY")
 SOUND_KEYS = ("loudness", "pitchHz")
+WORLD_KEYS = ("brightness", "sun_elev", "day_weight")
+# Producer ranges, from the browser code that computes these numbers
+# (field-perception.mjs analyzeFrame/analyzeAudio, cosmos/sight.mjs
+# worldLightFrom). A value outside its producer range cannot have come
+# from the producer, so the whole summary is rejected, same as a string
+# payload. pitchHz 0 means no pitch found; the autocorrelation search
+# bounds real pitches to about 70..1000 Hz.
+CHANNEL_RANGES = {
+    "sight": {"brightness": (0.0, 1.0), "hue": (0.0, 360.0),
+              "motion": (0.0, 1.0), "gazeX": (-1.0, 1.0),
+              "gazeY": (-1.0, 1.0)},
+    "sound": {"loudness": (0.0, 1.0), "pitchHz": (0.0, 1000.0)},
+    "world": {"brightness": (0.0, 1.0), "sun_elev": (-1.0, 1.0),
+              "day_weight": (0.0, 1.0)},
+}
 FIELD_FROM_SIGHT = {"brightness": "light_flux"}
 FIELD_FROM_SOUND = {"loudness": "acoustic_energy"}
 
@@ -302,7 +317,7 @@ def validate_onyxx_sensors(data) -> dict | None:
             sight_on = optin["sight"]
             sound_on = optin["sound"]
 
-        def _channel(block, keys, label):
+        def _channel(block, keys, label, ranges=None):
             # Absent means the channel is off: None. Malformed means the
             # whole summary is rejected: raise. A string, an image, audio,
             # or an unknown key anywhere rejects the summary whole.
@@ -317,6 +332,11 @@ def validate_onyxx_sensors(data) -> dict | None:
                 if key in block:
                     if not _is_num(block[key]):
                         raise ValueError("channel value is not a number")
+                    if ranges is not None and key in ranges:
+                        lo, hi = ranges[key]
+                        if not lo <= float(block[key]) <= hi:
+                            raise ValueError(
+                                "channel value outside producer range")
                     out[key] = block[key]
             extra = set(block) - set(keys) - {"label"}
             if extra:
@@ -324,11 +344,12 @@ def validate_onyxx_sensors(data) -> dict | None:
             return out
 
         try:
-            sight = _channel(data.get("sight"), SIGHT_KEYS, "MEASURED")
-            sound = _channel(data.get("sound"), SOUND_KEYS, "MEASURED")
-            world = _channel(data.get("world"),
-                             ("brightness", "sun_elev", "day_weight"),
-                             "DERIVED")
+            sight = _channel(data.get("sight"), SIGHT_KEYS, "MEASURED",
+                             CHANNEL_RANGES["sight"])
+            sound = _channel(data.get("sound"), SOUND_KEYS, "MEASURED",
+                             CHANNEL_RANGES["sound"])
+            world = _channel(data.get("world"), WORLD_KEYS, "DERIVED",
+                             CHANNEL_RANGES["world"])
         except ValueError:
             return None
         if sight is not None and not sight_on:

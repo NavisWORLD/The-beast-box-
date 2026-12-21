@@ -40,3 +40,7 @@ The updated model card documents:
 ## Secret handling
 
 Do not commit a Hugging Face access token into this repository, a Modelfile, a shell script, a DMG, or a workflow YAML file. Trusted publishing avoids a long-lived token entirely and keeps Hub write authority scoped to the model repository and CI identity.
+
+## Rawrphos alias
+
+The same kit is also present on Hugging Face as `phera-ra/Rawrphos` at the same head revision as `phera-ra/QC67_cosmo` (`b414724c627300c41b099dcc6853766d08fd27a4`), with identical hashes for the pinned files. Publishing and pinning stay pointed at `phera-ra/QC67_cosmo`; Rawrphos is recorded as an alias in `models/qc67/pins.json`, not a second publish target.

@@ -265,7 +265,13 @@ class SparkState:
         P = self._operator(p)
         bias = SPARK_DRIVE_WEIGHT * np.asarray(c54, dtype=np.float64)
         self.n54 = spark_vector(self.n54, P, bias)
-        self.n_scalar = spark_scalar(self.n_scalar, p)
+        # Scalar branch with drive: N' = sin(p*N + drive), drive = mean bias.
+        # Without the drive term a zero start is a fixed point (sin(0) = 0)
+        # and the scalar stayed dead at exactly 0.0 forever. The drive is
+        # bounded by SPARK_DRIVE_WEIGHT, so the scalar stays in [-1, 1] and
+        # a legacy snapshot with n_scalar 0.0 revives on the next tick.
+        scalar_drive = float(np.mean(bias)) if bias.size else 0.0
+        self.n_scalar = math.sin(p * self.n_scalar + scalar_drive)
         self.steps += 1
         self.last_p = p
         state12_out = [_clamp(s12[i] + SPARK_MIX * float(self.n54[i]))
