@@ -11,8 +11,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: repository-security-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull request runs cancel superseded pushes. Push runs get a per-sha
+  # group: bot merge churn on main cancelled 6 of the last 50 runs
+  # (2026-12-21 audit), so intermediate main shas never got a verdict.
+  group: ${{ github.event_name == 'pull_request' && format('repository-security-pr-{0}', github.event.pull_request.number) || format('repository-security-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   security-policy:

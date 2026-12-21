@@ -40,12 +40,15 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-autonomous-pulse
+  # Pulse and world tick both commit to zeref/world-sandbox-log, so
+  # they share one writer group and can never race that branch.
+  group: zeref-world-sandbox-log-writers
   cancel-in-progress: false
 
 jobs:
   pulse:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         # Default checkout: the branch this workflow ran from.
