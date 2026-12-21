@@ -385,3 +385,13 @@ def test_talk_and_instruct_serialize_data_branch_writes():
         assert "cancel-in-progress: false" in text
         assert "queue: max" in text
         assert "git rebase --abort" in text
+
+
+def test_owner_chat_reply_budget_wider_than_door_and_guest():
+    # Owner Talk runs on a runner (Engine host cap 256): chat replies get
+    # 128 tokens. Door/study grounded answers stay 32. The prompt ceiling
+    # plus the chat budget still fits the 2048-token context.
+    assert talk.CHAT_MAX_TOKENS == 128
+    assert talk.DOOR_MAX_TOKENS == 32
+    assert talk.STUDY_MAX_TOKENS == 32
+    assert talk.MAX_PROMPT_BYTES + talk.CHAT_MAX_TOKENS <= 2048
