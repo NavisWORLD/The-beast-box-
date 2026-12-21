@@ -1,15 +1,15 @@
 {
- "disk_free_mb": 80849,
+ "disk_free_mb": 80850,
  "last_batch": null,
  "last_lines": [
-  "ZEREF_006_RECIPE={\"chat_per_batch\": 15, \"pretrain_per_batch\": 0, \"eval_every\": 16, \"fresh_weight\": 12.0, \"fresh_rows\": 52, \"chat_rows\": 11111}",
-  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 0, \"attempted_updates\": 0, \"candidate\": 3, \"checkpoint\": \"recovery/candidate-3-000000\", \"checkpoint_sha256\": \"e22fa3ff8470cf6401f6c19f852a3b997a4a5d8ead4c4575420146d41d2884ad\", \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69b",
-  "    split_candidate_step(int(os.environ[\"ZEREF_006_PHASE_CANDIDATE\"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention);return"
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 1, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}",
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 2, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}",
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 3, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}"
  ],
- "log_bytes": 258444,
- "mem_available_mb": 14157,
+ "log_bytes": 260305,
+ "mem_available_mb": 14582,
  "run_id": "50905436732",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": null,
- "ts": 1797889594.190787
+ "ts": 1797889629.8073194
 }
