@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69061,
+ "disk_free_mb": 69332,
  "last_batch": {
   "grad_norm": 9.86588191986084,
   "sources": {
@@ -17,14 +17,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 176, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 4048, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a",
-  "ZEREF_IDENTITY_PROBE={\"parent\": {\"identity_hits\": 2, \"control_hits\": 0, \"hebbian\": true}, \"candidate\": {\"identity_hits\": 3, \"control_hits\": 0, \"hebbian\": true}}",
-  "ZEREF_006_CHARACTER={\"warmth_delta\": 0.0833, \"no_rude_or_unsafe_regression\": true, \"parent_warmth\": 0.25, \"candidate_warmth\": 0.3333}"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": false, \"cycle\": 104, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"candidate\": \"a2f81ceaae2ac2244d77090e2156bf0490fc7e4bec4099c44a189a2c4ef",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 6, \"B\": 2, \"DOWN\": 9, \"LEFT\": 21, \"RIGHT\": 9, \"UP\": 9}, \"unique_before_frame_summaries\": 22, \"unique_after_frame_summaries\": 23, \"different_before_after_summaries\"",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": false, \"optimizer_steps_completed\": 320, \"checkpoint_preserved\": false}"
  ],
- "log_bytes": 437071,
- "mem_available_mb": 13735,
+ "log_bytes": 438950,
+ "mem_available_mb": 14790,
  "run_id": "50690530263",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1273,
- "ts": 1797838574.7520182
+ "trainer_rss_mb": null,
+ "ts": 1797838576.0174825
 }
