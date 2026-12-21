@@ -14,7 +14,9 @@ import pytest  # noqa: E402
 torch = pytest.importorskip('torch')
 from rawrphos.architecture.model import (  # noqa: E402
     RawrphosConfig, RawrphosLM, checkpoint_sha256, grow_depth,
-    growth_rollback_receipt, grow_vocab, grow_width, rollback_growth)
+    grow_body, growth_rollback_receipt, grow_vocab, grow_width,
+    rollback_growth, upgrade_to_cond54, upgrade_to_cond54_direct,
+    upgrade_to_hebbian, upgrade_to_trinity)
 import zeref_growth_lattice as lattice  # noqa: E402
 
 
@@ -248,3 +250,46 @@ def test_optimizer_moments_pad_across_expansion_not_restart():
     opt2.load_state_dict(sd)
     grown(ids, targets=ids)["loss"].backward()
     opt2.step()
+
+
+def test_grow_body_train_step_rollback_receipt_end_to_end():
+    from zeref_growth_rollback import prove_growth_rollback
+    torch.manual_seed(11)
+    cfg = RawrphosConfig(vocab_size=64, d_model=32, n_heads=4, n_layers=3,
+                         max_seq_len=64)
+    model = RawrphosLM(cfg)
+    model = upgrade_to_hebbian(upgrade_to_trinity(model))
+    model = upgrade_to_cond54_direct(upgrade_to_cond54(model))
+    model = model.eval()
+    before = _logits(model)
+    grown, _ = grow_body(model, add=8)
+    assert grown.config.body_dim == 50
+    # Function preserving at growth: logit diff exactly 0.0.
+    assert float((before - _logits(grown)).abs().max()) == 0.0
+    body_names = sorted(
+        n for n, _p in grown.named_parameters()
+        if n.startswith("state_init42.")
+        or n in ("cond_gain", "cond_in.weight")
+        or any(mark in n for mark in (".transition.g42",
+               ".transition.drive.", ".transition.C.",
+               ".transition.m42_12.", ".transition.m12_42.")))
+    assert body_names
+    # Body tensors keep the Hebbian group, never the anchored base.
+    hebb_ids = {id(p) for p in grown.hebbian_parameters()}
+    base_ids = {id(p) for p in grown.base_parameters()}
+    named = dict(grown.named_parameters())
+    assert all(id(named[n]) in hebb_ids for n in body_names)
+    assert not any(id(named[n]) in base_ids for n in body_names)
+    receipt = prove_growth_rollback(
+        model, grown, candidate_lr=7.5e-6, base_lr=5e-5,
+        anchor_mult=20.0, expanded_names=(),
+        hebbian_expanded_names=body_names)
+    assert receipt["rollback_exact_hash"] is True
+    assert receipt["rollback_logit_max_diff"] == 0.0
+    assert receipt["growth_old_vocab_logit_max_diff"] == 0.0
+    assert receipt["expanded_movement_one_step"] > 0
+    assert receipt["hebbian_expanded_names"] == body_names
+    assert receipt["manifest_v2"]["body_dim"] == 50
+    assert receipt["manifest_v2"]["max_body_dim"] is None
+    assert receipt["gate_bars"]["retention"] == 4.549
+    assert receipt["set_b_selects"] is False

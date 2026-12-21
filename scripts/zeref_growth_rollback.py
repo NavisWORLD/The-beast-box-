@@ -61,7 +61,7 @@ def _logits(model, probe):
 def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
                           hebbian_lr_value=0.0003, anchor_mult=20.0,
                           anchor_coeff=0.5, expanded_names=(),
-                          probe_ids=None):
+                          hebbian_expanded_names=(), probe_ids=None):
     """Prove parity-dose training on the grown model still rolls back
     to the parent exactly. Returns the receipt dict; raises on failure.
     The training step runs on a copy; parent and grown are untouched."""
@@ -94,7 +94,13 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
     base_ids = {id(p) for p in base}
     if any(id(p) not in base_ids for p in expanded):
         raise ValueError("expanded tensor outside anchored base group")
-    before = {n: named[n].detach().clone() for n in expanded_names}
+    # Body-expanded tensors keep the Hebbian group they had pre-growth.
+    hebb_ids = {id(p) for p in hebb}
+    hebb_expanded = [named[n] for n in hebbian_expanded_names]
+    if any(id(p) not in hebb_ids for p in hebb_expanded):
+        raise ValueError("body expanded tensor outside Hebbian group")
+    all_expanded_names = list(expanded_names) + list(hebbian_expanded_names)
+    before = {n: named[n].detach().clone() for n in all_expanded_names}
     groups = [{"params": base, "lr": expanded_lr(candidate_lr)}]
     if hebb:
         from zeref_training_recipe import hebbian_lr
@@ -114,8 +120,8 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
         raise ValueError("parity training step moved nothing")
     expanded_movement = float(sum(
         (named[n].detach() - before[n]).abs().sum()
-        for n in expanded_names)) if expanded_names else 0.0
-    if expanded_names and expanded_movement <= 0.0:
+        for n in all_expanded_names)) if all_expanded_names else 0.0
+    if all_expanded_names and expanded_movement <= 0.0:
         raise ValueError("expanded slice is dead: zero movement in one step")
 
     # Rollback: zero a parent-shaped copy first so the restore has to
@@ -143,6 +149,7 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
             "rollback_logit_max_diff": rollback_logit_diff,
             "expanded_movement_one_step": expanded_movement,
             "expanded_names": list(expanded_names),
+            "hebbian_expanded_names": list(hebbian_expanded_names),
             "dose": growth_dose_receipt(
                 candidate_lr, base_lr, hebbian_lr_value,
                 anchor_mult=anchor_mult,
@@ -155,7 +162,7 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
                             "parent_parameter_count":
                                 parent.parameter_count(),
                             "shapes": {n: manifest["shapes"][n]
-                                       for n in expanded_names},
+                                       for n in all_expanded_names},
                             "max_width": manifest["max_width"],
                             "max_vocab": manifest["max_vocab"],
                             "body_dim": manifest["body_dim"],

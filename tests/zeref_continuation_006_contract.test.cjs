@@ -138,7 +138,9 @@ test('2026-10-25 multi-candidate rounds keep Gate v2 unchanged and select on set
  assert.match(w,/cron: '17 \*\/6 \* \* \*'/);
  assert.ok(w.includes("ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}"),'width growth flag reaches trainer, default off');
  assert.ok(w.includes("ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}"),'vocab growth flag reaches trainer, default off');
- assert.ok(w.includes('ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROWTH_WIP_IN'),'growth flags exported to every phase');
+ assert.ok(w.includes("ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}"),'body growth flag reaches trainer, default off');
+ assert.ok(w.includes('ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN'),'growth flags exported to every phase');
+ assert.ok(t.includes('GROW_BODY=int(os.environ.get("ZEREF_GROW_BODY","0"))'),'grow_body env flag, default 0 preserves old behavior');
  assert.ok(t.includes('"fresh_rows":sum(1 for r in chat_pool if is_fresh_source'),'fresh row count in candidate and report receipts');
 });
 

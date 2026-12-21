@@ -28,6 +28,23 @@ were 12 of 10326 (share 0.0137693632 at weight 12); the marker fix and the
 landed talk lessons raise fresh rows to about 28, and weight 20 gives share
 0.0515748757. Next grid keeps the winner as candidate 0, then varies anchor
 strength and dose around it. Bars unchanged, set B never selects.
+
+Proof run 50690530263 (2026-12-21, head b0c0013c1124): candidate 0
+(0.25, anchor 4, chat 14, fresh 20) A 3.4385146636 retention
+4.4930219650 best step 80; candidate 1 (0.25, anchor 20, chat 14,
+fresh 20) A 3.4388170356 retention 4.3913154602 best step 112;
+candidate 2 (0.15, anchor 20, chat 15, fresh 20) selected A
+3.4305158836 retention 4.4853711128 best step 144, B 3.5587110662
+vs bar 3.4995815869, held. Anchor 4 to 20 at fixed dose bought
+retention minus 0.1017 for A plus 0.0003, so anchor 40 is worth one
+slot. Lowest dose won A and peaked latest, so dose goes lower
+(0.10 and 0.08). Fresh rows were 60 of 10374 at weight 20, share
+0.1042 of chat draws, about 500 fresh draws per candidate or 8.3
+repeats per fresh row, so one slot cuts fresh weight to 8. A and B
+both sit about 0.08 worse than the pin, so this is parent drift
+plus dose, not a set B only failure. Winner recipe stays candidate
+0 so a growth round compares growth against the proven recipe.
+Bars unchanged, set B never selects.
 """
 from __future__ import annotations
 import math
@@ -35,10 +52,10 @@ import math
 # (lr_mult, lr_floor, anchor_mult, chat_per_batch, pretrain_per_batch,
 #  eval_every, fresh_weight)
 CAND_SPECS = [
-    (0.25, 0.10, 4.0, 14, 0, 16, 20.0),
-    (0.25, 0.10, 20.0, 14, 0, 16, 20.0),
     (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
-    (0.35, 0.05, 20.0, 14, 0, 16, 12.0),
+    (0.10, 0.10, 40.0, 15, 0, 16, 8.0),
+    (0.25, 0.10, 40.0, 14, 0, 16, 20.0),
+    (0.08, 0.10, 20.0, 15, 0, 16, 12.0),
     (0.40, 0.10, 1.0, 12, 1, 16, 4.0),
     (0.60, 0.10, 1.0, 12, 2, 32, 1.0),
 ]
