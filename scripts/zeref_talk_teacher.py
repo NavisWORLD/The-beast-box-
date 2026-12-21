@@ -651,8 +651,8 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
     receipt["status"] = "admitted"
     receipt["corpus_admission"] = (
         "talk-lessons ledger now; landing PR screens heldout hashes into "
-        "evidence/zeref-talk-lessons/dialogue.jsonl; 006 EXTRA capped 0.02 "
-        "repeat 3; candidate gate and Cory veto unchanged")
+        "evidence/zeref-talk-lessons/dialogue.jsonl; 006 EXTRA capped 0.03 "
+        "repeat 1; candidate gate and Cory veto unchanged")
     receipt["row"] = {
         "mode": "chat",
         "source": "zeref-talk-teacher",
