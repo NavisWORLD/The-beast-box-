@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 5,
-    "ledger_entries": 69,
-    "native_attempts": 24,
-    "teacher_review_pass_rate": 0.083333,
+    "comparable_topic_trajectories": 6,
+    "ledger_entries": 70,
+    "native_attempts": 25,
+    "teacher_review_pass_rate": 0.08,
     "teacher_review_passes": 2,
-    "teacher_reviews": 24
+    "teacher_reviews": 25
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "e483084dbd871c19",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.0,
-      "source_url": "https://www.wikidata.org/wiki/Q410943",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-19T18:20:02.256050Z",
-      "topic": "blocker",
-      "word_count": 17
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "c74be3605ab2d2af",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-21T06:38:21.236079Z",
       "topic": "passenger",
       "word_count": 8
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "1819072ea7a3a64c",
+      "lexical_diversity": 0.888889,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/tab",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-21T14:19:18.743667Z",
+      "topic": "tabs",
+      "word_count": 9
     }
   ],
   "ledger_chain_verified": true,
@@ -333,6 +333,17 @@
       "source_term_coverage_delta": -0.142857,
       "source_url": "https://en.wiktionary.org/wiki/remember",
       "topic": "remember"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/tab",
+      "topic": "tabs"
     }
   ]
 }
