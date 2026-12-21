@@ -293,3 +293,46 @@ def test_grow_body_train_step_rollback_receipt_end_to_end():
     assert receipt["manifest_v2"]["max_body_dim"] is None
     assert receipt["gate_bars"]["retention"] == 4.549
     assert receipt["set_b_selects"] is False
+
+
+def test_combined_width_vocab_body_growth_rollback_receipt():
+    # The dispatched growth round applies all three expansions at once
+    # (run 50896553717: grow_width 32, grow_vocab 64, grow_body 8).
+    # Fixture scale diff stays tiny; the real parent measured
+    # 7.62939453125e-06 from float32 reduction reorder, so the proof
+    # tolerance must cover that while rollback stays exact.
+    from zeref_growth_rollback import (
+        GROWTH_LOGIT_TOLERANCE, prove_growth_rollback)
+    assert 7.62939453125e-06 < GROWTH_LOGIT_TOLERANCE <= 1e-4
+    torch.manual_seed(11)
+    cfg = RawrphosConfig(vocab_size=64, d_model=32, n_heads=4, n_layers=3,
+                         max_seq_len=64)
+    model = RawrphosLM(cfg)
+    model = upgrade_to_hebbian(upgrade_to_trinity(model))
+    model = upgrade_to_cond54_direct(upgrade_to_cond54(model))
+    model = model.eval()
+    grown, _ = grow_width(model, add_hidden=32)
+    grown, _ = grow_vocab(grown, add=64)
+    grown, _ = grow_body(grown, add=8)
+    assert grown.config.vocab_size == 128
+    assert grown.config.body_dim == 50
+    body_names = sorted(
+        n for n, _p in grown.named_parameters()
+        if n.startswith("state_init42.")
+        or n in ("cond_gain", "cond_in.weight")
+        or any(mark in n for mark in (".transition.g42",
+               ".transition.drive.", ".transition.C.",
+               ".transition.m42_12.", ".transition.m12_42.")))
+    assert body_names
+    receipt = prove_growth_rollback(
+        model, grown, candidate_lr=7.5e-6, base_lr=5e-5,
+        anchor_mult=20.0, expanded_names=_expanded_names(grown),
+        hebbian_expanded_names=body_names)
+    assert receipt["rollback_exact_hash"] is True
+    assert receipt["rollback_logit_max_diff"] == 0.0
+    assert receipt["growth_old_vocab_logit_max_diff"] <= \
+        GROWTH_LOGIT_TOLERANCE
+    assert receipt["growth_logit_tolerance"] == GROWTH_LOGIT_TOLERANCE
+    assert receipt["expanded_movement_one_step"] > 0
+    assert receipt["gate_bars"]["retention"] == 4.549
+    assert receipt["set_b_selects"] is False
