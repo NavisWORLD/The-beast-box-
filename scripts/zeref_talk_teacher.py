@@ -113,6 +113,18 @@ def grounded_facts(cory: str, result: dict, thread: str = "") -> dict:
                   (thread or "") + "\n" + (cory or ""), re.I)
     if m:
         facts["secret_word"] = m.group(1)
+    # Teacher connecting rule: memory retrieved to help with the
+    # answer also grounds the post-turn lesson, labelled, so a word
+    # like lantern teaches from its shelf definition, not invention.
+    connecting = result.get("teacher_connecting") or {}
+    retrieved = [str(item.get("text") or "")[:240]
+                 for item in connecting.get("retrieved") or []
+                 if isinstance(item, dict) and item.get("text")]
+    if retrieved:
+        facts["teacher_memory"] = retrieved
+        facts["teacher_memory_label"] = "TEACHER_NOT_BEAST_VOICE"
+    if connecting.get("meaning_word"):
+        facts["meaning_word"] = connecting["meaning_word"]
     senses = result.get("senses_detail") or {}
     if senses.get("label") in ("SIMULATED", "MEASURED") and senses.get("values"):
         facts["senses"] = (
@@ -218,14 +230,38 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None,
 
 
 def parse_lesson(text: str) -> dict | None:
+    """Three labelled lines, tolerant of teacher formatting only.
+
+    Live rejection root (Talk run 50892425501, lantern): the teacher
+    returned garbled multi-sentence prose, not a lesson shape, and the
+    receipt said only unparseable. Formatting tolerance here (code
+    fences, bold labels, numbering, preamble lines, LESSON-only line
+    handled by fallback) never loosens admission: the deterministic
+    quality screen and exact PASS review still gate every candidate.
+    """
     fields = {}
     for line in str(text or "").splitlines():
-        m = re.match(r"\s*(TOPIC|QUESTION|LESSON)\s*:\s*(.+?)\s*$", line, re.I)
-        if m:
-            fields[m.group(1).lower()] = m.group(2).strip()
+        cleaned = line.strip().strip("`").strip()
+        cleaned = re.sub(r"^\d+[.)]\s*", "", cleaned)
+        cleaned = cleaned.replace("**", "").replace("__", "")
+        m = re.match(r"[-*]?\s*(TOPIC|QUESTION|LESSON)\s*[:\-]\s*(.+?)\s*$",
+                     cleaned, re.I)
+        if m and m.group(2).strip():
+            fields[m.group(1).lower()] = m.group(2).strip().strip('"')
     if set(fields) != {"topic", "question", "lesson"}:
         return None
     return fields
+
+
+def parse_diagnostics(text: str) -> dict:
+    """Why a teacher reply did or did not parse, for honest receipts."""
+    raw = str(text or "")
+    labels = sorted({m.group(1).upper() for m in re.finditer(
+        r"(?im)^\s*[-*]?\s*\*{0,2}(TOPIC|QUESTION|LESSON)\b", raw)})
+    return {"labels_found": labels,
+            "lines": len([ln for ln in raw.splitlines() if ln.strip()]),
+            "words": len(_WORD.findall(raw)),
+            "parsed": parse_lesson(raw) is not None}
 
 
 _DOOR_TOPIC_QUESTION = {
@@ -248,17 +284,35 @@ def fallback_lesson(raw: str, door_failures: list[str],
     from the failed door check; the teacher supplies only lesson text.
     Quality screen and PASS review still gate admission."""
     text = " ".join(str(raw or "").split()).strip().strip('"')
-    if not text or "\n" in str(raw or "").strip():
-        # Multi-line non-format output stays unparseable, fail closed.
-        lines = [ln for ln in str(raw or "").splitlines() if ln.strip()]
-        if len(lines) != 1:
+    # LESSON-only line: code supplies topic and question as below.
+    m = re.search(r"(?im)^\s*[-*]?\s*\*{0,2}LESSON\*{0,2}\s*[:\-]\s*(.+?)\s*$",
+                  str(raw or ""))
+    if m:
+        text = m.group(1).strip().strip('"')
+    elif "\n" in str(raw or "").strip():
+        lines = [ln.strip().strip("`") for ln in str(raw or "").splitlines()
+                 if ln.strip() and ln.strip().strip("`")]
+        if len(lines) == 1:
+            text = lines[0].strip().strip('"')
+        elif lines:
+            # Multi-line prose: first sentence is the candidate. The
+            # quality screen judges it (the lantern garble fails
+            # third-person there, named in the receipt), so extraction
+            # widens parsing without loosening admission one inch.
+            joined = " ".join(lines)
+            first = re.split(r"(?<=[.!])\s+", joined)[0].strip()
+            text = first.strip('"')
+        else:
             return None
-        text = lines[0].strip().strip('"')
+    elif text:
+        # Single-line multi-sentence prose: same first-sentence rule.
+        text = re.split(r"(?<=[.!])\s+", text)[0].strip().strip('"')
     if not (LESSON_MIN_WORDS <= len(_WORD.findall(text)) <= LESSON_MAX_WORDS):
         return None
     # Echoing her reply back is not a lesson (proof run 50537938060).
     norm = lambda s: " ".join(_WORD.findall(str(s or "").lower()))
-    if norm(text) and norm(text) == norm(zeref_reply):
+    if norm(text) and norm(text) in norm(zeref_reply):
+        # Whole echo or one echoed sentence of her reply: not a lesson.
         return None
     topic, question = _DOOR_TOPIC_QUESTION.get(
         door_failures[0] if door_failures else "",
@@ -467,7 +521,7 @@ def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
     if not isinstance(row.get("license"), str) or not row["license"].strip():
         return False
     if not isinstance(row.get("origin"), str) \
-            or not row["origin"].startswith(("talk-turn:", "instruct-turn:", "dictionary-turn:")):
+            or not row["origin"].startswith(("talk-turn:", "instruct-turn:", "dictionary-turn:", "pain-turn:")):
         return False
     prov = row.get("provenance")
     if not isinstance(prov, dict):
@@ -584,7 +638,12 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             "only these grounded facts: " +
             json.dumps(built["facts"], ensure_ascii=False) +
             "\nTeach her to: " + door_goals(built["door_failures"]) +
-            ". Never mention checks or lists.")
+            ". Never mention checks or lists."
+            # Retry keeps the turn. Dropping it (lantern run
+            # 50892425501) left the teacher with no word to teach and
+            # it invented identity prose instead.
+            + f"\nCory said: {str(result.get('cory') or '')[:400]}"
+            + f"\nZeref replied (verbatim): {str(result.get('zeref') or '')[:400]}")
         try:
             raw = call(prompt)
         except Exception as exc:  # timeout, ollama down, empty: honest skip
@@ -602,6 +661,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
                 lesson = candidate
                 break
             lesson = candidate  # keep for honest rejection below if retry fails
+    receipt["parse_diagnostics"] = parse_diagnostics(raw)
     if lesson is None:
         receipt["status"] = "rejected:unparseable"
         receipt["teacher_raw"] = str(raw)[:500]
