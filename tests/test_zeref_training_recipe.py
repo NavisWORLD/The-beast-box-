@@ -176,8 +176,8 @@ def test_growth_dose_and_rollback_wiring_in_trainer():
            / "scripts" / "zeref_continuation_006.py").read_text()
     # Expanded tensors are asserted into the anchored base group and
     # out of the Hebbian group; only depth blocks join the fresh group.
-    assert "assert expanded_ids<={id(p) for p in base}" in src
-    assert "not expanded_ids&hid" in src
+    assert "expanded_names=sorted" in src
+    assert "assert {id(_named[n]) for n in expanded_names}" in src
     assert "id(p) in depth_fresh" in src
     assert "hebb+=[p for p in model.parameters() if id(p) in fresh" not in src
     # Rollback receipt runs before training and fails closed.
@@ -187,3 +187,8 @@ def test_growth_dose_and_rollback_wiring_in_trainer():
         src.index("anchor=[p.detach().clone() for p in base]")
     assert "ZEREF_GROWTH_DOSE=" in src
     assert '"growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS' in src
+    # Train-step rollback receipt and padded Adam moments ride along.
+    assert "prove_growth_rollback(parent_model,model" in src
+    assert "padded=torch.zeros_like(p)" in src
+    assert src.index("prove_growth_rollback(parent_model,model") < \
+        src.index('model.load_state_dict(w["model"])')
