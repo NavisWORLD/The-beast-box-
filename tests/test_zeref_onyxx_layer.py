@@ -524,3 +524,41 @@ def test_measured_browser_channels_override_only_their_own_simulated_fields(tmp_
     assert set(simulation["channels"]) == {
         "flow_rate", "thermal_gradient", "magnetic_drift"
     }
+
+
+# Lane D: sensor inbox exactly-once is per submission, consent required.
+def test_sensor_inbox_identity_and_consent(tmp_path):
+    import zeref_sensor_inbox as I
+    from datetime import datetime, timezone, timedelta
+    body = "```json\n" + json.dumps({
+        "schema": "beastbox-onyxx-sensors-v1",
+        "sight": {"brightness": 0.5, "hue": 10, "motion": 0.1,
+                  "gazeX": 0, "gazeY": 0, "label": "MEASURED"},
+        "sound": None, "world": None,
+        "optin": {"sight": True, "sound": False}}) + "\n```"
+    now = datetime.now(timezone.utc)
+    first = I.build_inbox(body, now=now)
+    again = I.build_inbox(body, now=now + timedelta(seconds=60))
+    assert first and again
+    # Same numbers, new submission: new identity, so it can apply again.
+    assert first["payload_sha256"] != again["payload_sha256"]
+    path = tmp_path / "sensor-inbox.json"
+    path.write_text(json.dumps(first))
+    got = O.read_onyxx_sensors(path)
+    assert got["sight"]["label"] == "MEASURED"
+    assert got["_inbox_sha256"] == first["payload_sha256"]
+    # Tampered wrapper hash never reads as a fresh measurement.
+    bad = dict(first, payload_sha256="0" * 64)
+    path.write_text(json.dumps(bad))
+    assert O.read_onyxx_sensors(path) is None
+    # World-only DERIVED payload is not a consent submission.
+    world_only = "```json\n" + json.dumps({
+        "schema": "beastbox-onyxx-sensors-v1", "sight": None,
+        "sound": None,
+        "world": {"brightness": 0.5, "sun_elev": 0.1,
+                  "day_weight": 0.5, "label": "DERIVED"},
+        "optin": {"sight": False, "sound": False}}) + "\n```"
+    assert I.build_inbox(world_only, now=now) is None
+    # Numbers for a channel the opt-in says is off are not consent.
+    off = body.replace('"sight": true', '"sight": false')
+    assert I.build_inbox(off, now=now) is None
