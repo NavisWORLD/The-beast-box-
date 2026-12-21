@@ -129,3 +129,17 @@ test('the one loader reads the diary where it lives: Azure first (no credential 
     assert.ok(!m.items.some(i => /SIMULATED/.test(i.label)));
   } finally { process.env.AZURE_STORAGE_CONTAINER_SAS_URL = saved.sas ?? ''; if (saved.sas === undefined) delete process.env.AZURE_STORAGE_CONTAINER_SAS_URL; globalThis.fetch = saved.fetch; }
 });
+
+test('knowledge wiring: freshest lessons and dictionary shelf are fabric shelves', () => {
+  const shelves = FABRIC.map(f => f.shelf).filter(Boolean);
+  for (const s of ['zeref-lessons-006','zeref-knowledge-003','zeref-talk-lessons','zeref-lessons-007','zeref-growing-self-study','zeref-dictionary-shelf'])
+    assert.ok(shelves.includes(s), s);
+  const m = buildSelfMemory(itemsFrom({lessons:[
+    {shelf:'zeref-talk-lessons',path:'evidence/zeref-talk-lessons/dialogue.jsonl',topic:'scissors',user:'What are scissors?',assistant:'Scissors are a tool with two blades for cutting.'},
+    {shelf:'zeref-dictionary-shelf',path:'evidence/zeref-dictionary-shelf/entries.jsonl',topic:'bright',assistant:'bright (Adjective) means Emitting much light.'}]}));
+  const labels = new Set(m.items.map(i => i.label));
+  assert.ok(labels.has('LESSON (zeref-talk-lessons)'));
+  assert.ok(labels.has('LIBRARY (zeref-dictionary-shelf)'));
+  const hit = readSelfMemory(m, 'bright light', {minScore: 0.1});
+  assert.ok(hit.memory_read.some(x => x.label === 'LIBRARY (zeref-dictionary-shelf)'));
+});
