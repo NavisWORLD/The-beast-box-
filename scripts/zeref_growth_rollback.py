@@ -19,6 +19,18 @@ from zeref_training_recipe import GATE_BARS, expanded_lr, growth_dose_receipt
 
 SCHEMA = "zeref-growth-train-rollback-receipt/v1"
 PROBE_IDS = [[1, 5, 9, 3, 7]]
+# Growth is function preserving in exact arithmetic (zero-init slices),
+# but float32 matmul reduction order changes when shapes grow, so the
+# grown logits differ from the parent by rounding noise at real scale.
+# Measured 2026-12-21, growth run 50896553717 (grow_width 32,
+# grow_vocab 64, grow_body 8 on the real parent, ffn_hidden 414 to 446,
+# body_dim 42 to 50): max old-vocab logit diff 7.62939453125e-06 on
+# every candidate, which killed the round at the old 1e-6 bound before
+# any candidate trained. 5e-5 covers that rounding with headroom and
+# stays orders of magnitude below a real function change. This is a
+# proof tolerance only: gate bars unchanged, set B never selects, and
+# rollback to the parent hash and logits below stays exact (0.0).
+GROWTH_LOGIT_TOLERANCE = 5e-5
 
 
 def tensor_state_sha256(state):
@@ -73,8 +85,10 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
     growth_logit_diff = float(
         (parent_logits[..., :old_vocab]
          - grown_logits[..., :old_vocab]).abs().max())
-    if growth_logit_diff > 1e-6:
-        raise ValueError(f"growth changed logits: {growth_logit_diff}")
+    if growth_logit_diff > GROWTH_LOGIT_TOLERANCE:
+        raise ValueError(
+            f"growth changed logits: {growth_logit_diff} "
+            f"> tolerance {GROWTH_LOGIT_TOLERANCE}")
 
     manifest = manifest_v2_from_shapes(
         {k: list(v.shape) for k, v in grown.state_dict().items()},
@@ -146,6 +160,7 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
             "rollback_state_sha256": restored_hash,
             "rollback_exact_hash": restored_hash == parent_hash,
             "growth_old_vocab_logit_max_diff": growth_logit_diff,
+            "growth_logit_tolerance": GROWTH_LOGIT_TOLERANCE,
             "rollback_logit_max_diff": rollback_logit_diff,
             "expanded_movement_one_step": expanded_movement,
             "expanded_names": list(expanded_names),
