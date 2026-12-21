@@ -424,9 +424,13 @@ def _ffn_hidden(config):
     return config.ffn_hidden or int(config.d_model*((1+5**.5)/2))
 
 def grow_width(model,add_hidden=32):
-    """Function-preserving FFN width growth. New hidden units have zero
-    input rows, zero bias and zero output columns, so logits are IDENTICAL
-    at growth time. Existing tensors keep their values in the old slice.
+    """Function-preserving FFN width growth. New hidden units have
+    deterministic small-random input rows, zero bias and zero output
+    columns, so logits are IDENTICAL at growth time (zero output columns
+    gate them) while gradient into those columns is nonzero. Zero input
+    rows plus zero output columns is a saddle with exactly zero gradient
+    on both sides, so new units could never wake. Existing tensors keep
+    their values in the old slice, and rollback slices the new rows off.
     Returns (grown_model, expanded_parameter_ids). The expanded FFN
     tensors still carry the approved parent slice, so trainers keep them
     in the anchored base optimizer group at base dose, never in the
@@ -441,6 +445,9 @@ def grow_width(model,add_hidden=32):
             tgt[k]=v.clone()
         elif k.endswith('.ffn.0.weight') and tgt[k].shape==(new_hidden,c.d_model):
             tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+            layer=int(k.split('.')[1])
+            gen=torch.Generator().manual_seed(20261220+layer*7919+old*104729+add_hidden)
+            tgt[k][old:]=torch.randn(add_hidden,c.d_model,generator=gen,dtype=v.dtype)*.02
         elif k.endswith('.ffn.0.bias') and tgt[k].shape==(new_hidden,):
             tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
         elif k.endswith('.ffn.2.weight') and tgt[k].shape==(c.d_model,new_hidden):
