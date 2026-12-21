@@ -213,7 +213,7 @@ def build_queue(receipts: list, existing: list | None = None) -> list:
     """
     queue: list = []
     by_identity: dict = {}
-    rank = {"queued": 0, "proposed": 1, "verified": 2}
+    rank = {"queued": 0, "proposed": 1, "rejected": 1, "verified": 2}
     for entry in existing or []:
         identity = _failure_identity(entry)
         kept = by_identity.get(identity)
@@ -395,6 +395,10 @@ def run_cycle(receipts: list, teacher_texts: dict | None = None,
         proposal = make_proposal(entry, text)
         reasons = screen_proposal(proposal)
         if reasons:
+            # Terminal for this entry: leaving it queued would make
+            # the workflow re-propose the same oldest three forever
+            # and starve every newer failure behind them.
+            entry["state"] = "rejected"
             rejected.append({"fingerprint": entry["fingerprint"],
                              "reasons": reasons})
             chain = chain_append(chain, "proposal_rejected",
