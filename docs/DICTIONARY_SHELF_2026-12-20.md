@@ -15,8 +15,9 @@ cannot drown chat register or retention because the cap, not the shelf
 size, sets training share.
 
 Source and license ride every entry. Tranche 1 was 24 Wiktionary
-entries. Tranche 2 added 100 more on 2026-12-20, the bounded per-run
-cap, for 124 entries total, CC-BY-SA-4.0, each with its entry URL, in
+entries. Tranche 2 added 100 more on 2026-12-20, and tranche 3 added
+100 more the same day, each at the bounded per-run cap, for 224
+entries total, CC-BY-SA-4.0, each with its entry URL, in
 evidence/zeref-dictionary-shelf/entries.jsonl with counts in
 manifest.json. The whole English dictionary is not ingested yet, and
 the manifest says so. Whole-dictionary path: drop in a full English
