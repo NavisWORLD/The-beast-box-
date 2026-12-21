@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import re
 import sys
@@ -142,6 +143,7 @@ def _lesson_definition(definition: str) -> str:
         head = re.split(r"\s+and\s+(?:that|which)\s+", text)[0].strip()
         if 6 <= len(head.split()) <= 16:
             text = head
+    text = re.sub(r"\s+([.!?])$", r"\1", text)
     text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
     return text
 
@@ -357,15 +359,221 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                       "corpus_cap": "talk-lessons EXTRA 0.02 repeat 3"}}
 
 
-def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
-    """First English definition for one word from Wiktionary, CC-BY-SA.
+# Semantic-fit deferral. Wiktionary sense order is etymology and
+# editorial history, not everyday commonness: train opens with the
+# trailing dress portion, shampoo with the traditional massage, and
+# scissors with a cutting tool whose definition is too long for the
+# shelf shape, so first-valid-sense used to fall through to the
+# dogfighting maneuver. A wrong first sense teaches a wrong meaning
+# with a PASS on top, so senses are scored, wrong senses are deferred
+# with a reason, and a word whose everyday sense cannot be found is
+# skipped instead of taught wrong.
+#
+# Curated everyday-sense markers for known wrong-first polysemes:
+# the chosen sense must contain every marker group (any word in a
+# group counts). If no sense matches, the word is skipped.
+PREFERRED_SENSE_MARKERS = {
+    "scissors": (("tool",), ("cutting", "cut")),
+    "train": (("vehicle",), ("passenger", "passengers")),
+    "shampoo": (("washing", "wash"), ("hair",)),
+    "bank": (("money",),),
+    "bat": (("mammal", "flying"),),
+    "spring": (("season",),),
+    "letter": (("alphabet",),),
+    "watch": (("timepiece",),),
+    "ring": (("circle", "circular"),),
+    "park": (("land",), ("recreation", "preservation", "public")),
+    "kind": (("benevolent", "friendly", "warm-hearted"),),
+    "right": (("correct", "just", "true"),),
+    "alarm": (("warning", "warn"),),
+    "boots": (("footwear", "heavy shoe"),),
+    "coach": (("trainer", "instructor"),),
+    "cracker": (("baked",),),
+    "creek": (("stream",),),
+    "dawn": (("twilight", "sunrise"),),
+    "doctor": (("physician",),),
+    "dusk": (("twilight", "sunset", "sun has set"),),
+    "elevator": (("platform", "cab"), ("floor", "floors")),
+    "emerald": (("gemstone", "gemstones"),),
+    "ferry": (("boat", "ship"), ("people",)),
+    "boot": (("shoe", "footwear"),),
+}
+# Niche, technical, or secondary senses that are never the everyday
+# meaning she needs first. Deferred with this reason, never chosen
+# while any other sense survives, and a word left with only these
+# is skipped.
+NICHE_SENSE_MARKERS = (
+    "dogfighting", "maneuver in", "manoeuvre in", "body massage",
+    "trailing portion", "back portion of a dress",
+    "elongated or trailing", "method of skating",
+    "exercise in which the legs", "iso 639", "language code",
+    "champagne", "slang", "vulgar", "obsolete", "archaic",
+    "figuratively", "in chess", "in poker", "in cricket",
+    "in baseball", "in golf", "in tennis", "in computing",
+    "in mathematics", "in physics", "in chemistry", "in law",
+    "in medicine", "in astronomy", "in geology",
+)
+_FORM_OF_MARKERS = (
+    "alternative letter-case", "alternative form of", "iso 639",
+    "mw-parser", "simple past", "past participle",
+    "present participle", "plural of", "third-person singular",
+    "obsolete form of", "archaic form of",
+    "alternative spelling of", "misspelling of", "rare form of",
+    "inflection of",
+)
 
-    The first clean sense wins, because Wiktionary orders senses by
-    commonness and the shortest sense is usually slang or obsolete
-    (stone as an adverb, garden as smoking). Definitions carrying
-    she/her can never pass the lesson quality screen, and obsolete or
-    form-of senses teach nothing, so they are skipped at ingest
-    instead of tombstoning the word later.
+
+def _clip_definition(text: str) -> str:
+    """Shelf-shape form of a sense definition, meaning preserved.
+
+    A long first sense (scissors: the cutting tool, 33 words) used
+    to fail validate_entry and fall through to a later wrong sense.
+    Keep the first sentence, then the first clause that still
+    carries a complete meaning, so the everyday sense survives in
+    shelf shape instead of being discarded for length.
+    """
+    text = html.unescape(str(text or ""))
+    text = " ".join(text.split()).strip()
+    text = text.split(".mw-parser-output")[0].strip()
+    text = re.sub(r"\([^)]*\)", "", text)
+    text = " ".join(text.split()).strip()
+    text = re.sub(r"\s+([,;:])", r"\1", text)
+    # Subdefinition lists concatenated after the head definition are
+    # examples of the sense, not the sense itself.
+    first = re.split(r"(?<=[.!?])\s+", text)[0].strip()
+    if len(first.split()) >= 3:
+        text = first
+    head = text.split(";")[0].strip()
+    if len(head.split()) >= 4:
+        text = head
+    # Trailing participial detail is not the sense itself; cutting
+    # there keeps a complete meaning instead of a clause fragment
+    # (beetle: "...characterized by a pair of hard" taught nothing).
+    for marker in (", characterized by", ", consisting of",
+                   " characterized by"):
+        if marker in text:
+            head = text.split(marker)[0].strip()
+            if len(head.split()) >= 5:
+                text = head
+            break
+    if len(text.split()) > 30 or len(text) > 220:
+        kept = ""
+        for clause in re.split(r"[,;:]", text):
+            clause = clause.strip()
+            if not clause:
+                continue
+            candidate = (kept + ", " + clause) if kept else clause
+            if kept and (len(candidate.split()) > 30
+                         or len(candidate) > 220):
+                break
+            kept = candidate
+            if len(kept.split()) >= 6:
+                break
+        if 3 <= len(kept.split()) <= 30 and len(kept) <= 220:
+            text = kept
+    text = re.sub(r"\s+([.!?])$", r"\1", text)
+    text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
+    if text and not text.endswith("."):
+        text += "."
+    return text
+
+
+def select_wiktionary_sense(word: str, payload: dict) -> dict:
+    """Choose the everyday sense, deferring wrong senses with reasons.
+
+    Returns {"entry": entry or None, "deferred": [{definition,
+    reason}, ...]}. Entry is None when no sense is fit to teach:
+    the word is skipped, never taught with a wrong meaning.
+    """
+    deferred = []
+    candidates = []
+    for sense in payload.get("en") or []:
+        if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
+            for item in sense.get("definitions") or []:
+                raw = re.sub(r"<[^>]+>", "",
+                             item.get("definition") or "")
+                raw = " ".join(raw.split()).strip()
+                if raw:
+                    deferred.append({
+                        "definition": raw[:220],
+                        "reason": "symbol_or_proper_noun_sense"})
+            continue
+        for item in sense.get("definitions") or []:
+            raw = re.sub(r"<[^>]+>", "", item.get("definition") or "")
+            raw = html.unescape(raw)
+            raw = " ".join(raw.split()).strip()
+            raw = raw.split(".mw-parser-output")[0].strip()
+            if not raw:
+                continue
+            lowered = raw.lower()
+            if any(marker in lowered for marker in _FORM_OF_MARKERS):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "form_of_sense"})
+                continue
+            if re.search(r"\b(she|her|hers)\b", lowered):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "fails_lesson_quality_screen"})
+                continue
+            if raw.count("(") != raw.count(")"):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "unbalanced_parentheses"})
+                continue
+            text = _clip_definition(raw)
+            entry = {"word": word,
+                     "part_of_speech": sense.get("partOfSpeech") or "",
+                     "definition": text,
+                     "source": "wiktionary",
+                     "source_url": "https://en.wiktionary.org/wiki/" + word,
+                     "license": "CC-BY-SA-4.0"}
+            if not validate_entry(entry):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "no_shelf_shape_definition"})
+                continue
+            candidates.append(entry)
+    if not candidates:
+        return {"entry": None, "deferred": deferred}
+    markers = PREFERRED_SENSE_MARKERS.get(word)
+    if markers:
+        for entry in candidates:
+            lowered = entry["definition"].lower()
+            if all(any(m in lowered for m in group)
+                   for group in markers):
+                for other in candidates:
+                    if other is not entry:
+                        deferred.append({
+                            "definition": other["definition"],
+                            "reason": "not_the_everyday_sense"})
+                return {"entry": entry, "deferred": deferred}
+        for entry in candidates:
+            deferred.append({"definition": entry["definition"],
+                             "reason": "everyday_sense_not_found"})
+        return {"entry": None, "deferred": deferred}
+    everyday = []
+    for entry in candidates:
+        lowered = entry["definition"].lower()
+        niche = [m for m in NICHE_SENSE_MARKERS if m in lowered]
+        if niche:
+            deferred.append({
+                "definition": entry["definition"],
+                "reason": "niche_sense:" + niche[0]})
+        else:
+            everyday.append(entry)
+    if not everyday:
+        return {"entry": None, "deferred": deferred}
+    chosen = everyday[0]
+    for other in everyday[1:]:
+        deferred.append({"definition": other["definition"],
+                         "reason": "later_sense_not_chosen"})
+    return {"entry": chosen, "deferred": deferred}
+
+
+def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
+    """Everyday English definition for one word, CC-BY-SA.
+
+    Sense selection is semantic-fit, not first-valid: wrong first
+    senses are deferred with reasons (see select_wiktionary_sense)
+    and a word with no fit sense returns None so ingest skips it
+    instead of teaching a wrong meaning.
     """
     url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
            + urllib.request.quote(word))
@@ -374,43 +582,7 @@ def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
     open_fn = opener or urllib.request.urlopen
     with open_fn(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    candidates = []
-    for sense in payload.get("en") or []:
-        # Semantic fit: a symbol code or proper-noun case form is not the
-        # meaning she needs. Skip those senses, take the common word.
-        if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
-            continue
-        for item in sense.get("definitions") or []:
-            text = re.sub(r"<[^>]+>", "", item.get("definition") or "")
-            text = " ".join(text.split()).strip()
-            text = text.split(".mw-parser-output")[0].strip()
-            text = text.split(";")[0].strip()
-            lowered = text.lower()
-            if any(marker in lowered for marker in (
-                    "alternative letter-case", "alternative form of",
-                    "iso 639", "mw-parser", "simple past",
-                    "past participle", "present participle",
-                    "plural of", "third-person singular",
-                    "obsolete form of", "archaic form of",
-                    "alternative spelling of", "misspelling of")):
-                continue
-            if re.search(r"\b(she|her|hers)\b", lowered):
-                continue
-            if text.count("(") != text.count(")"):
-                continue
-            if not text.endswith("."):
-                text += "."
-            entry = {"word": word,
-                     "part_of_speech": sense.get("partOfSpeech") or "",
-                     "definition": text,
-                     "source": "wiktionary",
-                     "source_url": "https://en.wiktionary.org/wiki/" + word,
-                     "license": "CC-BY-SA-4.0"}
-            if validate_entry(entry):
-                candidates.append(entry)
-    if not candidates:
-        return None
-    return candidates[0]
+    return select_wiktionary_sense(word, payload)["entry"]
 
 
 def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
@@ -419,7 +591,7 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
     fetch = fetcher or fetch_wiktionary_entry
     have = {(e["word"], e.get("part_of_speech") or "")
             for e in existing if validate_entry(e)}
-    added, skipped, failed = [], 0, []
+    added, skipped, failed, deferred = [], 0, [], []
     for word in words:
         if len(added) >= cap:
             break
@@ -428,7 +600,13 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
             skipped += 1
             continue
         try:
-            entry = fetch(word)
+            fetched = fetch(word)
+            if isinstance(fetched, dict) and "deferred" in fetched:
+                deferred.extend(
+                    {"word": word, **d} for d in fetched["deferred"])
+                entry = fetched.get("entry")
+            else:
+                entry = fetched
         except Exception as exc:
             failed.append({"word": word, "error": type(exc).__name__})
             continue
@@ -438,6 +616,7 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
         added.append(entry)
         have.add((entry["word"], entry.get("part_of_speech") or ""))
     return {"added": added, "skipped": skipped, "failed": failed,
+            "deferred": deferred,
             "cap": cap, "counts": shelf_counts(list(existing) + added)}
 
 

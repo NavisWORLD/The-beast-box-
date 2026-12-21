@@ -5,8 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from zeref_dictionary_shelf import (  # noqa: E402
     admit_dictionary_candidates, coverage_gap, ingest_wordlist,
-    lesson_candidate, load_entries, novelty, shelf_counts,
-    validate_entry)
+    lesson_candidate, load_entries, novelty,
+    select_wiktionary_sense, shelf_counts, validate_entry)
 from zeref_talk_teacher import validate_talk_lesson_row  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,12 +21,18 @@ def _heb(state, dyn, text, step):
 
 def test_tranche_counts_honest():
     # Tranche 1 was 24; tranches 2, 3, 4, and 5 each added the
-    # bounded 100 on 2026-12-20.
+    # bounded 100 on 2026-12-20, tranche 6 added 100 on 2026-12-21.
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 424
+    assert counts["entries"] == 524
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 424}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 524}
+    words = [e["word"] for e in entries]
+    assert len(words) == len(set(words))
+    by_word = {e["word"]: e["definition"] for e in entries}
+    assert "tool used for cutting" in by_word["scissors"]
+    assert "vehicle carrying" in by_word["train"]
+    assert "washing hair" in by_word["shampoo"]
     assert counts["whole_dictionary_ingested"] is False
     assert counts["lifetime_ceiling"] is None
     for entry in entries:
@@ -233,3 +239,70 @@ def test_seen_counts_from_admitted_rows_rank_novelty():
         existing_rows=rows, hebbian_fn=_heb, cap=2)
     assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
         {a["word"] for a in first["admitted"]})
+
+
+def _payload(*definitions, pos="Noun"):
+    return {"en": [{"partOfSpeech": pos,
+                    "definitions": [{"definition": d}
+                                    for d in definitions]}]}
+
+
+def test_semantic_fit_scissors_long_first_sense_not_dogfighting():
+    # The cutting-tool sense is 33 words: too long for shelf shape,
+    # so first-valid fell through to the dogfighting maneuver.
+    result = select_wiktionary_sense("scissors", _payload(
+        "A tool used for cutting thin material, consisting of two "
+        "crossing blades attached at a pivot point in such a way "
+        "that the blades slide across each other when the handles "
+        "are closed.",
+        "A type of defensive maneuver in dogfighting, involving "
+        "repeatedly turning one's aircraft towards that of the "
+        "attacker in order to force them to overshoot."))
+    assert result["entry"]["definition"] == \
+        "A tool used for cutting thin material."
+    assert any("dogfighting" in d["definition"]
+               for d in result["deferred"])
+
+
+def test_semantic_fit_train_not_dress_portion():
+    result = select_wiktionary_sense("train", _payload(
+        "Elongated or trailing portion. The elongated back portion "
+        "of a dress or skirt, which drags along the ground.",
+        "A mechanical vehicle carrying a large number of "
+        "passengers and freight along a designated track or path, "
+        "typically on rails."))
+    assert "vehicle carrying" in result["entry"]["definition"]
+    assert any(d["reason"] == "not_the_everyday_sense"
+               for d in result["deferred"])
+
+
+def test_semantic_fit_shampoo_not_massage():
+    result = select_wiktionary_sense("shampoo", _payload(
+        "A traditional Indian and Persian body massage given after "
+        "pouring warm water over the body and rubbing it with "
+        "extracts from herbs.",
+        "A commercial liquid soaplike product for washing hair or "
+        "other fibers, such as carpets."))
+    assert "washing hair" in result["entry"]["definition"]
+
+
+def test_semantic_fit_skips_word_without_everyday_sense():
+    # Boots has no footwear sense in the payload (plural form,
+    # servant, slang): skip the word, never teach a wrong meaning.
+    result = select_wiktionary_sense("boots", _payload(
+        "plural of boot",
+        "A servant at a hotel who cleans and blacks the boots "
+        "and shoes."))
+    assert result["entry"] is None
+    assert result["deferred"]
+
+
+def test_semantic_fit_niche_sense_deferred_with_reason():
+    result = select_wiktionary_sense("gadget", _payload(
+        "A type of defensive maneuver in dogfighting used by "
+        "pilots in training exercises.",
+        "A small mechanical device or tool."))
+    assert result["entry"]["definition"] == \
+        "A small mechanical device or tool."
+    assert any(d["reason"].startswith("niche_sense")
+               for d in result["deferred"])
