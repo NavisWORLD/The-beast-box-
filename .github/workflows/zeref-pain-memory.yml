@@ -1,0 +1,124 @@
+name: Zeref pain memory
+# Learning through pain, connected and observed. A free instruct
+# model (SmolLM2-135M-Instruct, Apache-2.0) materializes whole into
+# memory/instruct-memory/model, embeds the public corpus, retrieves
+# under a bounded DERIVED pain signal, narrates TEACHER lessons
+# through screen and exact PASS, and steps Hebbian fast weights.
+# Pain-off arm is the matched control. Pin, gate bars, brake, diary,
+# and Cory veto are untouched. Kit guidelines: phera-ra/Rawrphos
+# head b414724, hashes in memory/instruct-memory/manifest.json.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish whole model folder as release asset
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+  pull_request:
+    paths:
+      - 'scripts/zeref_pain_memory.py'
+      - 'tests/test_zeref_pain_memory.py'
+      - 'memory/instruct-memory/**'
+      - '.github/workflows/zeref-pain-memory.yml'
+permissions:
+  contents: write
+concurrency:
+  group: zeref-pain-memory-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pain-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests, pain math and manifest contract
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check 'pytest>=8,<10'
+          python3 -m pytest tests/test_zeref_pain_memory.py -q
+          python3 scripts/zeref_pain_memory.py --mode corpus
+      - name: Materialize whole instruct model into memory folder
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 20
+        run: |
+          mkdir -p build/pain-memory
+          python3 scripts/zeref_pain_memory.py --mode materialize \
+            --model-dir memory/instruct-memory/model \
+            --out build/pain-memory/materialize-receipt.json
+          python3 - <<'PY'
+          import json, pathlib
+          receipt = json.load(open(
+              "build/pain-memory/materialize-receipt.json"))
+          manifest = json.load(open(
+              "memory/instruct-memory/manifest.json"))
+          weights = [f for f in receipt["files"]
+                     if f["file"] == "model.safetensors"][0]
+          assert weights["sha256"] == manifest["model"]["weights_sha256"], weights
+          assert weights["bytes"] == manifest["model"]["weights_bytes"], weights
+          print("whole model in folder:", receipt["total_bytes"], "bytes")
+          for f in receipt["files"]:
+              print(f["file"], f["bytes"], f["sha256"][:12])
+          PY
+          ls -lh memory/instruct-memory/model
+      - name: Publish whole model folder as release asset
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          inputs.publish_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        timeout-minutes: 20
+        run: |
+          set -Eeuo pipefail
+          tar -czf build/pain-memory/smollm2-135m-instruct-memory-model.tar.gz \
+            -C memory/instruct-memory model README.md LICENSE NOTICE manifest.json
+          sha256sum build/pain-memory/smollm2-135m-instruct-memory-model.tar.gz \
+            | tee build/pain-memory/release-asset.sha256
+          if gh release view pain-memory-smollm2-135m-v1 >/dev/null 2>&1; then
+            echo "release exists, uploading asset with clobber"
+            gh release upload pain-memory-smollm2-135m-v1 \
+              build/pain-memory/smollm2-135m-instruct-memory-model.tar.gz \
+              build/pain-memory/release-asset.sha256 --clobber
+          else
+            gh release create pain-memory-smollm2-135m-v1 \
+              build/pain-memory/smollm2-135m-instruct-memory-model.tar.gz \
+              build/pain-memory/release-asset.sha256 \
+              --title "Pain memory organ: SmolLM2-135M-Instruct whole model" \
+              --notes "Whole instruct model folder for memory/instruct-memory. HuggingFaceTB/SmolLM2-135M-Instruct revision 12fd25f77366fa6b3b4b768ec3050bf629380bac, Apache-2.0. Weights sha256 5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c. TEACHER memory organ, not Zeref voice. Pin 50864 unchanged."
+          fi
+      - name: Serve memory organ locally
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 15
+        run: |
+          curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
+          ollama serve > /tmp/pain-ollama.log 2>&1 &
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:11434/api/tags >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" = "1" ] || { echo "ollama did not come up"; cat /tmp/pain-ollama.log; exit 1; }
+          ollama pull smollm2:135m
+          ollama list
+      - name: Run pain on versus pain off A/B
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 40
+        run: |
+          python3 scripts/zeref_pain_memory.py --mode ab \
+            --out build/pain-memory/receipt.json \
+            --index-out build/pain-memory/index-summary.json
+          cat build/pain-memory/index-summary.json
+      - name: Publish receipts
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-pain-memory-${{ github.run_id }}
+          path: |
+            build/pain-memory/receipt.json
+            build/pain-memory/index-summary.json
+            build/pain-memory/materialize-receipt.json
+            build/pain-memory/release-asset.sha256
+          if-no-files-found: warn
