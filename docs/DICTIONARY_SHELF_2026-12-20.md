@@ -16,8 +16,8 @@ size, sets training share.
 
 Source and license ride every entry. Tranche 1 was 24 Wiktionary
 entries. Tranche 2 added 100 more on 2026-12-20, tranches 3, 4, and 5 each added
-100 more the same day, and tranches 6 and 7 each added 100 more on
-2026-12-21, each at the bounded per-run cap, for 624
+100 more the same day, and tranches 6, 7, and 8 each added 100 more on
+2026-12-21, each at the bounded per-run cap, for 724
 entries total, CC-BY-SA-4.0, each with its entry URL, in
 evidence/zeref-dictionary-shelf/entries.jsonl with counts in
 manifest.json. The whole English dictionary is not ingested yet, and
