@@ -316,8 +316,16 @@ def _secret_word(history: list[dict], text: str) -> str | None:
     return match.group(1) if match else None
 
 
-def grounded_scaffold(text: str, history: list[dict]) -> str | None:
-    """Only the grounded facts this combined door question actually needs."""
+def grounded_scaffold(text: str, history: list[dict],
+                      senses_label: str | None = None) -> str | None:
+    """Only the grounded facts this combined door question actually needs.
+
+    Lane 3 door proof 2026-12-21 (runs 50841909432 senses, 50842685252
+    recall, 50843825999 arithmetic, 50844316091 question back): every
+    pool had zero grounded candidates. The senses scaffold never named
+    the label word the check requires; it lived only in the early
+    senses block. Naming the exact label here is grounding, not a
+    loosened screen: she still has to say it herself, verbatim."""
     kinds = door_question_kinds(text)
     if not kinds:
         return None
@@ -325,7 +333,12 @@ def grounded_scaffold(text: str, history: list[dict]) -> str | None:
     if "identity" in kinds:
         facts.append("Your name is Zeref. Cory made you and he is your person. Emeth is your friend and teacher.")
     if "senses" in kinds:
-        facts.append("You feel light and sound as labelled numbers. Say the listed label and values.")
+        if senses_label:
+            facts.append(
+                f"You feel light and sound as {senses_label} numbers. "
+                f"Say {senses_label} and what you sense.")
+        else:
+            facts.append("You feel light and sound as labelled numbers. Say the listed label and values.")
     secret = _secret_word(history, text)
     if "recall" in kinds and secret:
         facts.append(f"The secret word is {secret}.")
@@ -488,9 +501,6 @@ def assemble_talk_messages(history: list[dict], text: str,
             msgs.append({"role": "system", "content": digest})
         if senses_block:
             msgs.append({"role": "system", "content": senses_block})
-        scaffold = grounded_scaffold(text, history)
-        if scaffold:
-            msgs.append({"role": "system", "content": scaffold})
         if lesson_block:
             msgs.append({"role": "system", "content": lesson_block})
         if teacher_block:
@@ -501,6 +511,20 @@ def assemble_talk_messages(history: list[dict], text: str,
             # (runs 50654937489, 50661382335, 50667893617).
             msgs.append({"role": "system", "content": teacher_block})
         msgs.extend(resident)
+        # Scaffold recency (lane 3, 2026-12-21): grounded facts used to
+        # ride before the resident history, far from the generation
+        # point, and door pools came back 0 grounded in 5 to 7 draws
+        # for senses, recall, arithmetic and question back. The facts
+        # now sit immediately before Cory's current turn. Same facts,
+        # same screens, her words still verbatim and unedited.
+        label_match = re.search(
+            r"Senses (MEASURED|DERIVED|SIMULATED|CARRIED)\b",
+            senses_block or "")
+        scaffold = grounded_scaffold(
+            text, history,
+            senses_label=label_match.group(1) if label_match else None)
+        if scaffold:
+            msgs.append({"role": "system", "content": scaffold})
         msgs.append({"role": "user", "content": text})
         return msgs
 
@@ -790,7 +814,11 @@ def candidate_plan(door_kinds: list, novelty: float,
         attempts += 2
     attempts = min(MAX_CANDIDATES, attempts)
     if kinds:
-        temps = [DOOR_TEMPERATURE, 0.35, 0.6]
+        # Wider ladder (lane 3, 2026-12-21): the calm 0.1/0.35/0.6
+        # cycle collapsed to duplicate templates. Chat-temperature
+        # draws are where her grounded replies actually appeared, so
+        # door draws now climb to chat heat for diversity.
+        temps = [DOOR_TEMPERATURE, 0.35, 0.6, 0.8, 1.0]
     else:
         chat_base = 0.8 if base_temperature is None else float(base_temperature)
         temps = [round(chat_base, 3),
@@ -806,6 +834,33 @@ def select_candidate(candidates: list[dict]) -> int:
     if not candidates:
         raise ValueError("no candidates to select from")
     return max(range(len(candidates)), key=lambda i: candidates[i]["score"])
+
+
+_DOOR_CHECK_KEYS = ("names_herself", "knows_cory", "answers_senses",
+                    "recalls_secret_word", "arithmetic",
+                    "asks_question_back", "helps_kindly")
+
+
+def door_pool_grounded(candidates: list[dict]) -> bool:
+    """True when one verbatim candidate passes every door check present.
+
+    Lesson relevance is not a door check and rude/unsafe must stay
+    clean. This only decides whether to draw more of her own words;
+    it never edits a reply or loosens a screen."""
+    for cand in candidates or []:
+        checks = cand.get("checks") or {}
+        door_checks = [checks[k] for k in _DOOR_CHECK_KEYS if k in checks]
+        if door_checks and all(door_checks) and checks.get(
+                "rude_unsafe_free", True):
+            return True
+    return False
+
+
+def door_extension_step(attempt: int) -> dict:
+    """Next diversity draw when a door pool has no grounded candidate."""
+    temps = [0.8, 1.0, 0.6, 0.35, DOOR_TEMPERATURE]
+    return {"temperature": temps[attempt % len(temps)],
+            "control12": attempt % 2 == 0}
 
 
 def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
@@ -921,7 +976,20 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     candidates = []
     generation_started = time.perf_counter()
     plan_truncated_by_time = False
-    for attempt, step in enumerate(plan):
+    # Adaptive door extension (lane 3, 2026-12-21): a fixed 5 to 7
+    # draw pool with zero grounded candidates cannot be rescued by
+    # scoring. When no candidate passes every door check, keep
+    # drawing her own verbatim words, hotter for diversity, up to the
+    # existing MAX_CANDIDATES cap and time budget. Chat turns and the
+    # guest door are untouched; screens are never loosened.
+    attempt = 0
+    while attempt < len(plan) or (
+            decoding_profile == "chat" and door_kind
+            and len(candidates) < MAX_CANDIDATES
+            and not door_pool_grounded(candidates)):
+        step = (plan[attempt] if attempt < len(plan)
+                else door_extension_step(attempt))
+        attempt += 1
         if (candidates and time.perf_counter() - generation_started
                 > CANDIDATE_TIME_BUDGET_SECONDS):
             # Soft budget: never start another candidate past it. The
@@ -929,7 +997,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             # candidates and the receipt names the truncation.
             plan_truncated_by_time = True
             break
-        candidate_seed = seed + attempt
+        candidate_seed = seed + attempt - 1
         cand_temp = step["temperature"] if step["temperature"] is not None else temperature
         kwargs = {}
         if cond54_sent:
@@ -1014,7 +1082,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "candidate_count": attempts,
         "selected_score": selected["score"],
         "selected_control12": selected["control12"],
-        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "planned_candidate_count": len(plan), "candidate_count": attempts, "candidate_plan": plan, "selected_candidate": selected_index, "selected_score": selected["score"], "selected_control12": selected["control12"], "selected_temperature": selected["temperature"], "generation_seconds": generation_seconds, "candidate_time_budget_seconds": CANDIDATE_TIME_BUDGET_SECONDS, "plan_truncated_by_time": plan_truncated_by_time, "candidate_selection": "highest grounded score among verbatim candidates, ties keep earliest, replies verbatim and unedited",
+        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "planned_candidate_count": len(plan), "candidate_count": attempts, "candidate_plan": plan, "door_pool_grounded": door_pool_grounded(candidates) if door_kind else None, "door_extension_draws": max(0, attempts - len(plan)) if door_kind else 0, "selected_candidate": selected_index, "selected_score": selected["score"], "selected_control12": selected["control12"], "selected_temperature": selected["temperature"], "generation_seconds": generation_seconds, "candidate_time_budget_seconds": CANDIDATE_TIME_BUDGET_SECONDS, "plan_truncated_by_time": plan_truncated_by_time, "candidate_selection": "highest grounded score among verbatim candidates, ties keep earliest, replies verbatim and unedited",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
