@@ -878,6 +878,15 @@ def fetch_abstract(query: str, opener=None) -> dict:
             if not isinstance(entries, list):
                 continue
             for entry in entries:
+                # Same sense filter as the dictionary shelf: Symbol and
+                # Proper noun entries are codes and names, not meanings.
+                # Live proof 2026-12-21 run 50727017188: topic tabs
+                # admitted the ISO 639-3 language code for Tabasaran as
+                # its definition and narration failed 12/12 with the
+                # topic token absent.
+                if isinstance(entry, dict) and entry.get("partOfSpeech") in (
+                        "Symbol", "Proper noun"):
+                    continue
                 definitions = entry.get("definitions") if isinstance(entry, dict) else None
                 if not isinstance(definitions, list):
                     continue
@@ -894,6 +903,9 @@ def fetch_abstract(query: str, opener=None) -> dict:
                                  r"plural of|third-person singular)\b", definition, re.IGNORECASE):
                         continue
                     if _is_name_description(definition, query):
+                        continue
+                    if re.search(r"\bISO\s*639\b|\blanguage code\b",
+                                 definition, re.IGNORECASE):
                         continue
                     if re.search(r"\b(?:surname|family name|given name)\b",
                                  definition, re.IGNORECASE) and not _EXPLICIT_NAME_QUERY.search(str(query)):
@@ -1819,4 +1831,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
