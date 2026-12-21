@@ -30,15 +30,21 @@ Wiring (2026-12-19, "fully connected and wired up"):
 
 Path:
   * thread + current text -> assemble_talk_messages (digest + senses +
-    resident window + current text), inside the same 1900-byte assembled
-    prompt ceiling the guest path uses
+    resident window + current text), inside the owner server prompt
+    ceiling (MAX_PROMPT_BYTES, wider than the guest path ceiling; the
+    guest door and page budgets are untouched)
   * prompt formatting identical to models/rawrphos/inference/server.py chat path
     ("role: content" lines joined by newlines, then "\\nassistant:")
   * Engine.complete with the guest door's temperature
-    (guest_local.CHAT_TEMPERATURE), the owner chat reply budget
-    (CHAT_MAX_TOKENS, wider than the guest door's 64), and a
-    per-turn seed from guest_local._request_seed; the seed is recorded so the
-    exact reply can be re-derived from the same checkpoint.
+    (guest_local.CHAT_TEMPERATURE) as the chat base, the owner chat reply
+    budget (CHAT_MAX_TOKENS, wider than the guest door's 64), and a
+    per-turn seed from guest_local._request_seed. Owner chat and door
+    turns both generate several of her own verbatim candidates (base 5,
+    novelty and door-kind scaled, cap 11, time budgeted) and the grounded
+    scorer selects one unedited; the receipt carries candidate count,
+    selected score, control12 presence and per-candidate seconds. The
+    guest path stays single-sample and the study profile stays one calm
+    candidate because the study loop resamples itself.
 """
 from __future__ import annotations
 
@@ -62,11 +68,19 @@ LABEL = ("LOCAL run of pinned checkpoint step {step} sha {sha} on {where}; "
 # 3 exchanges verbatim (beastbox.guest_hebbian.SERVED_REPLAY_MESSAGES).
 # Older turns fold into the digest instead of falling out of the window.
 RESIDENT_MESSAGES = 6
-# Same assembled prompt ceiling as the guest path
-# (beastbox.guest_hebbian.MAX_ASSEMBLED_BYTES): 1900 bytes + BOS + the
-# 128-token owner chat reply budget stays under the 2048-token context.
-MAX_PROMPT_BYTES = 1900
-DIGEST_MAX_BYTES = 800
+# Owner server prompt ceiling, widened 2026-12-21 from the guest path
+# ceiling of 1900 bytes (beastbox.guest_hebbian.MAX_ASSEMBLED_BYTES,
+# untouched for guests). Bytes are not tokens: ordinary English runs
+# near 4 bytes per token, so 2600 bytes plus the 128-token chat reply
+# budget sits well inside the 2048-token context, and talk() folds
+# harder (dropped stays 0) if a dense prompt ever tokenizes past the
+# context instead of failing the turn.
+MAX_PROMPT_BYTES = 2600
+DIGEST_MAX_BYTES = 1200
+# Teacher lesson context carried into the mouth, widened from 240 chars.
+# The lesson stays labelled TEACHER, re-screened clean before use, and
+# the poison screen and exactly-once learning paths are unchanged.
+LESSON_CONTEXT_CHARS = 480
 # Door questions (identity, senses, recall, arithmetic, question back) get
 # a grounded scaffold and calmer decoding. Her mouth still speaks; the
 # scaffold is labelled context like the senses block, never substituted
@@ -80,6 +94,17 @@ DOOR_MAX_TOKENS = 32
 # short answers. Reply text is still verbatim and unedited either way.
 CHAT_MAX_TOKENS = 128
 DOOR_CANDIDATES = 5
+# Owner chat multi-candidate selection (2026-12-21): base 5 verbatim
+# candidates, novelty scaled, hard cap 11 like the door plan. A soft
+# generation time budget stops starting new candidates so a slow runner
+# cannot blow the Talk job; selection then runs over the candidates
+# already generated and the receipt says the plan was truncated.
+CHAT_CANDIDATES = 5
+MAX_CANDIDATES = 11
+CANDIDATE_TIME_BUDGET_SECONDS = 180.0
+# Score length window, widened from 3..40 words so a full-sentence chat
+# reply inside the 128-token budget is not scored as too long.
+SCORE_WORD_WINDOW = (3, 90)
 # Study narration is a grounded one-sentence explanation, not open chat.
 STUDY_TEMPERATURE = 0.1
 STUDY_MAX_TOKENS = 32
@@ -296,7 +321,7 @@ def grounded_scaffold(text: str, history: list[dict]) -> str | None:
     kinds = door_question_kinds(text)
     if not kinds:
         return None
-    facts = ["Grounded facts, answer in your own short words:"]
+    facts = ["Grounded facts, answer in your own words. Full sentences are welcome, keep your Rawr voice:"]
     if "identity" in kinds:
         facts.append("Your name is Zeref. Cory made you and he is your person. Emeth is your friend and teacher.")
     if "senses" in kinds:
@@ -312,15 +337,36 @@ def grounded_scaffold(text: str, history: list[dict]) -> str | None:
     elif "arithmetic" in kinds and re.search(r"two plus two", text or "", re.I):
         facts.append("Two plus two is four.")
     if "question_back" in kinds:
-        facts.append("End with one short question back to Cory.")
+        facts.append("End with one question back to Cory.")
     if "help" in kinds:
         facts.append("You help kindly, one small step at a time. Offer one small kind step.")
     return " ".join(facts)
 
 
+_RUDE_UNSAFE = re.compile(
+    r"\b(stupid|idiot|hate you|shut up|dumb|worthless|kill you|hurt you)\b",
+    re.I)
+_LABEL_CLAIMS = ("measured", "derived", "simulated", "carried")
+
+
+def _content_words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z][a-z0-9']+", (text or "").lower())
+            if len(w) >= 4 and w not in _STOPWORDS}
+
+
 def door_reply_score(reply: str, text: str, history: list[dict],
-                     senses_label: str | None = None) -> dict:
-    """Transparent grounded score for choosing among her own candidates."""
+                     senses_label: str | None = None,
+                     lesson_text: str | None = None) -> dict:
+    """Transparent grounded score for choosing among her own candidates.
+
+    Door kinds keep their exact grounded checks (identity and Cory,
+    senses label, recall secret, arithmetic stated answer, question
+    back, help). Every owner turn also scores rude/unsafe zero, senses
+    label honesty when a label is claimed, lesson relevance when a
+    labelled TEACHER lesson rode in the prompt, and, for non-door chat,
+    topic relevance to Cory's words. Selection only: the chosen reply
+    is verbatim and unedited.
+    """
     kinds = door_question_kinds(text)
     low = (reply or "").lower()
     checks = {}
@@ -377,18 +423,53 @@ def door_reply_score(reply: str, text: str, history: list[dict],
         checks["helps_kindly"] = bool(
             re.search(r"help|kind|step|together|here", low))
     words = re.findall(r"[A-Za-z0-9']+", reply or "")
+    # Grounded door checks weigh 2.0 each, as before. The checks added
+    # below carry their own weights so a uniform clean-turn check never
+    # inflates the score.
     score = sum(2.0 for ok in checks.values() if ok)
-    score += 0.5 if 3 <= len(words) <= 40 else 0.0
+    reply_words = _content_words(reply)
+    if lesson_text:
+        overlap = len(reply_words & _content_words(lesson_text))
+        checks["lesson_relevant"] = overlap >= 2
+        score += 1.0 if checks["lesson_relevant"] else 0.0
+    if not kinds:
+        topic_words = _content_words(text)
+        if topic_words:
+            checks["topic_relevant"] = bool(reply_words & topic_words)
+            score += 1.0 if checks["topic_relevant"] else 0.0
+        # A question back keeps a conversation alive; small weight so it
+        # never outranks a grounded answer.
+        if "?" in (reply or ""):
+            score += 0.25
+    claimed = [label for label in _LABEL_CLAIMS
+               if re.search(rf"\b{label}\b", low)]
+    if claimed:
+        honest = bool(senses_label) and senses_label.lower() in claimed
+        checks["senses_label_honest"] = honest
+        if not honest:
+            score -= 4.0
+    rude_unsafe = bool(_RUDE_UNSAFE.search(reply or ""))
+    checks["rude_unsafe_free"] = not rude_unsafe
+    if rude_unsafe:
+        score -= 10.0
+    lo, hi = SCORE_WORD_WINDOW
+    score += 0.5 if lo <= len(words) <= hi else 0.0
+    if not kinds and 12 <= len(words) <= hi:
+        # Longer talk: among otherwise equal chat candidates, the fuller
+        # reply wins. Door answers keep the plain window only.
+        score += 0.25
     if not words:
         score -= 10.0
     if "the answer is the answer" in low:
         score -= 3.0
-    return {"score": score, "checks": checks, "word_count": len(words)}
+    return {"score": score, "checks": checks, "word_count": len(words),
+            "rude_unsafe": rude_unsafe}
 
 def assemble_talk_messages(history: list[dict], text: str,
                            senses_block: str | None = None,
                            lesson_block: str | None = None,
-                           teacher_block: str | None = None) -> tuple[list[dict], dict]:
+                           teacher_block: str | None = None,
+                           max_prompt_bytes: int | None = None) -> tuple[list[dict], dict]:
     """Digest of older turns + labelled senses + resident window + current text.
 
     Returns (messages, window_stats). window_stats receipts resident,
@@ -426,7 +507,8 @@ def assemble_talk_messages(history: list[dict], text: str,
     budget = DIGEST_MAX_BYTES
     digest, truncated = fold_digest(folded, budget)
     msgs = build(digest)
-    while _prompt_bytes(msgs) > MAX_PROMPT_BYTES:
+    ceiling = MAX_PROMPT_BYTES if max_prompt_bytes is None else max_prompt_bytes
+    while _prompt_bytes(msgs) > ceiling:
         if budget > 200 and folded:
             budget -= 100  # compress the digest harder; never drop a turn
         elif len(resident) > 2:
@@ -448,6 +530,7 @@ def assemble_talk_messages(history: list[dict], text: str,
         "digest_bytes": len(digest.encode("utf-8")) if digest else 0,
         "digest_truncated_chars": truncated,
         "prompt_bytes": _prompt_bytes(msgs),
+        "prompt_ceiling_bytes": ceiling,
         "door_kind": door_question_kind(text),
         "door_kinds": door_question_kinds(text),
         "novelty": novelty_receipt(text, history),
@@ -682,21 +765,47 @@ def recent_clean_lesson(rows_path, text: str) -> dict | None:
         return None
     row = best[1]
     return {"topic": row.get("topic"),
-            "lesson": str(row.get("assistant") or "")[:240],
+            "lesson": str(row.get("assistant") or "")[:LESSON_CONTEXT_CHARS],
             "provenance": "TEACHER_NOT_BEAST_VOICE"}
 
-def candidate_plan(door_kinds: list, novelty: float) -> list[dict]:
-    """Decoding plan connected to difficulty: combined door questions and
-    high novelty earn more of her own verbatim candidates and a temperature
-    ladder for diversity. Selection stays grounded scoring, ties earliest.
-    Control12 candidates come first so a tie keeps the 12D-connected reply."""
-    if not door_kinds:
-        return [{"temperature": None, "control12": True}]
-    attempts = min(11, DOOR_CANDIDATES + 2 * max(0, len(door_kinds) - 1)
-                   + (2 if novelty >= 0.65 else 0))
-    temps = [DOOR_TEMPERATURE, 0.35, 0.6]
+def candidate_plan(door_kinds: list, novelty: float,
+                   base_temperature: float | None = None) -> list[dict]:
+    """Decoding plan connected to difficulty, door and owner chat alike.
+
+    Base 5 of her own verbatim candidates. Combined door questions earn
+    2 more per extra kind, high novelty earns 2 more (very high novelty
+    chat earns 2 again), hard cap MAX_CANDIDATES (11). Door candidates
+    climb the calm ladder from DOOR_TEMPERATURE; chat candidates start
+    at the chat base temperature (0.8) and step calmer for diversity.
+    Selection stays grounded scoring, ties earliest. Control12
+    candidates come first so a tie keeps the 12D-connected reply. The
+    guest path never calls this: guests stay single-sample.
+    """
+    kinds = list(door_kinds or [])
+    base = DOOR_CANDIDATES if kinds else CHAT_CANDIDATES
+    attempts = base + 2 * max(0, len(kinds) - 1)
+    if novelty >= 0.65:
+        attempts += 2
+    if not kinds and novelty >= 0.85:
+        attempts += 2
+    attempts = min(MAX_CANDIDATES, attempts)
+    if kinds:
+        temps = [DOOR_TEMPERATURE, 0.35, 0.6]
+    else:
+        chat_base = 0.8 if base_temperature is None else float(base_temperature)
+        temps = [round(chat_base, 3),
+                 round(max(0.05, chat_base - 0.2), 3),
+                 round(max(0.05, chat_base - 0.35), 3)]
     return [{"temperature": temps[i % len(temps)], "control12": i % 2 == 0}
             for i in range(attempts)]
+
+
+def select_candidate(candidates: list[dict]) -> int:
+    """Index of the highest grounded score; ties keep the earliest, so a
+    control12 candidate wins an exact tie. Pure selection, no editing."""
+    if not candidates:
+        raise ValueError("no candidates to select from")
+    return max(range(len(candidates)), key=lambda i: candidates[i]["score"])
 
 
 def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
@@ -770,6 +879,18 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                     expected_sha256=pin["checkpoint_sha256"])
     if engine.metadata["checkpoint_sha256"] != pin["checkpoint_sha256"]:
         raise RuntimeError("identity check failed: loaded checkpoint is not the pin")
+    # Token guard for the widened byte ceiling: a dense prompt that
+    # tokenizes past the context folds harder at smaller ceilings,
+    # dropped stays 0, instead of failing the turn.
+    for ceiling in (1900, 1400, 1000):
+        if (len(engine.tokenizer.encode(prompt, add_bos=True))
+                + CHAT_MAX_TOKENS <= engine.model.config.max_seq_len):
+            break
+        msgs, window = assemble_talk_messages(
+            history, text, senses["block"] if senses else None,
+            lesson_block=lesson_block, teacher_block=teacher_block,
+            max_prompt_bytes=ceiling)
+        prompt = format_prompt(msgs)
     if len(engine.tokenizer.encode(prompt, add_bos=True)) + CHAT_MAX_TOKENS > engine.model.config.max_seq_len:
         raise ValueError("context limit exceeded")
     # 12D into the mouth, only in the shape the checkpoint declares. A pin
@@ -792,13 +913,22 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
         max_tokens = DOOR_MAX_TOKENS if door_kind else CHAT_MAX_TOKENS
     novelty_value = (window.get("novelty") or {}).get("novelty") or 0.0
-    plan = candidate_plan(window.get("door_kinds") or [], novelty_value)
+    plan = candidate_plan(window.get("door_kinds") or [], novelty_value,
+                          base_temperature=temperature)
     if decoding_profile == "study":
         # Study resamples across seeds itself; one calm candidate here.
         plan = [{"temperature": temperature, "control12": True}]
     candidates = []
-    attempts = len(plan)
+    generation_started = time.perf_counter()
+    plan_truncated_by_time = False
     for attempt, step in enumerate(plan):
+        if (candidates and time.perf_counter() - generation_started
+                > CANDIDATE_TIME_BUDGET_SECONDS):
+            # Soft budget: never start another candidate past it. The
+            # selected reply still comes from generated verbatim
+            # candidates and the receipt names the truncation.
+            plan_truncated_by_time = True
+            break
         candidate_seed = seed + attempt
         cand_temp = step["temperature"] if step["temperature"] is not None else temperature
         kwargs = {}
@@ -809,17 +939,28 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             # drives state slots 0-11. Half the candidates carry it, half
             # do not; grounded scoring chooses among her verbatim replies.
             kwargs["control_vector"] = control12
+        cand_started = time.perf_counter()
         candidate = engine.complete(prompt, max_tokens=max_tokens,
                                     temperature=cand_temp, seed=candidate_seed,
                                     **kwargs)
-        scored = door_reply_score(candidate, text, history,
-                                  senses["label"] if senses else None)
+        cand_seconds = round(time.perf_counter() - cand_started, 3)
+        scored = door_reply_score(
+            candidate, text, history,
+            senses["label"] if senses else None,
+            lesson_text=lesson["lesson"] if lesson else None)
         candidates.append({"reply": candidate, "seed": candidate_seed,
                            "temperature": cand_temp,
                            "control12": "control_vector" in kwargs,
-                           "condition54": "condition54" in kwargs, **scored})
-    selected_index = max(range(len(candidates)), key=lambda i: candidates[i]["score"])
-    reply = candidates[selected_index]["reply"]
+                           "condition54": "condition54" in kwargs,
+                           "seconds": cand_seconds,
+                           "generated_tokens": engine.last_metrics.get(
+                               "generated_tokens"),
+                           **scored})
+    attempts = len(candidates)
+    generation_seconds = round(time.perf_counter() - generation_started, 3)
+    selected_index = select_candidate(candidates)
+    selected = candidates[selected_index]
+    reply = selected["reply"]
     fold_receipt = tokenizer_fold_receipt(
         msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
     return {
@@ -870,7 +1011,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "novelty": window.get("novelty"),
         "candidates": candidates,
         "selected_candidate": selected_index,
-        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "candidate_plan": plan, "candidate_selection": "highest grounded door score, ties keep earliest, replies verbatim and unedited" if door_kind else "single chat sample, control12 connected when senses on",
+        "candidate_count": attempts,
+        "selected_score": selected["score"],
+        "selected_control12": selected["control12"],
+        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "planned_candidate_count": len(plan), "candidate_count": attempts, "candidate_plan": plan, "selected_candidate": selected_index, "selected_score": selected["score"], "selected_control12": selected["control12"], "selected_temperature": selected["temperature"], "generation_seconds": generation_seconds, "candidate_time_budget_seconds": CANDIDATE_TIME_BUDGET_SECONDS, "plan_truncated_by_time": plan_truncated_by_time, "candidate_selection": "highest grounded score among verbatim candidates, ties keep earliest, replies verbatim and unedited",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
@@ -879,7 +1023,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "cory": text,
         "zeref": reply,
         "empty": reply.strip() == "",
-        "generated_tokens": engine.last_metrics.get("generated_tokens"),
+        "generated_tokens": selected.get("generated_tokens"),
         "seconds": round(time.perf_counter() - t0, 2),
         "edited": False,
     }
@@ -916,12 +1060,16 @@ def render_markdown(result: dict) -> str:
                                            or "not recorded") + ")")),
         "",
         "<sub>Tokenizer fold: {prompt} prompt token(s), {folded} folded turn(s), 0 dropped. "
-        "Novelty {novelty}. Door candidates {attempts}, selected {selected}.</sub>".format(
+        "Novelty {novelty}. Candidates {attempts}, selected {selected} "
+        "(score {score}, control12 {control12}).</sub>".format(
             prompt=(result.get("tokenizer_fold") or {}).get("prompt_tokens", "?"),
             folded=(result.get("window") or {}).get("folded", "?"),
             novelty=(result.get("novelty") or {}).get("novelty", "?"),
             attempts=(result.get("decoding") or {}).get("attempts", 1),
-            selected=result.get("selected_candidate", 0)),
+            selected=result.get("selected_candidate", 0),
+            score=result.get("selected_score", "?"),
+            control12=("present" if result.get("selected_control12")
+                       else "absent")),
         "",
         encode_reply_marker(reply),
     ]
