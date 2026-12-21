@@ -1,0 +1,22 @@
+{
+  "schema": "beastbox-extension/v1",
+  "id": "my-cloud-model",
+  "kind": "model",
+  "title": "My OpenAI compatible model",
+  "source": "user chosen provider",
+  "license": "provider terms stay with the provider",
+  "label": "DERIVED",
+  "capabilities": [
+    "generate_text"
+  ],
+  "bounds": {
+    "max_reply_tokens": 256,
+    "max_context_tokens": 1024
+  },
+  "model": {
+    "provider_id": "openai-compatible",
+    "model": "YOUR_MODEL",
+    "key_env": "OPENAI_API_KEY"
+  },
+  "claims": "Key named by environment variable only. No key value in this file."
+}

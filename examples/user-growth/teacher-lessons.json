@@ -1,0 +1,19 @@
+{
+  "schema": "beastbox-extension/v1",
+  "id": "world-teacher",
+  "kind": "teacher",
+  "title": "Teacher lessons, knowledge only",
+  "source": "public domain or open license entries with source per entry",
+  "license": "per entry, recorded with each lesson",
+  "label": "TAUGHT",
+  "capabilities": [
+    "append_lesson"
+  ],
+  "bounds": {
+    "max_bytes_per_write": 8192,
+    "max_writes_per_day": 100
+  },
+  "voice": false,
+  "training_eligible": false,
+  "claims": "Teacher knowledge only. Never the creature voice."
+}
