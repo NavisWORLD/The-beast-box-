@@ -2,14 +2,14 @@
  "disk_free_mb": 78542,
  "last_batch": null,
  "last_lines": [
-  "ZEREF_GROW_VOCAB={\"add_rows\": 64, \"vocab_size\": 4160, \"parameters\": 24405338}",
-  "ZEREF_GROW_BODY={\"add_slots\": 8, \"body_dim\": 50, \"parameters\": 24544090}",
-  "    split_candidate_step(int(os.environ[\"ZEREF_006_PHASE_CANDIDATE\"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention);return"
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 1, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}",
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 2, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}",
+  "ZEREF_006_CANDIDATE_MISSING={\"index\": 3, \"reason\": \"its step did not finish (timeout or failure); no receipt\"}"
  ],
- "log_bytes": 19373,
- "mem_available_mb": 14466,
+ "log_bytes": 21234,
+ "mem_available_mb": 14897,
  "run_id": "50896553717",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": null,
- "ts": 1797886843.9113328
+ "ts": 1797886886.1785507
 }
