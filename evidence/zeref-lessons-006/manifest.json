@@ -11,6 +11,7 @@
   "scripts/zeref_character_check.py CHARACTER_PROMPTS"
  ],
  "door_tranche_2026_12_21": "72 newly authored door-topic rows appended (senses, recall, arithmetic, question back, help, identity; 12 each), taking landed 3063 to 3135 and authored 3075 to 3147; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
+ "feed_tranche_2026_12_21": "240 newly authored rows appended targeting measured door misses: senses with exact labels SIMULATED, MEASURED, DERIVED, CARRIED (40), arithmetic including 2+2 in varied wording (40), two-part identity naming Zeref and Cory together (24), recall of planted words (32), question back (24), help (24), broad world, science, English, math, body, feelings, self-knowledge (56). Landed 3135 to 3375, authored 3147 to 3387; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files plus gate and eval prompt pools (9514 prompts, 9448 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched.",
  "heldout_by_subject": {
   "english": 40,
   "math": 40,
@@ -27,12 +28,12 @@
  },
  "schema": "zeref-lessons-006",
  "sha256": {
-  "dialogue.jsonl": "6ac856789957e5c45b2b331f4cda340834a84d158680465aef2cb6ca7c2ac31a",
+  "dialogue.jsonl": "271afbabf0891eddd10b4d64a63325e98565b588bf0317d0311da648836850fb",
   "heldout.jsonl": "d941141c71b171e8842cc8bd333c3cebba5e9caeff9c94621bf9d11fbc98f222"
  },
  "train_by_subject": {
-  "door_topics": 72,
-  "world_knowledge": 3063
+  "door_topics": 256,
+  "world_knowledge": 3119
  },
- "train_rows": 3135
+ "train_rows": 3375
 }
