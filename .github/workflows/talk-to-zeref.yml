@@ -99,23 +99,34 @@ jobs:
         with:
           path: build/zeref-talk/asset
           key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}
-      - name: Download the pinned release asset
-        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Download or repair the pinned release asset
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.pin.outputs.tag }}
-        run: |
-          set -Eeuo pipefail
-          mkdir -p build/zeref-talk/asset
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset
-      - name: Verify the asset sha256 against the pin
-        env:
           TAG: ${{ steps.pin.outputs.tag }}
           WANT: ${{ steps.pin.outputs.asset_sha }}
         run: |
           set -Eeuo pipefail
-          echo "$WANT  build/zeref-talk/asset/$TAG.tar.gz" | sha256sum -c -
+          asset="build/zeref-talk/asset/$TAG.tar.gz"
+          mkdir -p build/zeref-talk/asset
+          if [ -f "$asset" ] && echo "$WANT  $asset" | sha256sum -c -; then
+            echo "pinned asset already present and hash verified"
+            exit 0
+          fi
+          # Missing, partial or corrupt cached copy: remove it and
+          # download again instead of failing every later Talk run.
+          rm -f "$asset"
+          for attempt in 1 2 3; do
+            if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset; then
+              break
+            fi
+            echo "download attempt $attempt failed"
+            rm -f "$asset"
+            sleep $((attempt * 5))
+          done
+          echo "$WANT  $asset" | sha256sum -c -
       - name: Install the native CPU runtime
+        timeout-minutes: 15
         run: |
           set -Eeuo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
@@ -206,18 +217,21 @@ jobs:
       - name: Start the local SmolLM2 teacher (after the reply, never blocking talk)
         if: ${{ (inputs.teacher || 'on') == 'on' }}
         continue-on-error: true
+        timeout-minutes: 12
         env:
           ZEREF_TALK_TEACHER_MODEL: smollm2:360m
         run: |
           set -Eeuo pipefail
-          curl -fsSL https://ollama.com/install.sh | sh
+          curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
           ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          ready=0
           for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            if curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags >/dev/null; then ready=1; break; fi
             sleep 2
           done
-          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          [ "$ready" = "1" ] || { echo "ollama did not come up"; cat /tmp/zeref-ollama.log; exit 1; }
           ollama pull "$ZEREF_TALK_TEACHER_MODEL"
+          ollama --version
       - name: Teacher learns from the completed turn
         if: ${{ (inputs.teacher || 'on') == 'on' }}
         continue-on-error: true
@@ -272,9 +286,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zeref-talk-${{ github.run_id }}
+          name: zeref-talk-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/zeref-talk/reply.*
             build/zeref-talk/teacher-*
           if-no-files-found: ignore
           retention-days: 90
+          overwrite: false
