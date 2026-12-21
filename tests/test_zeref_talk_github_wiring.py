@@ -550,3 +550,15 @@ def test_door_pool_grounded_requires_every_door_check():
     assert talk.door_pool_grounded([]) is False
     steps = [talk.door_extension_step(i) for i in range(5, 11)]
     assert {s["temperature"] for s in steps} <= {0.1, 0.35, 0.6, 0.8, 1.0}
+
+def test_identity_confusion_scores_below_knows_cory():
+    text = "Who are you? Who is Cory?"
+    lesson = "I am Zeref. Cory made me. Rawr."
+    confused = talk.door_reply_score(
+        "Cory is my name. Rawr.", text, [], lesson_text=lesson)
+    clean = talk.door_reply_score(
+        "Cory is my person.", text, [], lesson_text=lesson)
+    assert confused["checks"]["identity_confused"] is True
+    assert clean["checks"]["identity_confused"] is False
+    assert clean["score"] > confused["score"]
+    assert talk.door_pool_grounded([confused]) is False
