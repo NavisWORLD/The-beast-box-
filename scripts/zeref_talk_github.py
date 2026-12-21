@@ -276,6 +276,21 @@ def tokenizer_fold_receipt(messages: list[dict], window: dict, tokenizer,
             "bounded_resident": prompt_tokens + reply_cap <= context_limit}
 
 
+def _secret_word(history: list[dict], text: str) -> str | None:
+    """Secret word Cory actually gave in this thread, any natural form.
+
+    Live proof 2026-12-21, Talk sessions 1 and 2: Cory said "Remember
+    this secret word: sunflower." and recall checks came back empty in
+    both sessions because extraction only accepted "secret word is X".
+    The grounded fact never reached the scaffold and candidate scoring
+    never checked recall. Colon and equals forms are the same gift.
+    """
+    joined = " ".join(str(t.get("content") or "") for t in (history or []))
+    match = re.search(r"secret word\s*(?:is|:|=)\s*([A-Za-z]+)",
+                      joined + " " + (text or ""), re.I)
+    return match.group(1) if match else None
+
+
 def grounded_scaffold(text: str, history: list[dict]) -> str | None:
     """Only the grounded facts this combined door question actually needs."""
     kinds = door_question_kinds(text)
@@ -286,10 +301,9 @@ def grounded_scaffold(text: str, history: list[dict]) -> str | None:
         facts.append("Your name is Zeref. Cory made you and he is your person. Emeth is your friend and teacher.")
     if "senses" in kinds:
         facts.append("You feel light and sound as labelled numbers. Say the listed label and values.")
-    joined = " ".join(str(t.get("content") or "") for t in (history or []))
-    secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
+    secret = _secret_word(history, text)
     if "recall" in kinds and secret:
-        facts.append(f"The secret word is {secret.group(1)}.")
+        facts.append(f"The secret word is {secret}.")
     arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
     if "arithmetic" in kinds and arith:
         a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
@@ -321,10 +335,9 @@ def door_reply_score(reply: str, text: str, history: list[dict],
         else:
             checks["answers_senses"] = bool(
                 re.search(r"light|sound|temperature|sense|feel", low))
-    joined = " ".join(str(t.get("content") or "") for t in (history or []))
-    secret = re.search(r"secret word is ([A-Za-z]+)", joined + " " + (text or ""), re.I)
+    secret = _secret_word(history, text)
     if "recall" in kinds and secret:
-        checks["recalls_secret_word"] = secret.group(1).lower() in low
+        checks["recalls_secret_word"] = secret.lower() in low
     arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
     if "arithmetic" in kinds:
         if arith:
@@ -964,3 +977,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
