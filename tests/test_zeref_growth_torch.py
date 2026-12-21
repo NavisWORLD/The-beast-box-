@@ -180,7 +180,7 @@ def test_growth_train_step_rollback_receipt_end_to_end():
     assert receipt["rollback_state_sha256"] == receipt[
         "parent_state_sha256"]
     assert receipt["rollback_logit_max_diff"] == 0.0
-    assert receipt["growth_old_vocab_logit_max_diff"] == 0.0
+    assert receipt["growth_old_vocab_logit_max_diff"] <= 1e-6  # float sum order, 3e-8 on torch 3.10 CI
     assert receipt["trained_state_sha256"] != receipt["grown_state_sha256"]
     assert receipt["expanded_movement_one_step"] > 0
     assert receipt["dose"]["expanded_lr"] == 1.25e-5
