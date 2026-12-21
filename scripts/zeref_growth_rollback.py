@@ -158,6 +158,8 @@ def prove_growth_rollback(parent, grown, candidate_lr, base_lr,
                                        for n in expanded_names},
                             "max_width": manifest["max_width"],
                             "max_vocab": manifest["max_vocab"],
+                            "body_dim": manifest["body_dim"],
+                            "max_body_dim": manifest["max_body_dim"],
                             "lifetime_ceiling":
                                 manifest["lifetime_ceiling"]},
             "gate_bars": dict(GATE_BARS),

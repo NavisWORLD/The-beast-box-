@@ -20,6 +20,7 @@ Gate decides promotion, pin 50,864 preserved until earned.
 | Jsonl rotation | storage | spark ticks rotation merged 1226, Onyxx ledger about 40 days | solved spark, schedule Onyxx |
 | RAM per round | physical rate | growth trigger layer_bytes, target persists | correct, remainder next round |
 | Checkpoint manifest | provenance | pin file v1, no shapes | manifest v2 shapes and count from tensors |
+| Trinity body 42 | lifetime in shapes | Trinity hardcoded 42, no body_dim, ceilings list had no body entry | growable body_dim default 42 exact, grow_body candidate only, max_body_dim None (2026-12-21) |
 
 Parameter count today: pin checkpoint shapes are release authority;
 growing parent 51,184 steps, candidate 51,504 rejected 2026-12-19
@@ -48,3 +49,16 @@ lattice contract and manifest are the gate it must pass. No training
 dispatch in this lane. Exact proof workflow after merge:
 zeref-continuous-learning-006.yml on main, candidate manifest v2
 shapes, gate bars unchanged.
+
+## Growable body update, 2026-12-21
+
+Trinity body width is config body_dim, default 42 with exact old
+shapes, config bytes and checkpoint bytes. grow_body in
+models/rawrphos/architecture/model.py expands a candidate copy past 42
+with zero new state slices, identical logits at growth, repeatable
+with max_body_dim None in the manifest. New slots are DERIVED from
+existing state, never MEASURED; MEASURED stays fresh real device
+input only. Rollback slices the body back and hash verifies against
+the parent. The pin checkpoint is never widened in place and strict
+checkpoint loading is unchanged, so a grown candidate still earns
+promotion through the same gate bars or is rejected.
