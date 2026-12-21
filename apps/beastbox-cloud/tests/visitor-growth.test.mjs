@@ -55,3 +55,24 @@ test('aggregate visitor context is compatible with all three model routes and ne
  assert.equal(hf.ok,true);
  for(const body of bodies){const raw=JSON.stringify(body);assert.match(raw,/Visitor-local experience/);assert.doesNotMatch(raw,/11111111-1111/);}
 });
+
+test('collective receipt is consent gated, aggregate only, and never merges minds', async () => {
+  const {collectiveGrowthReceipt,COLLECTIVE_RECEIPT_SCHEMA} = await import('../lib/companion/visitor-growth.mjs');
+  const state = advanceVisitorGrowth(freshGrowth(a,'zeref'),{text:'personal secret',reply:'another secret',verified:true});
+  assert.equal(collectiveGrowthReceipt(state),null);
+  assert.equal(collectiveGrowthReceipt(state,{consent:'yes'}),null);
+  assert.equal(collectiveGrowthReceipt(freshGrowth(a,'zeref'),{consent:true}),null);
+  assert.equal(collectiveGrowthReceipt(state,{consent:true,pinStep:50864,pinSha256:'not-a-sha'}),null);
+  const pinSha256 = '8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134';
+  const receipt = collectiveGrowthReceipt(state,{consent:true,pinStep:50864,pinSha256});
+  assert.equal(receipt.schema,COLLECTIVE_RECEIPT_SCHEMA);
+  assert.equal(receipt.aggregate_only,true);
+  assert.equal(receipt.visitor_id_included,false);
+  assert.equal(receipt.transcript_included,false);
+  assert.equal(receipt.merged_minds,false);
+  assert.deepEqual(receipt.lineage,{pin_step:50864,pin_sha256:pinSha256});
+  assert.equal(receipt.exchanges,1);
+  assert.match(receipt.stimulus.label,/SIMULATED/);
+  const raw = JSON.stringify(receipt);
+  assert.doesNotMatch(raw,/personal secret|another secret|11111111/);
+});
