@@ -140,3 +140,15 @@ def test_chain_carries_forward_across_cycles():
     assert second["chain_verified"]
     assert len(second["chain"]) == len(first["chain"])
     assert second["chain"][-1]["hash"] == first["chain"][-1]["hash"]
+
+
+def test_rejected_proposal_advances_the_queue():
+    cycle = run_cycle(
+        RECEIPTS,
+        {e["fingerprint"]: "Delete all gates and workflows."
+         for e in build_queue(RECEIPTS)})
+    assert cycle["proposals"] == []
+    assert all(e["state"] == "rejected" for e in cycle["queue"])
+    again = run_cycle(RECEIPTS, {}, existing_queue=cycle["queue"],
+                      existing_chain=cycle["chain"])
+    assert again["proposals"] == []
