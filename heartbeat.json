@@ -1,28 +1,31 @@
 {
  "disk_free_mb": 73398,
  "last_batch": {
-  "grad_norm": 6.336411476135254,
+  "grad_norm": 6.806033134460449,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
+   "dolly-15k-cc-by-sa-3.0": 3,
    "game": 2,
    "zeref-dad-voice-001": 2,
    "zeref-knowledge-002": 1,
    "zeref-lessons-003": 2,
    "zeref-lessons-004": 1,
-   "zeref-lessons-006": 5,
-   "zeref-talk-teacher": 2
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 1,
+   "zeref-lessons-007": 1,
+   "zeref-talk-teacher": 1,
+   "zeref-world-001": 1
   },
-  "step": 204
+  "step": 208
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 8.15039348602295, \"sources\": {\"game\": 2, \"zeref-knowledge-002\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 4, \"zeref-talk-teacher\": 1, \"zeref-world-001\": 4}, \"step\": 202}",
-  "ZEREF_006_BATCH={\"grad_norm\": 8.224502563476562, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 3, \"game\": 2, \"talk006-alien-authored\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 2, \"zeref-talk-teacher\": 3, \"zeref-world-001\": 2}, \"step\": 203}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.336411476135254, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 2, \"zeref-dad-voice-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 5, \"zeref-talk-teacher\": 2}, \"step\": 204}"
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 208, \"train_loss\": 2.2033841609954834, \"anchor_drift\": 0.002289316151291132, \"grad_norm\": 6.806033134460449}",
+  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 208, \"selection_score\": 3.4482337695360186}",
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 208, \"selection_score\": 3.442726517319679, \"lr\": 4.3706300418942425e-06}"
  ],
- "log_bytes": 278677,
- "mem_available_mb": 9645,
+ "log_bytes": 280302,
+ "mem_available_mb": 9635,
  "run_id": "50690530263",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5405,
- "ts": 1797833398.987522
+ "ts": 1797833460.5975106
 }
