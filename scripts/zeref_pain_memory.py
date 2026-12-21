@@ -429,6 +429,8 @@ def run_ab(corpus: list, vectors: list, generate=teacher_generate,
         lesson = ""
         review = ""
         passed = False
+        screen_reason = "not_triggered"
+        review_passed = False
         delta = 0.0
         if before["above_threshold"]:
             qvec = embed([spec["prompt"]])[0]
@@ -445,22 +447,64 @@ def run_ab(corpus: list, vectors: list, generate=teacher_generate,
                 "FAIL. Use PASS only when the lesson is supported by "
                 f"the memory.\nMemory:\n{memory_block}\n"
                 f"Lesson: {lesson}\nVerdict, first line PASS or FAIL:")
-            passed = exact_pass(review)
-            if passed and lesson not in [a["lesson"] for a in admitted]:
+            review_passed = exact_pass(review)
+            passed = review_passed
+            # Teacher connecting rule: pain-arm candidates face the
+            # same deterministic quality screen as Talk lessons, not
+            # review alone. Screen failure is receipted by name and
+            # no Hebbian step or row follows, PASS or not.
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from zeref_talk_teacher import (lesson_quality_ok,
+                                            lesson_text_hash)
+            candidate = {"topic": "pain memory lesson",
+                         "question": spec["prompt"],
+                         "lesson": " ".join(lesson.split())}
+            screen_ok, screen_reason = lesson_quality_ok(candidate)
+            if not screen_ok:
+                passed = False
+            if passed and lesson_text_hash(lesson) not in [
+                    a["lesson_text_hash"] for a in admitted]:
                 step = hebbian_step(before, nov, lesson,
                                     hebbian_state,
                                     step=len(admitted) + 1)
                 hebbian_state = step["state"]
                 delta = step["receipt"]["weight_delta_norm"]
+                exactly_once_key = sha(
+                    spec["kind"] + "|" + lesson_text_hash(lesson))
                 admitted.append({
                     "kind": spec["kind"], "lesson": lesson,
                     "lesson_hash": sha(lesson),
+                    "lesson_text_hash": lesson_text_hash(lesson),
                     "pain": before["pain"],
                     "retrieved_hashes": [r["hash"] for r in retrieved],
                     "hebbian": step["receipt"],
                     "label": "TEACHER_NOT_BEAST_VOICE",
-                    "exactly_once_key": sha(
-                        spec["kind"] + "|" + lesson)})
+                    "screen_reason": screen_reason,
+                    "exactly_once_key": exactly_once_key,
+                    # Growth wire: a validate_talk_lesson_row-shaped
+                    # clean row the landing bridge can admit exactly
+                    # once. This A/B receipt emits it; it does not
+                    # claim a main landing that did not happen.
+                    "row": {
+                        "mode": "chat",
+                        "source": "zeref-talk-teacher",
+                        "label": "TAUGHT",
+                        "topic": candidate["topic"],
+                        "user": candidate["question"],
+                        "assistant": candidate["lesson"],
+                        "license": "original teacher lesson for Cory Davis",
+                        "origin": "pain-turn:" + exactly_once_key[:16],
+                        "provenance": {
+                            "label": "TEACHER_NOT_BEAST_VOICE",
+                            "teacher_model": OLLAMA_MODEL,
+                            "teacher_review_passed": True,
+                            "pain": before["pain"],
+                            "pain_label": "DERIVED",
+                            "retrieved_hashes": [r["hash"]
+                                                 for r in retrieved],
+                            "lesson_text_hash": lesson_text_hash(lesson),
+                        },
+                    }})
             answer_prompt = (
                 "Answer in one or two short sentences using this "
                 "labelled teacher memory. Do not claim to be Zeref.\n"
@@ -483,7 +527,9 @@ def run_ab(corpus: list, vectors: list, generate=teacher_generate,
             "relief": relief(before, after),
             "retrieved": retrieved, "lesson_candidate": lesson,
             "teacher_review_verbatim": review,
-            "teacher_review_passed": passed,
+            "teacher_review_passed": review_passed,
+            "admission_gate_passed": passed,
+            "screen_reason": screen_reason,
             "reply_verbatim": on_reply, "score": on_score,
             "hebbian_delta_norm": delta})
     summary = {}
@@ -576,8 +622,13 @@ def main(argv=None) -> int:
         "summary": result["summary"], "arms": result["arms"],
         "admitted_candidates": result["admitted"],
         "taught_rows_movement": 0,
-        "taught_note": "candidates receipted in artifact; landing is "
-                       "the existing exactly-once talk-lessons lane",
+        "admitted_rows_emitted": len(result["admitted"]),
+        "hebbian_state_step": result["hebbian_state_step"],
+        "taught_note": "screened PASS candidates emit clean rows in "
+                       "this receipt for the existing exactly-once "
+                       "talk-lessons landing lane; taught_rows_movement "
+                       "stays 0 until a landing PR merges, never "
+                       "claimed early",
         "elapsed_s": round(time.time() - started, 3),
         "felt_pain_claim": False,
         "consciousness_claim": False,
