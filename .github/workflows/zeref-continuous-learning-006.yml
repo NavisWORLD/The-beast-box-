@@ -16,6 +16,8 @@ on:
       - 'models/rawrphos/tests/test_round_recovery.py'
       - 'tests/zeref_round_recovery_contract.test.cjs'
       - 'scripts/zeref_promotion_rule.py'
+      - 'scripts/zeref_growth_rollback.py'
+      - 'tests/test_zeref_growth_torch.py'
       - 'tests/test_zeref_promotion_rule.py'
       - 'tests/zeref_recovery_decision_contract.test.cjs'
       - 'scripts/zeref_english_mix.py'
@@ -689,7 +691,9 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_promotion_rule.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
-          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py
+          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py
+          python -m pip install --quiet pytest
+          python -m pytest tests/test_zeref_growth_torch.py -q
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.
