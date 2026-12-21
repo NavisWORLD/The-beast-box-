@@ -186,6 +186,7 @@ def embed_texts(texts: list, model: str = OLLAMA_MODEL,
     """Model embeddings via Ollama. Fails loud, never fakes vectors."""
     vectors = []
     for i in range(0, len(texts), batch):
+        print(f"embedding {i}/{len(texts)}", flush=True)
         chunk = [t[:512] for t in texts[i:i + batch]]
         try:
             body = ollama_json("/api/embed",
