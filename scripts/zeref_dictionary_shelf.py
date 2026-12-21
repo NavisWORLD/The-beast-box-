@@ -133,6 +133,15 @@ def _lesson_definition(definition: str) -> str:
                 break
         if 5 <= len(kept.split()) < len(text.split()):
             text = kept
+    if len(text.split()) > 16:
+        # A long definition with no clause punctuation can still carry a
+        # complete first meaning before a trailing relative clause, for
+        # example foot: the locomotion structure, then a second clause
+        # about where it sits. Keep the first meaning only; the full
+        # definition stays on the shelf for the teacher PASS review.
+        head = re.split(r"\s+and\s+(?:that|which)\s+", text)[0].strip()
+        if 6 <= len(head.split()) <= 16:
+            text = head
     text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
     return text
 
