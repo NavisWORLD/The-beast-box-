@@ -1,26 +1,13 @@
 {
   "counts": {
     "comparable_topic_trajectories": 9,
-    "ledger_entries": 75,
-    "native_attempts": 30,
-    "teacher_review_pass_rate": 0.066667,
+    "ledger_entries": 76,
+    "native_attempts": 31,
+    "teacher_review_pass_rate": 0.064516,
     "teacher_review_passes": 2,
-    "teacher_reviews": 30
+    "teacher_reviews": 31
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "d4bc6e0022527953",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wikipedia.org/wiki/Secrecy",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T03:43:25.909590Z",
-      "topic": "secret",
-      "word_count": 4
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "b23aa717f10efdfd",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-21T21:41:39.439055Z",
       "topic": "access",
       "word_count": 13
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "fc748fe17bfe9625",
+      "lexical_diversity": 0.769231,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/petal",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-21T23:29:29.715609Z",
+      "topic": "petal",
+      "word_count": 13
     }
   ],
   "ledger_chain_verified": true,
@@ -346,7 +346,7 @@
       "topic": "passenger"
     },
     {
-      "attempts": 2,
+      "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "first_review": "fail",
       "latest_review": "fail",
