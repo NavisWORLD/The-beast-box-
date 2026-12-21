@@ -69,3 +69,11 @@ def test_failed_check_fails_the_receipt_status():
     receipt = _receipt(checks)
     assert receipt["phase2"]["status"] == "FAIL"
     assert receipt["phase2"]["gates"]["P2-G1"] == "FAIL"
+
+
+def test_publisher_distinguishes_standalone_dispatch_from_marathon_call():
+    workflow = (ROOT / ".github/workflows/publish-zeref-live.yml").read_text()
+    assert 'GITHUB_WORKFLOW" = "Publish Zeref HER54 receipt artifact"' in workflow
+    assert "exact current main" in workflow
+    marathon = (ROOT / ".github/workflows/her54-marathon.yml").read_text()
+    assert "uses: ./.github/workflows/publish-zeref-live.yml" in marathon
