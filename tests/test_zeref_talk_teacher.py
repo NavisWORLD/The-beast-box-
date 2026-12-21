@@ -139,7 +139,7 @@ def test_ledger_append_hash_chain(tmp_path):
 
 def test_corpus_extra_capped_and_validated_only():
     corpus = (ROOT / "scripts" / "zeref_chat_corpus.py").read_text()
-    assert '("evidence/zeref-talk-lessons/dialogue.jsonl",0.02,3)' in corpus
+    assert '("evidence/zeref-talk-lessons/dialogue.jsonl",0.03,1)' in corpus
     assert "validate_talk_lesson_row" in corpus
 
 
