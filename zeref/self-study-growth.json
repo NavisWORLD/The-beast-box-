@@ -1,26 +1,13 @@
 {
   "counts": {
     "comparable_topic_trajectories": 8,
-    "ledger_entries": 72,
-    "native_attempts": 27,
-    "teacher_review_pass_rate": 0.074074,
+    "ledger_entries": 73,
+    "native_attempts": 28,
+    "teacher_review_pass_rate": 0.071429,
     "teacher_review_passes": 2,
-    "teacher_reviews": 27
+    "teacher_reviews": 28
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "967953ec93d01d1f",
-      "lexical_diversity": 0.75,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.0375,
-      "source_url": "https://en.wikipedia.org/wiki/Remember...",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-19T22:59:42.859464Z",
-      "topic": "remember",
-      "word_count": 20
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "d877a1ef4536af93",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-21T17:32:33.874821Z",
       "topic": "passenger",
       "word_count": 17
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "03d69ab8f3c8d76f",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/tab",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-21T18:43:15.375909Z",
+      "topic": "tabs",
+      "word_count": 8
     }
   ],
   "ledger_chain_verified": true,
@@ -357,7 +357,7 @@
       "topic": "remember"
     },
     {
-      "attempts": 2,
+      "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "first_review": "fail",
       "latest_review": "fail",
