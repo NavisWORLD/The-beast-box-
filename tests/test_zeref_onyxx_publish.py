@@ -135,3 +135,30 @@ class OnyxxLedgerRotationTests(unittest.TestCase):
             self.assertGreater(second["total_bytes"], first["total_bytes"])
             self.assertEqual(second["segment_count"], 0)
             self.assertIsNone(second["rotated_segment"])
+
+
+class OnyxxExactlyOnceTests(unittest.TestCase):
+    def test_retry_with_different_content_is_a_fork(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            publisher.append_cycle(root, cycle(1, 1))
+            fork = cycle(1, 1)
+            fork["mode"] = "study"
+            with self.assertRaises(ValueError):
+                publisher.append_cycle(root, fork)
+            latest = json.loads((root / "onyxx-latest.json").read_text())
+            self.assertEqual(latest["mode"], "heartbeat")
+
+    def test_retry_of_archived_tail_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            publisher.append_cycle(root, cycle(1, 1))
+            publisher.append_cycle(root, cycle(2, 2), rotate_bytes=1)
+            # Active file lost after rotation archived tick 1 and the
+            # manifest tail is tick 1: retrying tick 1 must not raise
+            # non-monotonic and must not append a duplicate.
+            (root / "onyxx-cycles.jsonl").unlink()
+            retry = publisher.append_cycle(root, cycle(1, 1),
+                                           rotate_bytes=1)
+            self.assertEqual(retry["status"], "already_appended")
+            self.assertFalse((root / "onyxx-cycles.jsonl").exists())
