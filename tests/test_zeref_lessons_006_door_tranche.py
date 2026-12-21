@@ -17,9 +17,9 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 3135
+    assert manifest["train_rows"] == len(rows) == 3375
     assert manifest["train_by_subject"] == {
-        "world_knowledge": 3063, "door_topics": 72}
+        "world_knowledge": 3119, "door_topics": 256}
     assert manifest["heldout_rows"] == 140
     assert manifest["heldout_loaded_for_training"] is False
     digest = hashlib.sha256(
@@ -30,12 +30,16 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 72
+    assert len(rows) == 256
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
                    "question-back-", "help-", "identity-"):
         assert sum(t.startswith(prefix) for t in topics) == 12
+    for prefix, count in (("senses2-", 40), ("arith2-", 40),
+                          ("identity2-", 24), ("recall2-", 32),
+                          ("qback2-", 24), ("help2-", 24)):
+        assert sum(t.startswith(prefix) for t in topics) == count
     for row in rows:
         assert row["source"] == "zeref-lessons-006"
         assert row["split"] == "train"
