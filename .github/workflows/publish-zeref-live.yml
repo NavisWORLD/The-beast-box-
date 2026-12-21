@@ -24,6 +24,18 @@ jobs:
           else
             echo "RECEIPT_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
           fi
+      - name: Require exact current main when publishing from main
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          MAIN_SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [ "$MAIN_SHA" != "$SOURCE_SHA" ]; then
+            echo "::error::Publisher source $SOURCE_SHA is not current main $MAIN_SHA. Re-dispatch on current main; a stale receipt must not claim main."
+            exit 1
+          fi
+          echo "exact main proof: $SOURCE_SHA"
       - name: Require current Product CI and HER54 checks to be green
         env:
           GH_TOKEN: ${{ github.token }}

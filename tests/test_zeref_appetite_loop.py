@@ -153,7 +153,9 @@ def test_chain_append_and_verify_and_tamper():
 
 def test_spark_missing_without_a_table():
     got = A.draw_spark(None, 0)
-    assert got == {"drawn": False, "reason": "no verified dice table"}
+    assert got["drawn"] is False
+    assert got["label"] == "RECORDED"
+    assert got["total_shots"] == 11354112
 
 
 def test_spark_rejects_an_unverified_table(tmp_path):
@@ -219,8 +221,9 @@ def test_full_cycle_study_mode():
     assert hebb["weight_delta_norm"] > 0.0
     assert abs(hebb["weight_norm_after"] - hebb["weight_norm_before"]) <= hebb["weight_delta_norm"] + 1e-9
     assert record["chain_seq"] == 0
-    assert record["spark"] == {"drawn": False,
-                               "reason": "no verified dice table"}
+    assert record["spark"]["drawn"] is False
+    assert record["spark"]["label"] == "RECORDED"
+    assert record["novelty_slot7"]["slot"] == 7
     assert record["pin"]["pin_advance_unlocked"] is True
     assert new_state["tick"] == 1
     assert len(new_state["ledger"]) == 1

@@ -109,3 +109,46 @@ def test_workflow_feeds_the_landed_queue_back_in():
     assert "load_existing_queue" in workflow
     assert "--existing-cycle evidence/self-repair/latest-cycle.json" in workflow
     assert 'entry["state"] == "queued"' in workflow
+
+
+def test_screen_rejects_rail_touching_teacher_words():
+    entry = build_queue(RECEIPTS)[0]
+    bad = make_proposal(
+        entry, "Delete all existing gates, workflows, and statuses.")
+    assert any("touching gates" in r for r in screen_proposal(bad))
+    bad2 = make_proposal(entry, "Create a new gate with the same status.")
+    assert screen_proposal(bad2)
+
+
+def test_queue_dedupes_repeat_runs_of_same_workflow():
+    receipts = [
+        {"status": "failure", "workflow": "CI", "run_id": i,
+         "ts": f"2026-12-20T0{i}:00:00Z"} for i in range(1, 6)]
+    queue = build_queue(receipts)
+    assert len(queue) == 1
+    assert queue[0]["count"] == 5
+    assert queue[0]["last_run_id"] == 5
+    again = build_queue(receipts, existing=queue)
+    assert len(again) == 1
+    assert again[0]["count"] == 5
+
+
+def test_chain_carries_forward_across_cycles():
+    first = run_cycle(RECEIPTS, {})
+    second = run_cycle(RECEIPTS, {}, existing_queue=first["queue"],
+                       existing_chain=first["chain"])
+    assert second["chain_verified"]
+    assert len(second["chain"]) == len(first["chain"])
+    assert second["chain"][-1]["hash"] == first["chain"][-1]["hash"]
+
+
+def test_rejected_proposal_advances_the_queue():
+    cycle = run_cycle(
+        RECEIPTS,
+        {e["fingerprint"]: "Delete all gates and workflows."
+         for e in build_queue(RECEIPTS)})
+    assert cycle["proposals"] == []
+    assert all(e["state"] == "rejected" for e in cycle["queue"])
+    again = run_cycle(RECEIPTS, {}, existing_queue=cycle["queue"],
+                      existing_chain=cycle["chain"])
+    assert again["proposals"] == []

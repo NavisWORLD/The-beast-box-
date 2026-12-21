@@ -262,16 +262,38 @@ def append_cycle(data_dir: Path, record: dict,
     else:
         previous = None
         previous_hash, previous_tick, previous_chain_seq = "genesis", -1, -1
+    if previous is None and manifest["segments"] and tick == previous_tick:
+        # Retry of the last archived cycle after rotation emptied the
+        # active file. The manifest tail alone cannot prove identity,
+        # so read the segment tail record itself.
+        segment_entries = _read_ledger(
+            data_dir / manifest["segments"][-1]["file"],
+            manifest["segments"][-1]["prev_head_hash"],
+            manifest["segments"][-2]["last_tick"]
+            if len(manifest["segments"]) > 1 else -1,
+            manifest["segments"][-2]["last_chain_seq"]
+            if len(manifest["segments"]) > 1 else -1)
+        if segment_entries:
+            previous = segment_entries[-1]
     if previous_tick >= 0:
         if (previous is not None and tick == previous_tick
                 and chain_seq == previous_chain_seq
                 and chain_head == previous["chain_head"]):
+            # Exactly-once means the stored record wins. A retry whose
+            # other fields differ is a fork, not a duplicate: refuse it
+            # instead of returning a hash that is not in the ledger
+            # and overwriting latest with an unappended variant.
+            stored_hash = digest(_base_record(previous))
+            if record_hash != stored_hash:
+                raise ValueError(
+                    "cycle tick already appended with different content")
             (data_dir / "onyxx-latest.json").write_text(
-                json.dumps(clean_record, sort_keys=True, indent=2, allow_nan=False) + "\n",
+                json.dumps(_base_record(previous), sort_keys=True,
+                           indent=2, allow_nan=False) + "\n",
                 encoding="utf-8")
             published_manifest = _write_manifest(data_dir, manifest, entries, rotate_bytes)
             return {"status": "already_appended", "tick": tick,
-                    "chain_seq": chain_seq, "record_hash": record_hash,
+                    "chain_seq": chain_seq, "record_hash": stored_hash,
                     "prev_hash": previous.get("onyxx_ledger", {}).get("prev_hash", tail_hash),
                     "rotated_segment": None,
                     "total_records": published_manifest["total_records"],

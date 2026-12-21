@@ -50,7 +50,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-appetite-loop
+  # Shared with the Onyxx cycle job: both writers advance the same
+  # til chain from merged state. Concurrent runs could both append
+  # tick N+1 with different chain heads, forking the chain.
+  group: zeref-body-chain
   cancel-in-progress: false
 
 jobs:

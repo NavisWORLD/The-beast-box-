@@ -464,14 +464,20 @@ def draw_spark(table_path, position: int) -> dict:
     unverified table must never seed a draw.
     """
     if table_path is None:
-        return {"drawn": False, "reason": "no verified dice table"}
+        return {"drawn": False, "reason": "no verified dice table",
+                "label": "RECORDED", "total_shots": TOTAL_SHOTS}
     data = Path(table_path).read_bytes()
     if hashlib.sha256(data).hexdigest() != TABLE_SHA256:
         raise ValueError("dice table sha256 does not match the pinned table")
     pos = int(position) % TOTAL_SHOTS
     bit = (data[pos // 8] >> (7 - (pos % 8))) & 1  # MSB-first, as packed
+    # The draw receipt carries its label. A bare bit and position
+    # could be read as live quantum output; it is one parity bit from
+    # the recorded archive, sha-verified, never a live link.
     return {"drawn": True, "position": pos, "bit": bit,
-            "table_sha256": TABLE_SHA256}
+            "table_sha256": TABLE_SHA256, "label": "RECORDED",
+            "source": "QC67_cosmo recorded shot archive",
+            "total_shots": TOTAL_SHOTS}
 
 
 # ---------------------------------------------------------------- pin hook
@@ -620,6 +626,19 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 curr_fields[ch] = min(1.0, max(0.0, float(v)))
     condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
         prev_fields, curr_fields, prev_prev_fields, last_action, memory)
+    # Novelty slot 7 receipt, captured before any spark stage can
+    # overwrite condition54. Study mode: slot 7 is the topic novelty
+    # that selected the lesson. Heartbeat: no novelty, slot is zero
+    # and the receipt says so instead of implying a measurement.
+    novelty_slot7 = {
+        "slot": 7,
+        "value": float(condition54[7]),
+        "novelty": (_novelty_value(event.get("novelty"))
+                    if mode == "study" and event else None),
+        "source": ("study topic novelty" if mode == "study"
+                   else "heartbeat, no study event"),
+        "label": "DERIVED" if mode == "study" else "CARRIED",
+    }
 
     # Stage 3b: Spark live bridge. When a live Spark state is available,
     # one Spark step from the live starting state at the live gain seed
@@ -831,6 +850,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "chain_verified": True,
         "spark": spark,
         "spark_live": spark_live_block,
+        "novelty_slot7": novelty_slot7,
         "pin": pin_hook,
     }
     return record, new_state

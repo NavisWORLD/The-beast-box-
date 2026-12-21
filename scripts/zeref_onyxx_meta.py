@@ -82,7 +82,7 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
     elif simulated_channels:
         sensor_status = "simulated_heartbeat"
     elif measured_channels:
-        sensor_status = "recorded"
+        sensor_status = "measured"
     else:
         sensor_status = "off"
     return {
@@ -139,8 +139,27 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             "channels": sensor_simulation.get("channels"),
             "device_measurements": False,
         } if isinstance(sensor_simulation, dict) else None),
-        "external_spark_status": "unavailable" if external_spark is None else "recorded",
-        "injector_status": "unavailable" if injector is None else "recorded",
+        # Spark attestation honesty: the HER54 receipt attests a step,
+        # it applies no vector. Status must say so, with age and
+        # staleness, never a bare "recorded" that reads as applied.
+        "external_spark_status": (
+            "unavailable" if not isinstance(external_spark, dict)
+            else "attested_applied" if external_spark.get("applied") is True
+            else "attested_not_applied"),
+        "external_spark": ({
+            "applied": external_spark.get("applied") is True,
+            "fresh": external_spark.get("fresh") is True,
+            "stale": external_spark.get("stale") is True,
+            "age_s": external_spark.get("age_s"),
+            "live_step": external_spark.get("live_step"),
+            "source": external_spark.get("source"),
+            "label": "RECORDED",
+        } if isinstance(external_spark, dict) else None),
+        # The injector applied its own blend on the box; the layer
+        # only attests its fresh receipt and never re-applies it.
+        "injector_status": (
+            "unavailable" if not isinstance(injector, dict)
+            else "attested"),
     }
 
 
