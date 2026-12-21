@@ -66,3 +66,17 @@ def test_rollback_restores_hash_and_cold_spill_deletes_nothing():
     assert restore_cold(keep, cold) == hot
     bonds = grow_hebbian([[0.5, 0.1], [0.1, 0.5]], add=2)
     assert len(bonds) == 4 and bonds[0][:2] == [0.5, 0.1] and bonds[3] == [0.0]*4
+
+def test_grow_state_vector_past_42_body_slots():
+    state = [0.01 * i for i in range(54)]
+    grown = grow_state_vector(state, add=8)
+    assert len(grown) == 62 and grown[:54] == state and grown[54:] == [0.0] * 8
+    grown2 = grow_state_vector(grown, add=64)
+    assert len(grown2) == 126 and grown2[:62] == grown
+    manifest = manifest_v2_from_shapes({"w": [2, 2]}, {"state_dim": 62})
+    assert manifest["max_state_dim"] is None
+    try:
+        grow_state_vector([0.0] * 53)
+        raise AssertionError("short state must fail closed")
+    except ValueError:
+        pass
