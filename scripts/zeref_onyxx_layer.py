@@ -379,6 +379,16 @@ def read_onyxx_sensors(path=None, now=None) -> dict | None:
         summary = validate_onyxx_sensors(data.get("summary"))
         if summary is None:
             return None
+        # The wrapper hash must match its own contents. A mismatch is a
+        # tampered or mismatched wrapper, never a fresh measurement.
+        canonical = json.dumps(
+            {"received_at": data.get("received_at"), "summary": summary},
+            sort_keys=True)
+        expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if data.get("payload_sha256") != expected:
+            return None
+        if not (summary.get("sight") or summary.get("sound")):
+            return None
         summary["_inbox_sha256"] = data.get("payload_sha256")
         summary["_inbox_age_s"] = round(age_s, 1)
         return summary
@@ -649,7 +659,14 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     if sensors is not None and inbox_sha is not None:
         sensors = dict(sensors)
         sensors["inbox_age_s"] = inbox_age
-        if inbox_sha == onyxx.get("sensor_summary_hash"):
+        # Remember a bounded window of applied submission hashes, not
+        # only the last one: an A, B, A replay inside the freshness
+        # window must not apply A twice.
+        seen = [h for h in (onyxx.get("sensor_summary_hashes") or [])
+                if isinstance(h, str)]
+        if onyxx.get("sensor_summary_hash") not in seen:
+            seen.append(onyxx.get("sensor_summary_hash"))
+        if inbox_sha in seen:
             overrides = {}
         else:
             overrides = sensor_field_overrides(sensors)
@@ -729,6 +746,11 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     if sensors is not None:
         onyxx["sensor_summary_hash"] = inbox_sha or hashlib.sha256(
             json.dumps(sensors, sort_keys=True).encode("utf-8")).hexdigest()
+        hashes = [h for h in (onyxx.get("sensor_summary_hashes") or [])
+                  if isinstance(h, str)]
+        if onyxx["sensor_summary_hash"] not in hashes:
+            hashes.append(onyxx["sensor_summary_hash"])
+        onyxx["sensor_summary_hashes"] = hashes[-32:]
     loop_state["onyxx"] = onyxx
 
     # One additive cross-layer receipt. It references the existing Appetite,

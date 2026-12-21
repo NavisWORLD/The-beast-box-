@@ -56,15 +56,22 @@ def build_inbox(body: str, now=None) -> dict | None:
     summary = validate_onyxx_sensors(payload)
     if summary is None:
         return None
-    if not (summary.get("sight") or summary.get("sound")
-            or summary.get("world")):
+    # Consent is the receipt: at least one MEASURED channel must survive
+    # the opt-in check. A world-only DERIVED payload, or numbers for a
+    # channel the opt-in says is off, is not a sensor submission.
+    if not (summary.get("sight") or summary.get("sound")):
         return None
     if now is None:
         now = datetime.now(timezone.utc)
-    canonical = json.dumps(summary, sort_keys=True)
+    received_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Exactly-once identity is per submission, not per content: the same
+    # numbers submitted again later are a new consent receipt and must
+    # apply, while a replay of this same wrapper must not.
+    canonical = json.dumps(
+        {"received_at": received_at, "summary": summary}, sort_keys=True)
     return {
         "schema": SCHEMA,
-        "received_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "received_at": received_at,
         "payload_sha256": hashlib.sha256(
             canonical.encode("utf-8")).hexdigest(),
         "summary": summary,
