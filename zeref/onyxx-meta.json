@@ -5,38 +5,38 @@
     "note": "Schedule plus appetite and diary workflow triggers. GitHub may throttle scheduled runs; a cycle older than stale_after_s must be labeled STALE with its age.",
     "stale_after_s": 900
   },
-  "chain_head": "cee54e7cb4ce7011267599628e1429e32575b889531a7f27206b5bec0d0cd8a2",
-  "chain_seq": 392,
+  "chain_head": "4d245b907f2b77046c6e5ef0903ae1e0250a9425d1591a5a9e3652650a8d8eb0",
+  "chain_seq": 393,
   "external_spark": {
-    "age_s": 486.2,
+    "age_s": 513.2,
     "applied": false,
     "fresh": true,
     "label": "RECORDED",
-    "live_step": 765230000,
+    "live_step": 765310000,
     "source": "her54-receipt",
     "stale": false
   },
   "external_spark_status": "attested_not_applied",
-  "generated_at_utc": "2026-12-21T19:36:56.420040Z",
+  "generated_at_utc": "2026-12-21T19:47:06.344350Z",
   "her54": {
-    "condition54_max_abs": 1.7622741608200574,
-    "energy_deterministic": 0.6690169880711514,
-    "energy_measured": 0.668863613657853,
-    "entropy54": 3.1451483490532914,
-    "polarity_entropy8": 2.0412976530502323,
+    "condition54_max_abs": 1.7552686527458912,
+    "energy_deterministic": 0.6646219546903515,
+    "energy_measured": 0.6647845637422529,
+    "entropy54": 3.1568630493501626,
+    "polarity_entropy8": 2.0415181738563075,
     "simulated": true
   },
   "injector_status": "attested",
   "ledger": {
-    "active_bytes": 326426,
+    "active_bytes": 338475,
     "format": "zeref-onyxx-ledger-link/v1",
     "lifetime_ceiling": null,
     "manifest_file": "onyxx-ledger-manifest.json",
-    "prev_hash": "8a0d8450eab0a60374c7a59db267c55ad9b5d4530c6e4c263a5a80235fc836ac",
-    "record_hash": "cabf5dc98de1ffdee8f2466d41df1b1e3af3199d8bba69f4ef05f6114a57f07a",
+    "prev_hash": "cabf5dc98de1ffdee8f2466d41df1b1e3af3199d8bba69f4ef05f6114a57f07a",
+    "record_hash": "6c19c3ee74657267c2e6adf2b5601620349af497bcdbd5001308b585255828ac",
     "segment_count": 5,
-    "total_bytes": 3566499,
-    "total_records": 329,
+    "total_bytes": 3578548,
+    "total_records": 330,
     "verified": true
   },
   "mode": "heartbeat",
@@ -52,19 +52,19 @@
     "device_measurements": false,
     "mode": "simulated-heartbeat",
     "schema": "zeref-heartbeat-sensorium/v1",
-    "tick": 393
+    "tick": 394
   },
   "sensor_status": "simulated_heartbeat",
   "source_commit": "a619e398be0510382fb930ef0113b5324700b364",
-  "tick": 393,
-  "workflow_run_id": "50882263121",
-  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/50882263121",
+  "tick": 394,
+  "workflow_run_id": "50884108641",
+  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/50884108641",
   "world_spark": {
-    "activity": 0.05181603908065179,
-    "gain_p": 0.9036320781613035,
-    "max_abs": 0.29003366200459496,
-    "state_sha256": "dba0991c526e3fe2491474eb0422f1b5a16896e5c841261ab5b4e93ae06adfbc",
+    "activity": 0.07293011994624919,
+    "gain_p": 0.9458602398924983,
+    "max_abs": 0.28857674200782363,
+    "state_sha256": "85c0846e07ad58a2b75427bf60237639c349cc6f74d966f55a5fc28c450865b3",
     "status": "active",
-    "steps": 298
+    "steps": 299
   }
 }
