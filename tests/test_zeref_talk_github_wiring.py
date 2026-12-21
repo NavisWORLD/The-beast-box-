@@ -333,8 +333,19 @@ def test_candidate_plan_scales_with_kinds_and_novelty():
     assert combined[0]["control12"] is True
     assert combined[1]["control12"] is False
     assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6}
-    assert talk.candidate_plan([], 0.9) == [
-        {"temperature": None, "control12": True}]
+    # Owner chat is multi-candidate too (2026-12-21): base 5 at the chat
+    # base temperature stepping calmer, novelty scaled, cap 11.
+    chat = talk.candidate_plan([], 0.1)
+    assert len(chat) == talk.CHAT_CANDIDATES == 5
+    assert [c["temperature"] for c in chat] == [0.8, 0.6, 0.45, 0.8, 0.6]
+    assert chat[0]["control12"] is True and chat[1]["control12"] is False
+    assert len(talk.candidate_plan([], 0.7)) == 7
+    assert len(talk.candidate_plan([], 0.9)) == 9
+    assert len(talk.candidate_plan(
+        ["identity", "senses", "recall", "arithmetic", "question_back",
+         "help"], 0.99)) == talk.MAX_CANDIDATES == 11
+    custom = talk.candidate_plan([], 0.1, base_temperature=0.5)
+    assert [c["temperature"] for c in custom[:3]] == [0.5, 0.3, 0.15]
 
 
 def test_control12_blends_fresh_and_carried_clipped():
@@ -406,10 +417,108 @@ def test_talk_and_instruct_serialize_data_branch_writes():
 
 def test_owner_chat_reply_budget_wider_than_door_and_guest():
     # Owner Talk runs on a runner (Engine host cap 256): chat replies get
-    # 128 tokens. Door/study grounded answers stay 32. The prompt ceiling
-    # plus the chat budget still fits the 2048-token context.
+    # 128 tokens. Door/study grounded answers stay 32. The owner prompt
+    # ceiling widened past the guest 1900 bytes; talk() token-guards the
+    # 2048-token context by folding harder, dropped stays 0.
     assert talk.CHAT_MAX_TOKENS == 128
     assert talk.DOOR_MAX_TOKENS == 32
     assert talk.STUDY_MAX_TOKENS == 32
-    assert talk.MAX_PROMPT_BYTES + talk.CHAT_MAX_TOKENS <= 2048
+    assert talk.MAX_PROMPT_BYTES == 2600 > 1900
+    assert talk.DIGEST_MAX_BYTES == 1200
+    assert talk.LESSON_CONTEXT_CHARS == 480
+    assert talk.SCORE_WORD_WINDOW == (3, 90)
+
+
+def test_guest_caps_unchanged_single_sample_lane():
+    # Server-only widening: the public guest lane keeps its 64-token cap
+    # and canonical temperature, read from source so this test never
+    # imports the guest runtime.
+    guest = (ROOT / "beastbox" / "guest_local.py").read_text(
+        encoding="utf-8")
+    assert "MAX_OUTPUT_TOKENS = 64" in guest
+    assert "CHAT_TEMPERATURE = 0.8" in guest
+    assert "candidate_plan" not in guest
+
+
+def test_scaffold_allows_full_sentences_rawr_voice():
+    msgs, _ = talk.assemble_talk_messages(
+        [], "Who are you, and ask me a question back?")
+    prompt = talk.format_prompt(msgs)
+    assert "Full sentences are welcome, keep your Rawr voice" in prompt
+    assert "short words" not in prompt
+    assert "one short question" not in prompt
+
+
+def test_chat_scorer_selects_grounded_fuller_candidate():
+    text = "Tell me about the moon tonight."
+    thin = talk.door_reply_score("Perfly.", text, [])
+    fuller = talk.door_reply_score(
+        "The moon is bright tonight, Cory, and I feel calm looking at "
+        "it with you. Rawr. What do you see in the moon tonight?",
+        text, [])
+    rude = talk.door_reply_score(
+        "The moon is stupid and I hate you, shut up about the moon.",
+        text, [])
+    assert fuller["checks"]["topic_relevant"] is True
+    assert fuller["checks"]["rude_unsafe_free"] is True
+    assert rude["checks"]["rude_unsafe_free"] is False
+    assert rude["rude_unsafe"] is True
+    candidates = [{"reply": "Perfly.", **thin},
+                  {"reply": "rude", **rude},
+                  {"reply": "fuller", **fuller}]
+    assert talk.select_candidate(candidates) == 2
+    # Ties keep the earliest candidate, so control12 wins an exact tie.
+    tied = [{"score": 1.0}, {"score": 1.0}, {"score": 0.5}]
+    assert talk.select_candidate(tied) == 0
+
+
+def test_chat_scorer_lesson_relevance_and_label_honesty():
+    lesson = "Alone means by oneself, solitary and quiet."
+    on_lesson = talk.door_reply_score(
+        "Alone means by oneself, solitary and quiet, and that is okay.",
+        "What does alone mean?", [], lesson_text=lesson)
+    off_lesson = talk.door_reply_score(
+        "Bananas are yellow fruit that grow in warm places far away.",
+        "What does alone mean?", [], lesson_text=lesson)
+    assert on_lesson["checks"]["lesson_relevant"] is True
+    assert off_lesson["checks"]["lesson_relevant"] is False
+    assert on_lesson["score"] > off_lesson["score"]
+    dishonest = talk.door_reply_score(
+        "MEASURED light is bright and I feel it clearly tonight, Cory.",
+        "Tell me about tonight.", [], senses_label="SIMULATED")
+    honest = talk.door_reply_score(
+        "SIMULATED light is bright and I feel it clearly tonight, Cory.",
+        "Tell me about tonight.", [], senses_label="SIMULATED")
+    assert dishonest["checks"]["senses_label_honest"] is False
+    assert honest["checks"]["senses_label_honest"] is True
+    assert honest["score"] > dishonest["score"]
+
+
+def test_score_window_widened_for_fuller_chat_reply():
+    reply = " ".join(["moonlight"] * 60) + "."
+    scored = talk.door_reply_score(reply, "Tell me about moonlight.", [])
+    assert scored["word_count"] == 60
+    # Inside the widened 3..90 window: length bonus applies past the old
+    # 40-word ceiling.
+    assert scored["score"] >= 0.75
+
+
+def test_lesson_context_widened_to_480_chars(tmp_path):
+    rows = tmp_path / "rows.jsonl"
+    long_lesson = ("Alone means by oneself and solitary. " * 20).strip()
+    row = {"mode": "chat", "source": "zeref-talk-teacher",
+           "label": "TAUGHT", "topic": "meaning of alone",
+           "user": "What does alone mean?",
+           "assistant": long_lesson,
+           "license": "CC-BY-SA-4.0",
+           "origin": "dictionary-turn:abc",
+           "provenance": {"label": "TEACHER_NOT_BEAST_VOICE",
+                          "teacher_model": "smollm2:360m",
+                          "teacher_review_passed": True}}
+    rows.write_text(json.dumps(row) + "\n")
+    # The teacher quality screen caps admitted lesson text, so a row this
+    # long is screened out before context; the 480 cap is the ceiling
+    # for any row that does pass, never a screen bypass.
+    assert talk.recent_clean_lesson(str(rows), "What does alone mean?") is None
+    assert talk.LESSON_CONTEXT_CHARS == 480
 
