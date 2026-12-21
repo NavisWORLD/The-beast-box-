@@ -489,11 +489,16 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  if GROW_WIDTH or GROW_VOCAB:
   from rawrphos.architecture.model import grow_vocab,grow_width
   if GROW_WIDTH:
-   model,fw=grow_width(model,GROW_WIDTH);expanded_ids|=fw
+   model,_fw=grow_width(model,GROW_WIDTH)
    print("ZEREF_GROW_WIDTH="+json.dumps({"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"parameters":model.parameter_count()}),flush=True)
   if GROW_VOCAB:
-   model,fv=grow_vocab(model,GROW_VOCAB);expanded_ids|=fv
+   model,_fv=grow_vocab(model,GROW_VOCAB)
    print("ZEREF_GROW_VOCAB="+json.dumps({"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"parameters":model.parameter_count()}),flush=True)
+  # Each growth step copies the model, so ids from an intermediate step
+  # are stale. Recompute expanded ids by name on the final model.
+  expanded_ids={id(p) for name,p in model.named_parameters()
+   if (GROW_WIDTH and (".ffn.0." in name or ".ffn.2.weight" in name))
+   or (GROW_VOCAB and name=="token.weight")}
   # Dose parity: expanded tensors contain the approved parent slice, so
   # they stay in the anchored base group at candidate LR. Only wholly
   # new depth blocks join the fresh Hebbian-dose group.
