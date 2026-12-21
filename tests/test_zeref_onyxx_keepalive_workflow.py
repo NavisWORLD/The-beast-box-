@@ -11,7 +11,13 @@ TEXT = (Path(__file__).resolve().parents[1]
 
 
 def test_chained_with_concurrency_and_an_hourly_cron_watchdog():
-    assert "group: zeref-onyxx-keepalive\n  cancel-in-progress: false" in TEXT
+    # Concurrency lives on the loop job, not the workflow: a schedule
+    # run must pass the gate job first so an hourly cron cannot cancel
+    # the dispatched successor waiting in the single pending slot.
+    assert "group: zeref-onyxx-keepalive\n      cancel-in-progress: false" in TEXT
+    assert "gate:" in TEXT and "needs: gate" in TEXT
+    assert "needs.gate.outputs.proceed" in TEXT
+    assert "fails" in TEXT and "-ge 15" in TEXT  # repeated failures fail visibly
     assert "- cron: '31 * * * *'" in TEXT and "workflow_dispatch:" in TEXT
     assert "gh workflow run zeref-onyxx-keepalive.yml" in TEXT
     assert "timeout-minutes: 345" in TEXT
