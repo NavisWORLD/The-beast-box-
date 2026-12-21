@@ -6,7 +6,7 @@ already in the repo: Knowledge 001/002 facts + tables, the ERIDORIA canon, the r
 lyrics of "Rainbows On My Face" (Cory's own song; clean text only, never the machine-transcribed ones).
 Writes knowledge-bank/{world-facts,zeref-lore,songs}.jsonl, manifest.json, public/knowledge-bank/bank.json (+ shards/ for
 evidence/zeref-world-001, fetched on demand) and
-evidence/zeref-knowledge-003/dialogue.jsonl (a corpus-format EXPORT only: it is not in the training mix; adding it needs Cory's go-ahead).
+evidence/zeref-knowledge-003/dialogue.jsonl (corpus-format export of the english and math rules; wired into the training mix EXTRA at 0.05 repeat 2 on 2026-12-21 under Cory's feed-the-brain order).
 Usage: build_knowledge_bank.py [--check]   (--check exits 1 if the committed files differ from a fresh build)
 """
 import hashlib, json, re, sys
@@ -114,7 +114,7 @@ def songs():
 def read_jsonl(p): return [json.loads(l) for l in p.read_text().splitlines() if l]
 
 def corpus_export(entries):
-    """Corpus-format rows (same keys and filters as Knowledge 002). EXPORT ONLY: not wired into the training mix."""
+    """Corpus-format rows (same keys and filters as Knowledge 002), wired into the training mix EXTRA."""
     HERE = ROOT / "scripts"
     ns = {"__file__": str(HERE / "x.py")}
     exec((HERE / "build_zeref_ibm_play_corpus.py").read_text().split("\nAUTH =")[0], ns)
@@ -240,7 +240,7 @@ def build():
                    "licenses": sorted({e["license"] for e in world}), "files": {s["path"]: {"sha256": s["sha256"], "entries": s["count"]} for s in shards},
                    "note": "Knowledge bank only. Simple English Wikipedia (CC BY-SA 4.0) and GSM8K (MIT), word for word with per-entry source. Never in the training mix; the gate, pin and growth routine are unchanged."},
         "corpus_export": {"path": "evidence/zeref-knowledge-003/dialogue.jsonl", "rows": len(rows), "dropped_by_filters": dropped,
-                          "in_training_mix": False, "note": "Same filters as Knowledge 002. Not wired into the growth mix; adding it needs the owner's go-ahead and the fair promotion check stays unchanged."},
+                          "in_training_mix": True, "note": "Same filters as Knowledge 002. Wired into the growth mix EXTRA at 0.05 repeat 2 on 2026-12-21 under Cory's feed-the-brain order; the fair promotion check stays unchanged."},
         "rules": "Public-domain or open-license or original text only. Every entry carries source and license. No private transcripts, no raw audio."}
     out = {KB / n: t for n, t in texts.items()}
     out[KB / "manifest.json"] = json.dumps(manifest, indent=1, sort_keys=True) + "\n"

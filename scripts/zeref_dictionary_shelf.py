@@ -356,7 +356,7 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                       "exact_first_line_pass": True,
                       "exactly_once": True,
                       "heartbeat_is_learning": False,
-                      "corpus_cap": "talk-lessons EXTRA 0.02 repeat 3"}}
+                      "corpus_cap": "talk-lessons EXTRA 0.03 repeat 1"}}
 
 
 # Semantic-fit deferral. Wiktionary sense order is etymology and

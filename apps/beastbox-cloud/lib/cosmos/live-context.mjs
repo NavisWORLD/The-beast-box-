@@ -43,12 +43,18 @@ export const SHELF_SOURCES=Object.freeze([
  {id:'zeref-knowledge-001',path:'evidence/zeref-knowledge-001/dialogue.jsonl'},
  {id:'zeref-knowledge-002',path:'evidence/zeref-knowledge-002/dialogue.jsonl'},
  {id:'zeref-knowledge-003',path:'evidence/zeref-knowledge-003/dialogue.jsonl'},
+ {id:'zeref-talk-lessons',path:'evidence/zeref-talk-lessons/dialogue.jsonl'},
+ {id:'zeref-lessons-007',path:'evidence/zeref-lessons-007/dialogue.jsonl'},
+ {id:'zeref-growing-self-study',path:'evidence/zeref-growing-self-study/dialogue.jsonl'},
 ]);
 const SHELF_URLS=Object.freeze({
  'evidence/zeref-lessons-006/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-lessons-006/dialogue.jsonl',import.meta.url),
  'evidence/zeref-knowledge-001/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-001/dialogue.jsonl',import.meta.url),
  'evidence/zeref-knowledge-002/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-002/dialogue.jsonl',import.meta.url),
  'evidence/zeref-knowledge-003/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-003/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-talk-lessons/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-talk-lessons/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-lessons-007/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-lessons-007/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-growing-self-study/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-growing-self-study/dialogue.jsonl',import.meta.url),
 });
 const SHELF_MIN_SCORE=1.2;
 const SHELF_COVERAGE=0.5;

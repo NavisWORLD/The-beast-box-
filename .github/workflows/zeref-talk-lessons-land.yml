@@ -4,7 +4,7 @@ name: zeref-talk-lessons-land
 # zeref-talk-lessons data branch onto main, same shape as
 # zeref-self-study-land. Screens heldout hashes, opens a reviewed PR
 # appending to evidence/zeref-talk-lessons/dialogue.jsonl (006 EXTRA
-# capped 0.02 repeat 3, validated rows only). Never merges itself;
+# capped 0.03 repeat 1, validated rows only). Never merges itself;
 # Emeth merge-watch or Cory reviews. Held rows are never committed or
 # quoted. Additive only; pin, gates and flags untouched.
 
@@ -149,7 +149,7 @@ jobs:
           - Invalid rows skipped: $invalid; already on main: $already_on_main
           - Screen: normalized-prompt SHA-256 vs evidence/zeref-self-study/heldout-hashes.json (hashes only; raw oracle never in repo).
           - Source branch: zeref-talk-lessons (zeref/talk-lessons-rows.jsonl).
-          - Destination: evidence/zeref-talk-lessons/dialogue.jsonl (append only; 006 EXTRA capped 0.02 repeat 3, validated rows only).
+          - Destination: evidence/zeref-talk-lessons/dialogue.jsonl (append only; 006 EXTRA capped 0.03 repeat 1, validated rows only).
           - Heldout hash list untouched (verified by git diff --exit-code before commit).
 
           Human review required; this workflow never merges." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."
