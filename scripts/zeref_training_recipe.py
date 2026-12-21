@@ -143,7 +143,13 @@ def hebbian_lr(candidate_lr, base_lr, hebbian_lr=0.0003):
     ratio = min(1.0, float(candidate_lr) / float(base_lr))
     return float(hebbian_lr) * ratio
 
-def growth_dose_receipt(candidate_lr, base_lr, hebbian_lr_value=0.0003):
+def expanded_lr(candidate_lr):
+    """Expanded tensors train at candidate LR: dose parity, ratio 1.0."""
+    return float(candidate_lr)
+
+def growth_dose_receipt(candidate_lr, base_lr, hebbian_lr_value=0.0003,
+                        anchor_mult=1.0, expanded_tensors=0,
+                        expanded_scalars=0):
     """Dose parity for expanded width and vocab tensors.
 
     Expanded tensors carry the approved parent slice inside the same
@@ -162,4 +168,14 @@ def growth_dose_receipt(candidate_lr, base_lr, hebbian_lr_value=0.0003):
         "hebbian_lr": dose,
         "dose_ratio_before": dose / float(candidate_lr) if candidate_lr else None,
         "dose_ratio_after": 1.0,
+        "expanded_to_candidate_ratio": 1.0,
+        "old_hebbian_group_lr": dose,
+        "old_ratio_to_candidate": dose / float(candidate_lr) if candidate_lr else None,
+        "anchor_mult": float(anchor_mult),
+        "expanded_anchored": True,
+        "anchor_reference": "grown_approved_parent_pre_wip",
+        "expanded_tensors": int(expanded_tensors),
+        "expanded_scalars": int(expanded_scalars),
+        "gate_bars": dict(GATE_BARS),
+        "set_b_selects": False,
     }
