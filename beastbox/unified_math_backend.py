@@ -27,12 +27,14 @@ def spectral_radius_estimate(matrix, iters=200):
     return lam
 def her54_invariant(state): return all(abs(x)<=1.0 for x in state)
 
-# CNS 54D: X54 = X12 senses + X42 body. Split is exact, join is exact.
+# CNS state: X12 senses + body slots. 54 (12+42) is the starting width,
+# not a lifetime ceiling: a grown body (>=42 slots) splits and joins
+# exactly the same way, core first, every grown slot preserved.
 def cns_split(x54):
-    assert len(x54)==54
+    assert len(x54)>=54
     return list(x54[:12]), list(x54[12:])
 def cns_join(x12,x42):
-    assert len(x12)==12 and len(x42)==42
+    assert len(x12)==12 and len(x42)>=42
     return list(x12)+list(x42)
 
 # Novelty: coverage_gap/(1+familiarity), bounded [0,1], zero coverage
@@ -88,7 +90,7 @@ def hebbian_step(bond, pre, post, rate=0.01):
     return math.tanh(bond+rate*pre*post)
 
 # Growth lattice ceilings: rate limits yes, lifetime ceilings no.
-GROWTH_CEILINGS={"max_parameters":None,"max_layers":None,"max_width":None,"max_vocab":None}
+GROWTH_CEILINGS={"max_parameters":None,"max_layers":None,"max_width":None,"max_vocab":None,"max_state_dim":None}
 def growth_decision(novelty_sat, confusion_residual, expansions_in_window, max_per_window=2):
     if expansions_in_window>=max_per_window:
         return {"expand":False,"reason":"rate_limit","lifetime_ceiling":None}
@@ -115,7 +117,7 @@ def unified_receipt(state54, coverage_gap, familiarity, lines, token_counts, bud
     x12,x42=cns_split(state54)
     nov=novelty(coverage_gap,familiarity)
     resident,folded,fold=fold_context(lines,token_counts,budget)
-    body={"her54_bounded":her54_invariant(state54),"x12":len(x12),"x42":len(x42),
+    body={"her54_bounded":her54_invariant(state54),"state_dim":len(state54),"x12":len(x12),"x42":len(x42),
           "novelty":nov,"folded_lines":fold.folded_lines,"dropped":fold.dropped,
           "resident_tokens":fold.resident_tokens,"ceilings":GROWTH_CEILINGS,
           "heartbeat_is_learning":False}
