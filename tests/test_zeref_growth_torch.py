@@ -13,7 +13,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import pytest  # noqa: E402
 torch = pytest.importorskip('torch')
 from rawrphos.architecture.model import (  # noqa: E402
-    RawrphosConfig, RawrphosLM, grow_vocab, grow_width)
+    RawrphosConfig, RawrphosLM, checkpoint_sha256, grow_depth,
+    growth_rollback_receipt, grow_vocab, grow_width, rollback_growth)
 import zeref_growth_lattice as lattice  # noqa: E402
 
 
@@ -37,7 +38,7 @@ def test_grow_width_identical_logits_and_fresh_ids():
     assert grown.config.ffn_hidden == int(32 * ((1 + 5 ** .5) / 2)) + 16
     assert torch.allclose(before, _logits(grown), atol=1e-6)
     assert grown.parameter_count() > model.parameter_count()
-    assert fresh  # expanded FFN tensors join the fresh optimizer group
+    assert fresh  # expanded FFN tensors, anchored base group (dose parity)
     # Repeatable: grow again, still identical, no ceiling.
     grown2, _ = grow_width(grown, add_hidden=16)
     assert torch.allclose(before, _logits(grown2), atol=1e-6)
@@ -76,3 +77,174 @@ def test_manifest_v2_from_real_shapes_ceilings_none():
     assert manifest["max_vocab"] is None
     assert manifest["lifetime_ceiling"] is None
     assert manifest["shapes"]["token.weight"] == [80, 32]
+
+
+def test_expanded_tensors_stay_anchored_base_not_hebbian():
+    # Dose parity: expanded tensors carry the approved parent slice, so
+    # they belong to the anchored base group, never the Hebbian group
+    # whose dose was 6x candidate LR and unanchored.
+    torch.manual_seed(7)
+    cfg = RawrphosConfig(vocab_size=64, d_model=32, n_heads=4, n_layers=2,
+                         max_seq_len=64, hebbian=True)
+    model = RawrphosLM(cfg).eval()
+    grown, _width_ids = grow_width(model, add_hidden=16)
+    grown, _vocab_ids = grow_vocab(grown, add=32)
+    # Names, not ids: each grow rebuilds the model, width ids go stale.
+    expanded = {id(p) for n, p in grown.named_parameters()
+                if ".ffn.0." in n or n.endswith(".ffn.2.weight")
+                or n == "token.weight"}
+    base_ids = {id(p) for p in grown.base_parameters()}
+    hebb_ids = {id(p) for p in grown.hebbian_parameters()}
+    assert expanded and expanded <= base_ids
+    assert not expanded & hebb_ids
+
+
+def test_growth_rollback_receipt_hash_and_function():
+    model = _model()
+    grown, _ = grow_width(model, add_hidden=16)
+    grown, _ = grow_vocab(grown, add=32)
+    receipt = growth_rollback_receipt(
+        model, grown, torch.tensor([[1, 5, 9, 3, 7]]))
+    assert receipt["schema"] == "zeref-growth-rollback-receipt/v1"
+    assert receipt["hash_verified"] is True
+    assert receipt["rolled_back_checkpoint_sha256"] == \
+        receipt["parent_checkpoint_sha256"] == checkpoint_sha256(model)
+    assert receipt["grown_checkpoint_sha256"] != receipt["parent_checkpoint_sha256"]
+    assert receipt["function_preserving"] is True
+    assert receipt["max_abs_logit_diff"] <= 1e-6
+    assert receipt["grown_parameters"] > receipt["parent_parameters"]
+    assert receipt["rolled_back_parameters"] == receipt["parent_parameters"]
+    rolled = rollback_growth(grown, model.config)
+    for name, tensor in model.state_dict().items():
+        assert torch.equal(rolled.state_dict()[name], tensor), name
+
+
+def test_growth_rollback_receipt_depth_and_tamper_detection():
+    model = _model()
+    grown, _ = grow_depth(model, add=1)
+    grown, _ = grow_width(grown, add_hidden=8)
+    receipt = growth_rollback_receipt(
+        model, grown, torch.tensor([[1, 5, 9, 3, 7]]))
+    assert receipt["hash_verified"] is True
+    assert receipt["function_preserving"] is True
+    # Tampering with the parent slice inside an expanded tensor must
+    # break the hash proof, never pass as a clean rollback.
+    with torch.no_grad():
+        grown.token.weight[0, 0] += 1.0
+    tampered = growth_rollback_receipt(
+        model, grown, torch.tensor([[1, 5, 9, 3, 7]]))
+    assert tampered["hash_verified"] is False
+    assert tampered["function_preserving"] is False
+
+
+def _expanded_names(model):
+    return sorted(n for n, _ in model.named_parameters()
+                  if ".ffn.0." in n or n.endswith(".ffn.2.weight")
+                  or n == "token.weight")
+
+
+def test_width_new_units_wake_and_stay_function_preserving():
+    model = _model()
+    before = _logits(model)
+    grown, _ = grow_width(model, add_hidden=16)
+    assert torch.allclose(before, _logits(grown), atol=1e-6)
+    named = dict(grown.named_parameters())
+    old = int(32 * ((1 + 5 ** .5) / 2))
+    assert named["blocks.0.ffn.0.weight"].detach()[old:].abs().max() > 0
+    assert torch.equal(named["blocks.0.ffn.2.weight"].detach()[:, old:],
+                       torch.zeros(32, 16))
+    again, _ = grow_width(model, add_hidden=16)
+    assert torch.equal(named["blocks.0.ffn.0.weight"],
+                       dict(again.named_parameters())[
+                           "blocks.0.ffn.0.weight"])
+    # Rollback still slices the random new rows off exactly.
+    rolled = rollback_growth(grown, model.config)
+    assert checkpoint_sha256(rolled) == checkpoint_sha256(model)
+    ids = torch.tensor([[1, 5, 9, 3, 7]])
+    grown.train()
+    grown(ids, targets=ids)["loss"].backward()
+    # Zero-in plus zero-out was a saddle: both grads were exactly 0.
+    assert named["blocks.0.ffn.2.weight"].grad[:, old:].abs().max() > 0
+
+
+def test_growth_train_step_rollback_receipt_end_to_end():
+    from zeref_growth_rollback import prove_growth_rollback
+    model = _model()
+    grown, _ = grow_width(model, add_hidden=16)
+    grown, _ = grow_vocab(grown, add=32)
+    receipt = prove_growth_rollback(
+        model, grown, candidate_lr=1.25e-5, base_lr=5e-5,
+        anchor_mult=20.0, expanded_names=_expanded_names(grown))
+    assert receipt["schema"] == "zeref-growth-train-rollback-receipt/v1"
+    assert receipt["rollback_exact_hash"] is True
+    assert receipt["rollback_state_sha256"] == receipt[
+        "parent_state_sha256"]
+    assert receipt["rollback_logit_max_diff"] == 0.0
+    assert receipt["growth_old_vocab_logit_max_diff"] <= 1e-6  # float sum order, 3e-8 on torch 3.10 CI
+    assert receipt["trained_state_sha256"] != receipt["grown_state_sha256"]
+    assert receipt["expanded_movement_one_step"] > 0
+    assert receipt["dose"]["expanded_lr"] == 1.25e-5
+    assert receipt["dose"]["dose_ratio_after"] == 1.0
+    assert abs(receipt["dose"]["dose_ratio_before"] - 6.0) < 1e-12
+    assert receipt["dose"]["expanded_anchored"] is True
+    assert receipt["manifest_v2"]["parameter_count"] == \
+        grown.parameter_count() == 20878
+    assert receipt["manifest_v2"]["parent_parameter_count"] == 17774
+    assert receipt["manifest_v2"]["shapes"]["token.weight"] == [96, 32]
+    assert receipt["manifest_v2"]["max_width"] is None
+    assert receipt["gate_bars"]["retention"] == 4.549
+    assert receipt["set_b_selects"] is False
+
+
+def test_rollback_bundle_tamper_refused():
+    import copy as _copy
+    from zeref_growth_rollback import (restore_rollback, rollback_bundle,
+                                       tensor_state_sha256)
+    model = _model()
+    bundle = rollback_bundle(model)
+    restored = _copy.deepcopy(model)
+    with torch.no_grad():
+        for p in restored.parameters():
+            p.zero_()
+    restore_rollback(restored, bundle)
+    assert tensor_state_sha256(restored.state_dict()) == \
+        bundle["state_sha256"]
+    assert torch.equal(_logits(model), _logits(restored))
+    bundle["state"]["token.weight"][0, 0] += 1.0
+    with pytest.raises(ValueError, match="hash mismatch"):
+        restore_rollback(_copy.deepcopy(model), bundle)
+
+
+def test_optimizer_moments_pad_across_expansion_not_restart():
+    import json as _json
+    src = (ROOT / "scripts" / "zeref_continuation_006.py").read_text()
+    start = src.index("def map_optimizer_state")
+    end = src.index("\ndef extend_optimizer_state")
+    ns = {"torch": torch, "json": _json}
+    exec(src[start:end], ns)
+    model = _model()
+    opt = torch.optim.AdamW(model.base_parameters(), lr=1.25e-5)
+    ids = torch.tensor([[1, 5, 9, 3, 7]])
+    model.train()
+    model(ids, targets=ids)["loss"].backward()
+    opt.step()
+    meta = {"optimizer_group_param_names": [
+        [n for n, p in model.named_parameters()
+         if id(p) in {id(q) for q in model.base_parameters()}]]}
+    grown, _ = grow_width(model, add_hidden=16)
+    grown, _ = grow_vocab(grown, add=32)
+    groups_now = [grown.base_parameters()]
+    sd, log = ns["map_optimizer_state"](
+        opt.state_dict(), grown, groups_now, meta, model)
+    assert log["layout"] == "saved_names"
+    assert log["groups"][0]["fresh"] == 0
+    order = [n for n, p in grown.named_parameters()
+             if id(p) in {id(q) for q in grown.base_parameters()}]
+    token_state = sd["state"][order.index("token.weight")]
+    assert list(token_state["exp_avg"].shape) == [96, 32]
+    assert torch.equal(token_state["exp_avg"][64:], torch.zeros(32, 32))
+    assert token_state["exp_avg"][:64].abs().max() > 0
+    opt2 = torch.optim.AdamW([{"params": groups_now[0], "lr": 1.25e-5}])
+    opt2.load_state_dict(sd)
+    grown(ids, targets=ids)["loss"].backward()
+    opt2.step()

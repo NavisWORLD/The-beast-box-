@@ -5,6 +5,8 @@ Differences: tied embeddings, explicit configuration, stable masked softmax,
 prefix-correct KV/state caching, safe controls, no automatic weight adaptation.
 """
 from dataclasses import asdict, dataclass
+import hashlib
+import json
 import math
 
 import torch
@@ -422,11 +424,17 @@ def _ffn_hidden(config):
     return config.ffn_hidden or int(config.d_model*((1+5**.5)/2))
 
 def grow_width(model,add_hidden=32):
-    """Function-preserving FFN width growth. New hidden units have zero
-    input rows, zero bias and zero output columns, so logits are IDENTICAL
-    at growth time. Existing tensors keep their values in the old slice.
-    Returns (grown_model, fresh_parameter_ids): the expanded FFN tensors
-    join the fresh optimizer group, no anchor to their zero slice."""
+    """Function-preserving FFN width growth. New hidden units have
+    deterministic small-random input rows, zero bias and zero output
+    columns, so logits are IDENTICAL at growth time (zero output columns
+    gate them) while gradient into those columns is nonzero. Zero input
+    rows plus zero output columns is a saddle with exactly zero gradient
+    on both sides, so new units could never wake. Existing tensors keep
+    their values in the old slice, and rollback slices the new rows off.
+    Returns (grown_model, expanded_parameter_ids). The expanded FFN
+    tensors still carry the approved parent slice, so trainers keep them
+    in the anchored base optimizer group at base dose, never in the
+    unanchored Hebbian-dose group."""
     if type(add_hidden) is not int or add_hidden<1: raise ValueError('grow_width adds >=1 hidden units (no size cap)')
     c=model.config; old=_ffn_hidden(c); new_hidden=old+add_hidden
     new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),ffn_hidden=new_hidden)))
@@ -437,6 +445,9 @@ def grow_width(model,add_hidden=32):
             tgt[k]=v.clone()
         elif k.endswith('.ffn.0.weight') and tgt[k].shape==(new_hidden,c.d_model):
             tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+            layer=int(k.split('.')[1])
+            gen=torch.Generator().manual_seed(20261220+layer*7919+old*104729+add_hidden)
+            tgt[k][old:]=torch.randn(add_hidden,c.d_model,generator=gen,dtype=v.dtype)*.02
         elif k.endswith('.ffn.0.bias') and tgt[k].shape==(new_hidden,):
             tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
         elif k.endswith('.ffn.2.weight') and tgt[k].shape==(c.d_model,new_hidden):
@@ -452,7 +463,10 @@ def grow_vocab(model,add=64):
     every old-token logit is IDENTICAL at growth time and new-token logits
     are exactly 0 until training moves them; the tokenizer vocab cap in
     Engine generation keeps untrained rows out of served sampling.
-    Returns (grown_model, fresh_parameter_ids)."""
+    Returns (grown_model, expanded_parameter_ids). The token tensor
+    still carries every approved parent row, so trainers keep it in the
+    anchored base optimizer group at base dose, never in the unanchored
+    Hebbian-dose group."""
     if type(add) is not int or add<1: raise ValueError('grow_vocab adds >=1 rows (no size cap)')
     c=model.config
     new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),vocab_size=c.vocab_size+add)))
@@ -468,3 +482,105 @@ def grow_vocab(model,add=64):
     new.load_state_dict(tgt)
     fresh={id(p) for name,p in new.named_parameters() if name=='token.weight'}
     return new,fresh
+
+def checkpoint_sha256(model):
+    """Deterministic hash of config plus every state tensor byte.
+
+    Sorted names, dtype and shape ride in the hash, so a rollback that
+    changes any parent tensor, shape or config field changes the digest.
+    """
+    h=hashlib.sha256()
+    h.update(json.dumps(model.config.to_dict(),sort_keys=True,
+                        separators=(',',':')).encode('utf-8'))
+    for name,tensor in sorted(model.state_dict().items()):
+        t=tensor.detach().cpu().contiguous()
+        h.update(name.encode('utf-8')); h.update(str(t.dtype).encode('utf-8'))
+        h.update(json.dumps(list(t.shape)).encode('utf-8'))
+        h.update(t.numpy().tobytes())
+    return h.hexdigest()
+
+def rollback_growth(grown,parent_config):
+    """Slice a grown model back to the parent shape, exactly.
+
+    Inverse of grow_depth, grow_width and grow_vocab at growth time:
+    added blocks drop, the FFN hidden slice and token rows slice back,
+    and every parent tensor returns byte for byte. Anything that is not
+    a pure depth, width or vocab expansion of the parent config is
+    refused, so a rollback can never silently reshape other weights.
+    """
+    g=grown.config; p=parent_config
+    if g.n_layers<p.n_layers or g.vocab_size<p.vocab_size or _ffn_hidden(g)<_ffn_hidden(p):
+        raise ValueError('rollback target is larger than the grown model')
+    grown_cfg=dict(asdict(g),n_layers=p.n_layers,vocab_size=p.vocab_size,
+                   ffn_hidden=p.ffn_hidden)
+    if grown_cfg!=asdict(p):
+        raise ValueError('rollback may only undo depth, width and vocab growth')
+    rolled=RawrphosLM(RawrphosConfig.from_dict(asdict(p)))
+    sd=grown.state_dict(); tgt=rolled.state_dict()
+    for k in sd:
+        if k in tgt: continue
+        added_block=any(k.startswith(f'blocks.{i}.') for i in range(p.n_layers,g.n_layers))
+        added_transition=k.startswith(f'blocks.{p.n_layers-1}.transition.')
+        if not (added_block or added_transition):
+            raise ValueError(f'rollback cannot drop unexpected tensor ({k})')
+    old_hidden=_ffn_hidden(p)
+    for k,v in tgt.items():
+        if k not in sd: raise ValueError(f'rollback source is missing tensor ({k})')
+        src=sd[k]
+        if src.shape==v.shape:
+            tgt[k]=src.clone()
+        elif k=='token.weight' and src.shape[1:]==v.shape[1:]:
+            tgt[k]=src[:p.vocab_size].clone()
+        elif k.endswith('.ffn.0.weight') and src.shape[1:]==v.shape[1:]:
+            tgt[k]=src[:old_hidden].clone()
+        elif k.endswith('.ffn.0.bias'):
+            tgt[k]=src[:old_hidden].clone()
+        elif k.endswith('.ffn.2.weight') and src.shape[:1]==v.shape[:1]:
+            tgt[k]=src[:,:old_hidden].clone()
+        else:
+            raise ValueError(f'unexpected rollback shape ({k})')
+    rolled.load_state_dict(tgt)
+    return rolled
+
+def growth_rollback_receipt(parent,grown,input_ids=None):
+    """Hash-verified, function-preserving proof for one growth step.
+
+    Rolls the grown model back to the parent config and checks the
+    rolled checkpoint hash equals the parent hash exactly. When probe
+    input is given, parent, grown (old vocab slice) and rolled logits
+    must also agree. The receipt is data only; callers fail closed on
+    a false hash_verified or function_preserving before training.
+    """
+    rolled=rollback_growth(grown,parent.config)
+    parent_sha=checkpoint_sha256(parent)
+    rolled_sha=checkpoint_sha256(rolled)
+    receipt={
+        'schema':'zeref-growth-rollback-receipt/v1',
+        'parent_checkpoint_sha256':parent_sha,
+        'grown_checkpoint_sha256':checkpoint_sha256(grown),
+        'rolled_back_checkpoint_sha256':rolled_sha,
+        'hash_verified':rolled_sha==parent_sha,
+        'parent_parameters':parent.parameter_count(),
+        'grown_parameters':grown.parameter_count(),
+        'rolled_back_parameters':rolled.parameter_count(),
+        'parent_config':parent.config.to_dict(),
+        'grown_config':grown.config.to_dict(),
+        'function_preserving':None,
+        'max_abs_logit_diff':None,
+    }
+    if input_ids is not None:
+        was_training=(parent.training,grown.training,rolled.training)
+        parent.eval(); grown.eval(); rolled.eval()
+        try:
+            with torch.no_grad():
+                parent_logits=parent(input_ids)['logits']
+                grown_logits=grown(input_ids)['logits'][...,:parent.config.vocab_size]
+                rolled_logits=rolled(input_ids)['logits']
+        finally:
+            parent.train(was_training[0]); grown.train(was_training[1])
+            rolled.train(was_training[2])
+        diff=max(float((parent_logits-grown_logits).abs().max()),
+                 float((parent_logits-rolled_logits).abs().max()))
+        receipt['max_abs_logit_diff']=diff
+        receipt['function_preserving']=diff<=1e-6
+    return receipt

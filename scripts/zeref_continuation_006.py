@@ -15,7 +15,7 @@ from rawrphos.inference.engine import Engine
 from rawrphos.training.checkpoint import (load_checkpoint,save_checkpoint,
                                             parameter_hash,rng_state,hash_file)
 from train_rawrphos_from_observed_native_play import prompt as _native_prompt,tokens,collate,nll,valid
-from zeref_training_recipe import (CAND_SPECS,hebbian_lr,is_fresh_source,
+from zeref_training_recipe import (CAND_SPECS,growth_dose_receipt,hebbian_lr,is_fresh_source,
  recipe_receipt,select_candidate,selection_score,simulate)
 GAME_MODE_TAG="[mode: game]\n"
 def prompt(row):
@@ -318,7 +318,10 @@ def length_groups(lens,max_tokens=None):
 GROW_LAYERS=int(os.environ.get("ZEREF_GROW_LAYERS","0"))  # set by scripts/zeref_growth_trigger.py on plateau
 # 2026-12-20 width/vocab growth (growth lattice wired into RawrphosLM):
 # function-preserving FFN width and vocab expansion, default 0 = exact old
-# training. Expanded tensors join the fresh group; same gate bars decide.
+# training. Expanded tensors carry the approved parent slice, so they stay
+# in the anchored base group at base dose (dose parity, 2026-12-20 lane C:
+# the fresh group gave them the unanchored Hebbian dose, 6x candidate LR).
+# Same gate bars decide; a hash-verified rollback receipt proves growth.
 GROW_WIDTH=int(os.environ.get("ZEREF_GROW_WIDTH","0"))
 GROW_VOCAB=int(os.environ.get("ZEREF_GROW_VOCAB","0"))
 # 009 unbounded growth: the only limits are physical. Time budget is detected at runtime; when hit,
@@ -327,6 +330,8 @@ GROW_VOCAB=int(os.environ.get("ZEREF_GROW_VOCAB","0"))
 TIME_BUDGET_S=float(os.environ.get("ZEREF_006_TIME_BUDGET_S","0"))  # 0 = no budget
 WIP_IN=os.environ.get("ZEREF_GROWTH_WIP_IN","");WIP_OUT=os.environ.get("ZEREF_GROWTH_WIP_OUT","build/zeref-006/growth-wip.pt")
 LIMITS_HIT=[]
+GROWTH_ROLLBACK_RECEIPTS=[]
+GROWTH_DOSE_RECEIPTS=[]
 HEBBIAN_LR=float(os.environ.get("ZEREF_HEBBIAN_LR","0.0003"))  # new params start from zero; base LR unchanged
 # Gear LR (Cory, 2026-11-12): the 12D/54D "gear" scalars that live in the base group (each block's
 # state-attention gate/sigma and the dyn12/Trinity k, g12/gamma) get their own optimizer group at
@@ -373,7 +378,12 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
    for p,i in zip(l,g["params"]):
     if p is None:return None
     s_=st.get(i)
-    if s_ is not None and "exp_avg" in s_ and tuple(s_["exp_avg"].shape)!=tuple(p.shape):return None
+    if s_ is not None and "exp_avg" in s_ and tuple(s_["exp_avg"].shape)!=tuple(p.shape):
+     # Expanded tensor: parent moments are its old slice. Pad-able shapes
+     # map with zero moments on the new slice (dose parity incl. Adam
+     # state); anything else still refuses this layout.
+     old=tuple(s_["exp_avg"].shape)
+     if len(old)!=len(p.shape) or any(o>n for o,n in zip(old,p.shape)):return None
     m[id(p)]=i  # duplicates: torch keys state by the LAST index, so last wins (same as save)
   return m
  how,m=None,None
@@ -386,7 +396,13 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
   ids=[];mapped=0
   for p in params:
    ids.append(idx)
-   if m is not None and id(p) in m and m[id(p)] in st:new_state[idx]=st[m[id(p)]];mapped+=1
+   if m is not None and m.get(id(p)) is not None and m[id(p)] in st:
+    entry=dict(st[m[id(p)]])
+    for key in ("exp_avg","exp_avg_sq"):
+     t=entry.get(key)
+     if t is not None and tuple(t.shape)!=tuple(p.shape):
+      padded=torch.zeros_like(p);padded[tuple(slice(0,d) for d in t.shape)]=t;entry[key]=padded
+    new_state[idx]=entry;mapped+=1
    idx+=1
   new_groups.append({**hyper,"params":ids})
   log["groups"].append({"group":gi,"params":len(params),"state_mapped":mapped,"fresh":len(params)-mapped,
@@ -471,26 +487,55 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    "gain_slots0_11_after_floor":M12.floor_gain(model,M12.gain_floor()),"tally":{}})
   print("ZEREF_12D_MOUTH_INIT="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
  base=model.base_parameters();hebb=model.hebbian_parameters();parent_model=model
+ depth_fresh=set();depth_fresh_names=[];expanded_names=[]
  if GROW_LAYERS:
   # 008 repeatable growth: function-preserving depth expansion (identical logits at growth).
   # New block params join the fresh-moment group (no anchor to their zero init); parent order kept.
   from rawrphos.architecture.model import grow_depth
-  model,fresh=grow_depth(model,GROW_LAYERS)
+  model,depth_fresh=grow_depth(model,GROW_LAYERS)
+  depth_fresh_names=[n for n,p_ in model.named_parameters() if id(p_) in depth_fresh]
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
-  hebb+=[p for p in model.parameters() if id(p) in fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
+  hebb+=[p for p in model.parameters() if id(p) in depth_fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
  if GROW_WIDTH or GROW_VOCAB:
   from rawrphos.architecture.model import grow_vocab,grow_width
-  fresh=set()
   if GROW_WIDTH:
-   model,fw=grow_width(model,GROW_WIDTH);fresh|=fw
+   model,_fw=grow_width(model,GROW_WIDTH)
    print("ZEREF_GROW_WIDTH="+json.dumps({"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"parameters":model.parameter_count()}),flush=True)
   if GROW_VOCAB:
-   model,fv=grow_vocab(model,GROW_VOCAB);fresh|=fv
+   model,_fv=grow_vocab(model,GROW_VOCAB)
    print("ZEREF_GROW_VOCAB="+json.dumps({"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"parameters":model.parameter_count()}),flush=True)
+  # Dose parity: expanded tensors contain the approved parent slice, so
+  # they stay in the anchored base group at candidate LR. Only wholly
+  # new depth blocks join the fresh Hebbian-dose group.
+  # Names, not parameter ids: each grow call rebuilds the model, so ids
+  # from the width step are stale after the vocab step.
+  expanded_names=sorted(n for n,_p in model.named_parameters()
+   if ((GROW_WIDTH and (".ffn.0." in n or n.endswith(".ffn.2.weight")))
+   or (GROW_VOCAB and n=="token.weight")) and n not in depth_fresh_names)
+  _named=dict(model.named_parameters())
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
-  hebb+=[p for p in model.parameters() if id(p) in fresh and id(p) not in _h]
+  hebb+=[_named[n] for n in depth_fresh_names if id(_named[n]) not in _h]
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
+  assert {id(_named[n]) for n in expanded_names}<={id(p) for p in base}
+  assert not {id(_named[n]) for n in expanded_names}&hid
+ if GROW_LAYERS or GROW_WIDTH or GROW_VOCAB:
+  # Rollback receipt, before any WIP resume or training step: rolling
+  # the grown model back must reproduce the approved parent hash and
+  # logits exactly, or the round fails closed here.
+  from rawrphos.architecture.model import growth_rollback_receipt
+  _receipt=growth_rollback_receipt(parent_model,model,torch.tensor([[0,1,2,3]]))
+  if expanded_names:
+   # End to end: one parity-dose training step on a copy, then rollback
+   # to parent exact hash and logits, manifest v2 from grown shapes.
+   # Raises (fail-closed) on any mismatch, before WIP or training.
+   from zeref_growth_rollback import prove_growth_rollback
+   _eff_lr=LR if lr is None else lr
+   _receipt["train_step_rollback"]=prove_growth_rollback(parent_model,model,candidate_lr=_eff_lr,base_lr=LR,hebbian_lr_value=HEBBIAN_LR,anchor_mult=anchor_mult,anchor_coeff=ANCHOR,expanded_names=expanded_names)
+  _receipt["timing"]="pre_wip_pre_training";GROWTH_ROLLBACK_RECEIPTS.append(_receipt)
+  print("ZEREF_GROWTH_ROLLBACK_RECEIPT="+json.dumps(_receipt,sort_keys=True),flush=True)
+  if not _receipt["hash_verified"] or not _receipt["function_preserving"]:
+   raise RuntimeError("growth rollback proof failed, refusing to train the grown model")
  # Anchor reference is the grown approved parent, captured BEFORE any WIP
  # resume overwrites the weights. Proof run 50645949095 resumed a 315-step
  # WIP in every variant and then cloned the anchor from the WIP, so the
@@ -522,6 +567,13 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  groups=[{"params":g_} for g_ in groups_now]
  lr=LR if lr is None else lr;min_frac=LR_MIN_FRACTION if min_frac is None else min_frac
  group_lrs=[lr]+([hebbian_lr(lr,LR,HEBBIAN_LR)] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])  # Hebbian dose scales with candidate dose, capped at HEBBIAN_LR
+ if expanded_names:
+  _named=dict(model.named_parameters())
+  _dose=growth_dose_receipt(lr,LR,HEBBIAN_LR,anchor_mult=anchor_mult,expanded_tensors=len(expanded_names),expanded_scalars=sum(_named[n].numel() for n in expanded_names))
+  _dose.update({"candidate":recovery_candidate,"expanded_names":expanded_names,
+   "grow_width":GROW_WIDTH,"grow_vocab":GROW_VOCAB})
+  GROWTH_DOSE_RECEIPTS.append(_dose)
+  print("ZEREF_GROWTH_DOSE="+json.dumps(_dose,sort_keys=True),flush=True)
  if gears:print("ZEREF_GEAR_LR="+json.dumps({"mult":GEAR_LR_MULT,"lr":lr*GEAR_LR_MULT,"params":len(gears),
   "scalars":sum(p.numel() for p in gears),"anchored":True}),flush=True)
  opt=torch.optim.AdamW(groups,lr=lr,weight_decay=.01)
@@ -1041,6 +1093,8 @@ def main(recovery=False):
   "growth_recipe":"sqrt_balanced+replay+l2_anchor+rigetti_sim_order+chat_mix",
   "selected_candidate":sel_i,"candidates_trained":len(cands),
   "growth_limits_hit":LIMITS_HIT,
+  "growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS,
+  "growth_dose_receipts":GROWTH_DOSE_RECEIPTS,
   "capacity_growth_lineage":list(parent["metadata"].get("capacity_growth_lineage",[]))
    +([{"from_layers":parent["model"].config.n_layers,
    "to_layers":parent["model"].config.n_layers+GROW_LAYERS,"method":"grow_depth_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_LAYERS else [])
@@ -1135,7 +1189,7 @@ def main(recovery=False):
   "native_game_progress_demonstrated":False,
   "teacher_is_scripted_not_human":True,
   "candidate_action_diversity_not_navigation_progress":True,
-  "growth_limits_hit":LIMITS_HIT,"skipped_batches":list(SKIPPED),"training_logs":logs,"elapsed_seconds":round(time.perf_counter()-now,3)}
+  "growth_limits_hit":LIMITS_HIT,"growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS,"growth_dose_receipts":GROWTH_DOSE_RECEIPTS,"skipped_batches":list(SKIPPED),"training_logs":logs,"elapsed_seconds":round(time.perf_counter()-now,3)}
  if recovery:
   # Recovery never needs private training text; retain verified counts/hashes instead.
   source_summary=recovery_progress.get("training_data_summary") or {}
