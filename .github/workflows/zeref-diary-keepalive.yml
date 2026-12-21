@@ -25,6 +25,8 @@ jobs:
     # runs cancelled in each chained loop, 2026-12-21 audit). The gate
     # job runs outside the group and only lets a schedule run proceed when
     # fewer than two loop jobs are active (one running, one successor).
+    # A waiting run with no loop job listed yet counts as pending, which
+    # covers successors queued by the old workflow-level concurrency.
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -53,7 +55,7 @@ jobs:
           done
           active=0
           for id in $ids; do
-            if ! status=$(gh api "repos/$R/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "keepalive") | .status][0] // "unknown"'); then
+            if ! status=$(gh api "repos/$R/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "keepalive") | .status][0] // "pending"'); then
               echo "::error::could not read jobs for run $id; failing visibly instead of risking a cancelled successor"
               exit 1
             fi
