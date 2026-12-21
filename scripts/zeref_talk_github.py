@@ -920,6 +920,20 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     lesson_block = (
         "Teacher lesson she learned earlier (TEACHER, not her words): "
         + lesson["lesson"]) if lesson else None
+    # Teacher connecting rule (Cory 2026-12-21): teachers help with the
+    # answer. Bounded pain, novelty, and confusion trigger labelled
+    # retrieval from the memory shelves into the scaffold lane before
+    # she replies. The study lane supplies its own teacher_block and is
+    # never overridden. Her reply stays verbatim hers either way.
+    sys.path.insert(0, str(REPO / "scripts"))
+    from zeref_teacher_connecting import connecting_receipt, teacher_block as _connecting_block
+    _novelty = novelty_receipt(text, history)
+    teacher_connecting = connecting_receipt(
+        text, _novelty.get("novelty") or 0.0,
+        door_kinds=door_question_kinds(text),
+        root=REPO, talk_rows_path=talk_rows_path)
+    if teacher_block is None and teacher_connecting["retrieved"]:
+        teacher_block = _connecting_block(teacher_connecting["retrieved"])
     if senses is None and senses_enabled and carried and carried["state12"]:
         # No fresh record: carried Hebbian state12 rides labelled CARRIED,
         # never dressed as fresh MEASURED or SIMULATED senses.
@@ -1028,7 +1042,9 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         scored = door_reply_score(
             candidate, text, history,
             senses["label"] if senses else None,
-            lesson_text=lesson["lesson"] if lesson else None)
+            lesson_text=" ".join(
+                ([lesson["lesson"]] if lesson else [])
+                + [item["text"] for item in teacher_connecting["retrieved"]]) or None)
         candidates.append({"reply": candidate, "seed": candidate_seed,
                            "temperature": cand_temp,
                            "control12": "control_vector" in kwargs,
@@ -1087,6 +1103,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                              "last_lesson_hash": carried["last_lesson_hash"]}
                             if carried else None),
         "teacher_lesson_context": lesson,
+        "teacher_connecting": teacher_connecting,
         "window": window,
         "tokenizer_fold": fold_receipt,
         "novelty": window.get("novelty"),

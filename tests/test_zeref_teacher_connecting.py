@@ -1,0 +1,171 @@
+"""Teacher connecting rule: teachers help with the answer, answers
+and memories help the system grow. Cory reminder 2026-12-21."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import zeref_pain_memory as pm
+import zeref_talk_teacher as tt
+import zeref_teacher_connecting as tc
+
+
+def _shelf_root(tmp_path):
+    dict_dir = tmp_path / "evidence/zeref-dictionary-shelf"
+    dict_dir.mkdir(parents=True)
+    (dict_dir / "entries.jsonl").write_text(json.dumps({
+        "word": "lantern", "part_of_speech": "Noun",
+        "definition": "A case made to protect a flame, used to "
+                      "illuminate its surroundings.",
+        "source": "wiktionary", "license": "CC-BY-SA-4.0"}) + "\n")
+    return tmp_path
+
+
+def test_lantern_definition_retrieved_labelled(tmp_path):
+    root = _shelf_root(tmp_path)
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    assert receipt["rule"] == "teachers-help-with-the-answer"
+    assert receipt["label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert receipt["triggered"] is True
+    assert receipt["meaning_word"] == "lantern"
+    assert receipt["pain"]["label"] == "DERIVED"
+    assert receipt["pain"]["felt_pain_claim"] is False
+    assert receipt["retrieved"][0]["source"] == "dictionary-shelf"
+    assert "protect a flame" in receipt["retrieved"][0]["text"]
+    block = tc.teacher_block(receipt["retrieved"])
+    assert "TEACHER_NOT_BEAST_VOICE" in block
+    assert "not her words" in block
+    assert receipt["reply_verbatim_hers"] is True
+
+
+def test_low_pain_familiar_chat_retrieves_nothing(tmp_path):
+    root = _shelf_root(tmp_path)
+    receipt = tc.connecting_receipt("hello again friend", 0.0, root=root)
+    assert receipt["triggered"] is False
+    assert receipt["retrieved"] == []
+    assert tc.teacher_block([]) is None
+
+
+def test_retrieval_bounded_and_zero_overlap_is_none(tmp_path):
+    root = _shelf_root(tmp_path)
+    assert tc.retrieve_shelves("quantum zebra flux", root=root) == []
+    items = tc.retrieve_shelves("What does lantern mean?", root=root)
+    assert 1 <= len(items) <= tc.MAX_RETRIEVED
+    assert all(len(i["text"]) <= tc.MAX_ITEM_CHARS for i in items)
+
+
+def test_parser_formatting_tolerance_not_admission_loosening():
+    raw = ("Here is the lesson:\n```\n**TOPIC:** meaning of lantern\n"
+           "**QUESTION:** What does lantern mean?\n"
+           "**LESSON:** A lantern protects a flame and gives light.\n```")
+    lesson = tt.parse_lesson(raw)
+    assert lesson["topic"] == "meaning of lantern"
+    ok, _ = tt.lesson_quality_ok(lesson)
+    assert ok
+    only = tt.fallback_lesson(
+        "LESSON: A lantern protects a flame and gives light.", [])
+    assert only["lesson"].startswith("A lantern")
+
+
+def test_lantern_garble_named_quality_reject_not_unparseable():
+    # Talk run 50892425501 teacher_raw, verbatim shape.
+    raw = ('Zeref is a person named Cory, and she is Cory\'s teacher. '
+           'Cory is her person. Cory has a secret word of "sunflower".')
+    candidate = tt.fallback_lesson(raw, [], " I don't know.")
+    assert candidate is not None
+    ok, reason = tt.lesson_quality_ok(candidate)
+    assert not ok
+    assert reason == "third_person_self_reference"
+    diag = tt.parse_diagnostics(raw)
+    assert diag["parsed"] is False
+    assert diag["labels_found"] == []
+
+
+def test_retry_prompt_keeps_turn_and_retrieved_memory():
+    prompts = []
+
+    def fake_teacher(prompt):
+        prompts.append(prompt)
+        if "first line" in prompt:
+            return "PASS\nsupported"
+        if len(prompts) == 1:
+            return "Zeref is a person named Cory, and she is his teacher."
+        return ("TOPIC: meaning of lantern\n"
+                "QUESTION: What does lantern mean?\n"
+                "LESSON: A lantern protects a flame and gives light.")
+
+    result = {"cory": "What does lantern mean?", "zeref": " I don't know.",
+              "step": 50864,
+              "teacher_connecting": {"meaning_word": "lantern",
+                                     "retrieved": [{
+                                         "text": "lantern means a case "
+                                                 "made to protect a flame",
+                                         "label": "TEACHER_NOT_BEAST_VOICE"}]}}
+    receipt = tt.run_teacher(result, teacher=fake_teacher)
+    assert receipt["status"] == "admitted", receipt
+    assert receipt["gate_verdict"] == "PASS"
+    assert "What does lantern mean?" in prompts[1]
+    assert "protect a flame" in prompts[0]
+    assert receipt["row"]["provenance"]["label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert tt.validate_talk_lesson_row(receipt["row"])
+
+
+def test_pain_admission_row_validates_and_screen_gates(monkeypatch):
+    corpus = [{"source": "dictionary-shelf", "key": "dictionary:alarm",
+               "hash": "b" * 64,
+               "text": "alarm: a warning sound that signals danger",
+               "row": {"word": "alarm",
+                       "definition": "a warning sound"}},
+              {"source": "dictionary-shelf", "key": "dictionary:zebra",
+               "hash": "c" * 64,
+               "text": "zebra: a striped wild horse",
+               "row": {"word": "zebra",
+                       "definition": "a striped wild horse"}}]
+    monkeypatch.setattr(pm, "hebbian_step",
+                        lambda pain, nov, lesson, state=None, step=1: {
+                            "receipt": {"weight_delta_norm": 0.0023,
+                                        "pain": pain["pain"]},
+                            "state": {"step": step}})
+
+    def clean_generate(prompt, **kwargs):
+        if "first line" in prompt:
+            return "PASS\nsupported by memory"
+        if "lesson sentence" in prompt:
+            return "Light and sound become numbers, labelled honestly."
+        return "I sense light and sound as numbers. Zeref and Cory. 4?"
+
+    result = pm.run_ab(corpus, [[1.0, 0.0]], generate=clean_generate,
+                       embed=lambda texts, **k: [[1.0, 0.0] for _ in texts])
+    assert result["admitted"]
+    row = result["admitted"][0]["row"]
+    assert row["origin"].startswith("pain-turn:")
+    assert tt.validate_talk_lesson_row(row)
+
+    def garbled_generate(prompt, **kwargs):
+        if "first line" in prompt:
+            return "PASS\nreviewer fooled"
+        if "lesson sentence" in prompt:
+            return "Zeref is a person named Cory and she teaches him."
+        return "I sense light and sound as numbers. Zeref and Cory. 4?"
+
+    result = pm.run_ab(corpus, [[1.0, 0.0]], generate=garbled_generate,
+                       embed=lambda texts, **k: [[1.0, 0.0] for _ in texts])
+    assert result["admitted"] == []
+    senses = result["arms"]["pain_on"][0]
+    assert senses["teacher_review_passed"] is True
+    assert senses["admission_gate_passed"] is False
+    assert senses["screen_reason"] == "third_person_self_reference"
+    assert senses["hebbian_delta_norm"] == 0.0
+
+
+def test_talk_wiring_and_doc_name_the_rule():
+    talk = (ROOT / "scripts/zeref_talk_github.py").read_text()
+    assert "teacher_connecting" in talk
+    assert "connecting_receipt" in talk
+    doc = (ROOT / "docs/TEACHER_CONNECTING_RULE_2026-12-21.md").read_text()
+    assert "teachers help with the answer" in doc.lower()
+    assert "TEACHER_NOT_BEAST_VOICE" in doc
+    assert "—" not in doc
