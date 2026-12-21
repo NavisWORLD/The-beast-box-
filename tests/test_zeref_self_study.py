@@ -1496,6 +1496,43 @@ def test_single_word_source_prefers_simple_and_wiktionary():
     assert not any("en.wikipedia.org/api" in call for call in calls)
 
 
+def test_wiktionary_symbol_sense_is_not_a_meaning():
+    # Live proof 2026-12-21 run 50727017188: topic tabs admitted
+    # "ISO 639-3 language code for Tabasaran" (Symbol sense) as its
+    # definition; narration failed 12/12, topic token absent. The
+    # dictionary shelf already skips Symbol and Proper noun senses.
+    def opener(request, timeout=0):
+        url = request.full_url
+        class Resp:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                if "en.wiktionary.org" in url and url.endswith("/tabs"):
+                    return json.dumps({"en": [
+                        {"partOfSpeech": "Noun", "definitions": [
+                            {"definition": "plural of tab"}]},
+                        {"partOfSpeech": "Symbol", "definitions": [
+                            {"definition":
+                             "ISO 639-3 language code for Tabasaran."}]},
+                    ]}).encode()
+                if "en.wiktionary.org" in url:
+                    return json.dumps({"en": [{
+                        "partOfSpeech": "Noun",
+                        "definitions": [{"definition":
+                            "A small flat piece used to mark a place."}]}]}
+                    ).encode()
+                return json.dumps({"AbstractText": "",
+                                   "AbstractSource": "",
+                                   "AbstractURL": ""}).encode()
+        return Resp()
+    source = S.fetch_abstract("What does tabs mean?", opener=opener)
+    assert source["source"] == "Wiktionary"
+    assert "Tabasaran" not in source["abstract"]
+    assert "small flat piece" in source["abstract"]
+
+
 def test_covered_topic_skips_without_ledger_write(tmp_path):
     # Ask burned three slots after its definition lesson was admitted.
     lessons = [{"user": "What does ask mean?",
@@ -1508,4 +1545,5 @@ def test_covered_topic_skips_without_ledger_write(tmp_path):
     assert receipt["status"] == "skipped:covered_topic"
     assert receipt["topic"] == "ask"
     assert not ledger.exists() or ledger.read_text() == ""
+
 
