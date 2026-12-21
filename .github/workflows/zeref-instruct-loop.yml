@@ -161,7 +161,7 @@ jobs:
           cat /tmp/admission.json
           python3 scripts/zeref_dictionary_shelf.py \
             --entries evidence/zeref-dictionary-shelf/entries.jsonl \
-            --admit --cap 2 \
+            --admit --cap 6 \
             --ledger talk-data/zeref/talk-lessons-ledger.jsonl \
             --rows talk-data/zeref/talk-lessons-rows.jsonl \
             --state talk-data/zeref/talk-hebbian-state.json \
