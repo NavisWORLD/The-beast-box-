@@ -379,7 +379,11 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
     if p is None:return None
     s_=st.get(i)
     if s_ is not None and "exp_avg" in s_ and tuple(s_["exp_avg"].shape)!=tuple(p.shape):
-     m[id(p)]=None;continue  # expanded tensor: fresh moments, the rest still map by name
+     # Expanded tensor: parent moments are its old slice. Pad-able shapes
+     # map with zero moments on the new slice (dose parity incl. Adam
+     # state); anything else still refuses this layout.
+     old=tuple(s_["exp_avg"].shape)
+     if len(old)!=len(p.shape) or any(o>n for o,n in zip(old,p.shape)):return None
     m[id(p)]=i  # duplicates: torch keys state by the LAST index, so last wins (same as save)
   return m
  how,m=None,None
@@ -392,7 +396,13 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
   ids=[];mapped=0
   for p in params:
    ids.append(idx)
-   if m is not None and m.get(id(p)) is not None and m[id(p)] in st:new_state[idx]=st[m[id(p)]];mapped+=1
+   if m is not None and m.get(id(p)) is not None and m[id(p)] in st:
+    entry=dict(st[m[id(p)]])
+    for key in ("exp_avg","exp_avg_sq"):
+     t=entry.get(key)
+     if t is not None and tuple(t.shape)!=tuple(p.shape):
+      padded=torch.zeros_like(p);padded[tuple(slice(0,d) for d in t.shape)]=t;entry[key]=padded
+    new_state[idx]=entry;mapped+=1
    idx+=1
   new_groups.append({**hyper,"params":ids})
   log["groups"].append({"group":gi,"params":len(params),"state_mapped":mapped,"fresh":len(params)-mapped,
@@ -477,12 +487,13 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    "gain_slots0_11_after_floor":M12.floor_gain(model,M12.gain_floor()),"tally":{}})
   print("ZEREF_12D_MOUTH_INIT="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
  base=model.base_parameters();hebb=model.hebbian_parameters();parent_model=model
- depth_fresh=set();expanded_ids=set()
+ depth_fresh=set();depth_fresh_names=[];expanded_names=[]
  if GROW_LAYERS:
   # 008 repeatable growth: function-preserving depth expansion (identical logits at growth).
   # New block params join the fresh-moment group (no anchor to their zero init); parent order kept.
   from rawrphos.architecture.model import grow_depth
   model,depth_fresh=grow_depth(model,GROW_LAYERS)
+  depth_fresh_names=[n for n,p_ in model.named_parameters() if id(p_) in depth_fresh]
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
   hebb+=[p for p in model.parameters() if id(p) in depth_fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
@@ -494,24 +505,33 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if GROW_VOCAB:
    model,_fv=grow_vocab(model,GROW_VOCAB)
    print("ZEREF_GROW_VOCAB="+json.dumps({"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"parameters":model.parameter_count()}),flush=True)
-  # Each growth step copies the model, so ids from an intermediate step
-  # are stale. Recompute expanded ids by name on the final model.
-  expanded_ids={id(p) for name,p in model.named_parameters()
-   if (GROW_WIDTH and (".ffn.0." in name or ".ffn.2.weight" in name))
-   or (GROW_VOCAB and name=="token.weight")}
   # Dose parity: expanded tensors contain the approved parent slice, so
   # they stay in the anchored base group at candidate LR. Only wholly
   # new depth blocks join the fresh Hebbian-dose group.
+  # Names, not parameter ids: each grow call rebuilds the model, so ids
+  # from the width step are stale after the vocab step.
+  expanded_names=sorted(n for n,_p in model.named_parameters()
+   if ((GROW_WIDTH and (".ffn.0." in n or n.endswith(".ffn.2.weight")))
+   or (GROW_VOCAB and n=="token.weight")) and n not in depth_fresh_names)
+  _named=dict(model.named_parameters())
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
-  hebb+=[p for p in model.parameters() if id(p) in depth_fresh and id(p) not in _h]
+  hebb+=[_named[n] for n in depth_fresh_names if id(_named[n]) not in _h]
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
-  assert expanded_ids<={id(p) for p in base} and not expanded_ids&hid
+  assert {id(_named[n]) for n in expanded_names}<={id(p) for p in base}
+  assert not {id(_named[n]) for n in expanded_names}&hid
  if GROW_LAYERS or GROW_WIDTH or GROW_VOCAB:
   # Rollback receipt, before any WIP resume or training step: rolling
   # the grown model back must reproduce the approved parent hash and
   # logits exactly, or the round fails closed here.
   from rawrphos.architecture.model import growth_rollback_receipt
   _receipt=growth_rollback_receipt(parent_model,model,torch.tensor([[0,1,2,3]]))
+  if expanded_names:
+   # End to end: one parity-dose training step on a copy, then rollback
+   # to parent exact hash and logits, manifest v2 from grown shapes.
+   # Raises (fail-closed) on any mismatch, before WIP or training.
+   from zeref_growth_rollback import prove_growth_rollback
+   _eff_lr=LR if lr is None else lr
+   _receipt["train_step_rollback"]=prove_growth_rollback(parent_model,model,candidate_lr=_eff_lr,base_lr=LR,hebbian_lr_value=HEBBIAN_LR,anchor_mult=anchor_mult,anchor_coeff=ANCHOR,expanded_names=expanded_names)
   _receipt["timing"]="pre_wip_pre_training";GROWTH_ROLLBACK_RECEIPTS.append(_receipt)
   print("ZEREF_GROWTH_ROLLBACK_RECEIPT="+json.dumps(_receipt,sort_keys=True),flush=True)
   if not _receipt["hash_verified"] or not _receipt["function_preserving"]:
@@ -547,10 +567,10 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  groups=[{"params":g_} for g_ in groups_now]
  lr=LR if lr is None else lr;min_frac=LR_MIN_FRACTION if min_frac is None else min_frac
  group_lrs=[lr]+([hebbian_lr(lr,LR,HEBBIAN_LR)] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])  # Hebbian dose scales with candidate dose, capped at HEBBIAN_LR
- if expanded_ids:
-  _dose=growth_dose_receipt(lr,LR,HEBBIAN_LR)
-  _dose.update({"candidate":recovery_candidate,"expanded_tensors":len(expanded_ids),
-   "expanded_scalars":sum(p.numel() for p in base if id(p) in expanded_ids),
+ if expanded_names:
+  _named=dict(model.named_parameters())
+  _dose=growth_dose_receipt(lr,LR,HEBBIAN_LR,anchor_mult=anchor_mult,expanded_tensors=len(expanded_names),expanded_scalars=sum(_named[n].numel() for n in expanded_names))
+  _dose.update({"candidate":recovery_candidate,"expanded_names":expanded_names,
    "grow_width":GROW_WIDTH,"grow_vocab":GROW_VOCAB})
   GROWTH_DOSE_RECEIPTS.append(_dose)
   print("ZEREF_GROWTH_DOSE="+json.dumps(_dose,sort_keys=True),flush=True)
