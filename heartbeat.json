@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69247,
+ "disk_free_mb": 68975,
  "last_batch": {
   "grad_norm": 8.273497581481934,
   "sources": {
@@ -16,14 +16,14 @@
   "step": 307
  },
  "last_lines": [
-  "ZEREF_PRETRAIN_SLICE={\"rows\": 3000, \"tokens\": 626225, \"sha256\": \"864ab917f6e612fed7757ea41a40480b9a44d465b77129db121f992042cfd6ce\", \"per_batch\": 2}",
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.4264841616153716, \"index\": 1, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"retention_nll\": 4.27235746383667, \"selection_score\": 3.4264841616153716}, \"candidates_finished\": [0, 1, 2], \"control",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 1, \"chat_a_nll\": 3.4264841616153716, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 1, \"chat_a_nll\": 3.4264841616153716, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"020dd19c67c8eff70230f2f74c5483faaabe8cb8c7138739c6dabec18fe764fa\", \"drop\": 0.5, \"first_tick\": 80174, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 80773, \"pairing\": \"by training-step time, not by meaning (no owner sens",
+  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 272, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 3952, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a"
  ],
- "log_bytes": 435896,
- "mem_available_mb": 13873,
+ "log_bytes": 436637,
+ "mem_available_mb": 13766,
  "run_id": "50738507261",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1200,
- "ts": 1797856824.6948018
+ "trainer_rss_mb": 1314,
+ "ts": 1797856886.3795235
 }
