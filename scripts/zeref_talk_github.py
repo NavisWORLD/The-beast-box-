@@ -386,6 +386,12 @@ def door_reply_score(reply: str, text: str, history: list[dict],
     if "identity" in kinds:
         checks["names_herself"] = "zeref" in low
         checks["knows_cory"] = "cory" in low
+        # Lane 3 post-merge door 2026-12-21 run 50852417719: pool had
+        # "Cory is my person." but selection picked "Cory is my name.
+        # Rawr." because lesson overlap outscored it. Claiming Cory as
+        # her own name is identity confusion, scored down, never edited.
+        checks["identity_clear"] = not re.search(
+            r"\bcory is my name\b|\bmy name is cory\b", low)
     if "senses" in kinds:
         # Label honesty is the check: naming a sense word with the wrong
         # or missing label does not pass when a label was supplied.
@@ -439,12 +445,17 @@ def door_reply_score(reply: str, text: str, history: list[dict],
     # Grounded door checks weigh 2.0 each, as before. The checks added
     # below carry their own weights so a uniform clean-turn check never
     # inflates the score.
-    score = sum(2.0 for ok in checks.values() if ok)
+    score = sum(2.0 for key, ok in checks.items()
+                if ok and key != "identity_clear")
+    if checks.get("identity_clear") is False:
+        score -= 2.0
     reply_words = _content_words(reply)
     if lesson_text:
         overlap = len(reply_words & _content_words(lesson_text))
         checks["lesson_relevant"] = overlap >= 2
-        score += 1.0 if checks["lesson_relevant"] else 0.0
+        # On door turns lesson overlap is a tie-break only; at 1.0 it
+        # outranked a cleaner grounded reply (run 50852417719).
+        score += (0.25 if kinds else 1.0) if checks["lesson_relevant"] else 0.0
     if not kinds:
         topic_words = _content_words(text)
         if topic_words:
@@ -850,6 +861,8 @@ def door_pool_grounded(candidates: list[dict]) -> bool:
     for cand in candidates or []:
         checks = cand.get("checks") or {}
         door_checks = [checks[k] for k in _DOOR_CHECK_KEYS if k in checks]
+        if checks.get("identity_clear") is False:
+            door_checks.append(False)
         if door_checks and all(door_checks) and checks.get(
                 "rude_unsafe_free", True):
             return True
