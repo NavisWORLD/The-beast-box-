@@ -126,3 +126,42 @@ export function growthModelContext(growth) {
     ', stability ' + clamp(growth.stability, 0, 100) + ', signal ' +
     clamp(growth.signal, 0, 100) + '. Stimulus is local classical QVM-inspired simulation, not Rigetti hardware.';
 }
+
+export const COLLECTIVE_RECEIPT_SCHEMA = 'beastbox-collective-growth-receipt-v1';
+
+/**
+ * Consent-gated collective receipt: aggregate counts only, for a shared-world
+ * lineage record. Each creature keeps its own memory; minds are never merged
+ * and no visitor ID, beast key, or transcript text is included. Returns null
+ * unless consent is exactly true and any lineage pin supplied is well formed.
+ * Building a receipt sends nothing; a caller still needs its own consent flow
+ * before storing or sharing it.
+ */
+export function collectiveGrowthReceipt(growth, { consent = false, pinStep = null, pinSha256 = null } = {}) {
+  if (consent !== true || !growth || !(growth.exchanges >= 1)) return null;
+  if (pinStep !== null && (!Number.isInteger(pinStep) || pinStep < 1)) return null;
+  if (pinSha256 !== null && !/^[0-9a-f]{64}$/.test(pinSha256)) return null;
+  const counts = {};
+  for (const key of COUNTS) counts[key] = clamp(growth.stimulus?.counts?.[key] ?? 0, 0, MAX_SHOTS);
+  return {
+    schema: COLLECTIVE_RECEIPT_SCHEMA,
+    consent: true,
+    aggregate_only: true,
+    visitor_id_included: false,
+    transcript_included: false,
+    merged_minds: false,
+    shared_world: 'aggregate counts only; each creature keeps its own memory',
+    lineage: { pin_step: pinStep, pin_sha256: pinSha256 },
+    exchanges: clamp(growth.exchanges, 0, MAX_EXCHANGES),
+    curiosity: clamp(growth.curiosity, 0, 100),
+    resonance: clamp(growth.resonance, 0, 100),
+    stability: clamp(growth.stability, 0, 100),
+    signal: clamp(growth.signal, 0, 100),
+    stimulus: {
+      source: GROWTH_SOURCE,
+      label: 'SIMULATED local classical QVM-inspired stimulus, not Rigetti hardware',
+      shots: Object.values(counts).reduce((a, b) => a + b, 0),
+      counts,
+    },
+  };
+}
