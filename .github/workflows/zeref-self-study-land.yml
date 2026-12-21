@@ -180,6 +180,10 @@ jobs:
           git -c user.name="emeth-self-study-land" -c user.email="emeth@local" commit \
             -m "Land $clean clean TAUGHT row(s) from zeref-self-study (run ${{ github.run_id }})"
           git push origin "$BRANCH"
+          # Actions-token PR creation is refused under current repo policy
+          # (branch push works, gh pr create fails; Cory security call, not
+          # changed here). Warn loudly and keep the pushed branch as the
+          # receipt for an owner-lane PR instead of failing the whole loop.
           gh pr create --base main --head "$BRANCH" \
             --title "Land $clean clean TAUGHT row(s) from zeref-self-study (run ${{ github.run_id }})" \
             --body "Self-study landing bridge (run ${{ github.run_id }}).
@@ -193,4 +197,4 @@ jobs:
           - Destination: evidence/zeref-growing-self-study/dialogue.jsonl (append only; Growing Zeref only, never the pinned corpus).
           - Heldout hash list untouched (verified by git diff --exit-code before commit).
 
-          Human review required; this workflow never merges."
+          Human review required; this workflow never merges." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."

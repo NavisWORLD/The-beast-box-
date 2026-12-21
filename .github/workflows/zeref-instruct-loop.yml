@@ -205,9 +205,13 @@ jobs:
           git add docs/zeref-upgrade-diary evidence/instruct-loop
           git commit -m "Zeref instruct upgrade diary, teacher labeled, gates untouched"
           git push origin "$BRANCH"
+          # Actions-token PR creation is refused under current repo policy
+          # (branch push works, gh pr create fails; Cory security call, not
+          # changed here). Warn loudly and keep the pushed branch as the
+          # receipt for an owner-lane PR instead of failing the whole loop.
           gh pr create --head "$BRANCH" --base main \
             --title "Zeref instruct upgrade diary ${{ github.run_id }}" \
-            --body "Repeated failed instruct evidence earned this upgrade proposal. Free local SmolLM2-360M teacher words labeled TEACHER, screened, bounded paths, allowlisted tests. Diary-style note separate from diary chain. She never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched."
+            --body "Repeated failed instruct evidence earned this upgrade proposal. Free local SmolLM2-360M teacher words labeled TEACHER, screened, bounded paths, allowlisted tests. Diary-style note separate from diary chain. She never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."
       - name: Publish cycle receipt
         if: always()
         uses: actions/upload-artifact@v4
