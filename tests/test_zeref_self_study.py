@@ -761,7 +761,7 @@ def test_picker_moves_to_next_topic_after_pinned_retries_exhausted():
     assert later["topic"] == "blocker"
 
 
-def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_path):
+def test_curiosity_picker_prefers_chooser_admission_at_equal_novelty(tmp_path):
     curiosity = tmp_path / "chooses.jsonl"
     records = [
         {
@@ -779,6 +779,38 @@ def test_curiosity_picker_skips_topics_rejected_by_chooser_source_admission(tmp_
     assert picked is not None
     assert picked["topic"] == "passenger"
     assert picked["trigger"] == "self_curiosity"
+
+
+def test_curiosity_novel_topic_not_banned_by_reader_row_rejection(tmp_path):
+    # Live proof 2026-12-21 run 50725197630: cosmos novelty 0.667 and
+    # tabs novelty 1.0 were banned by kept_for_lessons=False (that flag
+    # judges one reader row, not study source admission), the only
+    # admitted curiosity topic was fully covered, and study skipped
+    # covered_topic without narration ever running. Admission screens
+    # downstream are unchanged.
+    curiosity = tmp_path / "chooses.jsonl"
+    records = [
+        {
+            "run_at_utc": "2026-12-20T21:55:55Z",
+            "picks": [["cosmos", "frequent word"], ["kindness", "frequent word"]],
+        },
+        {"topic": "cosmos", "kept_for_lessons": False,
+         "url": "https://simple.wikipedia.org/wiki/Universe"},
+        {"topic": "kindness", "kept_for_lessons": True,
+         "url": "https://en.wikipedia.org/wiki/Kindness"},
+        # Duplicate later run must not erase an earlier admission.
+        {"topic": "kindness", "kept_for_lessons": False, "url": None},
+    ]
+    curiosity.write_text("".join(json.dumps(row) + "\n" for row in records))
+    lessons = [{"user": "What does kindness mean?",
+                "assistant": "Kindness means being gentle and helpful."}] * 3
+    picked = S.pick_curiosity_question(
+        [curiosity], lessons, [],
+        now=datetime(2026, 12, 21, tzinfo=timezone.utc))
+    assert picked is not None
+    assert picked["topic"] == "cosmos"
+    assert picked["novelty"] == 1.0
+    assert picked["chooser_kept_for_lessons"] is False
 
 
 def test_study_picker_rejects_ambiguous_bare_topics_but_keeps_contextual_topics():
@@ -1476,3 +1508,4 @@ def test_covered_topic_skips_without_ledger_write(tmp_path):
     assert receipt["status"] == "skipped:covered_topic"
     assert receipt["topic"] == "ask"
     assert not ledger.exists() or ledger.read_text() == ""
+
