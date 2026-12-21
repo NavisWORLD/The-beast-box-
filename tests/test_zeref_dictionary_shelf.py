@@ -21,12 +21,13 @@ def _heb(state, dyn, text, step):
 
 def test_tranche_counts_honest():
     # Tranche 1 was 24; tranches 2, 3, 4, and 5 each added the
-    # bounded 100 on 2026-12-20, tranche 6 added 100 on 2026-12-21.
+    # bounded 100 on 2026-12-20, tranches 6 and 7 each added 100
+    # on 2026-12-21.
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 524
+    assert counts["entries"] == 624
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 524}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 624}
     words = [e["word"] for e in entries]
     assert len(words) == len(set(words))
     by_word = {e["word"]: e["definition"] for e in entries}
