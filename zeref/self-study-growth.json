@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 8,
-    "ledger_entries": 74,
-    "native_attempts": 29,
-    "teacher_review_pass_rate": 0.068966,
+    "comparable_topic_trajectories": 9,
+    "ledger_entries": 75,
+    "native_attempts": 30,
+    "teacher_review_pass_rate": 0.066667,
     "teacher_review_passes": 2,
-    "teacher_reviews": 29
+    "teacher_reviews": 30
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "8477aaa55f12f1c4",
-      "lexical_diversity": 0.73913,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.285714,
-      "source_url": "https://en.wiktionary.org/wiki/remember",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T02:40:01.707706Z",
-      "topic": "remember",
-      "word_count": 23
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "d4bc6e0022527953",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-21T20:20:30.347460Z",
       "topic": "access",
       "word_count": 4
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "9d922c172ef4d181",
+      "lexical_diversity": 0.923077,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/access",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-21T21:41:39.439055Z",
+      "topic": "access",
+      "word_count": 13
     }
   ],
   "ledger_chain_verified": true,
@@ -279,6 +279,17 @@
   },
   "schema": "zeref-growth-metrics/v1",
   "trajectories": [
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/access",
+      "topic": "access"
+    },
     {
       "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
