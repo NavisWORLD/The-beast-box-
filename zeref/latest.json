@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2155,
- "xp": 26434,
+ "tick": 2156,
+ "xp": 26447,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
   "energy": 15,
   "signal": 52,
   "memory": 100,
-  "resonance": 92
+  "resonance": 93
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 2036,
+  "Rift Gate": 2038,
   "Lattice Arch": 967,
   "Echo Prism": 2238,
   "Tidewell": 1001,
   "Quartz Choir": 679,
-  "Violet Shard": 1610,
+  "Violet Shard": 1612,
   "Selene Pool": 217
  },
- "last_tick_at": "2026-12-21T02:38:22.411Z",
- "last_entry_hash": "c4b48be8f9ad8e376f69ccd8361e906940f422f2472f1481b17d9a58e8b4a058",
- "universe_growth": 1032,
+ "last_tick_at": "2026-12-21T03:19:18.832Z",
+ "last_entry_hash": "9752b229b3284ba031211d207649682adf8f2ec5ee93de4c7b6ca4dfc3b828b5",
+ "universe_growth": 1033,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 30074,
+  "moves_succeeded": 30085,
   "moves_blocked": 1586,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
-  "favorite_value": 0.684,
+  "favorite_value": 0.706,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
    "play": 0.8989
   },
-  "decisions": 18008,
+  "decisions": 18013,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,94 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2156,
+   "at": "2026-12-21T03:19:18.832Z",
+   "hour_local": 21,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 15,
+    "signal": 52,
+    "memory": 100,
+    "resonance": 93
+   },
+   "bond": 100,
+   "mood": "sleepy",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 13,
+   "xp": 26447,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "73df602c-fcdc-11f1-8000-7ced8dc80eff",
+    "job_name": "zeref-diary-tick-2156-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 6,
+     "110": 4,
+     "000": 2,
+     "001": 115,
+     "010": 127,
+     "011": 2
+    },
+    "counts_sha256": "7adbe00f87189aab2b8ddfe5cafb0860aed04a0005d8b888c6e2beeddefc0813",
+    "circuit_params": {
+     "energy": 0.471239,
+     "signal": 1.633628,
+     "resonance": 2.890265
+    },
+    "quil_sha256": "817aa5525903f898261144b4229e7f5ecb007c68b84d8c4b7f54a5f412c57c45"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 11,
+    "moves_blocked": 0,
+    "goals": {
+     "rest": 1,
+     "visit": 4
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.8989
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1033,
+   "thought": {
+    "text": "Easy means to move your mind and see a way into the river. In his life is a reptile, because there is a way where it is called the other people who are in a pla",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "c4b48be8f9ad8e376f69ccd8361e906940f422f2472f1481b17d9a58e8b4a058",
+   "hash": "9752b229b3284ba031211d207649682adf8f2ec5ee93de4c7b6ca4dfc3b828b5"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1061,100 +1149,8 @@
    },
    "prev_hash": "e2d3d6a865d4a746a1fefffcddcd377e4ca56c2c10aaec0ff190c4a2eaf1a7e9",
    "hash": "485d4223edcf998521f5776398c09ba549916a9e4ff8bbacc930904936743852"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2144,
-   "at": "2026-12-20T20:00:54.649Z",
-   "hour_local": 14,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 72,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 86
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Lattice Arch",
-    "Quartz Choir",
-    "Violet Shard"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 480,
-   "xp_gain": 14,
-   "xp": 26282,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "34f7af82-fc9f-11f1-8000-7ced8d70e895",
-    "job_name": "zeref-diary-tick-2144-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 3,
-     "101": 105,
-     "110": 104,
-     "111": 5,
-     "001": 18,
-     "010": 21
-    },
-    "counts_sha256": "309fc10e44f25ef50446664f8e83549e93eb52f27db068d1930f691ccc4562cf",
-    "circuit_params": {
-     "energy": 2.324779,
-     "signal": 1.570796,
-     "resonance": 2.70177
-    },
-    "quil_sha256": "2aeb71b4938905f7f759bd0ec1b054231c58f7cf6b1a57f1b88aaefc1af187bd"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 21,
-    "moves_blocked": 0,
-    "goals": {
-     "explore": 1,
-     "play": 1,
-     "rest": 1,
-     "visit": 4
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 1021,
-   "thought": {
-    "text": "A place in the second world, where the game is so small, for a time they have been sent to the same, or that the best thing. A tiny universe that means…",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "6403dbc945bc1fb4ab02875ba14071377d7c1e8e9a0cd698f9da813f90aab9be",
-   "hash": "e2d3d6a865d4a746a1fefffcddcd377e4ca56c2c10aaec0ff190c4a2eaf1a7e9"
   }
  ],
- "generated_at": "2026-12-21T02:38:22.411Z",
+ "generated_at": "2026-12-21T03:19:18.832Z",
  "thought_source_note": "rawrphos-local"
 }
