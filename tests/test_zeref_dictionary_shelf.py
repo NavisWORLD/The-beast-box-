@@ -20,13 +20,13 @@ def _heb(state, dyn, text, step):
 
 
 def test_tranche_counts_honest():
-    # Tranche 1 was 24; tranches 2, 3, and 4 each added the bounded
-    # 100 on 2026-12-20.
+    # Tranche 1 was 24; tranches 2, 3, 4, and 5 each added the
+    # bounded 100 on 2026-12-20.
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 324
+    assert counts["entries"] == 424
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 324}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 424}
     assert counts["whole_dictionary_ingested"] is False
     assert counts["lifetime_ceiling"] is None
     for entry in entries:
