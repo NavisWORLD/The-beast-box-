@@ -87,6 +87,63 @@ def test_senses_measured_only_when_record_says_so():
     assert talk.senses_from_onyxx({"nope": 1}) is None
 
 
+def _measured_record():
+    record = json.loads(json.dumps(RECORD))
+    record["sensor_simulation"]["values"] = {"thermal_gradient": 0.461}
+    record["onyxx_sensors"] = {
+        "sight": {"brightness": 0.82, "label": "MEASURED"},
+        "sound": {"loudness": 0.37, "label": "MEASURED"},
+        "world": {"brightness": 0.44, "label": "DERIVED"},
+        "optin": {"sight": True, "sound": True},
+    }
+    return record
+
+
+def test_measured_sensors_reach_prompt_with_exact_labels():
+    # Lane 3 break: Onyxx carries measured sight and sound in
+    # onyxx_sensors and never sets device_measurements, so Talk used
+    # to drop the measured numbers and label the turn SIMULATED only.
+    senses = talk.senses_from_onyxx(_measured_record())
+    assert senses["label"] == "MEASURED"
+    assert senses["labels"] == ["MEASURED", "DERIVED", "SIMULATED"]
+    assert "Senses MEASURED" in senses["block"]
+    assert "light 0.820" in senses["block"]
+    assert "sound 0.370" in senses["block"]
+    assert "World DERIVED" in senses["block"]
+    assert "brightness 0.440" in senses["block"]
+    assert "Senses SIMULATED" in senses["block"]
+    assert "temperature 0.461" in senses["block"]
+    assert senses["measured_values"]["sight"]["brightness"] == 0.82
+    assert senses["derived_values"]["brightness"] == 0.44
+    msgs, _ = talk.assemble_talk_messages(
+        [], "What do you sense right now?", senses["block"])
+    prompt = talk.format_prompt(msgs)
+    assert "MEASURED" in prompt and "light 0.820" in prompt
+
+
+def test_measured_sensors_need_consent_and_exact_label():
+    record = _measured_record()
+    record["onyxx_sensors"]["optin"] = {"sight": False, "sound": False}
+    senses = talk.senses_from_onyxx(record)
+    assert "MEASURED" not in senses["block"]
+    assert senses["measured_values"] == {}
+    record = _measured_record()
+    record["onyxx_sensors"]["sight"]["label"] = "SIMULATED"
+    record["onyxx_sensors"]["sound"]["label"] = "DERIVED"
+    senses = talk.senses_from_onyxx(record)
+    assert senses["measured_values"] == {}
+    assert "light 0.820" not in senses["block"]
+
+
+def test_measured_only_record_still_reaches_talk():
+    record = _measured_record()
+    record["sensor_simulation"]["values"] = {}
+    senses = talk.senses_from_onyxx(record)
+    assert senses is not None
+    assert senses["labels"] == ["MEASURED", "DERIVED"]
+    assert senses["dyn12"] == RECORD["cns"]["roles"]["dyn12"]
+
+
 def test_feed_off_sends_nothing():
     # talk() gates both the block and the tensor on senses_enabled; the
     # assembly contract for feed-off is no senses system message at all.
