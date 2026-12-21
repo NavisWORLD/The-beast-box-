@@ -48,6 +48,7 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 import time
 import urllib.request
@@ -181,28 +182,65 @@ def ollama_json(path: str, payload: dict, timeout: float = 300.0) -> dict:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
-def embed_texts(texts: list, model: str = OLLAMA_MODEL,
-                batch: int = 64) -> list:
-    """Model embeddings via Ollama. Fails loud, never fakes vectors."""
-    vectors = []
-    for i in range(0, len(texts), batch):
-        print(f"embedding {i}/{len(texts)}", flush=True)
-        chunk = [t[:512] for t in texts[i:i + batch]]
-        try:
-            body = ollama_json("/api/embed",
-                               {"model": model, "input": chunk})
-            vecs = body.get("embeddings") or []
-        except Exception:
-            vecs = []
-            for text in chunk:
-                body = ollama_json("/api/embeddings",
-                                   {"model": model, "prompt": text})
-                vecs.append(body.get("embedding") or [])
-        if len(vecs) != len(chunk) or any(not v for v in vecs):
-            raise RuntimeError("embedding_count_mismatch")
-        vectors.extend(vecs)
-    return vectors
+def _load_token_embeddings(model_dir: Path):
+    """Read embed_tokens rows from the whole model folder safetensors.
 
+    Ollama returns 501 for smollm2 embeddings (run 50903265801), so the
+    memory organ embeds with its own token embedding matrix from
+    memory/instruct-memory/model. Fails loud, never fakes vectors.
+    """
+    tok = json.loads((model_dir / "tokenizer.json").read_text(
+        encoding="utf-8"))
+    vocab = tok["model"]["vocab"]
+    path = model_dir / "model.safetensors"
+    with path.open("rb") as fh:
+        header_len = struct.unpack("<Q", fh.read(8))[0]
+        header = json.loads(fh.read(header_len))
+        data_start = 8 + header_len
+        key = next(k for k in header if k.endswith("embed_tokens.weight"))
+        meta = header[key]
+        rows, dims = meta["shape"]
+        if meta["dtype"] != "F32":
+            raise RuntimeError(f"embed dtype {meta['dtype']}")
+        start, end = meta["data_offsets"]
+        fh.seek(data_start + start)
+        raw = fh.read(end - start)
+    values = struct.unpack(f"<{rows * dims}f", raw)
+    return vocab, values, rows, dims
+
+
+def _token_ids(text: str, vocab: dict) -> list:
+    ids = []
+    for word in re.findall(r"[A-Za-z0-9']+|[^\sA-Za-z0-9']", text.lower()):
+        piece = "Ġ" + word if word[0].isalnum() else word
+        while piece:
+            for cut in range(len(piece), 0, -1):
+                if piece[:cut] in vocab:
+                    ids.append(vocab[piece[:cut]])
+                    piece = piece[cut:]
+                    break
+            else:
+                piece = piece[1:]
+    return ids or [vocab.get("Ġthe", 0)]
+
+
+def embed_texts(texts: list, model_dir: str = "memory/instruct-memory/model",
+                batch: int = 512) -> list:
+    """Mean-pooled token embeddings from the model folder itself."""
+    vocab, values, rows, dims = _load_token_embeddings(Path(model_dir))
+    vectors = []
+    for i, text in enumerate(texts):
+        if i % batch == 0:
+            print(f"embedding {i}/{len(texts)} dims={dims}", flush=True)
+        ids = [t for t in _token_ids(text[:512], vocab) if t < rows]
+        vec = [0.0] * dims
+        for tid in ids:
+            base = tid * dims
+            for d in range(dims):
+                vec[d] += values[base + d]
+        scale = 1.0 / max(1, len(ids))
+        vectors.append([v * scale for v in vec])
+    return vectors
 
 def cosine(a: list, b: list) -> float:
     dot = sum(x * y for x, y in zip(a, b))
@@ -511,7 +549,7 @@ def main(argv=None) -> int:
         print(json.dumps({"counts": counts, "total": len(corpus)},
                          indent=2))
         return 0
-    vectors = embed_texts([c["text"] for c in corpus])
+    vectors = embed_texts([c["text"] for c in corpus], model_dir=args.model_dir)
     dims = len(vectors[0]) if vectors else 0
     result = run_ab(corpus, vectors)
     receipt = {
@@ -524,7 +562,8 @@ def main(argv=None) -> int:
         "pin_step": 50864, "pin_changed": False,
         "corpus_counts": counts, "corpus_total": len(corpus),
         "embedding_dims": dims,
-        "embedding_model": OLLAMA_MODEL,
+        "embedding_model": MODEL_ID,
+        "embedding_source": "model folder embed_tokens mean pool",
         "heldout_loaded": False,
         "summary": result["summary"], "arms": result["arms"],
         "admitted_candidates": result["admitted"],
@@ -541,7 +580,8 @@ def main(argv=None) -> int:
                    encoding="utf-8")
     index = {"schema": "zeref-pain-memory-index/v1",
              "corpus_counts": counts, "corpus_total": len(corpus),
-             "embedding_dims": dims, "embedding_model": OLLAMA_MODEL,
+             "embedding_dims": dims, "embedding_model": MODEL_ID,
+        "embedding_source": "model folder embed_tokens mean pool",
              "corpus_hash": sha("\n".join(c["hash"] for c in corpus)),
              "sources": [s for s, _ in CORPUS_SOURCES]}
     iout = Path(args.index_out)
