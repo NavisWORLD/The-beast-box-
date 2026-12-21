@@ -46,7 +46,12 @@ jobs:
             echo "::error::Publisher requires successful Product CI on the exact source commit."
             exit 1
           fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          # A reusable-workflow call inherits the caller event name.
+          # Standalone dispatch of this publisher must find a completed
+          # marathon run; a call from the marathon workflow itself
+          # checks its parent marathon job in this same run instead,
+          # because that run cannot be completed while publishing.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_WORKFLOW" = "Publish Zeref HER54 receipt artifact" ]; then
             HER54=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow her54-marathon.yml --branch "$GITHUB_REF_NAME" --limit 30 --json headSha,status,conclusion --jq '.[] | select(.headSha == env.SOURCE_SHA and .status == "completed" and .conclusion == "success") | .headSha' | head -n 1)
             if [ "$HER54" != "$SOURCE_SHA" ]; then
               echo "::error::Manual live publication requires a completed successful HER54 oscillator workflow on the exact source commit."
