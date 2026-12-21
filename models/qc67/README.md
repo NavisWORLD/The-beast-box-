@@ -9,6 +9,8 @@ published dyn12 Ladder and its 162-character vocabulary. SAMGO uses the original
 repository and the published GPT-2 tokenizer/configuration. Strict state-dict
 load and CPU forward were verified in GitHub Actions; no retraining occurs.
 
+Alias: the same kit is also published as `phera-ra/Rawrphos` at the same head revision `b414724c627300c41b099dcc6853766d08fd27a4` with identical file hashes (see `pins.json`). `phera-ra/QC67_cosmo` remains the canonical pin; Rawrphos is a mirror name for the same kit, not a separate model.
+
 The HF upstream model card currently declares `license: other`. Preserve its
 existing provenance and confirm weight redistribution terms before exporting
 images or releasing packaged weights to third parties. The original 54D source
