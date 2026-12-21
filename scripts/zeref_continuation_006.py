@@ -239,6 +239,24 @@ def cond54_pick(bank,row,pos):
  return bank[cond54_key(row)%len(bank)] if COND54_PAIR=="content" else bank[pos%len(bank)]
 COND_INFO={}
 _COND_BANK=[]
+def pad_cond_rows(model,rows):
+ """Pad routed 54-vectors to the grown state width with zeros.
+
+ The spark bank and mouth12 rows are 54 wide (12 + body 42). After
+ grow_body the model state_width is 12 + body_dim (62 at body 50)
+ and forward refuses a 54-wide condition54: growth run 50905436732
+ failed every candidate on exactly that, after both rollback proofs
+ passed. New body slots have no measured source yet, so their
+ conditioning input is 0.0 (DERIVED zero, never invented signal);
+ cond_gain and cond_in new slices start zero at growth, so padding
+ is function preserving. Longer rows raise, never truncate signal.
+ """
+ width=model.state_width;out=[]
+ for r in rows:
+  r=list(r)
+  if len(r)>width:raise ValueError(f"condition row {len(r)} wider than state_width {width}")
+  out.append(r+[0.0]*(width-len(r)))
+ return out
 def cond54_bank():
  """Routed 54-vectors, one per recorded spark tick (oldest to newest). Empty = no conditioning this round."""
  if _COND_BANK or not (COND54 and COND54_TICKS):return _COND_BANK
@@ -264,11 +282,12 @@ def cond54_ab(model,rows):
   with torch.inference_mode():
    for i,r in enumerate(rows):
     x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]])
-    c=None if pick is None else torch.tensor([pick(i)],dtype=torch.float32)
+    c=None if pick is None else torch.tensor(pad_cond_rows(model,[pick(i)]),dtype=torch.float32)
     tot+=float(model(x,targets=y,**({} if c is None else {"condition54":c}))["loss"])
   return tot/len(rows)
  M=len(bank)
  res["unconditioned"]=run(None);res["zeros"]=run(lambda i:[0.]*54)
+ res["state_width"]=model.state_width;res["padded_new_body_slots"]=max(0,model.state_width-54)
  res["real_ticks"]=run(lambda i:bank[i%M]);res["mismatched_ticks"]=run(lambda i:bank[(i*7+M//2+1)%M])
  # report-only (additive): the content-keyed pairing vs its own shuffled control (key shifted by a fixed odd offset)
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
@@ -661,9 +680,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if model.config.cond54 and _COND_BANK:
    rowsc=[[0.]*54 if float(torch.rand(1,generator=gc))<COND54_DROP else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
    if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])  # state rows: their own recorded state12
-   cond=torch.tensor(rowsc,dtype=torch.float32)
+   cond=torch.tensor(pad_cond_rows(model,rowsc),dtype=torch.float32)
   elif m12_on and any(r.get("state12") is not None for r in batch):
-   cond=torch.tensor(M12.condition_rows(batch,lambda j:[0.]*54),dtype=torch.float32)
+   cond=torch.tensor(pad_cond_rows(model,M12.condition_rows(batch,lambda j:[0.]*54)),dtype=torch.float32)
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]
