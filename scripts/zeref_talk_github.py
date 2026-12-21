@@ -390,8 +390,8 @@ def door_reply_score(reply: str, text: str, history: list[dict],
         # "Cory is my person." but selection picked "Cory is my name.
         # Rawr." because lesson overlap outscored it. Claiming Cory as
         # her own name is identity confusion, scored down, never edited.
-        checks["identity_confused"] = bool(re.search(
-            r"\bcory is my name\b|\bmy name is cory\b", low))
+        checks["identity_clear"] = not re.search(
+            r"\bcory is my name\b|\bmy name is cory\b", low)
     if "senses" in kinds:
         # Label honesty is the check: naming a sense word with the wrong
         # or missing label does not pass when a label was supplied.
@@ -446,8 +446,8 @@ def door_reply_score(reply: str, text: str, history: list[dict],
     # below carry their own weights so a uniform clean-turn check never
     # inflates the score.
     score = sum(2.0 for key, ok in checks.items()
-                if ok and key != "identity_confused")
-    if checks.get("identity_confused"):
+                if ok and key != "identity_clear")
+    if checks.get("identity_clear") is False:
         score -= 2.0
     reply_words = _content_words(reply)
     if lesson_text:
@@ -861,7 +861,7 @@ def door_pool_grounded(candidates: list[dict]) -> bool:
     for cand in candidates or []:
         checks = cand.get("checks") or {}
         door_checks = [checks[k] for k in _DOOR_CHECK_KEYS if k in checks]
-        if checks.get("identity_confused"):
+        if checks.get("identity_clear") is False:
             door_checks.append(False)
         if door_checks and all(door_checks) and checks.get(
                 "rude_unsafe_free", True):
