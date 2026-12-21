@@ -36,6 +36,13 @@ permissions:
   contents: write
   pull-requests: write
 
+# Landing runs serialize: two bridges screening the same data branch
+# must not race to append the same clean rows to two branches.
+concurrency:
+  group: zeref-self-study-land
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   land:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
@@ -156,9 +163,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: held-rows-${{ github.run_id }}
+          name: held-rows-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/held.jsonl
           if-no-files-found: warn
+          retention-days: 30
+          overwrite: false
 
       - name: Open landing PR (clean rows only)
         if: steps.screen.outcome == 'success'
