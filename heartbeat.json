@@ -1,15 +1,15 @@
 {
- "disk_free_mb": 81947,
+ "disk_free_mb": 81672,
  "last_batch": null,
  "last_lines": [
-  "ZEREF_GEAR_LR={\"mult\": 10.0, \"lr\": 0.0005, \"params\": 174, \"scalars\": 1120, \"anchored\": true}",
-  "ZEREF_OPTIMIZER_RESUME={\"layout\": \"saved_names\", \"groups\": [{\"group\": 0, \"params\": 444, \"state_mapped\": 444, \"fresh\": 0, \"reinitialized\": false}, {\"group\": 1, \"params\": 353, \"state_mapped\": 311, \"fresh\": 42, \"reinitialized\": false}, {\"group\": 2, \"params\": 174, \"state_mapped\": 174, \"fresh\": 0, \"reini",
-  "ZEREF_006_RECIPE={\"chat_per_batch\": 12, \"pretrain_per_batch\": 2, \"eval_every\": 32, \"fresh_weight\": 1.0, \"fresh_rows\": 52, \"chat_rows\": 11111}"
+  "ZEREF_006_RECIPE={\"chat_per_batch\": 15, \"pretrain_per_batch\": 0, \"eval_every\": 16, \"fresh_weight\": 20.0, \"fresh_rows\": 52, \"chat_rows\": 11111}",
+  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 0, \"attempted_updates\": 0, \"candidate\": 0, \"checkpoint\": \"recovery/candidate-0-000000\", \"checkpoint_sha256\": \"e22fa3ff8470cf6401f6c19f852a3b997a4a5d8ead4c4575420146d41d2884ad\", \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69b",
+  "    split_candidate_step(int(os.environ[\"ZEREF_006_PHASE_CANDIDATE\"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention);return"
  ],
- "log_bytes": 50421,
- "mem_available_mb": 14058,
+ "log_bytes": 102445,
+ "mem_available_mb": 14327,
  "run_id": "50905436732",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": null,
- "ts": 1797889502.5565214
+ "ts": 1797889525.5308006
 }
