@@ -164,6 +164,21 @@ def table_bit(table: bytes, pos: int) -> int:
     return (table[pos >> 3] >> (7 - (pos & 7))) & 1
 
 
+def require_recorded_table(table: bytes) -> bytes:
+    """Return table only if it is exactly the pinned RECORDED table.
+
+    Label strictness: a draw may be called RECORDED only when the bytes
+    hash to TABLE_SHA256. Any other table (synthetic, truncated, swapped)
+    raises here instead of silently inheriting the RECORDED label.
+    """
+    if len(table) != TABLE_BYTES:
+        raise ValueError(f"dice table must be {TABLE_BYTES} bytes, got {len(table)}")
+    if hashlib.sha256(table).hexdigest() != TABLE_SHA256:
+        raise ValueError("dice table sha does not match pinned TABLE_SHA256; "
+                         "refusing the RECORDED label")
+    return table
+
+
 def draw_52(table: bytes, seed: str) -> tuple[int, int]:
     """52 table bits at a hash-derived position -> (value, offset).
 
