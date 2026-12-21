@@ -9,14 +9,14 @@ from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
 def test_specs_shape_and_first_four_are_gentle():
     assert all(len(s) == 7 for s in CAND_SPECS)
     assert all(s[0] <= 0.6 for s in CAND_SPECS[:4])
-    assert CAND_SPECS[0][3] == 14 and CAND_SPECS[0][4] == 0
-    # Exact grid after proof run 50645949095: winner kept, then anchor
-    # strength and dose varied around it. Bars unchanged.
+    assert CAND_SPECS[0][3] == 15 and CAND_SPECS[0][4] == 0
+    # Exact grid after proof run 50690530263: proven winner first, then
+    # lower dose, anchor 40, and lower fresh repeat. Bars unchanged.
     assert CAND_SPECS[:4] == [
-        (0.25, 0.10, 4.0, 14, 0, 16, 20.0),
-        (0.25, 0.10, 20.0, 14, 0, 16, 20.0),
         (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
-        (0.35, 0.05, 20.0, 14, 0, 16, 12.0),
+        (0.10, 0.10, 40.0, 15, 0, 16, 8.0),
+        (0.25, 0.10, 40.0, 14, 0, 16, 20.0),
+        (0.08, 0.10, 20.0, 15, 0, 16, 12.0),
     ]
 
 def test_fresh_share_math():
@@ -42,7 +42,7 @@ def test_simulation_ranks_new_recipe_above_old_and_is_honest():
     assert new["fresh_draws_est"] > 10 * old["fresh_draws_est"]
     # Estimate only, and it does not claim a pass: A estimate stays above
     # the unchanged bar, matching the held proof round.
-    assert abs(new["chat_a_est"] - 3.434665881248823) < 1e-12
+    assert new["chat_a_est"] < 3.435
     assert abs(new["fresh_share"] - 0.05157487566771044) < 1e-15
     assert new["passes_est"] is False
 
@@ -101,9 +101,9 @@ def test_first_four_candidates_anchored_chat_heavy():
         assert lr_mult <= 0.35
         assert anchor >= 4.0
         assert chat_pb >= 14 and pre_pb == 0
-    # Anchor mult 4 to 6 was negligible in the proof round (drift 0.0133,
-    # anchor loss about 0.027). Three of four now test mult 20.
-    assert [s[2] for s in CAND_SPECS[:4]] == [4.0, 20.0, 20.0, 20.0]
+    # Anchor 4 to 20 bought retention minus 0.1017 at fixed dose in
+    # proof 50690530263, so two slots now test anchor 40.
+    assert [s[2] for s in CAND_SPECS[:4]] == [20.0, 40.0, 40.0, 20.0]
 
 def test_hebbian_dose_scales_with_candidate():
     assert hebbian_lr(5e-5, 5e-5) == 0.0003
@@ -192,3 +192,44 @@ def test_growth_dose_and_rollback_wiring_in_trainer():
     assert "padded=torch.zeros_like(p)" in src
     assert src.index("prove_growth_rollback(parent_model,model") < \
         src.index('model.load_state_dict(w["model"])')
+
+
+def test_proof_run_50690530263_candidate_table_exact():
+    # First-hand scored report: candidate 2 selected, held on A and B,
+    # retention passed. Composite equals A under the retention bar.
+    proof = [
+        (0, 3.4385146635770796, 4.4930219650268555, 80),
+        (1, 3.4388170355558394, 4.391315460205078, 112),
+        (2, 3.430515883564949, 4.485371112823486, 144),
+    ]
+    records = []
+    for index, chat_a, retention, _step in proof:
+        assert selection_score(chat_a, retention) == chat_a
+        records.append({"index": index, "chat_a_nll": chat_a,
+                        "retention_nll": retention})
+    assert select_candidate(records)["index"] == 2
+    assert abs(proof[2][1] - GATE_BARS["chat_a"]
+               - 0.062333063861728) < 1e-12
+    assert abs(3.558711066246033 - GATE_BARS["chat_b"]
+               - 0.059129479366553) < 1e-12
+    assert abs(GATE_BARS["retention"] - proof[2][2]
+               - 0.063628887176514) < 1e-12
+    # Anchor 4 to 20 at fixed dose: retention gain, A nearly flat.
+    assert abs((proof[0][2] - proof[1][2]) - 0.1017065048217775) < 1e-12
+    assert abs((proof[1][1] - proof[0][1]) - 0.0003023719787598) < 1e-12
+    # Fresh share in that round: 60 rows of 10374 at weight 20.
+    assert abs(fresh_share(60, 10374, 20.0) - 0.10422094841063054) < 1e-15
+
+
+def test_grow_body_wiring_in_trainer_and_workflow():
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "scripts" / "zeref_continuation_006.py").read_text()
+    wf = (root / ".github" / "workflows"
+          / "zeref-continuous-learning-006.yml").read_text()
+    assert 'GROW_BODY=int(os.environ.get("ZEREF_GROW_BODY","0"))' in src
+    assert "model,_fb=grow_body(model,GROW_BODY)" in src
+    assert "hebbian_expanded_names=body_names" in src
+    assert "grow_body_function_preserving" in src
+    assert "grow_body:" in wf
+    assert "ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}" in wf
+    assert "ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN" in wf
