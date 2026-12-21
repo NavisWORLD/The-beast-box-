@@ -200,12 +200,20 @@ def _load_token_embeddings(model_dir: Path):
         key = next(k for k in header if k.endswith("embed_tokens.weight"))
         meta = header[key]
         rows, dims = meta["shape"]
-        if meta["dtype"] != "F32":
-            raise RuntimeError(f"embed dtype {meta['dtype']}")
         start, end = meta["data_offsets"]
         fh.seek(data_start + start)
         raw = fh.read(end - start)
-    values = struct.unpack(f"<{rows * dims}f", raw)
+    if meta["dtype"] == "F32":
+        values = struct.unpack(f"<{rows * dims}f", raw)
+    elif meta["dtype"] == "BF16":
+        ints = struct.unpack(f"<{rows * dims}H", raw)
+        values = struct.unpack(
+            f"<{rows * dims}f",
+            b"".join(struct.pack("<I", i << 16) for i in ints))
+    elif meta["dtype"] == "F16":
+        values = struct.unpack(f"<{rows * dims}e", raw)
+    else:
+        raise RuntimeError(f"embed dtype {meta['dtype']}")
     return vocab, values, rows, dims
 
 
