@@ -169,3 +169,13 @@ def test_talk_wiring_and_doc_name_the_rule():
     assert "teachers help with the answer" in doc.lower()
     assert "TEACHER_NOT_BEAST_VOICE" in doc
     assert "—" not in doc
+
+
+def test_teacher_echo_of_turn_lines_is_not_a_lesson():
+    # Live Talk 50925087426 teacher answer shape.
+    raw = ("Cory said: What does lantern mean?\n"
+           "Zeref replied (verbatim): A lantern is a shadow of light.")
+    assert tt.fallback_lesson(raw, [], " A lan is a shadows of light.") is None
+    raw2 = raw + "\nA lantern protects a flame and gives light."
+    candidate = tt.fallback_lesson(raw2, [], " A lan is a shadows of light.")
+    assert candidate["lesson"].startswith("A lantern protects")

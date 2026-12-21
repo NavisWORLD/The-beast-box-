@@ -292,6 +292,11 @@ def fallback_lesson(raw: str, door_failures: list[str],
     elif "\n" in str(raw or "").strip():
         lines = [ln.strip().strip("`") for ln in str(raw or "").splitlines()
                  if ln.strip() and ln.strip().strip("`")]
+        # Live Talk 50925087426: teacher echoed the retry turn lines
+        # back as its whole answer. Echo lines are never lesson text;
+        # drop them and judge only what remains, screen unchanged.
+        lines = [ln for ln in lines if not re.match(
+            r"(?i)(cory said|zeref replied)\b", ln)]
         if len(lines) == 1:
             text = lines[0].strip().strip('"')
         elif lines:
@@ -642,6 +647,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             # Retry keeps the turn. Dropping it (lantern run
             # 50892425501) left the teacher with no word to teach and
             # it invented identity prose instead.
+            + "\nNever repeat the turn lines below as your lesson."
             + f"\nCory said: {str(result.get('cory') or '')[:400]}"
             + f"\nZeref replied (verbatim): {str(result.get('zeref') or '')[:400]}")
         try:
