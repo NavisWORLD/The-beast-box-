@@ -190,7 +190,7 @@ jobs:
             --artifact-out build/onyxx/meta.json \
             --run-id "$GITHUB_RUN_ID" \
             --repository "$GITHUB_REPOSITORY" \
-            --source-commit "$GITHUB_SHA" \
+            --source-commit "$(git rev-parse HEAD)" \
             --ledger-record-hash "$ledger_record_hash" \
             --ledger-prev-hash "$ledger_prev_hash" \
             --ledger-total-records "$ledger_total_records" \
