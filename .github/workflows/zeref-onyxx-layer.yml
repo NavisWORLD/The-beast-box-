@@ -76,6 +76,12 @@ jobs:
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    # Shared with the appetite cycle job: both writers advance the
+    # same til chain from merged state. Concurrent runs could both
+    # append tick N+1 with different chain heads, forking the chain.
+    concurrency:
+      group: zeref-body-chain
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
