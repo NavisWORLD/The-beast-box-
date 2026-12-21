@@ -2,8 +2,8 @@ import math, random, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from zeref_training_recipe import (CAND_SPECS, GATE_BARS, fresh_share,
-    hebbian_lr, is_fresh_source, lr_dose, mix_pull, select_candidate,
-    selection_score, simulate)
+    growth_dose_receipt, hebbian_lr, is_fresh_source, lr_dose, mix_pull,
+    select_candidate, selection_score, simulate)
 from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
 
 def test_specs_shape_and_first_four_are_gentle():
@@ -149,3 +149,41 @@ def test_anchor_reference_captured_before_wip_resume():
     # Report recipe receipts come from the selected candidate, not globals.
     assert 'SEL["recipe"]["chat_per_batch"]' in src
     assert 'SEL["recipe"]["fresh_weight"]' in src
+
+
+def test_growth_dose_parity_numbers():
+    # Candidate 0 dose: 0.25x of 5e-5 base. Expanded width and vocab
+    # tensors used to take the Hebbian dose 7.5e-5, exactly 6x the
+    # 1.25e-5 base dose and unanchored. Parity puts them at 1x, anchored.
+    receipt = growth_dose_receipt(1.25e-5, 5e-5)
+    assert receipt["group"] == "base_anchored"
+    assert receipt["anchored"] is True
+    assert receipt["expanded_lr"] == 1.25e-5
+    assert abs(receipt["hebbian_lr"] - 7.5e-5) < 1e-15
+    assert abs(receipt["dose_ratio_before"] - 6.0) < 1e-12
+    assert receipt["dose_ratio_after"] == 1.0
+    # Every grid candidate keeps parity; bars are untouched by the fix.
+    for spec in CAND_SPECS:
+        r = growth_dose_receipt(5e-5 * spec[0], 5e-5)
+        assert r["expanded_lr"] == 5e-5 * spec[0]
+        assert r["dose_ratio_after"] == 1.0
+    assert GATE_BARS == {"chat_a": 3.368182819703221,
+                         "chat_b": 3.4995815868794913, "retention": 4.549}
+
+
+def test_growth_dose_and_rollback_wiring_in_trainer():
+    src = (Path(__file__).resolve().parents[1]
+           / "scripts" / "zeref_continuation_006.py").read_text()
+    # Expanded tensors are asserted into the anchored base group and
+    # out of the Hebbian group; only depth blocks join the fresh group.
+    assert "assert expanded_ids<={id(p) for p in base}" in src
+    assert "not expanded_ids&hid" in src
+    assert "id(p) in depth_fresh" in src
+    assert "hebb+=[p for p in model.parameters() if id(p) in fresh" not in src
+    # Rollback receipt runs before training and fails closed.
+    assert "ZEREF_GROWTH_ROLLBACK_RECEIPT=" in src
+    assert "growth rollback proof failed" in src
+    assert src.index("growth_rollback_receipt(parent_model,model") < \
+        src.index("anchor=[p.detach().clone() for p in base]")
+    assert "ZEREF_GROWTH_DOSE=" in src
+    assert '"growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS' in src
