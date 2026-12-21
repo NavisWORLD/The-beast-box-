@@ -558,7 +558,7 @@ def test_identity_confusion_scores_below_knows_cory():
         "Cory is my name. Rawr.", text, [], lesson_text=lesson)
     clean = talk.door_reply_score(
         "Cory is my person.", text, [], lesson_text=lesson)
-    assert confused["checks"]["identity_confused"] is True
-    assert clean["checks"]["identity_confused"] is False
+    assert confused["checks"]["identity_clear"] is False
+    assert clean["checks"]["identity_clear"] is True
     assert clean["score"] > confused["score"]
     assert talk.door_pool_grounded([confused]) is False
