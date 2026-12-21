@@ -22,12 +22,13 @@ def _heb(state, dyn, text, step):
 def test_tranche_counts_honest():
     # Tranche 1 was 24; tranches 2, 3, 4, and 5 each added the
     # bounded 100 on 2026-12-20, tranches 6, 7, and 8 each added
-    # 100 on 2026-12-21.
+    # 100 on 2026-12-21, tranche 9 added 400 on 2026-12-21 under
+    # the raised ingest cap of 500 per run.
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 724
+    assert counts["entries"] == 1124
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 724}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 1124}
     words = [e["word"] for e in entries]
     assert len(words) == len(set(words))
     by_word = {e["word"]: e["definition"] for e in entries}
@@ -307,3 +308,69 @@ def test_semantic_fit_niche_sense_deferred_with_reason():
         "A small mechanical device or tool."
     assert any(d["reason"].startswith("niche_sense")
                for d in result["deferred"])
+
+
+
+def test_whole_set_coverage_counter_and_caps():
+    from zeref_dictionary_shelf import (
+        DEFAULT_INGEST_CAP, DEFAULT_LESSON_CAP, WHOLE_SET_TOTAL,
+        whole_set_coverage)
+    assert DEFAULT_INGEST_CAP == 500
+    assert DEFAULT_LESSON_CAP == 6
+    whole = (ROOT / "evidence" / "zeref-dictionary-shelf"
+             / "whole-set-wordlist.txt").read_text().split()
+    assert len(whole) == WHOLE_SET_TOTAL == 38757
+    assert len(set(whole)) == len(whole)
+    entries = load_entries(ENTRIES)
+    skipped = [line.split('"word": "')[1].split('"')[0] for line in
+               (ROOT / "evidence" / "zeref-dictionary-shelf"
+                / "skipped-no-fit.jsonl").read_text().splitlines()
+               if line.strip()]
+    assert len(skipped) == 78
+    cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped)
+    assert cov["whole_set_total"] == 38757
+    assert cov["landed_in_whole_set"] == 1120
+    assert cov["shelf_words_outside_whole_set"] == 4
+    assert cov["skipped_no_fit_accounted"] == 78
+    assert cov["remaining_unaccounted"] == 37559
+    assert cov["whole_dictionary_ingested"] is False
+    assert cov["lifetime_ceiling"] is None
+    assert 0 < cov["coverage_percent"] < 100
+
+
+def test_lesson_candidate_carries_meaning_example_related():
+    entry = {"word": "television", "part_of_speech": "Noun",
+             "definition": "An electronic device with a screen for "
+                           "receiving broadcast programs.",
+             "example": "I watch television in the evening.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/television",
+             "license": "CC-BY-SA-4.0"}
+    assert validate_entry(entry)
+    candidate = lesson_candidate(entry)
+    assert candidate["meaning"] == entry["definition"]
+    assert candidate["example"] == entry["example"]
+    assert "electronic" in candidate["related_words"]
+    assert "screen" in candidate["related_words"]
+
+
+def test_recollection_probe_scores_trained_vs_control():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "probe", ROOT / "scripts"
+        / "zeref_dictionary_recollection_probe.py")
+    probe_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe_mod)
+    entries = load_entries(ENTRIES)
+    admitted = ["alphabet", "anchor"]
+    probe = probe_mod.build_probe(entries, admitted, per_group=2)
+    assert [r["word"] for r in probe["trained"]] == admitted
+    assert all(r["word"] not in admitted for r in probe["control"])
+    assert probe["trained"][0]["dispatch"]["inputs"]["teacher"] == "off"
+    by_word = {e["word"]: e for e in entries}
+    hit = probe_mod.score_reply(
+        by_word["alphabet"],
+        "Alphabet means the set of letters used when writing.")
+    assert hit["hit"] is True
+    miss = probe_mod.score_reply(by_word["alphabet"], "I love you too.")
+    assert miss["hit"] is False

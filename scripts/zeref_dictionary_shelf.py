@@ -41,8 +41,26 @@ SCHEMA = "zeref-dictionary-shelf/v1"
 TEACHER_MODEL = "smollm2:360m"
 TEACHER_LICENSE = "Apache-2.0"
 ENTRY_LICENSES = {"CC-BY-SA-4.0", "CC-BY-SA-3.0", "PUBLIC-DOMAIN"}
-DEFAULT_LESSON_CAP = 2
-DEFAULT_INGEST_CAP = 100
+# Rate limits, not lifetime ceilings (Cory, 2026-12-21: train on the
+# whole dictionary, meanings embedded bounded for recollection).
+# Ingest cap raised 100 to 500 per run and lesson cap raised 2 to 6
+# per instruct cycle inside the standing teach-everything delegation;
+# screens, exact PASS, exactly-once ledger, and gate bars unchanged.
+# The corpus EXTRA slice still bounds training share, so admission
+# rate cannot drown chat register or retention.
+DEFAULT_LESSON_CAP = 6
+DEFAULT_INGEST_CAP = 500
+# Whole set: SCOWL 2020.12.07 en_US size 60, as shipped in the
+# LibreOffice hunspell en_US.dic (49,568 dictionary entries). Whole
+# means every shelf-eligible headword of that named list: lowercase
+# alphabetic shape, 38,757 words, counted in
+# evidence/zeref-dictionary-shelf/whole-set-wordlist.txt. Proper
+# nouns, numbers, and case forms are excluded by shelf shape and
+# counted separately in the manifest. This is not all English ever;
+# beyond the whole set the shelf keeps growing with no ceiling.
+WHOLE_SET_NAME = "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)"
+WHOLE_SET_TOTAL = 38757
+WHOLE_SET_SOURCE_ENTRIES = 49568
 _SECRET_RE = re.compile(
     r"(api[_-]?key|secret|token|password|bearer)\s*[:=]\s*\S+",
     re.IGNORECASE)
@@ -61,6 +79,20 @@ def validate_entry(entry: dict) -> bool:
         return False
     if "\u2014" in definition or _SECRET_RE.search(definition):
         return False
+    example = entry.get("example")
+    if example is not None:
+        if not isinstance(example, str) or len(example) > 220:
+            return False
+        if "\u2014" in example or _SECRET_RE.search(example):
+            return False
+    related = entry.get("related_words")
+    if related is not None:
+        if not isinstance(related, list) or len(related) > 12:
+            return False
+        if any(not isinstance(w, str)
+               or not re.fullmatch(r"[a-z][a-z'-]{1,30}", w)
+               for w in related):
+            return False
     if entry.get("license") not in ENTRY_LICENSES:
         return False
     if entry.get("source") == "wiktionary":
@@ -82,6 +114,39 @@ def shelf_counts(entries: list) -> dict:
             "by_license": by_license, "by_source": by_source,
             "whole_dictionary_ingested": False,
             "lifetime_ceiling": None}
+
+
+def whole_set_coverage(entries: list, whole_words: list,
+                       skipped_no_fit: list | None = None) -> dict:
+    """Coverage counter against the named whole set, receipt shaped.
+
+    Landed means a valid shelf entry whose word is in the whole set.
+    Skipped no-fit words are accounted, never silently dropped, and
+    whole_dictionary_ingested stays False until landed plus accounted
+    skips cover the whole set. Shelf words outside the set are extra
+    growth beyond whole, counted, not hidden.
+    """
+    whole = set(whole_words)
+    landed = {e["word"] for e in entries
+              if validate_entry(e) and e["word"] in whole}
+    outside = {e["word"] for e in entries
+               if validate_entry(e) and e["word"] not in whole}
+    skipped = {str(w) for w in (skipped_no_fit or [])} & whole
+    skipped -= landed
+    total = len(whole)
+    return {
+        "whole_set": WHOLE_SET_NAME,
+        "whole_set_total": total,
+        "landed_in_whole_set": len(landed),
+        "coverage_percent": round(100.0 * len(landed) / total, 4)
+        if total else 0.0,
+        "skipped_no_fit_accounted": len(skipped),
+        "remaining_unaccounted": total - len(landed) - len(skipped),
+        "shelf_words_outside_whole_set": len(outside),
+        "whole_dictionary_ingested": bool(
+            total and len(landed) + len(skipped) >= total),
+        "lifetime_ceiling": None,
+    }
 
 
 def coverage_gap(word: str, seen_counts: dict) -> float:
@@ -148,6 +213,35 @@ def _lesson_definition(definition: str) -> str:
     return text
 
 
+_RELATED_STOP = {
+    "the", "a", "an", "of", "to", "or", "and", "in", "on", "for",
+    "with", "by", "that", "is", "are", "as", "at", "from", "it",
+    "its", "be", "being", "used", "use", "one", "any", "other",
+    "than", "into", "such", "which", "who", "when", "where",
+}
+
+
+def related_words(entry: dict, limit: int = 6) -> list:
+    """Related words: entry list if present, else definition content.
+
+    Deterministic derivation from the licensed definition text, so
+    the bounded lesson row carries word, meaning, example sentence
+    when the source gives a clean one, and related words, without a
+    raw dictionary dump into training.
+    """
+    listed = entry.get("related_words")
+    if listed:
+        return list(listed)[:limit]
+    out = []
+    for token in re.findall(r"[a-z]+", entry["definition"].lower()):
+        if (len(token) > 2 and token not in _RELATED_STOP
+                and token != entry["word"] and token not in out):
+            out.append(token)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def lesson_candidate(entry: dict) -> dict:
     """One bounded definition lesson in Talk teacher lesson shape."""
     word = entry["word"]
@@ -158,6 +252,9 @@ def lesson_candidate(entry: dict) -> dict:
             "question": f"What does {word} mean?",
             "lesson": lesson,
             "word": word,
+            "meaning": entry["definition"],
+            "example": entry.get("example"),
+            "related_words": related_words(entry),
             "fingerprint": hashlib.sha256(
                 f"dictionary:{word}:{entry.get('part_of_speech') or ''}"
                 .encode("utf-8")).hexdigest()[:16]}
@@ -312,6 +409,8 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                 "dictionary_source": entry["source"],
                 "dictionary_source_url": entry["source_url"],
                 "dictionary_license": entry["license"],
+                "dictionary_example": entry.get("example"),
+                "dictionary_related_words": related_words(entry),
             },
         }
         if not validate_talk_lesson_row(row, clean_texts):
@@ -397,6 +496,71 @@ PREFERRED_SENSE_MARKERS = {
     "emerald": (("gemstone", "gemstones"),),
     "ferry": (("boat", "ship"), ("people",)),
     "boot": (("shoe", "footwear"),),
+    # Lane 6 tranche 9 hand audit, 2026-12-21: first sense was not
+    # the everyday sense for each of these (telescope as a light
+    # support, truck as a wheel, turkey as a guinea fowl, mail as a
+    # bag, hotel as a town house, office as a ceremony, team as
+    # draught animals, club as a weapon, film as a thin layer, cell
+    # as a hermit dwelling). Marker or skip, never teach wrong.
+    "telescope": (("instrument",), ("distant", "stars", "magnif")),
+    "truck": (("vehicle",), ("goods", "cargo", "carrying")),
+    "turkey": (("bird",), ("north america", "large")),
+    "uniform": (("clothing", "clothes", "garment", "outfit"),),
+    "mail": (("letters", "letter", "post"),),
+    "hotel": (("lodging", "accommodation", "travelers", "travellers"),),
+    "office": (("building", "room", "place"), ("work", "business")),
+    "list": (("series", "items", "names"), ("written", "record")),
+    "team": (("group",), ("together", "sport", "game", "work")),
+    "party": (("celebration", "gathering", "social"),),
+    "club": (("group", "organization", "association"),),
+    "film": (("movie", "motion picture", "cinema"),),
+    "cell": (("smallest", "unit"), ("living", "organism", "life")),
+    "date": (("day",), ("month", "year", "calendar")),
+    "current": (("present", "now", "happening"),),
+    "media": (("communication", "news", "broadcast"),),
+    "art": (("creative", "expression", "painting", "beauty"),),
+    "address": (("place", "location"), ("building", "home", "mail")),
+    "area": (("region", "place", "part"),),
+    "section": (("part", "division"),),
+    "photo": (("photograph", "picture"),),
+    "company": (("business", "commercial"),),
+    "account": (("bank", "money", "record"),),
+    "room": (("part of a building", "space in a building",
+              "chamber"),),
+    "model": (("representation", "example", "copy"),),
+    "industry": (("business", "manufacturing", "production"),),
+    "plan": (("intention", "proposal", "method", "scheme"),),
+    "staff": (("employees", "workers", "people who work"),),
+    "equipment": (("tools", "items", "supplies", "devices"),),
+    "issue": (("problem", "topic", "subject"),),
+    "building": (("structure", "house", "edifice"),),
+    "court": (("law", "legal", "judge"),),
+    "interest": (("curiosity", "attention", "wanting to know"),),
+    "term": (("word", "phrase", "expression"),),
+    "track": (("path", "course", "railway", "rails"),),
+    "style": (("way", "manner", "fashion"),),
+    "bill": (("money", "payment", "charge", "invoice"),),
+    "adult": (("person", "human"), ("grown", "mature", "full-grown")),
+    "mark": (("sign", "symbol", "spot"),),
+    "cover": (("put over", "place over", "protect"),),
+    "whole": (("entire", "complete", "all of"),),
+    "brand": (("name", "product", "company"),),
+    "entry": (("act of entering", "way in", "entrance", "item"),),
+    "album": (("collection",), ("music", "songs", "photographs")),
+    "bar": (("place",), ("drinks", "alcohol", "serving")),
+    "screen": (("display", "surface"), ("images", "television",
+                                        "computer")),
+    "printer": (("machine", "device"), ("print",)),
+    "menu": (("list",), ("food", "dishes", "restaurant")),
+    "jewelry": (("ornaments", "decorative", "worn"),),
+    "clothing": (("garments", "clothes", "worn"),),
+    "fine": (("good", "satisfactory", "acceptable"),),
+    "leave": (("go away", "depart", "go out"),),
+    "huge": (("very large", "enormous", "immense"),),
+    "zip": (("fastener", "zipper", "close"),),
+    "world": (("earth", "planet"),),
+    "walnut": (("nut", "seed"),),
+    "tractor": (("vehicle",), ("farm", "pulling", "agricultural")),
 }
 # Niche, technical, or secondary senses that are never the everyday
 # meaning she needs first. Deferred with this reason, never chosen
@@ -525,6 +689,20 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                      "source": "wiktionary",
                      "source_url": "https://en.wiktionary.org/wiki/" + word,
                      "license": "CC-BY-SA-4.0"}
+            # Example sentence from the same licensed sense, only
+            # when clean enough for her voice shape: short, contains
+            # the word, no third-person self reference screen trip.
+            for raw_example in item.get("examples") or []:
+                example = re.sub(r"<[^>]+>", "", str(raw_example))
+                example = " ".join(html.unescape(example).split())
+                if (word in example.lower()
+                        and 3 <= len(example.split()) <= 16
+                        and len(example) <= 160
+                        and not re.search(r"\b(she|her|hers)\b",
+                                          example.lower())
+                        and "\u2014" not in example):
+                    entry["example"] = example
+                    break
             if not validate_entry(entry):
                 deferred.append({"definition": raw[:220],
                                  "reason": "no_shelf_shape_definition"})
