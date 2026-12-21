@@ -26,8 +26,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: product-ci-${{ github.workflow }}-${{ github.ref }}
   # Keep an in-flight matrix alive while follow-up fixes are committed.
+  # Push runs get a per-sha group: with one shared group and the default
+  # single pending slot, bot merge churn on main cancelled 6 of the last
+  # 50 runs as pending replacements even with cancel-in-progress false
+  # (2026-12-21 audit).
+  group: ${{ github.event_name == 'pull_request' && format('product-ci-pr-{0}', github.event.pull_request.number) || format('product-ci-{0}', github.sha) }}
   cancel-in-progress: false
 
 jobs:
