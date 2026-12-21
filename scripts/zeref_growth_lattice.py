@@ -46,11 +46,14 @@ def manifest_v2(state, config, parent_sha256=None):
         "parameter_count": count_parameters(state),
         "state_sha256": canonical_sha256(state),
         "parent_sha256": parent_sha256,
+        "body_dim": int(config.get("body_dim", 42)),
         "max_parameters": None,
         "max_layers": None,
         "max_width": None,
         "max_vocab": None,
         "max_state_dim": None,
+        "max_body_dim": None,
+        "lifetime_ceiling": None,
     }
     manifest["manifest_sha256"] = canonical_sha256(manifest)
     return manifest
@@ -113,10 +116,12 @@ def grow_state_vector(state, add=8):
     The 12 core slots and every existing body slot keep their exact
     values and order, so a grown vector splits back to the same core
     and a body whose old slice is unchanged (zero new slots are inert
-    until trained). No size cap. This is the lattice primitive only:
-    RawrphosLM Trinity/cond54 still declare the starting 54 width in
-    the model config, so a grown state reaches the mouth only through
-    a future gated model upgrade, never by silently widening a pin.
+    until trained). No size cap. New slots are DERIVED zero slots, never
+    MEASURED: measured labels belong to fresh real device input only.
+    The model side is grow_body in models/rawrphos/architecture/model.py
+    (config body_dim, default 42): a grown state reaches the mouth only
+    on a candidate copy through the gate, never by silently widening a
+    pin checkpoint.
     """
     if type(add) is not int or add < 1:
         raise ValueError("grow_state_vector adds >=1 body slots, no size cap")
@@ -220,11 +225,13 @@ def manifest_v2_from_shapes(shapes, config, parent_sha256=None):
         "shapes": clean,
         "parameter_count": total,
         "parent_sha256": parent_sha256,
+        "body_dim": int(config.get("body_dim", 42)),
         "max_parameters": None,
         "max_layers": None,
         "max_width": None,
         "max_vocab": None,
         "max_state_dim": None,
+        "max_body_dim": None,
         "lifetime_ceiling": None,
     }
     manifest["manifest_sha256"] = canonical_sha256(manifest)
