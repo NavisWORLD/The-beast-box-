@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 69332,
+ "disk_free_mb": 69061,
  "last_batch": {
   "grad_norm": 9.86588191986084,
   "sources": {
@@ -17,14 +17,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"chat_a_nll\": 3.430515883564949, \"index\": 2, \"parent_checkpoint_sha256\": \"3b2a52667d4eb0532e8f686f9094824ff172fcce8a69bdf1fa9c3c94a99f0631\", \"retention_nll\": 4.485371112823486, \"selection_score\": 3.430515883564949}, \"candidates_finished\": [0, 1, 2], \"control\"",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.430515883564949, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"bd9122d0d2731060a7687816596cc1d7f59b9b465003f79d7d8014dd6ea8c88a\", \"drop\": 0.5, \"first_tick\": 79930, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 80530, \"pairing\": \"by training-step time, not by meaning (no owner sens"
+  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 176, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 4048, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a",
+  "ZEREF_IDENTITY_PROBE={\"parent\": {\"identity_hits\": 2, \"control_hits\": 0, \"hebbian\": true}, \"candidate\": {\"identity_hits\": 3, \"control_hits\": 0, \"hebbian\": true}}",
+  "ZEREF_006_CHARACTER={\"warmth_delta\": 0.0833, \"no_rude_or_unsafe_regression\": true, \"parent_warmth\": 0.25, \"candidate_warmth\": 0.3333}"
  ],
- "log_bytes": 436375,
- "mem_available_mb": 13784,
+ "log_bytes": 437071,
+ "mem_available_mb": 13735,
  "run_id": "50690530263",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1211,
- "ts": 1797838513.1430426
+ "trainer_rss_mb": 1273,
+ "ts": 1797838574.7520182
 }
