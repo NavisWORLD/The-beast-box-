@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2150,
- "xp": 26366,
+ "tick": 2151,
+ "xp": 26380,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 46,
-  "signal": 50,
+  "energy": 39,
+  "signal": 51,
   "memory": 100,
   "resonance": 88
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 2030,
-  "Lattice Arch": 965,
+  "Rift Gate": 2031,
+  "Lattice Arch": 966,
   "Echo Prism": 2236,
-  "Tidewell": 996,
+  "Tidewell": 997,
   "Quartz Choir": 677,
   "Violet Shard": 1606,
   "Selene Pool": 217
  },
- "last_tick_at": "2026-12-20T23:27:50.284Z",
- "last_entry_hash": "4a8cdbe82097cabb5db4272d35dd87a3b616896d138856f40135d323f586f1b7",
- "universe_growth": 1027,
+ "last_tick_at": "2026-12-21T00:08:17.894Z",
+ "last_entry_hash": "89fbecd1a32f48d85c623b5053c4ac6b399518f4e6c96f988457c9cd86f9fb95",
+ "universe_growth": 1028,
  "combos_total": 480,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 30024,
-  "moves_blocked": 1582,
+  "moves_succeeded": 30035,
+  "moves_blocked": 1584,
   "blocked_rate": 0.05,
   "favorite_spot": "Violet Shard",
   "favorite_value": 0.605,
   "prefs": {
    "explore": 0.05,
-   "visit": 1,
+   "visit": 0.9702,
    "rest": 0.05,
-   "play": 0.937
+   "play": 0.9942
   },
-  "decisions": 17978,
+  "decisions": 17985,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,97 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2151,
+   "at": "2026-12-21T00:08:17.894Z",
+   "hour_local": 18,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 39,
+    "signal": 51,
+    "memory": 100,
+    "resonance": 88
+   },
+   "bond": 100,
+   "mood": "exploring",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Lattice Arch",
+    "Rift Gate",
+    "Tidewell"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 480,
+   "xp_gain": 14,
+   "xp": 26380,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "c4ea7f30-fcc1-11f1-8000-7ced8d7c5cd5",
+    "job_name": "zeref-diary-tick-2151-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 3,
+     "101": 47,
+     "110": 64,
+     "111": 2,
+     "000": 3,
+     "001": 56,
+     "010": 79,
+     "011": 2
+    },
+    "counts_sha256": "2a13489fd8b83b4aa717c37dab1c66bde28f07e826aad7162f50fe9ac8f9274c",
+    "circuit_params": {
+     "energy": 1.445133,
+     "signal": 1.570796,
+     "resonance": 2.764602
+    },
+    "quil_sha256": "febd9938ba61e55e660b0c6776f724126eca496614eae91fa2b2fba9837c414f"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 11,
+    "moves_blocked": 2,
+    "goals": {
+     "play": 2,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 0.9702,
+     "rest": 0.05,
+     "play": 0.9942
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1028,
+   "thought": {
+    "text": "The answer is 7230.",
+    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "4a8cdbe82097cabb5db4272d35dd87a3b616896d138856f40135d323f586f1b7",
+   "hash": "89fbecd1a32f48d85c623b5053c4ac6b399518f4e6c96f988457c9cd86f9fb95"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1062,98 +1153,8 @@
    },
    "prev_hash": "d07c3e879267752cf10a079726e2f59d3b8e13f460d71c170e7eeb83c07049a3",
    "hash": "1f4290520d6e49009fa49dcb7294a6dbf9c37782bf986519ef3f7834a1743a0d"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2139,
-   "at": "2026-12-20T16:46:23.766Z",
-   "hour_local": 10,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 84,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 88
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Rift Gate",
-   "places_visited": [
-    "Echo Prism",
-    "Quartz Choir",
-    "Rift Gate"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 480,
-   "xp_gain": 13,
-   "xp": 26216,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "0b13e4e4-fc84-11f1-8000-0effca37d62f",
-    "job_name": "zeref-diary-tick-2139-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 6,
-     "101": 126,
-     "110": 107,
-     "111": 4,
-     "001": 7,
-     "010": 6
-    },
-    "counts_sha256": "54bf15db610aebf75606c40ee55782554bb4fe970f0fd52eadf6a2e7e4742684",
-    "circuit_params": {
-     "energy": 2.70177,
-     "signal": 1.570796,
-     "resonance": 2.764602
-    },
-    "quil_sha256": "0f0d36ae46f7c10b324ebfcf96fddac3b243704b5d7d3db6f1678ed9759ae381"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 19,
-    "moves_blocked": 2,
-    "goals": {
-     "play": 3,
-     "rest": 1,
-     "visit": 6
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.05,
-     "play": 0.9117
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 1016,
-   "thought": {
-    "text": "K, Using is called a cosmic memories in the universe, like bakes, pit are flating or durated, and a tiny unorused.",
-    "by": "rawrphos-native:step-50864 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "43858bd451815272aa58c4d8c35cba55aafd5fc8c3ad39e4238ea51ae204e251",
-   "hash": "d07c3e879267752cf10a079726e2f59d3b8e13f460d71c170e7eeb83c07049a3"
   }
  ],
- "generated_at": "2026-12-20T23:27:50.284Z",
+ "generated_at": "2026-12-21T00:08:17.894Z",
  "thought_source_note": "rawrphos-local"
 }
