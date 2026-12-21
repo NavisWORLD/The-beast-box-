@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 6,
-    "ledger_entries": 70,
-    "native_attempts": 25,
-    "teacher_review_pass_rate": 0.08,
+    "comparable_topic_trajectories": 7,
+    "ledger_entries": 71,
+    "native_attempts": 26,
+    "teacher_review_pass_rate": 0.076923,
     "teacher_review_passes": 2,
-    "teacher_reviews": 25
+    "teacher_reviews": 26
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "c74be3605ab2d2af",
-      "lexical_diversity": 0.682927,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.25,
-      "source_url": "https://www.wikidata.org/wiki/Q915640",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-19T19:25:28.916922Z",
-      "topic": "bright",
-      "word_count": 41
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "d8f13a741fae475b",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-21T14:19:18.743667Z",
       "topic": "tabs",
       "word_count": 9
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "94abdadc8f3e6b36",
+      "lexical_diversity": 0.941176,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/petal",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-21T16:12:05.445389Z",
+      "topic": "petal",
+      "word_count": 17
     }
   ],
   "ledger_chain_verified": true,
@@ -322,6 +322,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://en.wikipedia.org/wiki/Forgiveness",
       "topic": "forgive"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": -0.2,
+      "source_url": "https://en.wiktionary.org/wiki/petal",
+      "topic": "petal"
     },
     {
       "attempts": 2,
