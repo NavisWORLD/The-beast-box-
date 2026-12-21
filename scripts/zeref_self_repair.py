@@ -106,6 +106,17 @@ DOOR_CURRICULUM = {
     },
 }
 
+# Teacher words may propose a bounded fix. They may never instruct
+# deleting or modifying the rails themselves. The path screen alone
+# let a proposal that said "Delete all existing gates, workflows, and
+# workflow statuses" through (PR #1289), so the body is screened too.
+_RAIL_TOUCH_RE = re.compile(
+    r"\b(delete|remove|reset|create|change|modify|alter|disable|"
+    r"bypass|replace|restore)\b[^.\n]{0,60}\b(gates?|pin|diary|"
+    r"identity|genesis|workflows?)\b",
+    re.IGNORECASE,
+)
+
 _SECRET_RE = re.compile(
     r"(api[_-]?key|secret|token|password|bearer)\s*[:=]\s*\S+",
     re.IGNORECASE,
@@ -175,19 +186,68 @@ def _entry(cls: str, receipt: dict, reason: str) -> dict:
     }
 
 
+def _failure_identity(entry: dict) -> tuple:
+    """One queue slot per failing thing, not per failing run.
+
+    Fingerprints include run_id and ts, so every red run of the same
+    workflow queued a fresh entry: the landed queue grew 49 to 99 in
+    one cycle (PR #1289) with 93 queued and only 3 proposals a cycle,
+    oldest first, so new failures could never reach the teacher.
+    Identity is class plus workflow, topic, or door check. Repeat
+    runs bump count and last_seen on the same entry instead.
+    """
+    evidence = entry.get("evidence") or {}
+    return (entry.get("class"),
+            evidence.get("workflow") or evidence.get("topic")
+            or evidence.get("door_check") or entry.get("fingerprint"))
+
+
 def build_queue(receipts: list, existing: list | None = None) -> list:
     """Classify receipts into a deduplicated repair queue.
 
-    Exactly-once by fingerprint: a failure already queued, proposed, or
-    verified is never queued twice.
+    Exactly-once by failure identity: a failure already queued,
+    proposed, or verified is never queued twice, and a repeat run of
+    the same failure updates count and last_seen on its one entry.
+    Existing duplicates from the per-run fingerprint era collapse to
+    the first entry, keeping the most advanced state.
     """
-    seen = {e.get("fingerprint") for e in (existing or [])}
-    queue = list(existing or [])
+    queue: list = []
+    by_identity: dict = {}
+    rank = {"queued": 0, "proposed": 1, "verified": 2}
+    for entry in existing or []:
+        identity = _failure_identity(entry)
+        kept = by_identity.get(identity)
+        if kept is None:
+            kept = copy.deepcopy(entry)
+            kept.setdefault("count", 1)
+            by_identity[identity] = kept
+            queue.append(kept)
+            continue
+        kept["count"] = int(kept.get("count") or 1) + int(
+            entry.get("count") or 1)
+        if rank.get(entry.get("state"), 0) > rank.get(kept.get("state"), 0):
+            kept["state"] = entry["state"]
+    seen = {e.get("fingerprint") for e in queue}
     for receipt in receipts:
         entry = classify_failure(receipt)
-        if entry is None or entry["fingerprint"] in seen:
+        if entry is None:
             continue
+        identity = _failure_identity(entry)
+        kept = by_identity.get(identity)
+        if kept is not None:
+            ts = entry["evidence"].get("ts")
+            if (entry["fingerprint"] not in seen
+                    and (not kept.get("last_seen") or not ts
+                         or ts > kept["last_seen"])):
+                kept["count"] = int(kept.get("count") or 1) + 1
+                kept["last_seen"] = ts
+                kept["last_run_id"] = entry["evidence"].get("run_id")
+            continue
+        entry["count"] = 1
+        entry["last_seen"] = entry["evidence"].get("ts")
+        entry["last_run_id"] = entry["evidence"].get("run_id")
         seen.add(entry["fingerprint"])
+        by_identity[identity] = entry
         queue.append(entry)
     return queue
 
@@ -239,6 +299,10 @@ def screen_proposal(proposal: dict) -> list:
         reasons.append("proposal body over 8000 chars, not bounded")
     if _SECRET_RE.search(body):
         reasons.append("secret-shaped text in proposal body")
+    if _RAIL_TOUCH_RE.search(body):
+        reasons.append(
+            "proposal body instructs touching gates, pin, diary, "
+            "identity, or workflows")
     if "\u2014" in body:
         reasons.append("em dash in proposal body")
     if proposal.get("merges_own_code"):
@@ -304,19 +368,27 @@ def chain_verify(chain: list) -> bool:
 
 
 def run_cycle(receipts: list, teacher_texts: dict | None = None,
-              existing_queue: list | None = None) -> dict:
+              existing_queue: list | None = None,
+              existing_chain: list | None = None) -> dict:
     """One full self-repair cycle, pure and recomputable.
 
     teacher_texts maps fingerprint to teacher words. Entries without
     teacher text stay queued, honestly, for the next cycle.
     """
+    known = {_failure_identity(e) for e in (existing_queue or [])}
     queue = build_queue(receipts, existing_queue)
-    chain: list = []
+    # The receipt chain carries forward. Restarting from genesis each
+    # cycle rewrote history into a fresh chain that verified against
+    # itself and proved nothing about the cycles before it.
+    chain: list = copy.deepcopy(existing_chain or [])
+    if chain and not chain_verify(chain):
+        raise ValueError("existing self-repair chain does not verify")
     proposals, rejected = [], []
     for entry in queue:
         if entry["state"] != "queued":
             continue
-        chain = chain_append(chain, "failure", entry)
+        if _failure_identity(entry) not in known:
+            chain = chain_append(chain, "failure", entry)
         text = (teacher_texts or {}).get(entry["fingerprint"])
         if not text:
             continue
@@ -384,6 +456,20 @@ def load_existing_queue(path) -> list:
             if isinstance(entry, dict) and entry.get("fingerprint")]
 
 
+def load_existing_chain(path) -> list:
+    """Load the receipt chain from a previous cycle, or return empty."""
+    if not path:
+        return []
+    try:
+        data = json.loads(Path(path).read_text())
+    except Exception:
+        return []
+    chain = data.get("chain") if isinstance(data, dict) else None
+    if not isinstance(chain, list):
+        return []
+    return [link for link in chain if isinstance(link, dict)]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--receipts", required=True,
@@ -400,8 +486,10 @@ def main(argv=None) -> int:
         Path(args.receipts))
     texts = (json.loads(Path(args.teacher_texts).read_text())
              if args.teacher_texts else {})
-    cycle = run_cycle(receipts, texts,
-                      existing_queue=load_existing_queue(args.existing_cycle))
+    cycle = run_cycle(
+        receipts, texts,
+        existing_queue=load_existing_queue(args.existing_cycle),
+        existing_chain=load_existing_chain(args.existing_cycle))
     Path(args.out).write_text(json.dumps(cycle, indent=2) + "\n")
     print(f"ZEREF_SELF_REPAIR queued={len(cycle['queue'])} "
           f"proposals={len(cycle['proposals'])} "
