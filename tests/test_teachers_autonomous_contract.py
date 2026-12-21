@@ -9,7 +9,7 @@ def read(path):
 
 def test_taught_rows_join_006_mix_validated_only():
     corpus = read("scripts/zeref_chat_corpus.py")
-    assert '("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,3)' in corpus
+    assert '("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,1)' in corpus
     assert "validate_self_study_row" in corpus
 
 
