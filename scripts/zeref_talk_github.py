@@ -34,8 +34,9 @@ Path:
     prompt ceiling the guest path uses
   * prompt formatting identical to models/rawrphos/inference/server.py chat path
     ("role: content" lines joined by newlines, then "\\nassistant:")
-  * Engine.complete with the guest door's constants
-    (guest_local.CHAT_TEMPERATURE, guest_local.MAX_OUTPUT_TOKENS) and a
+  * Engine.complete with the guest door's temperature
+    (guest_local.CHAT_TEMPERATURE), the owner chat reply budget
+    (CHAT_MAX_TOKENS, wider than the guest door's 64), and a
     per-turn seed from guest_local._request_seed; the seed is recorded so the
     exact reply can be re-derived from the same checkpoint.
 """
@@ -63,7 +64,7 @@ LABEL = ("LOCAL run of pinned checkpoint step {step} sha {sha} on {where}; "
 RESIDENT_MESSAGES = 6
 # Same assembled prompt ceiling as the guest path
 # (beastbox.guest_hebbian.MAX_ASSEMBLED_BYTES): 1900 bytes + BOS + the
-# 64-token reply budget stays under the 2048-token context.
+# 128-token owner chat reply budget stays under the 2048-token context.
 MAX_PROMPT_BYTES = 1900
 DIGEST_MAX_BYTES = 800
 # Door questions (identity, senses, recall, arithmetic, question back) get
@@ -72,6 +73,12 @@ DIGEST_MAX_BYTES = 800
 # text. Temperature 0.8 variance produced 2+2 answers 56, 10, 6, 16, 60.
 DOOR_TEMPERATURE = 0.1
 DOOR_MAX_TOKENS = 32
+# Owner chat on the runner (desktop/server budget, Engine host cap 256):
+# 128 tokens so a reply can hold more than a couple of short sentences.
+# The public guest door keeps its 64-token burst/CPU guard
+# (guest_local.MAX_OUTPUT_TOKENS) and door/study stay at 32 for grounded
+# short answers. Reply text is still verbatim and unedited either way.
+CHAT_MAX_TOKENS = 128
 DOOR_CANDIDATES = 5
 # Study narration is a grounded one-sentence explanation, not open chat.
 STUDY_TEMPERATURE = 0.1
@@ -750,7 +757,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                     expected_sha256=pin["checkpoint_sha256"])
     if engine.metadata["checkpoint_sha256"] != pin["checkpoint_sha256"]:
         raise RuntimeError("identity check failed: loaded checkpoint is not the pin")
-    if len(engine.tokenizer.encode(prompt, add_bos=True)) + gl.MAX_OUTPUT_TOKENS > engine.model.config.max_seq_len:
+    if len(engine.tokenizer.encode(prompt, add_bos=True)) + CHAT_MAX_TOKENS > engine.model.config.max_seq_len:
         raise ValueError("context limit exceeded")
     # 12D into the mouth, only in the shape the checkpoint declares. A pin
     # without cond54 is never forced; the receipt names the absence.
@@ -770,7 +777,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         max_tokens = STUDY_MAX_TOKENS
     else:
         temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
-        max_tokens = DOOR_MAX_TOKENS if door_kind else gl.MAX_OUTPUT_TOKENS
+        max_tokens = DOOR_MAX_TOKENS if door_kind else CHAT_MAX_TOKENS
     novelty_value = (window.get("novelty") or {}).get("novelty") or 0.0
     plan = candidate_plan(window.get("door_kinds") or [], novelty_value)
     if decoding_profile == "study":

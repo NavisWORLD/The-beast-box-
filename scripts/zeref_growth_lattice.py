@@ -50,6 +50,7 @@ def manifest_v2(state, config, parent_sha256=None):
         "max_layers": None,
         "max_width": None,
         "max_vocab": None,
+        "max_state_dim": None,
     }
     manifest["manifest_sha256"] = canonical_sha256(manifest)
     return manifest
@@ -105,6 +106,23 @@ def grow_hebbian(bonds, add=8):
     new = [list(row) + [0.0] * add for row in bonds]
     new.extend(_zeros(add, n + add))
     return new
+
+def grow_state_vector(state, add=8):
+    """Grow the CNS body past its starting 42 slots: append zero slots.
+
+    The 12 core slots and every existing body slot keep their exact
+    values and order, so a grown vector splits back to the same core
+    and a body whose old slice is unchanged (zero new slots are inert
+    until trained). No size cap. This is the lattice primitive only:
+    RawrphosLM Trinity/cond54 still declare the starting 54 width in
+    the model config, so a grown state reaches the mouth only through
+    a future gated model upgrade, never by silently widening a pin.
+    """
+    if type(add) is not int or add < 1:
+        raise ValueError("grow_state_vector adds >=1 body slots, no size cap")
+    if len(state) < 54:
+        raise ValueError("state vector needs at least 54 slots (12 core + 42 body) before growth")
+    return list(state) + [0.0] * add
 
 def forward(state, config, token):
     """Tiny residual fixture proving function preservation, bounded state."""
@@ -206,6 +224,7 @@ def manifest_v2_from_shapes(shapes, config, parent_sha256=None):
         "max_layers": None,
         "max_width": None,
         "max_vocab": None,
+        "max_state_dim": None,
         "lifetime_ceiling": None,
     }
     manifest["manifest_sha256"] = canonical_sha256(manifest)
