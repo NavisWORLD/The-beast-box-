@@ -227,6 +227,23 @@ def test_door_arithmetic_and_recall_scaffold_grounded():
     assert "2 + 2 is 4" in prompt
 
 
+def test_recall_secret_word_colon_form_reaches_scaffold_and_score():
+    # Live proof 2026-12-21 sessions 1 and 2: "Remember this secret
+    # word: sunflower." gave empty recall checks both times because
+    # extraction only accepted "secret word is X".
+    history = _history([("Remember this secret word: sunflower.", "ok")])
+    msgs, window = talk.assemble_talk_messages(
+        history, "What was the secret word?")
+    prompt = talk.format_prompt(msgs)
+    assert "secret word is sunflower" in prompt
+    good = talk.door_reply_score(
+        "The secret word is sunflower.", "What was the secret word?", history)
+    bad = talk.door_reply_score(
+        "I am not sure.", "What was the secret word?", history)
+    assert good["checks"]["recalls_secret_word"] is True
+    assert bad["checks"]["recalls_secret_word"] is False
+
+
 def test_non_door_message_gets_no_scaffold():
     msgs, window = talk.assemble_talk_messages([], "Tell me about the moon.")
     assert window["door_kind"] is None
@@ -395,3 +412,4 @@ def test_owner_chat_reply_budget_wider_than_door_and_guest():
     assert talk.DOOR_MAX_TOKENS == 32
     assert talk.STUDY_MAX_TOKENS == 32
     assert talk.MAX_PROMPT_BYTES + talk.CHAT_MAX_TOKENS <= 2048
+
