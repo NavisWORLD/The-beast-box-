@@ -14,7 +14,9 @@ import pytest  # noqa: E402
 torch = pytest.importorskip('torch')
 from rawrphos.architecture.model import (  # noqa: E402
     RawrphosConfig, RawrphosLM, checkpoint_sha256, grow_depth,
-    growth_rollback_receipt, grow_vocab, grow_width, rollback_growth)
+    grow_body, growth_rollback_receipt, grow_vocab, grow_width,
+    rollback_growth, upgrade_to_cond54, upgrade_to_cond54_direct,
+    upgrade_to_hebbian, upgrade_to_trinity)
 import zeref_growth_lattice as lattice  # noqa: E402
 
 
