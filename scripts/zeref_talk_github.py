@@ -16,8 +16,10 @@ Wiring (2026-12-19, "fully connected and wired up"):
     with dropped always 0.
   * Senses: when the feed is on, the latest Onyxx cycle record (data branch
     zeref-onyxx-layer, zeref/onyxx-latest.json) supplies labelled sense
-    numbers in the prompt: SIMULATED heartbeat-sensorium values, or
-    MEASURED only if the record itself says device_measurements is true.
+    numbers in the prompt: MEASURED sight and sound from the record's
+    onyxx_sensors when consent is on, DERIVED world values, and
+    SIMULATED heartbeat-sensorium values, each in its own labelled
+    block. MEASURED is never claimed without those record fields.
     No zero placeholders: if the record cannot be fetched or parsed, no
     senses block is sent and the receipt says so. Feed off sends nothing.
   * 12D into the mouth: the record's dyn12 (cns.roles.dyn12, SIMULATED
@@ -443,39 +445,113 @@ def _finite_numbers(values, count: int) -> list[float] | None:
     return [float(x) for x in values]
 
 
+def _labelled_channel(block, keys, label):
+    """Numbers from one labelled sensor channel, or {} if unusable.
+
+    The label must match exactly and every kept value must be a finite
+    number under an allowlisted key. Anything else is dropped, never
+    relabelled.
+    """
+    if not isinstance(block, dict) or block.get("label") != label:
+        return {}
+    return {k: float(block[k]) for k in keys
+            if isinstance(block.get(k), (int, float))
+            and not isinstance(block.get(k), bool)
+            and math.isfinite(block[k])}
+
+
 def senses_from_onyxx(record) -> dict | None:
     """Labelled senses from one Onyxx cycle record, or None if unusable.
 
-    MEASURED only when the record itself says device_measurements is true;
-    the heartbeat sensorium is SIMULATED and labelled that way. Values are
-    the record's own numbers, never zero placeholders.
+    MEASURED only from the record's own onyxx_sensors sight and sound
+    channels, with the opt-in consent receipt on, or when the record
+    itself says device_measurements is true. DERIVED only from its
+    world channel. The heartbeat sensorium is SIMULATED and labelled
+    that way, in its own block, never merged into a measured claim.
+    Values are the record's own numbers, never zero placeholders.
+    Lane 3 proof 2026-12-21: a record carrying MEASURED sight and
+    sound used to reach Talk as SIMULATED only, because this function
+    never read onyxx_sensors and Onyxx never sets device_measurements.
     """
     if not isinstance(record, dict):
         return None
     sim = record.get("sensor_simulation")
-    if not isinstance(sim, dict) or not isinstance(sim.get("values"), dict):
-        return None
-    values = {k: float(v) for k, v in sim["values"].items()
+    if not isinstance(sim, dict):
+        sim = {}
+    raw_values = sim.get("values") if isinstance(sim.get("values"), dict) else {}
+    values = {k: float(v) for k, v in raw_values.items()
               if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)}
-    if not values:
+    sensors = record.get("onyxx_sensors")
+    if not isinstance(sensors, dict):
+        sensors = {}
+    optin = sensors.get("optin") if isinstance(sensors.get("optin"), dict) else {}
+    measured = {}
+    if optin.get("sight") is True:
+        sight = _labelled_channel(
+            sensors.get("sight"),
+            ("brightness", "hue", "motion", "gazeX", "gazeY"), "MEASURED")
+        if sight:
+            measured["sight"] = sight
+    if optin.get("sound") is True:
+        sound = _labelled_channel(
+            sensors.get("sound"), ("loudness", "pitchHz"), "MEASURED")
+        if sound:
+            measured["sound"] = sound
+    derived = _labelled_channel(
+        sensors.get("world"), ("brightness", "sun_elev", "day_weight"),
+        "DERIVED")
+    if not values and not measured and not derived:
         return None
     dyn12 = _finite_numbers(((record.get("cns") or {}).get("roles") or {}).get("dyn12"), 12)
-    label = "MEASURED" if sim.get("device_measurements") is True else "SIMULATED"
     tick = record.get("tick")
-    source = (f"Onyxx tick {tick} {sim.get('mode') or 'sensorium'}"
-              if isinstance(tick, int) else "Onyxx latest cycle")
-    # Compact labelled senses: verbose dyn12 text diluted the small mouth
-    # and condition54 already carries dyn12 as a tensor when declared.
-    picks = []
-    for key, name in (("light_flux", "light"), ("acoustic_energy", "sound"),
-                      ("thermal_gradient", "temperature")):
-        if key in values:
-            picks.append(f"{name} {values[key]:.3f}")
-    if not picks:
-        picks = [f"{k} {v:.3f}" for k, v in sorted(values.items())[:3]]
-    block = f"Senses {label} ({source}): " + ", ".join(picks) + "."
-    return {"label": label, "source": source, "tick": tick if isinstance(tick, int) else None,
-            "values": values, "dyn12": dyn12, "block": block}
+    tick_text = f"Onyxx tick {tick}" if isinstance(tick, int) else "Onyxx latest cycle"
+    blocks = []
+    labels = []
+    if measured:
+        labels.append("MEASURED")
+        picks = []
+        if "brightness" in measured.get("sight", {}):
+            picks.append(f"light {measured['sight']['brightness']:.3f}")
+        if "loudness" in measured.get("sound", {}):
+            picks.append(f"sound {measured['sound']['loudness']:.3f}")
+        if not picks:
+            picks = [f"{channel} {key} {value:.3f}"
+                     for channel in sorted(measured)
+                     for key, value in sorted(measured[channel].items())][:3]
+        blocks.append(f"Senses MEASURED ({tick_text} device): "
+                      + ", ".join(picks) + ".")
+    if derived:
+        labels.append("DERIVED")
+        picks = [f"{key} {derived[key]:.3f}" for key in
+                 ("brightness", "sun_elev", "day_weight") if key in derived]
+        blocks.append(f"World DERIVED ({tick_text}): "
+                      + ", ".join(picks) + ".")
+    sim_label = "MEASURED" if sim.get("device_measurements") is True else "SIMULATED"
+    if values:
+        if sim_label not in labels:
+            labels.append(sim_label)
+        source = (f"{tick_text} {sim.get('mode') or 'sensorium'}"
+                  if isinstance(tick, int) else "Onyxx latest cycle")
+        # Compact labelled senses: verbose dyn12 text diluted the small
+        # mouth and condition54 already carries dyn12 as a tensor when
+        # declared.
+        picks = []
+        for key, name in (("light_flux", "light"), ("acoustic_energy", "sound"),
+                          ("thermal_gradient", "temperature")):
+            if key in values:
+                picks.append(f"{name} {values[key]:.3f}")
+        if not picks:
+            picks = [f"{k} {v:.3f}" for k, v in sorted(values.items())[:3]]
+        blocks.append(f"Senses {sim_label} ({source}): "
+                      + ", ".join(picks) + ".")
+    else:
+        source = tick_text
+    label = labels[0]
+    return {"label": label, "labels": labels, "source": source,
+            "tick": tick if isinstance(tick, int) else None,
+            "values": values, "measured_values": measured,
+            "derived_values": derived, "dyn12": dyn12,
+            "block": " ".join(blocks)}
 
 
 def condition54_from_dyn12(dyn12) -> list[float] | None:
@@ -650,8 +726,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     if senses is None and senses_enabled and carried and carried["state12"]:
         # No fresh record: carried Hebbian state12 rides labelled CARRIED,
         # never dressed as fresh MEASURED or SIMULATED senses.
-        senses = {"label": "CARRIED", "source": "talk Hebbian state12",
-                  "tick": None, "values": {}, "dyn12": carried["state12"],
+        senses = {"label": "CARRIED", "labels": ["CARRIED"],
+                  "source": "talk Hebbian state12",
+                  "tick": None, "values": {}, "measured_values": {},
+                  "derived_values": {}, "dyn12": carried["state12"],
                   "block": "Senses CARRIED (talk Hebbian state12, no fresh "
                            "record): state12 mean "
                            f"{sum(carried['state12']) / 12:.3f}."}
@@ -727,26 +805,32 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     return {
         "label": LABEL.format(
             step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
-            senses_label=(f"senses {senses['label']} from {senses['source']}" if senses
+            senses_label=(f"senses {'/'.join(senses.get('labels') or [senses['label']])} from {senses['source']}" if senses
                           else "no senses supplied (feed off or Onyxx record unavailable)")),
         "step": pin["training_steps"],
         "checkpoint_sha256": engine.metadata["checkpoint_sha256"],
         "release_tag": pin["promotion"]["release_tag"],
         "release_asset_sha256": pin["promotion"]["release_asset_sha256"],
         "release_asset_verified": asset_verified,
-        "senses": (f"{senses['label']} from {senses['source']}; labelled numbers in prompt; "
+        "senses": (f"{'/'.join(senses.get('labels') or [senses['label']])} from {senses['source']}; labelled numbers in prompt; "
                    "no private owner state or data" if senses else
                    "none supplied (feed off or Onyxx record unavailable); "
                    "no private owner state or data"),
-        "senses_detail": ({"label": senses["label"], "source": senses["source"],
+        "senses_detail": ({"label": senses["label"],
+                           "labels": senses.get("labels") or [senses["label"]],
+                           "source": senses["source"],
                            "tick": senses["tick"], "values": senses["values"],
+                           "measured_values": senses.get("measured_values") or {},
+                           "derived_values": senses.get("derived_values") or {},
                            "dyn12": senses["dyn12"]} if senses else
-                          {"label": "none", "source": None, "tick": None,
-                           "values": {}, "dyn12": None}),
+                          {"label": "none", "labels": [], "source": None,
+                           "tick": None, "values": {}, "measured_values": {},
+                           "derived_values": {}, "dyn12": None}),
         "condition54": {
             "present": cond54_sent,
             "available": bool(cond54),
-            "source": (f"{senses['label']} dyn12 (cns.roles.dyn12) in slots 0-11 plus 42 zeros"
+            "source": ("/".join(senses.get("labels") or [senses["label"]])
+                       + " dyn12 (cns.roles.dyn12) in slots 0-11 plus 42 zeros"
                        if senses and cond54 else None),
             "checkpoint_declares_cond54": engine.metadata.get("cond54") is True,
             "absent_reason": (None if cond54_sent else
