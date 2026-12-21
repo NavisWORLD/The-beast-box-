@@ -9,6 +9,14 @@ def test_her54_bounded_10000():
         assert her54_invariant(s)
 def test_cns_exact():
     x=list(range(54)); a,b=cns_split(x); assert cns_join(a,b)==x and len(a)==12 and len(b)==42
+def test_cns_grown_body_no_ceiling():
+    # 54 is the starting width, not a lifetime ceiling: grown body
+    # slots split and join exactly, core unchanged, nothing dropped.
+    x=list(range(54))+[0.0]*8; a,b=cns_split(x)
+    assert len(a)==12 and len(b)==50 and cns_join(a,b)==x
+    assert GROWTH_CEILINGS["max_state_dim"] is None
+    r=unified_receipt([0.1]*62,0.8,0.2,["x"],[1],10)
+    assert r["state_dim"]==62 and r["x12"]==12 and r["x42"]==50 and r["dropped"]==0
 def test_novelty_bounds():
     assert novelty(0,0)==0 and 0<novelty(1,0)<=1 and novelty(1,9)<novelty(1,0)
     assert decayed_familiarity([(0,1.0)],86400*30)==0.5
