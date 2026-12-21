@@ -46,7 +46,7 @@ jobs:
           set -Eeuo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "manual dispatch: linting every workflow file"
-            go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes=
+            go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes= -ignore 'unexpected key "queue" for "concurrency" section'
             exit 0
           fi
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -69,4 +69,9 @@ jobs:
             exit 0
           fi
           printf 'linting changed workflow file: %s\n' "${changed[@]}"
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes= "${changed[@]}"
+          # actionlint v1.7.12 predates the GitHub concurrency queue
+          # key (queue: max, shipped 2026-05-07) and reports it as an
+          # unexpected key. Ignore only that exact diagnostic so a
+          # misspelt concurrency key is still caught. Remove this
+          # ignore when the pinned actionlint knows the queue key.
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes= -ignore 'unexpected key "queue" for "concurrency" section' "${changed[@]}"

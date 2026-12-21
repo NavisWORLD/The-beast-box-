@@ -83,6 +83,7 @@ jobs:
           python3 scripts/zeref_instruct_loop.py \
             --turns /tmp/turns.json --out /tmp/cycle-first.json
       - name: Teacher wakes for lesson admission or earned upgrade
+        timeout-minutes: 12
         run: |
           python3 - <<'PY'
           import json
@@ -98,12 +99,16 @@ jobs:
             echo "no lesson candidate and no upgrade earned, teacher stays asleep"
             exit 0
           fi
-          curl -fsSL https://ollama.com/install.sh | sh
+          curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
           ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          ready=0
           for i in $(seq 1 30); do
-            curl -fsS http://localhost:11434/api/tags && break || sleep 2
+            if curl -fsS --max-time 5 http://localhost:11434/api/tags >/dev/null; then ready=1; break; fi
+            sleep 2
           done
+          [ "$ready" = "1" ] || { echo "ollama did not come up"; cat /tmp/zeref-ollama.log; exit 1; }
           ollama pull smollm2:360m
+          ollama --version
           if [ "$(cat /tmp/skills.json)" = "[]" ]; then
             echo '{}' > /tmp/teacher-texts.json
             echo "teacher awake for lesson admission review only"
@@ -127,7 +132,7 @@ jobs:
                                    "stream": False}).encode(),
                   headers={"Content-Type": "application/json"})
               texts[skill] = json.load(
-                  urllib.request.urlopen(req))["response"]
+                  urllib.request.urlopen(req, timeout=120))["response"]
           json.dump(texts, open("/tmp/teacher-texts.json", "w"))
           print(f"teacher drafts: {len(texts)}")
           PY
@@ -137,7 +142,7 @@ jobs:
             --turns /tmp/turns.json \
             --teacher-texts /tmp/teacher-texts.json \
             --out /tmp/cycle.json
-          python3 -m pip install --quiet pytest
+          python3 -m pip install --quiet --disable-pip-version-check 'pytest>=8,<10'
           python3 -m pytest tests/test_zeref_instruct_loop.py -q
       - name: Admit lesson candidates through Talk teacher gate
         env:
@@ -216,9 +221,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zeref-instruct-loop-${{ github.run_id }}
+          name: zeref-instruct-loop-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             /tmp/cycle.json
             /tmp/admission.json
             /tmp/dictionary-admission.json
           if-no-files-found: warn
+          retention-days: 30
+          overwrite: false

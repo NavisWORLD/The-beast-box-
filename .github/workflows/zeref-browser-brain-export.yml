@@ -67,6 +67,7 @@ permissions:
 concurrency:
   group: zeref-browser-brain-export
   cancel-in-progress: false
+  queue: max
 
 jobs:
   export:
@@ -113,29 +114,63 @@ jobs:
           print("browser condition54 export missing:", browser_conditioning_missing)
           print("export needed:", needed)
           PY
+      - name: Read the pin for the shared asset cache
+        id: pin
+        if: steps.check.outputs.export_needed == 'true'
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+          print("tag=" + p["promotion"]["release_tag"])
+          print("asset_sha=" + p["promotion"]["release_asset_sha256"])
+          PY
+      # Same path and key as talk-to-zeref.yml and
+      # zeref-model-setup.yml, keyed by the asset sha256.
+      - name: Cache the pinned checkpoint (keyed by its sha256)
+        if: steps.check.outputs.export_needed == 'true'
+        uses: actions/cache@v6
+        with:
+          path: build/zeref-talk/asset
+          key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}
       - name: Install runtime (CPU torch, repo, onnx stack)
         if: steps.check.outputs.export_needed == 'true'
+        timeout-minutes: 20
         run: |
           set -Eeuo pipefail
           python -m pip install --upgrade pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           pip install -e . -e ./models/rawrphos
           pip install onnx onnxruntime onnxslim pytest
-      - name: Download pinned checkpoint release (sha-verified)
+      - name: Download or repair pinned checkpoint release (sha-verified)
         if: steps.check.outputs.export_needed == 'true'
+        timeout-minutes: 10
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pin.outputs.tag }}
+          EXPECTED: ${{ steps.pin.outputs.asset_sha }}
         run: |
           set -Eeuo pipefail
-          TAG=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_tag'])")
-          EXPECTED=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_asset_sha256'])")
           echo "tag=$TAG expected=$EXPECTED"
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*.tar.gz' -D build/export
-          FILE=$(ls build/export/*.tar.gz)
-          ACTUAL=$(sha256sum "$FILE" | cut -d' ' -f1)
-          [ "$ACTUAL" = "$EXPECTED" ] || { echo "sha mismatch: $ACTUAL != $EXPECTED"; exit 1; }
-          echo "tarball sha OK: $ACTUAL"
-          tar -xzf "$FILE" -C build/export
+          asset="build/zeref-talk/asset/$TAG.tar.gz"
+          mkdir -p build/zeref-talk/asset build/export
+          if [ -f "$asset" ] && echo "$EXPECTED  $asset" | sha256sum -c -; then
+            echo "pinned asset already present and hash verified"
+          else
+            # Missing, partial or corrupt cached copy: remove it and
+            # download again instead of failing every later export.
+            rm -f "$asset"
+            for attempt in 1 2 3; do
+              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset; then
+                break
+              fi
+              echo "download attempt $attempt failed"
+              rm -f "$asset"
+              sleep $((attempt * 5))
+            done
+            echo "$EXPECTED  $asset" | sha256sum -c -
+          fi
+          tar -xzf "$asset" -C build/export
           [ -f build/export/accepted-checkpoint/tokenizer/tokenizer.json ] || { echo "checkpoint layout unexpected"; exit 1; }
       - name: Export pinned checkpoint to ONNX (fails unless 9/9 parity)
         if: steps.check.outputs.export_needed == 'true'
@@ -227,9 +262,13 @@ jobs:
           git push -q origin "$BRANCH"
           [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "$BRANCH" | cut -f1)" ] || { echo "push failed; remote branch does not match export commit"; exit 1; }
           if [ "$(gh pr list --head "$BRANCH" --json number --jq 'length')" = "0" ]; then
+            # Actions-token PR creation is refused under current repo
+            # policy (branch push works, gh pr create fails; Cory
+            # security call, not changed here). Warn loudly and keep
+            # the pushed branch as the receipt for an owner-lane PR.
             gh pr create --base main --head "$BRANCH" \
               --title "Zeref browser brain: re-export from pin step $STEPS" \
-              --body "Automated refresh from pin step $STEPS ($TAG). Export proved 9/9 parity and the 3 contract tests passed on the runner. The refreshed manifest lands via this reviewed PR (the gate); the release + place stages run automatically after the merge. Do not merge until the board is green."
+              --body "Automated refresh from pin step $STEPS ($TAG). Export proved 9/9 parity and the 3 contract tests passed on the runner. The refreshed manifest lands via this reviewed PR (the gate); the release + place stages run automatically after the merge. Do not merge until the board is green." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing exported is lost."
           else
             echo "PR for $BRANCH already exists:"
             gh pr list --head "$BRANCH" --json number,url --jq '.[0] | "\(.number) \(.url)"'
@@ -238,7 +277,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zeref-browser-brain-export-${{ github.run_id }}
+          name: zeref-browser-brain-export-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             evidence/zeref-browser-brain-001/manifest.json
             evidence/zeref-browser-brain-001/parity-reference.json
@@ -248,6 +287,7 @@ jobs:
             build/export/status.txt
           if-no-files-found: ignore
           retention-days: 90
+          overwrite: false
       - name: Summary
         if: always()
         run: |
