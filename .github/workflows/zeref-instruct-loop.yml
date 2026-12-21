@@ -20,9 +20,13 @@ on:
 permissions:
   contents: write
   pull-requests: write
+# Shared with talk-to-zeref.yml: both write the zeref-talk-lessons
+# data branch, so appends serialize in one queued group. See the
+# run 50722482970 lost-turn receipt in that workflow.
 concurrency:
-  group: zeref-instruct-loop
+  group: zeref-talk-lessons-data
   cancel-in-progress: false
+  queue: max
 jobs:
   instruct:
     runs-on: ubuntu-latest
@@ -170,7 +174,7 @@ jobs:
             exit 0
           fi
           git commit -q -m "zeref instruct lessons admitted: $(date -u +%F) [skip ci]"
-          for i in 1 2 3; do git push -q origin HEAD:zeref-talk-lessons && exit 0; sleep 5; git pull -q --rebase origin zeref-talk-lessons || true; done
+          for i in 1 2 3 4 5; do git push -q origin HEAD:zeref-talk-lessons && exit 0; sleep 5; git fetch -q origin zeref-talk-lessons; git rebase -q origin/zeref-talk-lessons || git rebase --abort; done
           exit 1
       - name: Write upgrade diary proposal and open PR
         env:

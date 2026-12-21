@@ -370,3 +370,18 @@ def test_lesson_context_zero_overlap_is_no_lesson(tmp_path):
     assert talk.recent_clean_lesson(str(rows), "What is 2 + 2?") is None
     hit = talk.recent_clean_lesson(str(rows), "What does alone mean?")
     assert hit is not None and hit["topic"] == "meaning of alone"
+
+
+def test_talk_and_instruct_serialize_data_branch_writes():
+    # Run 50722482970 lost a completed turn: concurrent Talk runs
+    # raced on zeref-talk-lessons, push rejected, rebase conflicted
+    # in instruct-turns.jsonl, continue-on-error masked the loss.
+    # Both writers share one queued concurrency group, queue max so
+    # pending turns wait FIFO instead of being cancelled.
+    for name in ("talk-to-zeref.yml", "zeref-instruct-loop.yml"):
+        text = (ROOT / ".github" / "workflows" / name).read_text(
+            encoding="utf-8")
+        assert "group: zeref-talk-lessons-data" in text
+        assert "cancel-in-progress: false" in text
+        assert "queue: max" in text
+        assert "git rebase --abort" in text
