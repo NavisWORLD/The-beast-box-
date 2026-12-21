@@ -196,27 +196,7 @@ def test_growth_train_step_rollback_receipt_end_to_end():
     assert receipt["manifest_v2"]["max_width"] is None
     assert receipt["gate_bars"]["retention"] == 4.549
     assert receipt["set_b_selects"] is False
-    # Trainer conditioning boundary (run 50905436732): the spark bank
-    # is 54 wide, grown state_width is 62, forward refuses 54.
-    # pad_cond_rows zero-pads new body slots, never truncates.
-    src = (ROOT / "scripts" / "zeref_continuation_006.py").read_text()
-    start = src.index("def pad_cond_rows")
-    end = src.index("\ndef cond54_bank")
-    ns = {}
-    exec(src[start:end], ns)
-    pad = ns["pad_cond_rows"]
-    row = [0.1] * 54
-    padded = pad(grown, [row])
-    assert len(padded[0]) == grown.state_width == 62
-    assert padded[0][:54] == row and padded[0][54:] == [0.0] * 8
-    with pytest.raises(ValueError, match="wider than state_width"):
-        pad(grown, [[0.0] * 63])
-    ids = torch.tensor([[1, 5, 9, 3, 7]])
-    with torch.no_grad():
-        cond_logits = grown(
-            ids, condition54=torch.tensor(padded))["logits"]
-    assert cond_logits.shape[-1] == 128
-    assert torch.isfinite(cond_logits).all()
+
 
 
 def test_rollback_bundle_tamper_refused():
@@ -365,3 +345,24 @@ def test_combined_width_vocab_body_growth_rollback_receipt():
     assert receipt["expanded_movement_one_step"] > 0
     assert receipt["gate_bars"]["retention"] == 4.549
     assert receipt["set_b_selects"] is False
+    # Trainer conditioning boundary (run 50905436732): the spark bank
+    # is 54 wide, grown state_width is 62, forward refuses 54.
+    # pad_cond_rows zero-pads new body slots, never truncates.
+    src = (ROOT / "scripts" / "zeref_continuation_006.py").read_text()
+    start = src.index("def pad_cond_rows")
+    end = src.index("\ndef cond54_bank")
+    ns = {}
+    exec(src[start:end], ns)
+    pad = ns["pad_cond_rows"]
+    row = [0.1] * 54
+    padded = pad(grown, [row])
+    assert len(padded[0]) == grown.state_width == 62
+    assert padded[0][:54] == row and padded[0][54:] == [0.0] * 8
+    with pytest.raises(ValueError, match="wider than state_width"):
+        pad(grown, [[0.0] * 63])
+    ids = torch.tensor([[1, 5, 9, 3, 7]])
+    with torch.no_grad():
+        cond_logits = grown(
+            ids, condition54=torch.tensor(padded))["logits"]
+    assert cond_logits.shape[-1] == 128
+    assert torch.isfinite(cond_logits).all()
