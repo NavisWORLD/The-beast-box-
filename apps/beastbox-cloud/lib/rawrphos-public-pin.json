@@ -1,19 +1,19 @@
 {
  "schema": "rawrphos-public-pin-v1",
  "model_id": "rawrphos-native",
- "training_steps": 51504,
- "checkpoint_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
+ "training_steps": 51824,
+ "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
  "promotion": {
-  "release_tag": "zeref-006-cycle-104-59d06f8eec67",
-  "release_asset_sha256": "0f789f8d63386182306aeadbb60004d85e3487d3a27c681695ed156c0337ef9f",
-  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/50938304233",
+  "release_tag": "zeref-006-cycle-105-539499877582",
+  "release_asset_sha256": "7d858ea675a77e02abfb281fbfa4e0c43efd0e0938574db4358cd845176f5ed6",
+  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/51080307104",
   "chat_eval_schema": "rawrphos-chat-eval-v2",
-  "chat_eval_sha256": "83d92de340e91692d28834580a34a0c448761a83f2bcbb98d175da3d60fd2c0f",
+  "chat_eval_sha256": "70fec5a0a7e7a138be82bb7aaad57e7beeb89deb1d843a92066d22f78032b35b",
   "chat_not_worse": true,
   "baseline_sha256": "4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5",
-  "candidate_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
+  "candidate_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
   "baseline_ref_nll": 5.002573224306107,
-  "candidate_ref_nll": 3.3513359302282333,
+  "candidate_ref_nll": 3.352102475166321,
   "baseline_ok": 47,
   "candidate_ok": 48,
   "candidate_leaks": 0,
@@ -22,12 +22,12 @@
    "repetition_penalty": 1.15,
    "same_for_baseline_and_candidate": true
   },
-  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 50864 / 8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 51504 / 59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
   "ledger_accounting": {
    "S_lived": 1603,
-   "S_taught_lessons": 3471,
+   "S_taught_lessons": 3551,
    "S_taught_self_study": 0,
-   "R_pin": 51504
+   "R_pin": 51824
   }
  },
  "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays.",
