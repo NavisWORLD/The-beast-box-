@@ -1,29 +1,29 @@
 {
  "disk_free_mb": 85235,
  "last_batch": {
-  "grad_norm": 153.46466064453125,
+  "grad_norm": 4.740915775299072,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 4,
    "pretrain": 2,
-   "zeref-dad-voice-001": 1,
-   "zeref-identity-001": 2,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 2,
-   "zeref-lessons-005": 1,
-   "zeref-lessons-006": 4,
-   "zeref-qa-001": 1
+   "zeref-identity-001": 1,
+   "zeref-knowledge-002": 2,
+   "zeref-lessons-006": 5,
+   "zeref-qa-001": 1,
+   "zeref-voice-guide-001": 1,
+   "zeref-world-001": 1
   },
-  "step": 314
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 159.6671142578125, \"median\": 5.561064958572388, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 2, \"zeref-qa-001\": 1, \"zeref-ta",
-  "ZEREF_006_BATCH={\"grad_norm\": 153.46466064453125, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1}, \"step\": 314}",
-  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 153.46466064453125, \"median\": 5.561064958572388, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1}, \"step\""
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 320, \"selection_score\": 3.3916983050107956, \"lr\": 5.0010842984151205e-06}",
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.361547, -0.292545, 0.271593, -0.255759, 0.386092, -0.353555, 0.251475, 0.37915, 0.329201, -0.367301, -0.342822, 0.447129], \"gain_slots0_11_kept\": [-0.360722, -0.293087, 0.272622, -0.255839, 0.38735, -0.353706, 0.",
+  "ZEREF_006_CONTROL={\"chat_nll\": 3.3801521188020707, \"heldout_nll\": 0.001352785454530801, \"observations\": 14, \"retention_nll\": 4.351083278656006, \"script_teacher_matches\": 14, \"unique_actions\": 3, \"valid_actions\": 14}"
  ],
- "log_bytes": 107815,
- "mem_available_mb": 10015,
+ "log_bytes": 110733,
+ "mem_available_mb": 10849,
  "run_id": "51143145341",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 4802,
- "ts": 1797969025.1684966
+ "trainer_rss_mb": 3971,
+ "ts": 1797969086.673469
 }
