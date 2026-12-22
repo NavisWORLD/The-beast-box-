@@ -192,6 +192,9 @@ def test_grounded_repair_admits_when_teacher_garbles_identity():
 
     result = {"cory": "Who are you? Who is Cory?",
               "zeref": " Cory is my person.", "step": 50864,
+              "senses_detail": {"label": "SIMULATED", "tick": 1,
+                                "dyn12": [0.5] * 12,
+                                "values": {"light": 0.5}},
               "teacher_connecting": {
                   "triggered": True, "door_kinds": ["identity"],
                   "pain": {"pain": 0.705882, "label": "DERIVED",
