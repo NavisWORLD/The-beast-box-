@@ -26,8 +26,10 @@ def test_every_orphan_documented_explicit():
     for entry in data["orphans"]:
         assert entry["status"].startswith("ORPHAN")
         assert entry["consumer_github"].startswith("none")
-        assert entry["sha256"] is None  # never an unrecorded hash as a pin
-        assert "drift_receipt" in entry["hash_origin"]
+        assert len(entry["sha256"]) == 64
+        int(entry["sha256"], 16)
+        assert entry["hash_origin"] == (
+            "manifest_at_pinned_revision_drift_receipt")
         assert entry["label"] in ("CARRIED", "UNLABELLED")
     grow = [e for e in data["orphans"] if e["name"] == "phos_grow.py"][0]
     assert grow["kit_path"] == "architecture/phos_grow.py"
