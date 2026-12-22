@@ -90,7 +90,7 @@
         "ts": "2026-12-19T22:15:59Z"
       },
       "fingerprint": "e140dd5eb2d3f518",
-      "state": "queued"
+      "state": "proposed"
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -103,7 +103,7 @@
         "ts": "2026-12-19T22:10:18Z"
       },
       "fingerprint": "5d38017b35acfc83",
-      "state": "queued"
+      "state": "proposed"
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -116,7 +116,7 @@
         "ts": "2026-12-19T22:10:18Z"
       },
       "fingerprint": "378093910627cc92",
-      "state": "queued"
+      "state": "proposed"
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1287,40 +1287,612 @@
       },
       "fingerprint": "9cb04f0bb1a19c92",
       "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50727711648,
+        "ts": "2026-12-21T04:23:19Z"
+      },
+      "fingerprint": "87e17fa00315cd1c",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50727711646,
+        "ts": "2026-12-21T04:23:19Z"
+      },
+      "fingerprint": "0b45e0f55e86d473",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50727711643,
+        "ts": "2026-12-21T04:23:19Z"
+      },
+      "fingerprint": "b19126dc2508fd5e",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50727711679,
+        "ts": "2026-12-21T04:23:19Z"
+      },
+      "fingerprint": "eda9e42676ee90bd",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Product CI",
+        "run_id": 50725982906,
+        "ts": "2026-12-21T04:09:07Z"
+      },
+      "fingerprint": "a8e72166545c329c",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50725686577,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "5bf44e023c27df50",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50725686528,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "33a33cc84a2ec23d",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50725687005,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "36f7a21870cb9325",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50725686878,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "f8baada504e7180c",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50725686883,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "37429b603cf9d629",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50725687013,
+        "ts": "2026-12-21T04:06:33Z"
+      },
+      "fingerprint": "9ab7bd516c0428d8",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50725686414,
+        "ts": "2026-12-21T04:06:32Z"
+      },
+      "fingerprint": "6ac4b5934fd40a46",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50725686440,
+        "ts": "2026-12-21T04:06:32Z"
+      },
+      "fingerprint": "2dc4021956bb8a9e",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Product CI",
+        "run_id": 50725407158,
+        "ts": "2026-12-21T04:04:09Z"
+      },
+      "fingerprint": "f2a249aef494f8fb",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50723502312,
+        "ts": "2026-12-21T03:46:49Z"
+      },
+      "fingerprint": "29f364ca7749a78d",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50723502324,
+        "ts": "2026-12-21T03:46:49Z"
+      },
+      "fingerprint": "cfc50bf12d686373",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50723502201,
+        "ts": "2026-12-21T03:46:49Z"
+      },
+      "fingerprint": "38f2d39b10fa4a2b",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50723502244,
+        "ts": "2026-12-21T03:46:49Z"
+      },
+      "fingerprint": "1ca8f86d1f95f156",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50723392920,
+        "ts": "2026-12-21T03:45:50Z"
+      },
+      "fingerprint": "b2c9f271f80d381f",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50723392891,
+        "ts": "2026-12-21T03:45:50Z"
+      },
+      "fingerprint": "1ed6b4adc5bdf80c",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50723392919,
+        "ts": "2026-12-21T03:45:50Z"
+      },
+      "fingerprint": "12ffb7c4f2bef4b9",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50723392972,
+        "ts": "2026-12-21T03:45:50Z"
+      },
+      "fingerprint": "546188bac27c8168",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50723327210,
+        "ts": "2026-12-21T03:45:18Z"
+      },
+      "fingerprint": "04356bc746fc0f55",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Product CI",
+        "run_id": 50723327332,
+        "ts": "2026-12-21T03:45:18Z"
+      },
+      "fingerprint": "09559094039046b5",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50723327234,
+        "ts": "2026-12-21T03:45:18Z"
+      },
+      "fingerprint": "912d5b2664122cd9",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50723327384,
+        "ts": "2026-12-21T03:45:18Z"
+      },
+      "fingerprint": "223cfe0e3befe893",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50723327209,
+        "ts": "2026-12-21T03:45:18Z"
+      },
+      "fingerprint": "554d784ceeacc70d",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Product CI",
+        "run_id": 50721647114,
+        "ts": "2026-12-21T03:30:36Z"
+      },
+      "fingerprint": "812766b5a5719df5",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Opt-in bounded private Cosmos growth",
+        "run_id": 50713196470,
+        "ts": "2026-12-21T02:17:12Z"
+      },
+      "fingerprint": "507dbbc3ce5a13b5",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50690883591,
+        "ts": "2026-12-20T22:50:08Z"
+      },
+      "fingerprint": "af10c2f791f0b761",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50690883639,
+        "ts": "2026-12-20T22:50:08Z"
+      },
+      "fingerprint": "f5fcf94e33ae6f31",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50690883620,
+        "ts": "2026-12-20T22:50:08Z"
+      },
+      "fingerprint": "bfb271d4136fe9ed",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50690883680,
+        "ts": "2026-12-20T22:50:08Z"
+      },
+      "fingerprint": "f643e6176f504b1f",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Opt-in bounded private Cosmos growth",
+        "run_id": 50688979397,
+        "ts": "2026-12-20T22:31:38Z"
+      },
+      "fingerprint": "70dfaa063027a3ae",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)",
+        "run_id": 50685312501,
+        "ts": "2026-12-20T21:57:12Z"
+      },
+      "fingerprint": "2ed580b51dfe2f48",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50684974657,
+        "ts": "2026-12-20T21:53:52Z"
+      },
+      "fingerprint": "93df9d1cfa5c03b0",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Product CI",
+        "run_id": 50684974735,
+        "ts": "2026-12-20T21:53:52Z"
+      },
+      "fingerprint": "823cfdda74b654df",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50684974685,
+        "ts": "2026-12-20T21:53:52Z"
+      },
+      "fingerprint": "afe3840156d78576",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50684974654,
+        "ts": "2026-12-20T21:53:52Z"
+      },
+      "fingerprint": "2458ceb2cbe7681f",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50684974662,
+        "ts": "2026-12-20T21:53:52Z"
+      },
+      "fingerprint": "d9d76c0847d96b7c",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "CI",
+        "run_id": 50683127433,
+        "ts": "2026-12-20T21:36:00Z"
+      },
+      "fingerprint": "2ac50435392e752a",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Configuration contract",
+        "run_id": 50683127546,
+        "ts": "2026-12-20T21:36:00Z"
+      },
+      "fingerprint": "59877c408b1ba3c5",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Repository security audit",
+        "run_id": 50683127415,
+        "ts": "2026-12-20T21:36:00Z"
+      },
+      "fingerprint": "757c0456a877947e",
+      "state": "queued"
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Build package",
+        "run_id": 50683127445,
+        "ts": "2026-12-20T21:36:00Z"
+      },
+      "fingerprint": "98039b05c999c451",
+      "state": "queued"
     }
   ],
   "proposals": [
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-80a708caeaa06417.md",
-      "body": "# Repair proposal workflow_failure-80a708caeaa06417\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50557674754,\"status\":\"failure\",\"ts\":\"2026-12-20T00:09:16Z\",\"workflow\":\"Configuration contract\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nSuggesting a bounded fix would involve removing the failing work item and setting a new status, as the status \"failure\" is already set for the work item.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-e140dd5eb2d3f518.md",
+      "body": "# Repair proposal workflow_failure-e140dd5eb2d3f518\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50546688758,\"status\":\"failure\",\"ts\":\"2026-12-19T22:15:59Z\",\"workflow\":\"Opt-in bounded private Cosmos growth\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n\"Propose a bounded fix to fix workflow failure class: workflow_failure. Reason: workflow ran out of resources. Evidence: {\"status\": \"failure\", \"workflow\": \"Opt-in bounded private Cosmos growth\", \"run_id\": 50546688758, \"ts\": \"2026-12-19T22:15:59Z\"}. Propose a bounded fix under the following constraints:\n\n* Never suggest changing the workstation.\n* Never suggest changing the pin.\n* Never suggest changing the diary.\n* Never suggest changing the identity.\n* Propose a bounded fix using a bounded fix.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "80a708caeaa06417",
+      "fingerprint": "e140dd5eb2d3f518",
       "merges_own_code": false
     },
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-6c91a1c04205538a.md",
-      "body": "# Repair proposal workflow_failure-6c91a1c04205538a\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50557674691,\"status\":\"failure\",\"ts\":\"2026-12-20T00:09:16Z\",\"workflow\":\"Build package\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nTo fix this workflow failure, perform the following bounded fixes:\n\n1. Reset the workspace and set it back to the default state.\n2. Create a new gate and set it to the same status as the original gate.\n3. Reset the workflow by setting its status to failed.\n4. Delete all existing gates, workflows, and workflow statuses.\n5. Create a new workflow and set it to the same status as the original workflow.\n6. Restore the workflow status to \"success\".\n\nRemember, do not alter any gates, the pin, or identity.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-5d38017b35acfc83.md",
+      "body": "# Repair proposal workflow_failure-5d38017b35acfc83\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50546108961,\"status\":\"failure\",\"ts\":\"2026-12-19T22:10:18Z\",\"workflow\":\"Configuration contract\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n\"Propose a bounded fix to the workflow_failure class:\n\n\"\n\n```python\ndef bounded_fix(workflow: dict) -> dict:\n    \"\"\"\n    Fix the workflow_failure class by adding a bound to the configuration.\n\n    Args:\n        workflow: The workflow dictionary.\n\n    Returns:\n        A new workflow dictionary with added bounds.\n    \"\"\"\n    return {\n        \"status\": \"success\",\n        \"workflow\": {\"configuration\": {\"bounded_configuration_id\": \"0\"},\n                         \"run_id\": 50546108961,\n                         \"ts\": \"2026-12-19T22:10:18Z\"}}\n\n```\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "6c91a1c04205538a",
+      "fingerprint": "5d38017b35acfc83",
       "merges_own_code": false
     },
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-0b02e6e7c039c515.md",
-      "body": "# Repair proposal workflow_failure-0b02e6e7c039c515\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50550847130,\"status\":\"failure\",\"ts\":\"2026-12-19T22:58:22Z\",\"workflow\":\"zeref-autonomous-pulse\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nTo resolve the workflow failure, please refer to the attached documentation and review the steps for troubleshooting and debugging.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-378093910627cc92.md",
+      "body": "# Repair proposal workflow_failure-378093910627cc92\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50546108780,\"status\":\"failure\",\"ts\":\"2026-12-19T22:10:18Z\",\"workflow\":\"Repository security audit\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n\"Repository security audit\" and \"workflow run did not succeed\" are the reasons. Propose a fix that prevents the workflow from running again, ensuring the system is stable.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "0b02e6e7c039c515",
+      "fingerprint": "378093910627cc92",
       "merges_own_code": false
     }
   ],
@@ -1336,90 +1908,6 @@
         "reason": "workflow run did not succeed",
         "evidence": {
           "status": "failure",
-          "workflow": "Configuration contract",
-          "run_id": 50557674754,
-          "ts": "2026-12-20T00:09:16Z"
-        },
-        "fingerprint": "80a708caeaa06417",
-        "state": "queued"
-      },
-      "hash": "164a6383f2664ab39a642ba752ff9f0925ae68f57fae3c006c59ba5b020a469b"
-    },
-    {
-      "stage": "proposal",
-      "prev": "164a6383f2664ab39a642ba752ff9f0925ae68f57fae3c006c59ba5b020a469b",
-      "payload": {
-        "path": "docs/repair-proposals/workflow_failure-80a708caeaa06417.md",
-        "fingerprint": "80a708caeaa06417",
-        "provenance": "TEACHER"
-      },
-      "hash": "e9b443f1f7f918ddcd1dfc0845535f8a79aef804a6f1a6d9435cc0eea549ca7d"
-    },
-    {
-      "stage": "failure",
-      "prev": "e9b443f1f7f918ddcd1dfc0845535f8a79aef804a6f1a6d9435cc0eea549ca7d",
-      "payload": {
-        "schema": "zeref-self-repair/v1",
-        "class": "workflow_failure",
-        "reason": "workflow run did not succeed",
-        "evidence": {
-          "status": "failure",
-          "workflow": "Build package",
-          "run_id": 50557674691,
-          "ts": "2026-12-20T00:09:16Z"
-        },
-        "fingerprint": "6c91a1c04205538a",
-        "state": "queued"
-      },
-      "hash": "d1df60040dd471c0c49213409b9c4c668e7393d5df0896eb5cf590015960a4b6"
-    },
-    {
-      "stage": "proposal",
-      "prev": "d1df60040dd471c0c49213409b9c4c668e7393d5df0896eb5cf590015960a4b6",
-      "payload": {
-        "path": "docs/repair-proposals/workflow_failure-6c91a1c04205538a.md",
-        "fingerprint": "6c91a1c04205538a",
-        "provenance": "TEACHER"
-      },
-      "hash": "c8bb6374ac56899d8770e5d60e1727e4d3cfa4dfdf4a167645cd8d339e506a1a"
-    },
-    {
-      "stage": "failure",
-      "prev": "c8bb6374ac56899d8770e5d60e1727e4d3cfa4dfdf4a167645cd8d339e506a1a",
-      "payload": {
-        "schema": "zeref-self-repair/v1",
-        "class": "workflow_failure",
-        "reason": "workflow run did not succeed",
-        "evidence": {
-          "status": "failure",
-          "workflow": "zeref-autonomous-pulse",
-          "run_id": 50550847130,
-          "ts": "2026-12-19T22:58:22Z"
-        },
-        "fingerprint": "0b02e6e7c039c515",
-        "state": "queued"
-      },
-      "hash": "dc6e97cef40f227b5b4dbd9e3de26b259395c63c6d3b5fb2e4d57500a97acf4c"
-    },
-    {
-      "stage": "proposal",
-      "prev": "dc6e97cef40f227b5b4dbd9e3de26b259395c63c6d3b5fb2e4d57500a97acf4c",
-      "payload": {
-        "path": "docs/repair-proposals/workflow_failure-0b02e6e7c039c515.md",
-        "fingerprint": "0b02e6e7c039c515",
-        "provenance": "TEACHER"
-      },
-      "hash": "1599c43a47b183d7d896ec52616628d4a0ff00bf71c849a9e4cde6f7ffe56246"
-    },
-    {
-      "stage": "failure",
-      "prev": "1599c43a47b183d7d896ec52616628d4a0ff00bf71c849a9e4cde6f7ffe56246",
-      "payload": {
-        "schema": "zeref-self-repair/v1",
-        "class": "workflow_failure",
-        "reason": "workflow run did not succeed",
-        "evidence": {
-          "status": "failure",
           "workflow": "Opt-in bounded private Cosmos growth",
           "run_id": 50546688758,
           "ts": "2026-12-19T22:15:59Z"
@@ -1427,11 +1915,21 @@
         "fingerprint": "e140dd5eb2d3f518",
         "state": "queued"
       },
-      "hash": "8cc5b951a5ccc926339e10eb6b6f9e7aa8a55c5c1dbdf08c421c982de6717360"
+      "hash": "f16145992145b8a123f3d8b19783a997e7a88e43a271ce9671fbde462763443c"
+    },
+    {
+      "stage": "proposal",
+      "prev": "f16145992145b8a123f3d8b19783a997e7a88e43a271ce9671fbde462763443c",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-e140dd5eb2d3f518.md",
+        "fingerprint": "e140dd5eb2d3f518",
+        "provenance": "TEACHER"
+      },
+      "hash": "bdab04c5d46755558121850c9d3fc0c33a0fa88264031d54ce3e60c9fe741869"
     },
     {
       "stage": "failure",
-      "prev": "8cc5b951a5ccc926339e10eb6b6f9e7aa8a55c5c1dbdf08c421c982de6717360",
+      "prev": "bdab04c5d46755558121850c9d3fc0c33a0fa88264031d54ce3e60c9fe741869",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1445,11 +1943,21 @@
         "fingerprint": "5d38017b35acfc83",
         "state": "queued"
       },
-      "hash": "0a6e69196801fa4cd0dd449dc619931de0a738c13f419887a3144e6b462d12d3"
+      "hash": "a3e99c1ae76e924f47bb59c72899bf764251649fc27fd6efe0bec4c302364811"
+    },
+    {
+      "stage": "proposal",
+      "prev": "a3e99c1ae76e924f47bb59c72899bf764251649fc27fd6efe0bec4c302364811",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-5d38017b35acfc83.md",
+        "fingerprint": "5d38017b35acfc83",
+        "provenance": "TEACHER"
+      },
+      "hash": "bf34cf8178176790c8e6e3b231d63bcdb499a9c8f71a0ae84b27e2c581bb0562"
     },
     {
       "stage": "failure",
-      "prev": "0a6e69196801fa4cd0dd449dc619931de0a738c13f419887a3144e6b462d12d3",
+      "prev": "bf34cf8178176790c8e6e3b231d63bcdb499a9c8f71a0ae84b27e2c581bb0562",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1463,11 +1971,21 @@
         "fingerprint": "378093910627cc92",
         "state": "queued"
       },
-      "hash": "75711340a65e7f722235a779d9f0aa96c9fc3bf7011f033396962b76a755d5e5"
+      "hash": "37663a89b43a6be8a874ff44be23d7f9658296fbc79299c3c9d39aabfd954444"
+    },
+    {
+      "stage": "proposal",
+      "prev": "37663a89b43a6be8a874ff44be23d7f9658296fbc79299c3c9d39aabfd954444",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-378093910627cc92.md",
+        "fingerprint": "378093910627cc92",
+        "provenance": "TEACHER"
+      },
+      "hash": "34cea447cabd0f2c5fbb913de7397816c9dd79e97dbfdb6e066068e908609503"
     },
     {
       "stage": "failure",
-      "prev": "75711340a65e7f722235a779d9f0aa96c9fc3bf7011f033396962b76a755d5e5",
+      "prev": "34cea447cabd0f2c5fbb913de7397816c9dd79e97dbfdb6e066068e908609503",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1481,11 +1999,11 @@
         "fingerprint": "5a27b07e069a4c8a",
         "state": "queued"
       },
-      "hash": "cd323af7851dfb066b0571efd196ecf497eaf13d57b4352bdebfe82f9e87b399"
+      "hash": "3934ef8ad1e412de4951c22d2fc89d79bc7b4a12faeb79b741b9e8a4995340e7"
     },
     {
       "stage": "failure",
-      "prev": "cd323af7851dfb066b0571efd196ecf497eaf13d57b4352bdebfe82f9e87b399",
+      "prev": "3934ef8ad1e412de4951c22d2fc89d79bc7b4a12faeb79b741b9e8a4995340e7",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1499,11 +2017,11 @@
         "fingerprint": "10adcb112a24ae1a",
         "state": "queued"
       },
-      "hash": "467ad0f47ab7ebb93624fe03227763413b2712c2f6141d889f6d7da0fb078afc"
+      "hash": "9feeffd576a525755a527c67896387d20a78845acba77ba42bca33ceda035833"
     },
     {
       "stage": "failure",
-      "prev": "467ad0f47ab7ebb93624fe03227763413b2712c2f6141d889f6d7da0fb078afc",
+      "prev": "9feeffd576a525755a527c67896387d20a78845acba77ba42bca33ceda035833",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1517,11 +2035,11 @@
         "fingerprint": "997feb414f763eb6",
         "state": "queued"
       },
-      "hash": "76a17ad418ab2fd2713192a94d61a93b2cb1de9cdef1b670689fd317074ec2e9"
+      "hash": "bb6cb3a59a8a26ac234617262cef0acdd8de371047c40e8ea0b0aa163a24987e"
     },
     {
       "stage": "failure",
-      "prev": "76a17ad418ab2fd2713192a94d61a93b2cb1de9cdef1b670689fd317074ec2e9",
+      "prev": "bb6cb3a59a8a26ac234617262cef0acdd8de371047c40e8ea0b0aa163a24987e",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1535,11 +2053,11 @@
         "fingerprint": "1bb9af99d28cdef9",
         "state": "queued"
       },
-      "hash": "0b665d343b70ffa36a2bb19e6df881c3cbc2809bea0ff321a7dd7462e46af141"
+      "hash": "037a9e9a96ceddc05caca4aee830f25c030f53bf8fa0b8da67266aa4999df414"
     },
     {
       "stage": "failure",
-      "prev": "0b665d343b70ffa36a2bb19e6df881c3cbc2809bea0ff321a7dd7462e46af141",
+      "prev": "037a9e9a96ceddc05caca4aee830f25c030f53bf8fa0b8da67266aa4999df414",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1553,11 +2071,11 @@
         "fingerprint": "a8dd79ef92da8d6c",
         "state": "queued"
       },
-      "hash": "49ca462b10b0b00539f6cfd28af1c5f743a5875b978d998eae771de0714e3a6b"
+      "hash": "613b61aad1bfb35951bcccd1f568e89b02a63fd21035797d1b6ac1d2111ce79c"
     },
     {
       "stage": "failure",
-      "prev": "49ca462b10b0b00539f6cfd28af1c5f743a5875b978d998eae771de0714e3a6b",
+      "prev": "613b61aad1bfb35951bcccd1f568e89b02a63fd21035797d1b6ac1d2111ce79c",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1571,11 +2089,11 @@
         "fingerprint": "607720ca7084fbf0",
         "state": "queued"
       },
-      "hash": "6b1fbb20ecac7b0e5bb9c342693d01e6d11667124fabc3a840a74a3467d431af"
+      "hash": "3ca2151aa5d694a7e9cb146dc9b4d57f0d976a15216741c13ca7ab9594a02fc0"
     },
     {
       "stage": "failure",
-      "prev": "6b1fbb20ecac7b0e5bb9c342693d01e6d11667124fabc3a840a74a3467d431af",
+      "prev": "3ca2151aa5d694a7e9cb146dc9b4d57f0d976a15216741c13ca7ab9594a02fc0",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1589,11 +2107,11 @@
         "fingerprint": "4d1d82c3b1622c75",
         "state": "queued"
       },
-      "hash": "ca5aac081b435f0a7997439a30a41e1d6e6a9ac0f86f63261887ebdcf6d560b6"
+      "hash": "fd40d3acb3a47b02e812cef0fdd8032e92cf2461e3e8dff6400b8b9f6ba30f9c"
     },
     {
       "stage": "failure",
-      "prev": "ca5aac081b435f0a7997439a30a41e1d6e6a9ac0f86f63261887ebdcf6d560b6",
+      "prev": "fd40d3acb3a47b02e812cef0fdd8032e92cf2461e3e8dff6400b8b9f6ba30f9c",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1607,11 +2125,11 @@
         "fingerprint": "4275b2c23932ae1b",
         "state": "queued"
       },
-      "hash": "c780673db4ed2b3982eb94e9120303faeaf3b1a201cdc5ef1577476c564f0065"
+      "hash": "0cd1e8fbd7c4aeac7d50927144b2b0a328973b0a1a0acb7954ee7bf23039783c"
     },
     {
       "stage": "failure",
-      "prev": "c780673db4ed2b3982eb94e9120303faeaf3b1a201cdc5ef1577476c564f0065",
+      "prev": "0cd1e8fbd7c4aeac7d50927144b2b0a328973b0a1a0acb7954ee7bf23039783c",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1625,11 +2143,11 @@
         "fingerprint": "e5c6936c4ce61caf",
         "state": "queued"
       },
-      "hash": "76a66be636b0241a77fe45487d0eec2c000d1e9fd7fbb3013ab65ec9ae570c26"
+      "hash": "a581883fa7287afe25773a20698a2eafcf1c11d5e71d1f0ec3d6f183aa036345"
     },
     {
       "stage": "failure",
-      "prev": "76a66be636b0241a77fe45487d0eec2c000d1e9fd7fbb3013ab65ec9ae570c26",
+      "prev": "a581883fa7287afe25773a20698a2eafcf1c11d5e71d1f0ec3d6f183aa036345",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1643,11 +2161,11 @@
         "fingerprint": "45bad4d282d3ac29",
         "state": "queued"
       },
-      "hash": "dd1c85113e53d22f51c6234fd0aa8eaa9ca298f1f62231fa41ccb0ff5c6c003a"
+      "hash": "9657ace389cb5c355b04ef7f355c83346ba15c881176c52485ae4759962a06d1"
     },
     {
       "stage": "failure",
-      "prev": "dd1c85113e53d22f51c6234fd0aa8eaa9ca298f1f62231fa41ccb0ff5c6c003a",
+      "prev": "9657ace389cb5c355b04ef7f355c83346ba15c881176c52485ae4759962a06d1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1661,11 +2179,11 @@
         "fingerprint": "80c7f68fa03da0ca",
         "state": "queued"
       },
-      "hash": "6c49fc6c249c85ed41c66f0b52865f10869c012c4b18e76a6d6eee6f50c80263"
+      "hash": "4ec97e9532e335e5813aafcabb4f5151435bea04dcb602871cca559c2ebbca96"
     },
     {
       "stage": "failure",
-      "prev": "6c49fc6c249c85ed41c66f0b52865f10869c012c4b18e76a6d6eee6f50c80263",
+      "prev": "4ec97e9532e335e5813aafcabb4f5151435bea04dcb602871cca559c2ebbca96",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1679,11 +2197,11 @@
         "fingerprint": "dfb3573f540ad27d",
         "state": "queued"
       },
-      "hash": "5f70f5f8c20f621019c81dd20788afb43598ba06a7998794f35b891cc2fdda63"
+      "hash": "11f8a67881e0e72a0167955155b1e3517c893fe7e8e8aba5ba92a76a72a22519"
     },
     {
       "stage": "failure",
-      "prev": "5f70f5f8c20f621019c81dd20788afb43598ba06a7998794f35b891cc2fdda63",
+      "prev": "11f8a67881e0e72a0167955155b1e3517c893fe7e8e8aba5ba92a76a72a22519",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1697,11 +2215,11 @@
         "fingerprint": "944ad0ccd870a0c2",
         "state": "queued"
       },
-      "hash": "74d2aa1a743fb103691dd049efd17849e02767ae1e4a6a00503d2f3ac27c464c"
+      "hash": "c1f1c7ef355ffd8ecb2fc0e539c137995e45adf9db94af59e81adaf174522827"
     },
     {
       "stage": "failure",
-      "prev": "74d2aa1a743fb103691dd049efd17849e02767ae1e4a6a00503d2f3ac27c464c",
+      "prev": "c1f1c7ef355ffd8ecb2fc0e539c137995e45adf9db94af59e81adaf174522827",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1715,11 +2233,11 @@
         "fingerprint": "47e9da2be47e3a27",
         "state": "queued"
       },
-      "hash": "7fd4e5f62a1508139f4d99ef4f61cf6b9a4253b434277ad802122725c3aac643"
+      "hash": "731895c7fe4b5658817553cddf0b400d327931f186872ea18c3b5159f78387c1"
     },
     {
       "stage": "failure",
-      "prev": "7fd4e5f62a1508139f4d99ef4f61cf6b9a4253b434277ad802122725c3aac643",
+      "prev": "731895c7fe4b5658817553cddf0b400d327931f186872ea18c3b5159f78387c1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1733,11 +2251,11 @@
         "fingerprint": "1fd10cca34733f79",
         "state": "queued"
       },
-      "hash": "8bca2b35b97c465c8eeddb0127373642ef43e32217e6730ce9404a80037deac5"
+      "hash": "12ee8356e6a1ecde1846600767f5b1c0061d7b6dfed5c49c93085a5ef08a41ad"
     },
     {
       "stage": "failure",
-      "prev": "8bca2b35b97c465c8eeddb0127373642ef43e32217e6730ce9404a80037deac5",
+      "prev": "12ee8356e6a1ecde1846600767f5b1c0061d7b6dfed5c49c93085a5ef08a41ad",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1751,11 +2269,11 @@
         "fingerprint": "3e1520872d6c6824",
         "state": "queued"
       },
-      "hash": "ca4d41c535e0cf4e8f3a0bb08f49f1827ea0b435582bac10821be86533d59ad4"
+      "hash": "24d391c34b603139ac77c5b9bc2b0b0c6e54c60ee46a9f97b1b039f09c2ade26"
     },
     {
       "stage": "failure",
-      "prev": "ca4d41c535e0cf4e8f3a0bb08f49f1827ea0b435582bac10821be86533d59ad4",
+      "prev": "24d391c34b603139ac77c5b9bc2b0b0c6e54c60ee46a9f97b1b039f09c2ade26",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1769,11 +2287,11 @@
         "fingerprint": "03bd0b238cede419",
         "state": "queued"
       },
-      "hash": "b9acadbe6adb853a0606eceba3d63c413a0021597b0cd46f46cc409672ffa6fd"
+      "hash": "1a1a75a8da625744ed79ba489941c1632cb6c60607569b5c82fdd8a0b2785775"
     },
     {
       "stage": "failure",
-      "prev": "b9acadbe6adb853a0606eceba3d63c413a0021597b0cd46f46cc409672ffa6fd",
+      "prev": "1a1a75a8da625744ed79ba489941c1632cb6c60607569b5c82fdd8a0b2785775",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1787,11 +2305,11 @@
         "fingerprint": "b439a9bd2e395007",
         "state": "queued"
       },
-      "hash": "0d4e7a02e929b80a4d9175c71d3c0e8e6f2c787d80ab1bf25083376a1487937b"
+      "hash": "19094ae8079fe60d105c8f61c68329279e5f306a7083442833059b2105d5cf31"
     },
     {
       "stage": "failure",
-      "prev": "0d4e7a02e929b80a4d9175c71d3c0e8e6f2c787d80ab1bf25083376a1487937b",
+      "prev": "19094ae8079fe60d105c8f61c68329279e5f306a7083442833059b2105d5cf31",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1805,11 +2323,11 @@
         "fingerprint": "186258102e749e40",
         "state": "queued"
       },
-      "hash": "af8d227993a1b12c4d9aa9bb0a1874a1221902e4dbf39f82a88905d9b430bd01"
+      "hash": "fe65782a33744046536b642e1bce19820f591fc3c2e4010b6feede1d6a41dec0"
     },
     {
       "stage": "failure",
-      "prev": "af8d227993a1b12c4d9aa9bb0a1874a1221902e4dbf39f82a88905d9b430bd01",
+      "prev": "fe65782a33744046536b642e1bce19820f591fc3c2e4010b6feede1d6a41dec0",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1823,11 +2341,11 @@
         "fingerprint": "5099203afea7d53f",
         "state": "queued"
       },
-      "hash": "88f72f1fd37fbaf0a7db1386bd4068ddb7a7303a0d369b77f56994cd916db4b3"
+      "hash": "02e414c269ce2a42550f6457e732e5e5b5385409d97e7f1eb9554b0081ff4567"
     },
     {
       "stage": "failure",
-      "prev": "88f72f1fd37fbaf0a7db1386bd4068ddb7a7303a0d369b77f56994cd916db4b3",
+      "prev": "02e414c269ce2a42550f6457e732e5e5b5385409d97e7f1eb9554b0081ff4567",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1841,11 +2359,11 @@
         "fingerprint": "aad52c58d14bafaf",
         "state": "queued"
       },
-      "hash": "ab21fa1b1a4e0e72c2cd08d10120ba4166aeba1c1819e84427c482fd3fe1feac"
+      "hash": "b0e09397659e5aaf77b0b273493a15536bdc81f2fa51f151bef7952b41abe54d"
     },
     {
       "stage": "failure",
-      "prev": "ab21fa1b1a4e0e72c2cd08d10120ba4166aeba1c1819e84427c482fd3fe1feac",
+      "prev": "b0e09397659e5aaf77b0b273493a15536bdc81f2fa51f151bef7952b41abe54d",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1859,11 +2377,11 @@
         "fingerprint": "e8a8423df082803a",
         "state": "queued"
       },
-      "hash": "2546fa91f3f8977cb6e574980e3dfac0574a8e206db9edeb64eb615d5556ded2"
+      "hash": "ef9fed3375ffc93c81281911b8c4f7ab9a620172bdda3bbe1116fb9765af4041"
     },
     {
       "stage": "failure",
-      "prev": "2546fa91f3f8977cb6e574980e3dfac0574a8e206db9edeb64eb615d5556ded2",
+      "prev": "ef9fed3375ffc93c81281911b8c4f7ab9a620172bdda3bbe1116fb9765af4041",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1877,11 +2395,11 @@
         "fingerprint": "ea3f1c6fd5a1a97f",
         "state": "queued"
       },
-      "hash": "629010150d113a9092e9a1cf726c56d00313270ed057c9d1875f62f7547ba732"
+      "hash": "6a925697e7ffe626630156bef8bf0628495f6ef9b3ebe6d732fcfaa12c7d6347"
     },
     {
       "stage": "failure",
-      "prev": "629010150d113a9092e9a1cf726c56d00313270ed057c9d1875f62f7547ba732",
+      "prev": "6a925697e7ffe626630156bef8bf0628495f6ef9b3ebe6d732fcfaa12c7d6347",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1895,11 +2413,11 @@
         "fingerprint": "e3a1621255f0dc39",
         "state": "queued"
       },
-      "hash": "9e5cf319fc1d8a40d2c5254f56284869022278cfe9ce82861e3f7dcf625cbf83"
+      "hash": "0b8052ea201e00a5d5e0f182c74996373c369995e5ab4f24e592a00055bb74b0"
     },
     {
       "stage": "failure",
-      "prev": "9e5cf319fc1d8a40d2c5254f56284869022278cfe9ce82861e3f7dcf625cbf83",
+      "prev": "0b8052ea201e00a5d5e0f182c74996373c369995e5ab4f24e592a00055bb74b0",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1913,11 +2431,11 @@
         "fingerprint": "4dd24a7118b7ebd7",
         "state": "queued"
       },
-      "hash": "ad543ce16b37ad277df208509e088413fed1bd481e189d4e41ac3a55d26fcd9e"
+      "hash": "f1aaf33353863bb7798270955fa2e2a0fd1ca1db0fb82a51a9ee8bd5ded2a2ec"
     },
     {
       "stage": "failure",
-      "prev": "ad543ce16b37ad277df208509e088413fed1bd481e189d4e41ac3a55d26fcd9e",
+      "prev": "f1aaf33353863bb7798270955fa2e2a0fd1ca1db0fb82a51a9ee8bd5ded2a2ec",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1931,11 +2449,11 @@
         "fingerprint": "321959b3cefb594d",
         "state": "queued"
       },
-      "hash": "6749af20b0c37525c93e95c7dbcd168de5421e818470595f44dfdda99c65cf40"
+      "hash": "8d0064ab93ce043c19a95eb9bbc25b316c9b266d028dea5a6b9d001b78c24cdb"
     },
     {
       "stage": "failure",
-      "prev": "6749af20b0c37525c93e95c7dbcd168de5421e818470595f44dfdda99c65cf40",
+      "prev": "8d0064ab93ce043c19a95eb9bbc25b316c9b266d028dea5a6b9d001b78c24cdb",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1949,11 +2467,11 @@
         "fingerprint": "8dd262d36be9b2c1",
         "state": "queued"
       },
-      "hash": "55e8c6850c1193fd8e04606a948bcc4af4d036cd2dd50e0a253139ba6299997d"
+      "hash": "e952c65b58ab5591bda0f3123a7b05a96d39d9d8060c4b7cf236499214680e8f"
     },
     {
       "stage": "failure",
-      "prev": "55e8c6850c1193fd8e04606a948bcc4af4d036cd2dd50e0a253139ba6299997d",
+      "prev": "e952c65b58ab5591bda0f3123a7b05a96d39d9d8060c4b7cf236499214680e8f",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1967,11 +2485,11 @@
         "fingerprint": "a5fb12189707c506",
         "state": "queued"
       },
-      "hash": "4629431003964b3bc8d5f93be0cf5d4d1565c1aed80b6ea5f44da14ec3225654"
+      "hash": "202d3b12df126a07afc0cf25b8e527c2953f73b98d8663ea8fadc71d45b2408a"
     },
     {
       "stage": "failure",
-      "prev": "4629431003964b3bc8d5f93be0cf5d4d1565c1aed80b6ea5f44da14ec3225654",
+      "prev": "202d3b12df126a07afc0cf25b8e527c2953f73b98d8663ea8fadc71d45b2408a",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -1985,11 +2503,11 @@
         "fingerprint": "44ecc96f83b97850",
         "state": "queued"
       },
-      "hash": "11d3ff7fb5a34a2baf8ed788f90db8f1e79167a64bac7ef4eb87430069865b7c"
+      "hash": "9f7e6f15869472475c71c42d2016805a1ee29982373829567014b47936c518a3"
     },
     {
       "stage": "failure",
-      "prev": "11d3ff7fb5a34a2baf8ed788f90db8f1e79167a64bac7ef4eb87430069865b7c",
+      "prev": "9f7e6f15869472475c71c42d2016805a1ee29982373829567014b47936c518a3",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2003,11 +2521,11 @@
         "fingerprint": "de31639de20bdca0",
         "state": "queued"
       },
-      "hash": "275197d09101bbd6f34aca529d67d850b1ccde4cdb56367214f4f1e6c793be63"
+      "hash": "62f929361f867af2b288134c052b3f7f61eb2df8008d7cc08cd49ac5dcd80f9f"
     },
     {
       "stage": "failure",
-      "prev": "275197d09101bbd6f34aca529d67d850b1ccde4cdb56367214f4f1e6c793be63",
+      "prev": "62f929361f867af2b288134c052b3f7f61eb2df8008d7cc08cd49ac5dcd80f9f",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2021,11 +2539,11 @@
         "fingerprint": "cc478ce2b65bf6ec",
         "state": "queued"
       },
-      "hash": "8abdbe360780eeb6e538e1859febd14da211e5168f2eed7e51b65e2d5d312374"
+      "hash": "6f68c5079ffbe15f06b4fc6ff4c2c5fd59d6cf373ba75819af80bbc049d34823"
     },
     {
       "stage": "failure",
-      "prev": "8abdbe360780eeb6e538e1859febd14da211e5168f2eed7e51b65e2d5d312374",
+      "prev": "6f68c5079ffbe15f06b4fc6ff4c2c5fd59d6cf373ba75819af80bbc049d34823",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2039,11 +2557,11 @@
         "fingerprint": "c6e8d6496fa09449",
         "state": "queued"
       },
-      "hash": "6299472c2fd652cadfa9883364e9317bb79be5987e06f6f13a2448d7fefb2420"
+      "hash": "2658d137f60582bfcf2c4555accc69b2f5b8de5f7fa830154befe22806a6c4d1"
     },
     {
       "stage": "failure",
-      "prev": "6299472c2fd652cadfa9883364e9317bb79be5987e06f6f13a2448d7fefb2420",
+      "prev": "2658d137f60582bfcf2c4555accc69b2f5b8de5f7fa830154befe22806a6c4d1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2057,11 +2575,11 @@
         "fingerprint": "c174fec2fe79056a",
         "state": "queued"
       },
-      "hash": "c8760dc8fd2b915c42775a57c05b954df4dccd2476325b09dcb2fda7f65ffc18"
+      "hash": "9196cfff4c95030e8e6ff13b6d930a1b99dbca5c8f3540beccef43e960bcf36e"
     },
     {
       "stage": "failure",
-      "prev": "c8760dc8fd2b915c42775a57c05b954df4dccd2476325b09dcb2fda7f65ffc18",
+      "prev": "9196cfff4c95030e8e6ff13b6d930a1b99dbca5c8f3540beccef43e960bcf36e",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2075,11 +2593,11 @@
         "fingerprint": "6284d0875c93c3e3",
         "state": "queued"
       },
-      "hash": "da891eefae2f891590ecc2e9202ccab9966e7e39be4d13a62cf9b03873c15c88"
+      "hash": "3454217ab62955befba230ede7c061119f656a6fe120f0259969563fac4c7903"
     },
     {
       "stage": "failure",
-      "prev": "da891eefae2f891590ecc2e9202ccab9966e7e39be4d13a62cf9b03873c15c88",
+      "prev": "3454217ab62955befba230ede7c061119f656a6fe120f0259969563fac4c7903",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2093,11 +2611,11 @@
         "fingerprint": "39588f118e802cb8",
         "state": "queued"
       },
-      "hash": "3451381a38ee2446522e7c1e0a0dec90432c0dbddf831b093255828065b1432c"
+      "hash": "a16a9363a78424e2b90edfb12cdbeccf6c3eb0ef51886da31aca7fb7cd26bdff"
     },
     {
       "stage": "failure",
-      "prev": "3451381a38ee2446522e7c1e0a0dec90432c0dbddf831b093255828065b1432c",
+      "prev": "a16a9363a78424e2b90edfb12cdbeccf6c3eb0ef51886da31aca7fb7cd26bdff",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2111,11 +2629,11 @@
         "fingerprint": "527299e0c245c04a",
         "state": "queued"
       },
-      "hash": "b3df0ff5ee9fda9a1f23942941b16e7ca1f64a027b265c6828c1447d0902cc7a"
+      "hash": "9736c4878619f450b9560236af7f1d02ece0241a516c640e426fa847558c815b"
     },
     {
       "stage": "failure",
-      "prev": "b3df0ff5ee9fda9a1f23942941b16e7ca1f64a027b265c6828c1447d0902cc7a",
+      "prev": "9736c4878619f450b9560236af7f1d02ece0241a516c640e426fa847558c815b",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2129,11 +2647,11 @@
         "fingerprint": "67d7b8f89e0959c9",
         "state": "queued"
       },
-      "hash": "8809bbff6cc7a8ec3d4ab33fc58d65250e591e14a3e44adf6b96742937995660"
+      "hash": "bec4647dcba7e7569ca480fc869b6f046dbe756175fc51bbd46f11874bb4fa6b"
     },
     {
       "stage": "failure",
-      "prev": "8809bbff6cc7a8ec3d4ab33fc58d65250e591e14a3e44adf6b96742937995660",
+      "prev": "bec4647dcba7e7569ca480fc869b6f046dbe756175fc51bbd46f11874bb4fa6b",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2147,11 +2665,11 @@
         "fingerprint": "d80987a7a832475a",
         "state": "queued"
       },
-      "hash": "9be3789f8e07644bff765840231440268c0f686d9c733f074ea281519005e2e9"
+      "hash": "23668bfb3675b634ec36e0020307fb18d91e9e5df994693aee6b609ee1fd6504"
     },
     {
       "stage": "failure",
-      "prev": "9be3789f8e07644bff765840231440268c0f686d9c733f074ea281519005e2e9",
+      "prev": "23668bfb3675b634ec36e0020307fb18d91e9e5df994693aee6b609ee1fd6504",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2165,11 +2683,11 @@
         "fingerprint": "45fdcfa14a2a6445",
         "state": "queued"
       },
-      "hash": "c28745e0f067053d6b9761aadc871fd9bca09557c34ebb5c9561e8d211eb9abd"
+      "hash": "774eb1f14e6dee813419e5969200b822cf2418dc056c138c62f0da329aa296f7"
     },
     {
       "stage": "failure",
-      "prev": "c28745e0f067053d6b9761aadc871fd9bca09557c34ebb5c9561e8d211eb9abd",
+      "prev": "774eb1f14e6dee813419e5969200b822cf2418dc056c138c62f0da329aa296f7",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2183,11 +2701,11 @@
         "fingerprint": "21a01ee9188dce60",
         "state": "queued"
       },
-      "hash": "5bc7c685bc75c2c0a44cc8adc5757c53596009b25820e21ee0056f1b2ea3a19f"
+      "hash": "1fe3e00cfd57cc2b74a86b75ad35b568318090a9a4b1de296d17f75ec687e79d"
     },
     {
       "stage": "failure",
-      "prev": "5bc7c685bc75c2c0a44cc8adc5757c53596009b25820e21ee0056f1b2ea3a19f",
+      "prev": "1fe3e00cfd57cc2b74a86b75ad35b568318090a9a4b1de296d17f75ec687e79d",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2201,11 +2719,11 @@
         "fingerprint": "ec8985979a8b6156",
         "state": "queued"
       },
-      "hash": "b8335a5b8b114f651718db2d266526e5304db5806f00458ac4942d4637808ae8"
+      "hash": "44888adbc09ebfb5c1205ce05bb6f392b3ca647994d9e700ca3373c191cb8303"
     },
     {
       "stage": "failure",
-      "prev": "b8335a5b8b114f651718db2d266526e5304db5806f00458ac4942d4637808ae8",
+      "prev": "44888adbc09ebfb5c1205ce05bb6f392b3ca647994d9e700ca3373c191cb8303",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2219,11 +2737,11 @@
         "fingerprint": "9bd00d5c9d493cd8",
         "state": "queued"
       },
-      "hash": "3de919236a9b7d9c8b2deeb0fe9e3c78bf701ab80693510e58d43ef095e3a119"
+      "hash": "de8df68e1bfe3241a3cc5bb7ed80edf877a91f04fa08fa4f8b2826aa8629aac1"
     },
     {
       "stage": "failure",
-      "prev": "3de919236a9b7d9c8b2deeb0fe9e3c78bf701ab80693510e58d43ef095e3a119",
+      "prev": "de8df68e1bfe3241a3cc5bb7ed80edf877a91f04fa08fa4f8b2826aa8629aac1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2237,11 +2755,11 @@
         "fingerprint": "94dc5852552c0be2",
         "state": "queued"
       },
-      "hash": "c815f7381fcacce9018f08e828b1bb8d8992b5f897eac99c2687e7e46a5bba97"
+      "hash": "9549125e253673cc6c48425017a62a0b878d539d49eb7f5dd4c06d0fa6fa7a1f"
     },
     {
       "stage": "failure",
-      "prev": "c815f7381fcacce9018f08e828b1bb8d8992b5f897eac99c2687e7e46a5bba97",
+      "prev": "9549125e253673cc6c48425017a62a0b878d539d49eb7f5dd4c06d0fa6fa7a1f",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2255,11 +2773,11 @@
         "fingerprint": "ee8f7135f9b1cb91",
         "state": "queued"
       },
-      "hash": "fb5a5b10a2b3eddfa9e0836781e65a6796aef1ebbbdb377493c4add37d63d421"
+      "hash": "73c93390576cdda506be0ccdd80988459a49a7893e30caece210a2767c3480a5"
     },
     {
       "stage": "failure",
-      "prev": "fb5a5b10a2b3eddfa9e0836781e65a6796aef1ebbbdb377493c4add37d63d421",
+      "prev": "73c93390576cdda506be0ccdd80988459a49a7893e30caece210a2767c3480a5",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2273,11 +2791,11 @@
         "fingerprint": "e02bb1d7cf37eead",
         "state": "queued"
       },
-      "hash": "9bbcbfb8ce3c9871d3e42a1c1948089f6ddbe25923963c562b86dc04808a800e"
+      "hash": "966107697fe1fb721b0dd754d9a933d0f05d19cfbbab4e8831016b0978aa04ab"
     },
     {
       "stage": "failure",
-      "prev": "9bbcbfb8ce3c9871d3e42a1c1948089f6ddbe25923963c562b86dc04808a800e",
+      "prev": "966107697fe1fb721b0dd754d9a933d0f05d19cfbbab4e8831016b0978aa04ab",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2291,11 +2809,11 @@
         "fingerprint": "45721d39c644b9ea",
         "state": "queued"
       },
-      "hash": "620ddaafc6a182989b587106fe738477b829347ad76e90d714a36d72c19cc494"
+      "hash": "8174cc9b76d77189af9174123d95e535fe2b9c282767c286bfa47446c1340ae5"
     },
     {
       "stage": "failure",
-      "prev": "620ddaafc6a182989b587106fe738477b829347ad76e90d714a36d72c19cc494",
+      "prev": "8174cc9b76d77189af9174123d95e535fe2b9c282767c286bfa47446c1340ae5",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2309,11 +2827,11 @@
         "fingerprint": "c54d7874dd8bce6a",
         "state": "queued"
       },
-      "hash": "bd0a4795b065aad1c37f94a5f2c1078aaa62e79d210f6426616e8e7a5ddf5839"
+      "hash": "15c8effe8f6e4945f3bebf987ab325c2c31ba023f2e5ef42183b32bdc1a75884"
     },
     {
       "stage": "failure",
-      "prev": "bd0a4795b065aad1c37f94a5f2c1078aaa62e79d210f6426616e8e7a5ddf5839",
+      "prev": "15c8effe8f6e4945f3bebf987ab325c2c31ba023f2e5ef42183b32bdc1a75884",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2327,11 +2845,11 @@
         "fingerprint": "9b475a9e3c76f0e9",
         "state": "queued"
       },
-      "hash": "1b1ac9997497f7e38f996363c7aee11b060cd5a0f974220edca54be307f1c9ae"
+      "hash": "8976df8c93ab13ecf92524c471b4c305ae950e689c8bb68e24584b5f1bc19895"
     },
     {
       "stage": "failure",
-      "prev": "1b1ac9997497f7e38f996363c7aee11b060cd5a0f974220edca54be307f1c9ae",
+      "prev": "8976df8c93ab13ecf92524c471b4c305ae950e689c8bb68e24584b5f1bc19895",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2345,11 +2863,11 @@
         "fingerprint": "253fb2af6cd6a808",
         "state": "queued"
       },
-      "hash": "ed828f1115a0a9c09db657e7a2722945c1c98943ae4948f2e5235b22ee3b3655"
+      "hash": "8cbc3621f6ac48cfff9519ba9ae782ee04a4efc64fb4150a38d5a4442eebfbdc"
     },
     {
       "stage": "failure",
-      "prev": "ed828f1115a0a9c09db657e7a2722945c1c98943ae4948f2e5235b22ee3b3655",
+      "prev": "8cbc3621f6ac48cfff9519ba9ae782ee04a4efc64fb4150a38d5a4442eebfbdc",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2363,11 +2881,11 @@
         "fingerprint": "1eeb4b3beebcb790",
         "state": "queued"
       },
-      "hash": "0e09bdedb10d7bbb2e53578a48879281689a4dcf13d33dce881cf11ac7a56b36"
+      "hash": "31bf27d5a491a8e4384f758bbb2264166d558b348f8b2289418f6779555a383d"
     },
     {
       "stage": "failure",
-      "prev": "0e09bdedb10d7bbb2e53578a48879281689a4dcf13d33dce881cf11ac7a56b36",
+      "prev": "31bf27d5a491a8e4384f758bbb2264166d558b348f8b2289418f6779555a383d",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2381,11 +2899,11 @@
         "fingerprint": "659277a862a2bbf1",
         "state": "queued"
       },
-      "hash": "8ee838f136c4d72341320c1f4859b751cb6d970e469e8728e888f3f3ee4a12dc"
+      "hash": "4cca7cb386cc2b36b25ce4fa8bcfb0dbb3969d871ab91b5ba47f6e8a26db8b05"
     },
     {
       "stage": "failure",
-      "prev": "8ee838f136c4d72341320c1f4859b751cb6d970e469e8728e888f3f3ee4a12dc",
+      "prev": "4cca7cb386cc2b36b25ce4fa8bcfb0dbb3969d871ab91b5ba47f6e8a26db8b05",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2399,11 +2917,11 @@
         "fingerprint": "ec3afbaa4afb96b2",
         "state": "queued"
       },
-      "hash": "f52949aeabdc27117f4716cb64d7999873ddecf39f48cc38cc3d4a9f2a8eb83a"
+      "hash": "dc3990f599999739e91b5a2998429d076e8733784036b02db1456a2a36c99119"
     },
     {
       "stage": "failure",
-      "prev": "f52949aeabdc27117f4716cb64d7999873ddecf39f48cc38cc3d4a9f2a8eb83a",
+      "prev": "dc3990f599999739e91b5a2998429d076e8733784036b02db1456a2a36c99119",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2417,11 +2935,11 @@
         "fingerprint": "03200e8c453b2592",
         "state": "queued"
       },
-      "hash": "d1f9ac9dda09b4926140ff78c0dc8d28c7525bcc1b64fefa82935663c7dc900c"
+      "hash": "9ba9cf9b6f1907f2dceb27c9c30633eb5a0000a694f7491dfda77ed44eaf3728"
     },
     {
       "stage": "failure",
-      "prev": "d1f9ac9dda09b4926140ff78c0dc8d28c7525bcc1b64fefa82935663c7dc900c",
+      "prev": "9ba9cf9b6f1907f2dceb27c9c30633eb5a0000a694f7491dfda77ed44eaf3728",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2435,11 +2953,11 @@
         "fingerprint": "7efdda51e446fff8",
         "state": "queued"
       },
-      "hash": "c55210161c021b040b269be6dc7087b03f83554c66fe2b70982df3dbb3ee7581"
+      "hash": "583924d0765ac1f08f6485965e4d00e3d1d6907aee72cd89c8d063c38c790677"
     },
     {
       "stage": "failure",
-      "prev": "c55210161c021b040b269be6dc7087b03f83554c66fe2b70982df3dbb3ee7581",
+      "prev": "583924d0765ac1f08f6485965e4d00e3d1d6907aee72cd89c8d063c38c790677",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2453,11 +2971,11 @@
         "fingerprint": "f3eeec17f0d1c591",
         "state": "queued"
       },
-      "hash": "74557136c3670a63f8638f36851db06494cc3a7159a892b3f2cb7d21071f51b4"
+      "hash": "02447f79d14103b36c811a43a0418a86d69bb81916d4d8ac38f94636a64282da"
     },
     {
       "stage": "failure",
-      "prev": "74557136c3670a63f8638f36851db06494cc3a7159a892b3f2cb7d21071f51b4",
+      "prev": "02447f79d14103b36c811a43a0418a86d69bb81916d4d8ac38f94636a64282da",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2471,11 +2989,11 @@
         "fingerprint": "3a30b98625c13c38",
         "state": "queued"
       },
-      "hash": "b878970dc950b5b7260982f45e7395aaa66300a29987547cf3e6c1f7e6b35053"
+      "hash": "4b26b521c577c058abcd1ea2439c44cc4299165c767e10cf9b435a32246fe288"
     },
     {
       "stage": "failure",
-      "prev": "b878970dc950b5b7260982f45e7395aaa66300a29987547cf3e6c1f7e6b35053",
+      "prev": "4b26b521c577c058abcd1ea2439c44cc4299165c767e10cf9b435a32246fe288",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2489,11 +3007,11 @@
         "fingerprint": "a115a9cf5cd8f0e0",
         "state": "queued"
       },
-      "hash": "b08bc58e8c4d41a34ae13af866bfcb07ec9c1e911aaafeb50acc5ac2245dc645"
+      "hash": "affbb7cd320910f364b2573b581cb316a6b4c9eebdc8b182e30081fe3dc2c051"
     },
     {
       "stage": "failure",
-      "prev": "b08bc58e8c4d41a34ae13af866bfcb07ec9c1e911aaafeb50acc5ac2245dc645",
+      "prev": "affbb7cd320910f364b2573b581cb316a6b4c9eebdc8b182e30081fe3dc2c051",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2507,11 +3025,11 @@
         "fingerprint": "986ff2dc9086d394",
         "state": "queued"
       },
-      "hash": "9b8693ba67c4d89b7c4e9e7d94f88495b5ac168d1dcf81791aa5aa789299b0f2"
+      "hash": "1f23958b0f8f7b5d145baaa3dd8525afb06892b325bd9b12c0902574e145576f"
     },
     {
       "stage": "failure",
-      "prev": "9b8693ba67c4d89b7c4e9e7d94f88495b5ac168d1dcf81791aa5aa789299b0f2",
+      "prev": "1f23958b0f8f7b5d145baaa3dd8525afb06892b325bd9b12c0902574e145576f",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2525,11 +3043,11 @@
         "fingerprint": "1e478833b7d6e0da",
         "state": "queued"
       },
-      "hash": "f17406c196edfcd1ca60a934f9b1c46430d8deba386d6377e7be9d5cb15d8db8"
+      "hash": "e95730200cc716bc7bf57f49e15a176c4caa4b67f7f8157eab99ebecf75bcc3d"
     },
     {
       "stage": "failure",
-      "prev": "f17406c196edfcd1ca60a934f9b1c46430d8deba386d6377e7be9d5cb15d8db8",
+      "prev": "e95730200cc716bc7bf57f49e15a176c4caa4b67f7f8157eab99ebecf75bcc3d",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2543,11 +3061,11 @@
         "fingerprint": "4b349cec93b8d478",
         "state": "queued"
       },
-      "hash": "88567dae2d7029915dd5fe6c39e0f949b646f8510442e29ad0cea0c128d6c079"
+      "hash": "85ad2d236746cb9d66b9e5a49468b5c9677f682abc8acf65a3161dff69b47b9c"
     },
     {
       "stage": "failure",
-      "prev": "88567dae2d7029915dd5fe6c39e0f949b646f8510442e29ad0cea0c128d6c079",
+      "prev": "85ad2d236746cb9d66b9e5a49468b5c9677f682abc8acf65a3161dff69b47b9c",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2561,11 +3079,11 @@
         "fingerprint": "52576fd91cc2cab2",
         "state": "queued"
       },
-      "hash": "b7276f8a663cb764a06c0f7bb1fe696282588bc73f8abddd5f1732ffbd895087"
+      "hash": "fce3cbe0840dc1f4f82148253102920ee2ddaf7caa6fb52ea8b2774b6bf2cbf1"
     },
     {
       "stage": "failure",
-      "prev": "b7276f8a663cb764a06c0f7bb1fe696282588bc73f8abddd5f1732ffbd895087",
+      "prev": "fce3cbe0840dc1f4f82148253102920ee2ddaf7caa6fb52ea8b2774b6bf2cbf1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2579,11 +3097,11 @@
         "fingerprint": "48468453a119aa89",
         "state": "queued"
       },
-      "hash": "b62a939a38dc211efe5b4636517283b819103bb5ff8fcd90d7d78e34d85f8d45"
+      "hash": "dbdeba2e2e70c6b3142989cad0a96318ddcc66ec650d0770756e1c9dc950eea4"
     },
     {
       "stage": "failure",
-      "prev": "b62a939a38dc211efe5b4636517283b819103bb5ff8fcd90d7d78e34d85f8d45",
+      "prev": "dbdeba2e2e70c6b3142989cad0a96318ddcc66ec650d0770756e1c9dc950eea4",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2597,11 +3115,11 @@
         "fingerprint": "9690c518851ba7dc",
         "state": "queued"
       },
-      "hash": "59b2284e0b01ba1cacf51997950780f87f82ebc998a0a9cb108909dc6186a5b7"
+      "hash": "611c4e3231c5bd059231b498a2ce146920b60988e9b95f7eb5fd735c7c109254"
     },
     {
       "stage": "failure",
-      "prev": "59b2284e0b01ba1cacf51997950780f87f82ebc998a0a9cb108909dc6186a5b7",
+      "prev": "611c4e3231c5bd059231b498a2ce146920b60988e9b95f7eb5fd735c7c109254",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2615,11 +3133,11 @@
         "fingerprint": "af9cff178fd81637",
         "state": "queued"
       },
-      "hash": "1e6f844ca71182cb1dc067b930aaff319b92d5b2923094aed94929ab57dfd117"
+      "hash": "d4aa6baf1ed8cb2c2a16a6c03d65d9312bd9ad72c011429bc511a76ac581610d"
     },
     {
       "stage": "failure",
-      "prev": "1e6f844ca71182cb1dc067b930aaff319b92d5b2923094aed94929ab57dfd117",
+      "prev": "d4aa6baf1ed8cb2c2a16a6c03d65d9312bd9ad72c011429bc511a76ac581610d",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2633,11 +3151,11 @@
         "fingerprint": "cf8f7d3fefe28d3a",
         "state": "queued"
       },
-      "hash": "831bda900961ae98c616e4724f339d8e487d5b8d19d79e253538bbceb1e60ea4"
+      "hash": "4a069ce72a3b39af66c78e7d43ef29253108372c39c9e30604e7a4690d1ef0a2"
     },
     {
       "stage": "failure",
-      "prev": "831bda900961ae98c616e4724f339d8e487d5b8d19d79e253538bbceb1e60ea4",
+      "prev": "4a069ce72a3b39af66c78e7d43ef29253108372c39c9e30604e7a4690d1ef0a2",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2651,11 +3169,11 @@
         "fingerprint": "2519afc4b9e2bf5d",
         "state": "queued"
       },
-      "hash": "adef57bebd96e5998e2c5a6dde3d263ff599761251e3bdd8fe5b9700055bd6d4"
+      "hash": "994a0e5808ece5d86124b8f486ef584f067cb847e235597c913f2f726261e0ad"
     },
     {
       "stage": "failure",
-      "prev": "adef57bebd96e5998e2c5a6dde3d263ff599761251e3bdd8fe5b9700055bd6d4",
+      "prev": "994a0e5808ece5d86124b8f486ef584f067cb847e235597c913f2f726261e0ad",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2669,11 +3187,11 @@
         "fingerprint": "72970233cb7feda0",
         "state": "queued"
       },
-      "hash": "34e6d679250015985aac492546a47fb1f54f832cbf4198b198c3d55e8e1e9834"
+      "hash": "6fe7f7a25aade0b334ef8c44cb4ba520c0e475f194cca4b8c4af0c58e65899e4"
     },
     {
       "stage": "failure",
-      "prev": "34e6d679250015985aac492546a47fb1f54f832cbf4198b198c3d55e8e1e9834",
+      "prev": "6fe7f7a25aade0b334ef8c44cb4ba520c0e475f194cca4b8c4af0c58e65899e4",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2687,11 +3205,11 @@
         "fingerprint": "7192c75bd8c15b16",
         "state": "queued"
       },
-      "hash": "3558b2565b5111017dda59d7ab36d3d3f6d892aaebd7e618661bbd570b2e3d1c"
+      "hash": "751b86f1454cb969d2ad968e229dab3a30d743a84218d2b9871c21350bfc30ee"
     },
     {
       "stage": "failure",
-      "prev": "3558b2565b5111017dda59d7ab36d3d3f6d892aaebd7e618661bbd570b2e3d1c",
+      "prev": "751b86f1454cb969d2ad968e229dab3a30d743a84218d2b9871c21350bfc30ee",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2705,11 +3223,11 @@
         "fingerprint": "ec66ee6e1a049637",
         "state": "queued"
       },
-      "hash": "a3cc5e77510551b474daafa6d9bb886b8d795ce1e2694787047a308d4c1d6b61"
+      "hash": "53f7a00980cdcb8826db52ce1a3298e9d21405f1251cc4814e71cc6ad2b503df"
     },
     {
       "stage": "failure",
-      "prev": "a3cc5e77510551b474daafa6d9bb886b8d795ce1e2694787047a308d4c1d6b61",
+      "prev": "53f7a00980cdcb8826db52ce1a3298e9d21405f1251cc4814e71cc6ad2b503df",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2723,11 +3241,11 @@
         "fingerprint": "7352e13da5296f06",
         "state": "queued"
       },
-      "hash": "3056169c5cb24857b1bfb4ba6272645d8c966edb1d219626dd50df7653ac91e9"
+      "hash": "ac43f71ef76e3a28b1283fc83dfd531c56dff85e47356a55d712227b8b5d4df9"
     },
     {
       "stage": "failure",
-      "prev": "3056169c5cb24857b1bfb4ba6272645d8c966edb1d219626dd50df7653ac91e9",
+      "prev": "ac43f71ef76e3a28b1283fc83dfd531c56dff85e47356a55d712227b8b5d4df9",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2741,11 +3259,11 @@
         "fingerprint": "88923ef587eb1a19",
         "state": "queued"
       },
-      "hash": "bb437adeddd1565eee5d7bf3d7786ec3e950d58f38676bbaa19b40ecc9f899bd"
+      "hash": "c5fd68128624dce5790a556203d7a6a818c87239092fdcba55bdd3134aed1097"
     },
     {
       "stage": "failure",
-      "prev": "bb437adeddd1565eee5d7bf3d7786ec3e950d58f38676bbaa19b40ecc9f899bd",
+      "prev": "c5fd68128624dce5790a556203d7a6a818c87239092fdcba55bdd3134aed1097",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2759,11 +3277,11 @@
         "fingerprint": "d42dbed27c97cbd8",
         "state": "queued"
       },
-      "hash": "a774f9b9e9d8feda7cefbd9774f3e27315133902155707a3033e15447588b3e6"
+      "hash": "6742667d66c6d7fc5702338f345da45b2260bcd591e66f5b99537bd6767ed76c"
     },
     {
       "stage": "failure",
-      "prev": "a774f9b9e9d8feda7cefbd9774f3e27315133902155707a3033e15447588b3e6",
+      "prev": "6742667d66c6d7fc5702338f345da45b2260bcd591e66f5b99537bd6767ed76c",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2777,11 +3295,11 @@
         "fingerprint": "f6d70778fef9d377",
         "state": "queued"
       },
-      "hash": "d1c2c3338f68e509485c60dc72d39ea4d28b60b928ac92a26ccb9c6964ee351d"
+      "hash": "2f48f0873557a198ddc91d9ff0a46ab74e7976d8882edd9a4c42378b88dda4f3"
     },
     {
       "stage": "failure",
-      "prev": "d1c2c3338f68e509485c60dc72d39ea4d28b60b928ac92a26ccb9c6964ee351d",
+      "prev": "2f48f0873557a198ddc91d9ff0a46ab74e7976d8882edd9a4c42378b88dda4f3",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2795,11 +3313,11 @@
         "fingerprint": "f1a85f8e448ce9f1",
         "state": "queued"
       },
-      "hash": "bb94c6da7269349949b085be5562da9e97080840722fa7821d0b3eafa4114e3f"
+      "hash": "f828efcfd614f76e5bd7be9e7d694796211468700ffbd32a14b58e2fb04d562b"
     },
     {
       "stage": "failure",
-      "prev": "bb94c6da7269349949b085be5562da9e97080840722fa7821d0b3eafa4114e3f",
+      "prev": "f828efcfd614f76e5bd7be9e7d694796211468700ffbd32a14b58e2fb04d562b",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2813,11 +3331,11 @@
         "fingerprint": "05dc084eb8990eea",
         "state": "queued"
       },
-      "hash": "71c91b99e61e556e090010e496fc699de337e05c9680e0805fc0edc33f9ce9ec"
+      "hash": "074678d9ac6413d325ec48412d76bb1860ccd3d954077fbb8108751801de423f"
     },
     {
       "stage": "failure",
-      "prev": "71c91b99e61e556e090010e496fc699de337e05c9680e0805fc0edc33f9ce9ec",
+      "prev": "074678d9ac6413d325ec48412d76bb1860ccd3d954077fbb8108751801de423f",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2831,11 +3349,11 @@
         "fingerprint": "77c9858253a3127e",
         "state": "queued"
       },
-      "hash": "2ebd828120acc0e93f17dcdd9737fb45cd81f416a1ac1a6c8dada200832aeb80"
+      "hash": "26ed86b80af10ea13eb5b137d4bf7e2b0443288bb2f2218704fb8d2f49234009"
     },
     {
       "stage": "failure",
-      "prev": "2ebd828120acc0e93f17dcdd9737fb45cd81f416a1ac1a6c8dada200832aeb80",
+      "prev": "26ed86b80af10ea13eb5b137d4bf7e2b0443288bb2f2218704fb8d2f49234009",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2849,11 +3367,11 @@
         "fingerprint": "fb2ead1a3d6b4e6b",
         "state": "queued"
       },
-      "hash": "7bf257bc9435d9a8fdf0337a8498125604ec4947a65953e55dd3fb7b844b443b"
+      "hash": "ded3f21328065e2ca5e6ea1177c3635f0fe0973d23d345741814386c4aa45c1b"
     },
     {
       "stage": "failure",
-      "prev": "7bf257bc9435d9a8fdf0337a8498125604ec4947a65953e55dd3fb7b844b443b",
+      "prev": "ded3f21328065e2ca5e6ea1177c3635f0fe0973d23d345741814386c4aa45c1b",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2867,11 +3385,11 @@
         "fingerprint": "ac56e10ed5c88468",
         "state": "queued"
       },
-      "hash": "91e6d267a0749f464a720380df4abf2670fd763b2612adaa5e6815d6b5ab40ae"
+      "hash": "e5c492a503ac5153af00ec7139308320ccad5514acd7806922ec5384c1210696"
     },
     {
       "stage": "failure",
-      "prev": "91e6d267a0749f464a720380df4abf2670fd763b2612adaa5e6815d6b5ab40ae",
+      "prev": "e5c492a503ac5153af00ec7139308320ccad5514acd7806922ec5384c1210696",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2885,11 +3403,11 @@
         "fingerprint": "d6265e756d3cdacf",
         "state": "queued"
       },
-      "hash": "ce2004f339493ad84b176a868fab31460c0c229ad6d5c1c8921803c7e239d0c7"
+      "hash": "4db6e8b9e94f0c9bc71138f72b64b880daa6c9313365128ca712dd34e52ad203"
     },
     {
       "stage": "failure",
-      "prev": "ce2004f339493ad84b176a868fab31460c0c229ad6d5c1c8921803c7e239d0c7",
+      "prev": "4db6e8b9e94f0c9bc71138f72b64b880daa6c9313365128ca712dd34e52ad203",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2903,11 +3421,11 @@
         "fingerprint": "5a3d0881d214b48e",
         "state": "queued"
       },
-      "hash": "a303b3ae875c1b2c5598dd5af9c40590f11a89f1d04a92d9115f9a30a063ee5c"
+      "hash": "b9ecea3d57792c807cc0fccc9802c18b58cf3c2b209ef568d56f538beac19fc7"
     },
     {
       "stage": "failure",
-      "prev": "a303b3ae875c1b2c5598dd5af9c40590f11a89f1d04a92d9115f9a30a063ee5c",
+      "prev": "b9ecea3d57792c807cc0fccc9802c18b58cf3c2b209ef568d56f538beac19fc7",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2921,11 +3439,11 @@
         "fingerprint": "6234556483f3cbeb",
         "state": "queued"
       },
-      "hash": "7d2454d8fafb5419038a890fc5e363e5fe16e5f09cd61f176fb538af6f087ebc"
+      "hash": "6d38bce6f7b634db940e6b8a6e7ba22e487337c2e79d0cf10e801f12a82b27a7"
     },
     {
       "stage": "failure",
-      "prev": "7d2454d8fafb5419038a890fc5e363e5fe16e5f09cd61f176fb538af6f087ebc",
+      "prev": "6d38bce6f7b634db940e6b8a6e7ba22e487337c2e79d0cf10e801f12a82b27a7",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2939,11 +3457,11 @@
         "fingerprint": "740c200efc04111a",
         "state": "queued"
       },
-      "hash": "1053c6adb74ec330ab3f08ecba4b47281e2c6fe2071e88edec6f4b81c66d2dd8"
+      "hash": "c02ce96301fca9c39eae6ea93b89e77461ed67afa6b68d4e435af6bb8e453c1e"
     },
     {
       "stage": "failure",
-      "prev": "1053c6adb74ec330ab3f08ecba4b47281e2c6fe2071e88edec6f4b81c66d2dd8",
+      "prev": "c02ce96301fca9c39eae6ea93b89e77461ed67afa6b68d4e435af6bb8e453c1e",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2957,11 +3475,11 @@
         "fingerprint": "edc92dd7056e61dd",
         "state": "queued"
       },
-      "hash": "402750dbc73ffad747923f338a9706760560154ed882dbedd37c597c483e3a64"
+      "hash": "feb888240f13e62b8eb4945c0702d5406def25735b486a68ab4cfff373f074b6"
     },
     {
       "stage": "failure",
-      "prev": "402750dbc73ffad747923f338a9706760560154ed882dbedd37c597c483e3a64",
+      "prev": "feb888240f13e62b8eb4945c0702d5406def25735b486a68ab4cfff373f074b6",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2975,11 +3493,11 @@
         "fingerprint": "4ac8ccbd1d688abf",
         "state": "queued"
       },
-      "hash": "9dd764c0a9426b0a9fbbf3014ea212bee077d017479f356b208f217d016425b0"
+      "hash": "6e7d232f724222a460b1fb3df3bd1b66eb6182060b3cc0a3c902438703e95aa1"
     },
     {
       "stage": "failure",
-      "prev": "9dd764c0a9426b0a9fbbf3014ea212bee077d017479f356b208f217d016425b0",
+      "prev": "6e7d232f724222a460b1fb3df3bd1b66eb6182060b3cc0a3c902438703e95aa1",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -2993,11 +3511,11 @@
         "fingerprint": "fe04a71b076548f3",
         "state": "queued"
       },
-      "hash": "32243a855d7231716368af8aa902d8adc6fb93d87d108bb0a64510b4ba5a799a"
+      "hash": "1217ce41c18f2ff1869e6b22109c676c799e72d3b5b5b63ffd7e18198c9267f2"
     },
     {
       "stage": "failure",
-      "prev": "32243a855d7231716368af8aa902d8adc6fb93d87d108bb0a64510b4ba5a799a",
+      "prev": "1217ce41c18f2ff1869e6b22109c676c799e72d3b5b5b63ffd7e18198c9267f2",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -3011,11 +3529,11 @@
         "fingerprint": "6517e0655c4d511f",
         "state": "queued"
       },
-      "hash": "60d36a4427feb775f066c71f3dc0da6e9d6092cb1f20d190ff55ef7205d7b513"
+      "hash": "cbf487756c66eb1ffa0c69d675d713fbaa4430947b780a447f2ea7cae29f598e"
     },
     {
       "stage": "failure",
-      "prev": "60d36a4427feb775f066c71f3dc0da6e9d6092cb1f20d190ff55ef7205d7b513",
+      "prev": "cbf487756c66eb1ffa0c69d675d713fbaa4430947b780a447f2ea7cae29f598e",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -3029,11 +3547,11 @@
         "fingerprint": "9bb0b26b80169021",
         "state": "queued"
       },
-      "hash": "3b54df0630fd1b1d442d7bacb436b1a491ca68fec3d1e31efc46acaa3c7888f2"
+      "hash": "5ba884556cfa8aefeefc9e9ea649978c46f2616aa9a1b23d3e3c8d80f145b493"
     },
     {
       "stage": "failure",
-      "prev": "3b54df0630fd1b1d442d7bacb436b1a491ca68fec3d1e31efc46acaa3c7888f2",
+      "prev": "5ba884556cfa8aefeefc9e9ea649978c46f2616aa9a1b23d3e3c8d80f145b493",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -3047,11 +3565,11 @@
         "fingerprint": "798fedb7eca006c4",
         "state": "queued"
       },
-      "hash": "c917522bf2a374dbe6b7d5fdde27f15a1c95f751b0ef2fb359dc23a6ed4590b6"
+      "hash": "d87815c2e59f362ff30e3b1d3565db7ed1447f66725ed2bf617559d8e7550c05"
     },
     {
       "stage": "failure",
-      "prev": "c917522bf2a374dbe6b7d5fdde27f15a1c95f751b0ef2fb359dc23a6ed4590b6",
+      "prev": "d87815c2e59f362ff30e3b1d3565db7ed1447f66725ed2bf617559d8e7550c05",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -3065,11 +3583,11 @@
         "fingerprint": "59dc41f9d25c3952",
         "state": "queued"
       },
-      "hash": "f609d796e14d6240952cfdef17782b475114ba231da4b526f4c45fc597800181"
+      "hash": "203e60488e26c2bc2af57ced01bfbddbe88627d3a406c7fea484adbba48120bd"
     },
     {
       "stage": "failure",
-      "prev": "f609d796e14d6240952cfdef17782b475114ba231da4b526f4c45fc597800181",
+      "prev": "203e60488e26c2bc2af57ced01bfbddbe88627d3a406c7fea484adbba48120bd",
       "payload": {
         "schema": "zeref-self-repair/v1",
         "class": "workflow_failure",
@@ -3083,7 +3601,799 @@
         "fingerprint": "9cb04f0bb1a19c92",
         "state": "queued"
       },
-      "hash": "f2656c3a87e8b89e346b80675c6ca4fa200646cb93f8d258248f74dd9e8cf50c"
+      "hash": "6dc976d08ffc09a0cdfcced5720d5eeae341d4ea32c22929ebbbaede838d926c"
+    },
+    {
+      "stage": "failure",
+      "prev": "6dc976d08ffc09a0cdfcced5720d5eeae341d4ea32c22929ebbbaede838d926c",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50727711648,
+          "ts": "2026-12-21T04:23:19Z"
+        },
+        "fingerprint": "87e17fa00315cd1c",
+        "state": "queued"
+      },
+      "hash": "64762c58a68cbd943401509ed1100ad5a8d433a7d4a7b220e10053fa1902636a"
+    },
+    {
+      "stage": "failure",
+      "prev": "64762c58a68cbd943401509ed1100ad5a8d433a7d4a7b220e10053fa1902636a",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50727711646,
+          "ts": "2026-12-21T04:23:19Z"
+        },
+        "fingerprint": "0b45e0f55e86d473",
+        "state": "queued"
+      },
+      "hash": "f291735fd98aff64efa9d3cfe90e806d0ed2d66b6b581c9da359dd4479178329"
+    },
+    {
+      "stage": "failure",
+      "prev": "f291735fd98aff64efa9d3cfe90e806d0ed2d66b6b581c9da359dd4479178329",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50727711643,
+          "ts": "2026-12-21T04:23:19Z"
+        },
+        "fingerprint": "b19126dc2508fd5e",
+        "state": "queued"
+      },
+      "hash": "ada8f0dc49f290f68a542a45ff33334f6b98f3cc651006f62df0711bbc7fbe22"
+    },
+    {
+      "stage": "failure",
+      "prev": "ada8f0dc49f290f68a542a45ff33334f6b98f3cc651006f62df0711bbc7fbe22",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50727711679,
+          "ts": "2026-12-21T04:23:19Z"
+        },
+        "fingerprint": "eda9e42676ee90bd",
+        "state": "queued"
+      },
+      "hash": "084b156d7bb26b59479e8cb34f7d5e5814ed64a9659e869ad358015e05621d65"
+    },
+    {
+      "stage": "failure",
+      "prev": "084b156d7bb26b59479e8cb34f7d5e5814ed64a9659e869ad358015e05621d65",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Product CI",
+          "run_id": 50725982906,
+          "ts": "2026-12-21T04:09:07Z"
+        },
+        "fingerprint": "a8e72166545c329c",
+        "state": "queued"
+      },
+      "hash": "8281109a631cdf62ce8e01337f44f9842617afecba4b5a13d4cd52a65221572e"
+    },
+    {
+      "stage": "failure",
+      "prev": "8281109a631cdf62ce8e01337f44f9842617afecba4b5a13d4cd52a65221572e",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50725686577,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "5bf44e023c27df50",
+        "state": "queued"
+      },
+      "hash": "732a2eda4d0573d546c96efa0fd1732d9e023f86ee65b4463688ad30db12d102"
+    },
+    {
+      "stage": "failure",
+      "prev": "732a2eda4d0573d546c96efa0fd1732d9e023f86ee65b4463688ad30db12d102",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50725686528,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "33a33cc84a2ec23d",
+        "state": "queued"
+      },
+      "hash": "a54c7f0385e9d65f2dd6ec2ec35f027424e946fc58083f4abd8899624af06a92"
+    },
+    {
+      "stage": "failure",
+      "prev": "a54c7f0385e9d65f2dd6ec2ec35f027424e946fc58083f4abd8899624af06a92",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50725687005,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "36f7a21870cb9325",
+        "state": "queued"
+      },
+      "hash": "34bf20c34e66bb23133da9bf3110597a7e7209281b5129f1ca22ec34e9f7dea2"
+    },
+    {
+      "stage": "failure",
+      "prev": "34bf20c34e66bb23133da9bf3110597a7e7209281b5129f1ca22ec34e9f7dea2",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50725686878,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "f8baada504e7180c",
+        "state": "queued"
+      },
+      "hash": "7e768c3dc9cd175f04fe31ff7c83eb8f136086b6d3555bdef790dbdf31dd20bf"
+    },
+    {
+      "stage": "failure",
+      "prev": "7e768c3dc9cd175f04fe31ff7c83eb8f136086b6d3555bdef790dbdf31dd20bf",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50725686883,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "37429b603cf9d629",
+        "state": "queued"
+      },
+      "hash": "af93604f1d26b2c725887f156f8293f5d6e68cbb2d91cadc2122317a3b00c55e"
+    },
+    {
+      "stage": "failure",
+      "prev": "af93604f1d26b2c725887f156f8293f5d6e68cbb2d91cadc2122317a3b00c55e",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50725687013,
+          "ts": "2026-12-21T04:06:33Z"
+        },
+        "fingerprint": "9ab7bd516c0428d8",
+        "state": "queued"
+      },
+      "hash": "849e3f1e3f132587ebec40c7be9d0abaf856d1fb7fef40ad9808e63acb39fd6f"
+    },
+    {
+      "stage": "failure",
+      "prev": "849e3f1e3f132587ebec40c7be9d0abaf856d1fb7fef40ad9808e63acb39fd6f",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50725686414,
+          "ts": "2026-12-21T04:06:32Z"
+        },
+        "fingerprint": "6ac4b5934fd40a46",
+        "state": "queued"
+      },
+      "hash": "e7f1afadc7e374efffecaeba46e9d3dbf080ce035d3e76134ad0be2d02a0e1b3"
+    },
+    {
+      "stage": "failure",
+      "prev": "e7f1afadc7e374efffecaeba46e9d3dbf080ce035d3e76134ad0be2d02a0e1b3",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50725686440,
+          "ts": "2026-12-21T04:06:32Z"
+        },
+        "fingerprint": "2dc4021956bb8a9e",
+        "state": "queued"
+      },
+      "hash": "caf3a4243c5ed6136ca89e395c575a1c2ff0a807ac3d1d3dcc6e0ac98a035008"
+    },
+    {
+      "stage": "failure",
+      "prev": "caf3a4243c5ed6136ca89e395c575a1c2ff0a807ac3d1d3dcc6e0ac98a035008",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Product CI",
+          "run_id": 50725407158,
+          "ts": "2026-12-21T04:04:09Z"
+        },
+        "fingerprint": "f2a249aef494f8fb",
+        "state": "queued"
+      },
+      "hash": "d0fb5f05caa2fd3d151a4c3907ec7f9edaff3556b3ce57f73e9a4e8a96131388"
+    },
+    {
+      "stage": "failure",
+      "prev": "d0fb5f05caa2fd3d151a4c3907ec7f9edaff3556b3ce57f73e9a4e8a96131388",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50723502312,
+          "ts": "2026-12-21T03:46:49Z"
+        },
+        "fingerprint": "29f364ca7749a78d",
+        "state": "queued"
+      },
+      "hash": "e68830e37b493a68b726ebb0f1587a1779f55e527285327fcac5b3259efa3e3d"
+    },
+    {
+      "stage": "failure",
+      "prev": "e68830e37b493a68b726ebb0f1587a1779f55e527285327fcac5b3259efa3e3d",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50723502324,
+          "ts": "2026-12-21T03:46:49Z"
+        },
+        "fingerprint": "cfc50bf12d686373",
+        "state": "queued"
+      },
+      "hash": "62b4c07daf1287c9bdb89dc8340f11dd2b4b927b7b0d368a7b0791bc361fa7b6"
+    },
+    {
+      "stage": "failure",
+      "prev": "62b4c07daf1287c9bdb89dc8340f11dd2b4b927b7b0d368a7b0791bc361fa7b6",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50723502201,
+          "ts": "2026-12-21T03:46:49Z"
+        },
+        "fingerprint": "38f2d39b10fa4a2b",
+        "state": "queued"
+      },
+      "hash": "571b93a21f720430241d4c30adb4613c232ae419b1dac542a4f693fa7975e5af"
+    },
+    {
+      "stage": "failure",
+      "prev": "571b93a21f720430241d4c30adb4613c232ae419b1dac542a4f693fa7975e5af",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50723502244,
+          "ts": "2026-12-21T03:46:49Z"
+        },
+        "fingerprint": "1ca8f86d1f95f156",
+        "state": "queued"
+      },
+      "hash": "4e101ac655e0337f6df39546b2fb57d95df7dcfdd35c50f5853a82efea1e2bf1"
+    },
+    {
+      "stage": "failure",
+      "prev": "4e101ac655e0337f6df39546b2fb57d95df7dcfdd35c50f5853a82efea1e2bf1",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50723392920,
+          "ts": "2026-12-21T03:45:50Z"
+        },
+        "fingerprint": "b2c9f271f80d381f",
+        "state": "queued"
+      },
+      "hash": "766f3691c8f7f23f100067cddd86ca516faa7bb09c2a5503a5ae58e88441911b"
+    },
+    {
+      "stage": "failure",
+      "prev": "766f3691c8f7f23f100067cddd86ca516faa7bb09c2a5503a5ae58e88441911b",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50723392891,
+          "ts": "2026-12-21T03:45:50Z"
+        },
+        "fingerprint": "1ed6b4adc5bdf80c",
+        "state": "queued"
+      },
+      "hash": "75e3dec933eadbcc74b97b9e0b3e002f0c2fbd56448149622d34144f7d028ac7"
+    },
+    {
+      "stage": "failure",
+      "prev": "75e3dec933eadbcc74b97b9e0b3e002f0c2fbd56448149622d34144f7d028ac7",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50723392919,
+          "ts": "2026-12-21T03:45:50Z"
+        },
+        "fingerprint": "12ffb7c4f2bef4b9",
+        "state": "queued"
+      },
+      "hash": "950f38ddf2230fe3ef088f80580547e48922bcb9e36b3ebd2e23b38f538368b4"
+    },
+    {
+      "stage": "failure",
+      "prev": "950f38ddf2230fe3ef088f80580547e48922bcb9e36b3ebd2e23b38f538368b4",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50723392972,
+          "ts": "2026-12-21T03:45:50Z"
+        },
+        "fingerprint": "546188bac27c8168",
+        "state": "queued"
+      },
+      "hash": "98c7d1c83a4dd558ff6aa9f6d865abbfa7874a7836d10ed923e421c6b2576d0e"
+    },
+    {
+      "stage": "failure",
+      "prev": "98c7d1c83a4dd558ff6aa9f6d865abbfa7874a7836d10ed923e421c6b2576d0e",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50723327210,
+          "ts": "2026-12-21T03:45:18Z"
+        },
+        "fingerprint": "04356bc746fc0f55",
+        "state": "queued"
+      },
+      "hash": "ee6c8c951094108f923dbe3ee5942e70b6d0b666fc3432828ddbf447214ccd58"
+    },
+    {
+      "stage": "failure",
+      "prev": "ee6c8c951094108f923dbe3ee5942e70b6d0b666fc3432828ddbf447214ccd58",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Product CI",
+          "run_id": 50723327332,
+          "ts": "2026-12-21T03:45:18Z"
+        },
+        "fingerprint": "09559094039046b5",
+        "state": "queued"
+      },
+      "hash": "57a90b0dbcd1d8ffe63e27e16ae5a36e40327741fff312942559faa63c6b3065"
+    },
+    {
+      "stage": "failure",
+      "prev": "57a90b0dbcd1d8ffe63e27e16ae5a36e40327741fff312942559faa63c6b3065",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50723327234,
+          "ts": "2026-12-21T03:45:18Z"
+        },
+        "fingerprint": "912d5b2664122cd9",
+        "state": "queued"
+      },
+      "hash": "1cc6a17f1cb6f1e13a5cc7456dbf42c5d1ce32350ae9005eccb5cf65a82b4c73"
+    },
+    {
+      "stage": "failure",
+      "prev": "1cc6a17f1cb6f1e13a5cc7456dbf42c5d1ce32350ae9005eccb5cf65a82b4c73",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50723327384,
+          "ts": "2026-12-21T03:45:18Z"
+        },
+        "fingerprint": "223cfe0e3befe893",
+        "state": "queued"
+      },
+      "hash": "c0d42f0ea2f99f45e0b1882e0f0cf69de29855ac10dd699c7efb3916a2b38900"
+    },
+    {
+      "stage": "failure",
+      "prev": "c0d42f0ea2f99f45e0b1882e0f0cf69de29855ac10dd699c7efb3916a2b38900",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50723327209,
+          "ts": "2026-12-21T03:45:18Z"
+        },
+        "fingerprint": "554d784ceeacc70d",
+        "state": "queued"
+      },
+      "hash": "bf5d3cf3f9e08558cbad78fbe696f97968beecfe08e48f5dca78c7add1dea574"
+    },
+    {
+      "stage": "failure",
+      "prev": "bf5d3cf3f9e08558cbad78fbe696f97968beecfe08e48f5dca78c7add1dea574",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Product CI",
+          "run_id": 50721647114,
+          "ts": "2026-12-21T03:30:36Z"
+        },
+        "fingerprint": "812766b5a5719df5",
+        "state": "queued"
+      },
+      "hash": "ccc7eb9a199756597b34e29e56edbb5f2af79e6858a121d9c4d59fb0a8c7a32c"
+    },
+    {
+      "stage": "failure",
+      "prev": "ccc7eb9a199756597b34e29e56edbb5f2af79e6858a121d9c4d59fb0a8c7a32c",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Opt-in bounded private Cosmos growth",
+          "run_id": 50713196470,
+          "ts": "2026-12-21T02:17:12Z"
+        },
+        "fingerprint": "507dbbc3ce5a13b5",
+        "state": "queued"
+      },
+      "hash": "999013fc32561359e2ca6f87099846575c2ef696fa9eeea41ff601a5227d0590"
+    },
+    {
+      "stage": "failure",
+      "prev": "999013fc32561359e2ca6f87099846575c2ef696fa9eeea41ff601a5227d0590",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50690883591,
+          "ts": "2026-12-20T22:50:08Z"
+        },
+        "fingerprint": "af10c2f791f0b761",
+        "state": "queued"
+      },
+      "hash": "629cbcf15f5e83841ae528e89c013aa6e1614e5cbd3fbb21bb4d34603c2cf73a"
+    },
+    {
+      "stage": "failure",
+      "prev": "629cbcf15f5e83841ae528e89c013aa6e1614e5cbd3fbb21bb4d34603c2cf73a",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50690883639,
+          "ts": "2026-12-20T22:50:08Z"
+        },
+        "fingerprint": "f5fcf94e33ae6f31",
+        "state": "queued"
+      },
+      "hash": "0da309afed947b6878e13b1e8d1c78d7b89bb1329a58a9825745bb7f1a12e236"
+    },
+    {
+      "stage": "failure",
+      "prev": "0da309afed947b6878e13b1e8d1c78d7b89bb1329a58a9825745bb7f1a12e236",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50690883620,
+          "ts": "2026-12-20T22:50:08Z"
+        },
+        "fingerprint": "bfb271d4136fe9ed",
+        "state": "queued"
+      },
+      "hash": "46b4e0cb730c9f1dbcb323f8993ee2be8f6468e4d983571fbbb54c85349b0f33"
+    },
+    {
+      "stage": "failure",
+      "prev": "46b4e0cb730c9f1dbcb323f8993ee2be8f6468e4d983571fbbb54c85349b0f33",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50690883680,
+          "ts": "2026-12-20T22:50:08Z"
+        },
+        "fingerprint": "f643e6176f504b1f",
+        "state": "queued"
+      },
+      "hash": "ddc6adca8b11969855b78337122c0b221e92f4c02c1c350a08f9b23b3f5d9066"
+    },
+    {
+      "stage": "failure",
+      "prev": "ddc6adca8b11969855b78337122c0b221e92f4c02c1c350a08f9b23b3f5d9066",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Opt-in bounded private Cosmos growth",
+          "run_id": 50688979397,
+          "ts": "2026-12-20T22:31:38Z"
+        },
+        "fingerprint": "70dfaa063027a3ae",
+        "state": "queued"
+      },
+      "hash": "30fc346f50d2ddba04f658253a38f060d283a31bd3bfd0dc113824e9b57366e2"
+    },
+    {
+      "stage": "failure",
+      "prev": "30fc346f50d2ddba04f658253a38f060d283a31bd3bfd0dc113824e9b57366e2",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)",
+          "run_id": 50685312501,
+          "ts": "2026-12-20T21:57:12Z"
+        },
+        "fingerprint": "2ed580b51dfe2f48",
+        "state": "queued"
+      },
+      "hash": "cd8827f34f038baac33b2d5309934824502b226337eb771cd4b93715ec550fe5"
+    },
+    {
+      "stage": "failure",
+      "prev": "cd8827f34f038baac33b2d5309934824502b226337eb771cd4b93715ec550fe5",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50684974657,
+          "ts": "2026-12-20T21:53:52Z"
+        },
+        "fingerprint": "93df9d1cfa5c03b0",
+        "state": "queued"
+      },
+      "hash": "a2107809b9c53d7446507809c5915cfab7ec640d6ea3c0207ea25f896648448b"
+    },
+    {
+      "stage": "failure",
+      "prev": "a2107809b9c53d7446507809c5915cfab7ec640d6ea3c0207ea25f896648448b",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Product CI",
+          "run_id": 50684974735,
+          "ts": "2026-12-20T21:53:52Z"
+        },
+        "fingerprint": "823cfdda74b654df",
+        "state": "queued"
+      },
+      "hash": "04c390cb8188be4f4c888ab5f50057c426508ac42707496b23dc5c5f4f3513d9"
+    },
+    {
+      "stage": "failure",
+      "prev": "04c390cb8188be4f4c888ab5f50057c426508ac42707496b23dc5c5f4f3513d9",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50684974685,
+          "ts": "2026-12-20T21:53:52Z"
+        },
+        "fingerprint": "afe3840156d78576",
+        "state": "queued"
+      },
+      "hash": "9a3aa8c80eb549d742cda27a8ae28de93ab67bb88b07b1eec455b7b8ccedea99"
+    },
+    {
+      "stage": "failure",
+      "prev": "9a3aa8c80eb549d742cda27a8ae28de93ab67bb88b07b1eec455b7b8ccedea99",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50684974654,
+          "ts": "2026-12-20T21:53:52Z"
+        },
+        "fingerprint": "2458ceb2cbe7681f",
+        "state": "queued"
+      },
+      "hash": "fe7169156bdd782ee5d5175b420eed378983043c9fa491ab665c8c7fb9708891"
+    },
+    {
+      "stage": "failure",
+      "prev": "fe7169156bdd782ee5d5175b420eed378983043c9fa491ab665c8c7fb9708891",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50684974662,
+          "ts": "2026-12-20T21:53:52Z"
+        },
+        "fingerprint": "d9d76c0847d96b7c",
+        "state": "queued"
+      },
+      "hash": "8417b7b5d57ef534c3dcc07aba8b0e24f516297f4d8af4e0abf10c4b633fc1e3"
+    },
+    {
+      "stage": "failure",
+      "prev": "8417b7b5d57ef534c3dcc07aba8b0e24f516297f4d8af4e0abf10c4b633fc1e3",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "CI",
+          "run_id": 50683127433,
+          "ts": "2026-12-20T21:36:00Z"
+        },
+        "fingerprint": "2ac50435392e752a",
+        "state": "queued"
+      },
+      "hash": "e0b77c8fc9b81e38bc42f505f7edf58185b588fd8ada18e5ff4f4d86aa272d0a"
+    },
+    {
+      "stage": "failure",
+      "prev": "e0b77c8fc9b81e38bc42f505f7edf58185b588fd8ada18e5ff4f4d86aa272d0a",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Configuration contract",
+          "run_id": 50683127546,
+          "ts": "2026-12-20T21:36:00Z"
+        },
+        "fingerprint": "59877c408b1ba3c5",
+        "state": "queued"
+      },
+      "hash": "c05e5c0a717c28ed957294cc9402f7a63d064d87f142fe7a867f406b1df6aeec"
+    },
+    {
+      "stage": "failure",
+      "prev": "c05e5c0a717c28ed957294cc9402f7a63d064d87f142fe7a867f406b1df6aeec",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Repository security audit",
+          "run_id": 50683127415,
+          "ts": "2026-12-20T21:36:00Z"
+        },
+        "fingerprint": "757c0456a877947e",
+        "state": "queued"
+      },
+      "hash": "6ee9aa58213ff3c85231b0ebb6903b7dfb95a42182e79d639a95fd966bbc569b"
+    },
+    {
+      "stage": "failure",
+      "prev": "6ee9aa58213ff3c85231b0ebb6903b7dfb95a42182e79d639a95fd966bbc569b",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Build package",
+          "run_id": 50683127445,
+          "ts": "2026-12-20T21:36:00Z"
+        },
+        "fingerprint": "98039b05c999c451",
+        "state": "queued"
+      },
+      "hash": "321d365dce35def78dc12e4a3fada9de9861b5e7c680ae07a9909f2eef290288"
     }
   ],
   "chain_verified": true,
