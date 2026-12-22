@@ -37,7 +37,12 @@ pinned table sha, and the recorded offset logged at each checkpoint.
 
 Checkpoints append to run.log every 10,000 steps. If the bound ever
 breaks the runner logs FAIL and stops. State persists to state.json
-each checkpoint so a restart resumes from the last checkpoint. If the
+each checkpoint so a restart resumes from the last checkpoint. The
+checkpoint write is atomic (tmp file, fsync, os.replace) for both
+state.json and state.json.bak, and startup loads the primary first,
+then the .bak, accepting only len(N) == 54 with t >= 0, so a runner
+killed mid-checkpoint can never truncate the only copy of t and N
+(2026-12-21 incident: state.json truncated to 0 bytes). If the
 dice table is missing or its sha does not match, the runner logs the
 failure and runs with b = 0 rather than inventing a draw: it never
 labels anything RECORDED that did not come from the verified table.
@@ -168,14 +173,54 @@ def epoch_bias(cfg, table, v, t):
     return epoch, c, offset, [c * x for x in v]
 
 
+def _write_json_atomic(path, payload):
+    """Write payload as JSON to path atomically: tmp, fsync, replace."""
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w") as f:
+        json.dump(payload, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+
+
+def save_state_atomic(state_path, t, N):
+    """Checkpoint {"t": t, "N": N} to state_path and state_path + ".bak".
+
+    Both writes are atomic (tmp + fsync + os.replace), primary first,
+    then the .bak copy with identical content, so a crash at any point
+    leaves at least one complete, parseable copy of the identity state.
+    """
+    payload = {"t": t, "N": N}
+    _write_json_atomic(state_path, payload)
+    _write_json_atomic(state_path + ".bak", payload)
+
+
+def load_state(state_path):
+    """Saved {"t", "N"} dict, or None if neither copy is usable.
+
+    Tries the primary first, then state_path + ".bak". A copy is
+    accepted only when it parses as JSON with len(N) == D and
+    int(t) >= 0; a truncated (0 byte), corrupt, or malformed primary
+    falls through to the .bak instead of crashing the relaunch.
+    """
+    for candidate in (state_path, state_path + ".bak"):
+        try:
+            with open(candidate) as f:
+                loaded = json.load(f)
+            if len(loaded["N"]) == D and int(loaded["t"]) >= 0:
+                return loaded
+        except Exception:
+            continue
+    return None
+
+
 def main():
     P, v = build_operator()
     cfg = load_bias_config()
     table = load_table(cfg) if cfg else None
     bias_on = cfg is not None and table is not None
-    if os.path.exists(STATE):
-        with open(STATE) as f:
-            saved = json.load(f)
+    saved = load_state(STATE)
+    if saved is not None:
         N = saved["N"]
         t = saved["t"]
     else:
@@ -213,8 +258,7 @@ def main():
                     log.write(f"step {t}: FAIL max|N|={m:.12f} bound broken\n")
                     log.flush()
                     return
-            with open(STATE, "w") as f:
-                json.dump({"t": t, "N": N}, f)
+            save_state_atomic(STATE, t, N)
             log.write(
                 f"step {t}: ||N||_2={norm2(N):.6f} max|N|={max(abs(x) for x in N):.6f} "
                 f"min={min(N):+.6f} max={max(N):+.6f} "
