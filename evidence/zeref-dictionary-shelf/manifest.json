@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
-  "tranche": 9,
-  "entries": 1124,
+  "tranche": 10,
+  "entries": 1242,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 1124
+    "CC-BY-SA-4.0": 1242
   },
   "by_source": {
-    "wiktionary": 1124
+    "wiktionary": 1242
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,10 +27,10 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 1120,
-    "coverage_percent": 2.8898,
-    "skipped_no_fit_accounted": 78,
-    "remaining_unaccounted": 37559,
+    "landed_in_whole_set": 1238,
+    "coverage_percent": 3.1943,
+    "skipped_no_fit_accounted": 136,
+    "remaining_unaccounted": 37383,
     "shelf_words_outside_whole_set": 4,
     "whole_dictionary_ingested": false,
     "lifetime_ceiling": null
@@ -40,10 +40,11 @@
   "vocab_gap": {
     "pinned_vocab_size": 4096,
     "method": "space-prefixed word is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 1124,
-    "single_token": 578,
-    "not_single_token": 546,
+    "shelf_words": 1242,
+    "single_token": 627,
+    "not_single_token": 615,
     "note": "not-single-token words are queued for grow_vocab growth rounds; grow_vocab adds masked rows and assigns no tokenizer tokens by itself"
   },
-  "note": "Tranche 9 added 400 entries on 2026-12-21 under Cory order to train on the whole dictionary with meanings embedded bounded for recollection. Ingest cap raised 100 to 500 per run and lesson cap raised 2 to 6 per cycle; screens, exact PASS, exactly-once ledger, gate bars unchanged. Audited 478 candidates, kept 400, skipped 78 no-fit rather than taught wrong. Whole set defined and counted; whole dictionary is not ingested yet and the manifest says so."
+  "note": "Tranche 10 added 118 entries on 2026-12-21 night under Cory order to finish remaining wires. Hand audited 176 everyday candidates fetched from Wiktionary, kept 118, skipped 58 no-fit rather than taught wrong (wrong first senses such as fridge, pilot, pen, kite, plus shelf, thumb, rib, and diamond whose definition lessons fail the lesson word count quality screen). Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole set defined and counted; whole dictionary is not ingested yet and the manifest says so.",
+  "skipped_no_fit_tranche_10": 58
 }
