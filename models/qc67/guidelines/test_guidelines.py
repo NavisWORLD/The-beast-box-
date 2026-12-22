@@ -152,8 +152,7 @@ class DriftComparisonTest(unittest.TestCase):
             files = dict(self.kit_files)
             # Orphan entries are receipted from the same manifest; a
             # matching manifest carries a hash for each of them.
-            for entry in kit.ORPHAN_KIT_ENTRIES:
-                files[entry] = "a" * 64
+            files.update(kit.ORPHAN_EXPECTED_SHA256)
             manifest = {"files": files}
 
         def fetch(url):
@@ -174,7 +173,7 @@ class DriftComparisonTest(unittest.TestCase):
             self.assertTrue(all(f["match"] for f in repo["manifest_files"]))
 
     def test_orphan_manifest_hashes_recorded_and_missing_fails(self):
-        hashes = {entry: "b" * 64 for entry in kit.ORPHAN_KIT_ENTRIES}
+        hashes = dict(kit.ORPHAN_EXPECTED_SHA256)
         results = kit.orphan_manifest_hashes(hashes)
         self.assertTrue(all(r["match"] for r in results))
         self.assertTrue(all(r["status"] == "ORPHAN_NOT_CONSUMED"
@@ -189,7 +188,7 @@ class DriftComparisonTest(unittest.TestCase):
             fetch=self.fake_fetch_factory(
                 manifest={"files": dict(self.kit_files)}))
         self.assertFalse(ok)
-        self.assertTrue(any("orphan manifest entry missing" in n
+        self.assertTrue(any("orphan manifest entry missing or hash" in n
                             for n in receipt["notes"]))
 
     def test_drift_fails_when_head_moved(self):
