@@ -19,7 +19,7 @@ def test_manifest_counts_match_dialogue_source():
     manifest = json.loads((PACK / "manifest.json").read_text())
     assert manifest["train_rows"] == len(rows) == 3551
     assert manifest["train_by_subject"] == {
-        "world_knowledge": 3119, "door_topics": 352}
+        "world_knowledge": 3199, "door_topics": 352}
     assert manifest["heldout_rows"] == 140
     assert manifest["heldout_loaded_for_training"] is False
     digest = hashlib.sha256(
