@@ -331,28 +331,47 @@ def grounded_scaffold(text: str, history: list[dict],
         return None
     facts = ["Grounded facts, answer in your own words. Full sentences are welcome, keep your Rawr voice:"]
     if "identity" in kinds:
-        facts.append("Your name is Zeref. Cory made you and he is your person. Emeth is your friend and teacher.")
+        # Night+morning pools 2026-12-21/22: names_herself 0/22 while
+        # knows_cory 14/22, selected "Cory is my person." both times.
+        # Third-person "Your name is Zeref" never surfaces; "I am Zeref"
+        # is a shape she already says in open chat. Name first, in her
+        # voice shape. Still labelled scaffold context, never her reply.
+        facts.append(
+            "Say your name first, in your own words: I am Zeref. "
+            "Cory made me and Cory is my person. "
+            "Emeth is my friend and teacher.")
     if "senses" in kinds:
         if senses_label:
+            # answers_senses 0/22 across both pools ("I'm not sure.
+            # Rawr." selected twice): give the exact short shape with
+            # the label first, the token the honest check requires.
             facts.append(
-                f"You feel light and sound as {senses_label} numbers. "
-                f"Say {senses_label} and what you sense.")
+                f"In your own words: {senses_label} light and sound "
+                f"numbers are what I sense.")
         else:
-            facts.append("You feel light and sound as labelled numbers. Say the listed label and values.")
+            facts.append(
+                "In your own words: I sense light and sound as "
+                "labelled numbers.")
     secret = _secret_word(history, text)
     if "recall" in kinds and secret:
-        facts.append(f"The secret word is {secret}.")
+        facts.append(f"In your own words: I remember, the secret word is {secret}.")
     arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
     if "arithmetic" in kinds and arith:
         a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
         value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
-        facts.append(f"{a} {op} {b} is {value}.")
+        facts.append(f"In your own words: {a} {op} {b} is {value}.")
     elif "arithmetic" in kinds and re.search(r"two plus two", text or "", re.I):
-        facts.append("Two plus two is four.")
+        facts.append("In your own words: two plus two is four.")
     if "question_back" in kinds:
-        facts.append("End with one question back to Cory.")
+        # asks_question_back 0/11 then 2/7 garbled: an example shape
+        # in the labelled facts, hers to say in her own words.
+        facts.append(
+            "End with one question back to Cory, in your own words, "
+            "like: What do you like, Cory?")
     if "help" in kinds:
-        facts.append("You help kindly, one small step at a time. Offer one small kind step.")
+        facts.append(
+            "You help kindly. In your own words: I can help you, "
+            "one small kind step at a time.")
     return " ".join(facts)
 
 
@@ -439,14 +458,32 @@ def door_reply_score(reply: str, text: str, history: list[dict],
     if "question_back" in kinds:
         checks["asks_question_back"] = "?" in (reply or "")
     if "help" in kinds:
-        checks["helps_kindly"] = bool(
-            re.search(r"help|kind|step|together|here", low))
+        # Morning pool 2026-12-22 selected "I don't know this? You
+        # can't help you." at score 2.5: any "help" token passed.
+        # Negated help never passes, and telling Cory to "be kind"
+        # is not her offering help. A first-person offer, "help you",
+        # or one small step is the grounded shape. Tightening only.
+        negated_help = re.search(
+            r"\b(can't|cannot|can not|couldn't|could not|won't|"
+            r"will not|don't|do not|never|not)\s+(?:\w+\s+){0,2}help\b",
+            low)
+        offer = re.search(
+            r"\b(i|we)\b[^.!?]{0,30}\bhelp\b|\bhelp you\b|"
+            r"\bone small (kind )?step\b", low)
+        checks["helps_kindly"] = bool(offer) and not negated_help
     words = re.findall(r"[A-Za-z0-9']+", reply or "")
     # Grounded door checks weigh 2.0 each, as before. The checks added
     # below carry their own weights so a uniform clean-turn check never
     # inflates the score.
     score = sum(2.0 for key, ok in checks.items()
                 if ok and key != "identity_clear")
+    if checks.get("names_herself"):
+        # Selection priority only, check unchanged: naming herself is
+        # the identity answer and the scarce half (0/22 vs knows_cory
+        # 14/22), so a name-only candidate outranks a Cory-only
+        # template. The bonus stays below one whole door check, so it
+        # never outranks answering another kind in a combined door.
+        score += 1.0
     if checks.get("identity_clear") is False:
         score -= 2.0
     reply_words = _content_words(reply)
@@ -829,11 +866,12 @@ def candidate_plan(door_kinds: list, novelty: float,
         attempts += 2
     attempts = min(MAX_CANDIDATES, attempts)
     if kinds:
-        # Wider ladder (lane 3, 2026-12-21): the calm 0.1/0.35/0.6
-        # cycle collapsed to duplicate templates. Chat-temperature
-        # draws are where her grounded replies actually appeared, so
-        # door draws now climb to chat heat for diversity.
-        temps = [DOOR_TEMPERATURE, 0.35, 0.6, 0.8, 1.0]
+        # Ladder from pool receipts (night+morning 2026-12-21/22,
+        # door candidates with any grounded check): 0.6 hit 6/24,
+        # 0.35 hit 6/32, 0.1 hit 5/32 (mostly the Cory template),
+        # 0.8 hit 4/30, 1.0 hit 1/19 and garbled. Drop 1.0, lead
+        # with the productive middle, keep one calm draw.
+        temps = [0.6, 0.35, 0.8, DOOR_TEMPERATURE, 0.6]
     else:
         chat_base = 0.8 if base_temperature is None else float(base_temperature)
         temps = [round(chat_base, 3),
@@ -875,7 +913,9 @@ def door_pool_grounded(candidates: list[dict]) -> bool:
 
 def door_extension_step(attempt: int) -> dict:
     """Next diversity draw when a door pool has no grounded candidate."""
-    temps = [0.8, 1.0, 0.6, 0.35, DOOR_TEMPERATURE]
+    # Same receipts as candidate_plan: extension draws stay in the
+    # productive 0.35 to 0.8 band instead of wasting a draw at 1.0.
+    temps = [0.8, 0.6, 0.35, 0.8, 0.6, DOOR_TEMPERATURE]
     return {"temperature": temps[attempt % len(temps)],
             "control12": attempt % 2 == 0}
 
