@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Validate guideline registry offline
         run: python3 models/qc67/guidelines/validate.py
@@ -49,7 +49,7 @@ jobs:
 
       - name: Upload drift receipt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rawrphos-kit-drift-receipt
           path: rawrphos-kit-drift-receipt.json
