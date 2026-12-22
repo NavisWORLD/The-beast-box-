@@ -81,3 +81,57 @@ def test_zero_bias_decays():
         N = sf.step(N, P, b)
     assert sf.norm2(N) < start / 4
     assert max(abs(x) for x in N) <= 1.0
+
+
+def _state(t, fill):
+    return {"t": t, "N": [fill] * 54}
+
+
+def test_checkpoint_atomic_no_tmp_and_bak_matches(tmp_path):
+    state = tmp_path / "state.json"
+    sf.save_state_atomic(str(state), 776730000, [0.001] * 54)
+    assert json.loads(state.read_text()) == _state(776730000, 0.001)
+    bak = tmp_path / "state.json.bak"
+    assert bak.read_bytes() == state.read_bytes()
+    assert not (tmp_path / "state.json.tmp").exists()
+    assert not (tmp_path / "state.json.bak.tmp").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "state.json", "state.json.bak"]
+
+
+def test_load_state_truncated_primary_falls_back_to_bak(tmp_path):
+    state = tmp_path / "state.json"
+    sf.save_state_atomic(str(state), 776410000, [0.002] * 54)
+    state.write_bytes(b"")  # 2026-12-21 incident: 0 byte truncation
+    assert sf.load_state(str(state)) == _state(776410000, 0.002)
+
+
+def test_load_state_corrupt_primary_falls_back_to_bak(tmp_path):
+    state = tmp_path / "state.json"
+    sf.save_state_atomic(str(state), 776420000, [0.003] * 54)
+    state.write_text('{"t": 776420000, "N": [0.003,')
+    assert sf.load_state(str(state)) == _state(776420000, 0.003)
+
+
+def test_load_state_valid_primary_preferred_over_bak(tmp_path):
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps(_state(200, 0.2)))
+    (tmp_path / "state.json.bak").write_text(json.dumps(_state(100, 0.1)))
+    assert sf.load_state(str(state)) == _state(200, 0.2)
+
+
+def test_load_state_rejects_malformed_primary_then_uses_bak(tmp_path):
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"t": -1, "N": [0.0] * 54}))
+    (tmp_path / "state.json.bak").write_text(json.dumps(_state(300, 0.3)))
+    assert sf.load_state(str(state)) == _state(300, 0.3)
+    state.write_text(json.dumps({"t": 400, "N": [0.0] * 53}))
+    assert sf.load_state(str(state)) == _state(300, 0.3)
+
+
+def test_load_state_none_when_both_unusable(tmp_path):
+    state = tmp_path / "state.json"
+    assert sf.load_state(str(state)) is None
+    state.write_bytes(b"")
+    (tmp_path / "state.json.bak").write_text("not json")
+    assert sf.load_state(str(state)) is None
