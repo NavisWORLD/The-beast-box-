@@ -1,28 +1,29 @@
 {
- "disk_free_mb": 69073,
+ "disk_free_mb": 78540,
  "last_batch": {
-  "grad_norm": 288.97943115234375,
+  "grad_norm": 5.462408065795898,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
-   "game": 2,
+   "dolly-15k-cc-by-sa-3.0": 2,
+   "game": 4,
+   "pretrain": 2,
    "zeref-dad-voice-001": 1,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 1,
    "zeref-lessons-004": 1,
-   "zeref-lessons-006": 6,
-   "zeref-world-001": 3
+   "zeref-lessons-006": 4,
+   "zeref-warm-001": 1,
+   "zeref-warm-002": 1,
+   "zeref-world-001": 2
   },
-  "step": 296
+  "step": 4
  },
  "last_lines": [
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.379696344435215, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_sha256\": \"b7ca807571318e7c7f8c5e16826d97f7196aee0fadc1917a934e7239fab8b748\", \"drop\": 0.5, \"first_tick\": 81031, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 81631, \"pairing\": \"by training-step time, not by meaning (no owner sens",
-  "ZEREF_006_STEP_ACCOUNTING={\"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 304, \"kept_counting_since_cycle\": 71, \"kept_training_steps_total\": 3920, \"note\": \"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches\", \"selected_snapshot_a"
+  "ZEREF_006_BATCH={\"grad_norm\": 5.489434242248535, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-003\": 3, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 2, \"zeref-lyrics-001\": 1, \"zeref-world-001\": 2}, \"step\": 2}",
+  "ZEREF_006_BATCH={\"grad_norm\": 436.57696533203125, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-005\": 3, \"zeref-lessons-006\": 6, \"zeref-world-001\": 1}, \"step\": 3}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.462408065795898, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 4, \"zeref-warm-001\": 1, \"zeref-warm-002\": 1, \"zeref-world-001\": 2}, \"step\": 4}"
  ],
- "log_bytes": 617493,
- "mem_available_mb": 14876,
- "run_id": "50910326310",
+ "log_bytes": 5184,
+ "mem_available_mb": 10645,
+ "run_id": "50938304233",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797909064.8344402
+ "trainer_rss_mb": 4462,
+ "ts": 1797909626.1524963
 }
