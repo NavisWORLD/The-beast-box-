@@ -40,7 +40,7 @@ class Engine:
     def info(self):
         m=self.metadata
         return {'model_id':'rawrphos-native','display_name':'RAWRPHØS','family':'RAWRPHOS',
-            'architecture':self.model.config.to_dict(),'hebbian':bool(self.model.config.hebbian),'state_mode':self.model.config.state_mode,'cond54':bool(self.model.config.cond54),'parameter_count':self.model.parameter_count(),
+            'architecture':self.model.config.to_dict(),'hebbian':bool(self.model.config.hebbian),'state_mode':self.model.config.state_mode,'cond54':bool(self.model.config.cond54),'body_dim':self.model.config.body_dim,'state_width':self.model.state_width,'tokenizer_vocab_size':self.tokenizer.vocab_size,'unassigned_vocab_rows':self.model.config.vocab_size-self.tokenizer.vocab_size,'parameter_count':self.model.parameter_count(),
             'checkpoint_sha256':m['checkpoint_sha256'],'tokenizer_sha256':m['tokenizer_sha256'],
             'context_limit':self.model.config.max_seq_len,'training_seq_len':m.get('training_seq_len'),
             'context_extrapolation_validated':False,'training_steps':m['training_steps'],
@@ -54,7 +54,7 @@ class Engine:
         if not isinstance(prompt,str) or len(prompt.encode('utf-8'))>65536: raise ValueError('invalid or oversized prompt')
         if type(max_tokens) is not int or not 1<=max_tokens<=self.max_new_tokens: raise ValueError('token budget exceeds host limit')
         cv=None if control_vector is None else torch.tensor([self.validate_control(control_vector)],dtype=torch.float32,device=self.device)
-        c54=None if condition54 is None else torch.tensor([self.validate_condition54(condition54)],dtype=torch.float32,device=self.device)
+        c54=None if condition54 is None else torch.tensor([self.validate_condition54(condition54,self.model.state_width)],dtype=torch.float32,device=self.device)
         if c54 is not None and not self.model.config.cond54: raise ValueError('this model does not declare cond54')
         t0=time.perf_counter(); ids=self.tokenizer.encode(prompt,add_bos=True); tokenize=time.perf_counter()-t0
         if len(ids)+max_tokens>self.model.config.max_seq_len: raise ValueError('prompt plus output exceeds context limit')
@@ -64,7 +64,7 @@ class Engine:
             for token,full in generate(self.model,torch.tensor([ids],device=self.device),max_new_tokens=max_tokens,
                     temperature=temperature,top_k=min(40,self.tokenizer.vocab_size),eos_token_id=self.tokenizer.eos_id,
                     generator=gen,use_cache=use_cache,deadline=time.monotonic()+timeout,cancelled=cancelled,
-                    control_vector=cv,repetition_penalty=rp,no_repeat_ngram=nr,condition54=c54):
+                    control_vector=cv,repetition_penalty=rp,no_repeat_ngram=nr,condition54=c54,vocab_limit=self.tokenizer.vocab_size):
                 if first is None: first=time.perf_counter()-started
                 generated.append(token); decoded=self.tokenizer.decode(generated); stable=decoded.rstrip('\ufffd')
                 delta=stable[len(emitted):]; emitted=stable
@@ -79,12 +79,24 @@ class Engine:
             self.last_success=time.time()
         finally: self.lock.release()
     @staticmethod
-    def validate_condition54(value):
-        """Routed 12D+42D state as numbers only (masked slots are exactly 0.0 upstream)."""
-        if (not isinstance(value,list) or len(value)!=54 or
+    def validate_condition54(value,state_width=54):
+        """Routed 12D+42D producer state, widened for a grown body.
+
+        Producers emit 54 slots (12 + body 42). A grown body serves at
+        state_width 12 + body_dim (62 at body 50): the extra slots are
+        DERIVED zeros, never invented signal, matching
+        beastbox.sensor_registry.widen_condition54. A producer may also
+        send the full state_width directly. Anything else is rejected;
+        producer slots are never truncated.
+        """
+        if type(state_width) is not int or state_width<54:
+            raise ValueError('state_width must be an integer at least 54')
+        if (not isinstance(value,list) or len(value) not in (54,state_width) or
             any(type(x) not in (int,float) or not math.isfinite(x) or abs(x)>1 for x in value)):
-            raise ValueError('condition54 must be 54 finite values in [-1,1]')
-        return [float(x) for x in value]
+            raise ValueError(
+                f'condition54 must be 54 or {state_width} finite values in [-1,1]')
+        values=[float(x) for x in value]
+        return values+[0.0]*(state_width-len(values))
     @staticmethod
     def validate_control(value):
         """External numeric controls are data, never model tools or authority."""
@@ -135,7 +147,7 @@ class Engine:
                 out=[]
                 for token,_ in generate(self.model,input_ids,max_new_tokens=max_tokens,temperature=0,
                     eos_token_id=self.tokenizer.eos_id,generator=g,use_cache=True,
-                    deadline=time.monotonic()+18,control_vector=cv):
+                    deadline=time.monotonic()+18,control_vector=cv,vocab_limit=self.tokenizer.vocab_size):
                     out.append(token)
                 return self.tokenizer.decode(out)
             raw=run_one(None)
@@ -246,7 +258,7 @@ class Engine:
                 for token,_ in generate(
                     self.model,input_ids,max_new_tokens=max_tokens,temperature=0,
                     eos_token_id=self.tokenizer.eos_id,generator=gen,use_cache=use_cache,
-                    deadline=deadline,control_vector=cv
+                    deadline=deadline,control_vector=cv,vocab_limit=self.tokenizer.vocab_size
                 ):
                     if first is None:first=time.perf_counter()-started
                     out.append(token)

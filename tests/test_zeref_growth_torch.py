@@ -366,3 +366,50 @@ def test_combined_width_vocab_body_growth_rollback_receipt():
             ids, condition54=torch.tensor(padded))["logits"]
     assert cond_logits.shape[-1] == 128
     assert torch.isfinite(cond_logits).all()
+
+
+def test_grown_checkpoint_serves_through_engine(tmp_path):
+    # Serving boundary for the dispatched growth shape (width 32, vocab
+    # 64, body 8): producers emit 54 slots, grown body serves at 62,
+    # grown vocab rows past the tokenizer are never sampled.
+    from rawrphos.inference.engine import Engine
+    from rawrphos.tokenizer.tokenizer import RawrphosTokenizer
+    from rawrphos.training.checkpoint import (
+        load_checkpoint, rng_state, save_checkpoint)
+    tok = RawrphosTokenizer.train(
+        ["The little cat sat on a warm mat."] * 10, 300)
+    torch.manual_seed(11)
+    model = RawrphosLM(RawrphosConfig(
+        vocab_size=tok.vocab_size, d_model=32, n_heads=4, n_layers=2,
+        max_seq_len=512))
+    model = upgrade_to_hebbian(upgrade_to_cond54_direct(
+        upgrade_to_cond54(upgrade_to_trinity(model))))
+    parent_vocab = model.config.vocab_size
+    model, _ = grow_width(model, add_hidden=32)
+    model, _ = grow_vocab(model, add=64)
+    model, _ = grow_body(model, add=8)
+    assert model.config.body_dim == 50 and model.state_width == 62
+    path = tmp_path / "grown"
+    meta = save_checkpoint(path, model, tok, {
+        "training_steps": 50864, "training_tokens": 1,
+        "training_seq_len": 8, "release_status": "test-fixture-grown",
+        "hardware": {"device": "cpu"}}, {"rng": rng_state()})
+    assert meta["tokenizer_vocab_size"] == parent_vocab
+    assert meta["unassigned_vocab_rows"] == 64
+    assert load_checkpoint(path, load_training_state=False)[
+        "model"].config.body_dim == 50
+    engine = Engine(path, max_new_tokens=8)
+    info = engine.info()
+    assert info["body_dim"] == 50 and info["state_width"] == 62
+    assert info["unassigned_vocab_rows"] == 64
+    producer = [0.1] * 54
+    widened = Engine.validate_condition54(producer, 62)
+    assert widened[:54] == producer and widened[54:] == [0.0] * 8
+    with pytest.raises(ValueError, match="condition54"):
+        Engine.validate_condition54([0.0] * 63, 62)
+    with pytest.raises(ValueError, match="condition54"):
+        Engine.validate_condition54([2.0] * 54, 62)
+    for cond in (producer, [0.0] * 62, None):
+        text = "".join(engine.tokens(
+            "The cat", max_tokens=4, temperature=0, condition54=cond))
+        assert isinstance(text, str)
