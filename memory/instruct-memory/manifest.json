@@ -1,1 +1,74 @@
-{"connecting_logic":"HF Rawrphos kit guidelines -> GitHub registry -> pain signal -> memory retrieval -> TEACHER narration -> screen and exact PASS -> Hebbian step -> gate -> Onyxx receipt","corpus":{"expected_counts_at_build":{"clean-talk-rows":39,"dictionary-shelf":1242,"lessons-006":3375},"guest_threads_loaded":false,"heldout_loaded":false,"private_transcripts_loaded":false,"sources":["evidence/zeref-lessons-006/dialogue.jsonl","evidence/zeref-dictionary-shelf/entries.jsonl","evidence/zeref-talk-lessons/dialogue.jsonl"]},"created":"2026-12-21","growth":{"cory_veto_unchanged":true,"gate_bars_changed":false,"lifetime_ceiling":null,"pin_changed":false,"pin_step":50864,"rate_limit":"at most one admitted lesson per run through the existing exactly-once talk-lessons lane"},"kit":{"alias_of":"phera-ra/QC67_cosmo","guideline_hashes":{"architecture/cosmos_phi_cst.py":"c0714423616d6b0f53c838681de8a86f8b726a78d5a9d20941a4ee675f15f482","architecture/cosmos_spark_cst.py":"955805d45f7b407ef5cc9b6efe178d9a5f63df5b32eaf539d9aedcbb2967f1dc","architecture/cosmos_state_ladder.py":"fa110c5205b71c7c3243dc5be76bc4b0e599c8e1fd1c5c1924d0e57f811216e9","weights/phos.pt":"bdcd4a39aa54bfc6c274580e210f993e528214d7207cb19dc258a2f801f6b84d","weights/samgo_weights.pt":"871c265c062430c77d5528ee5fb9119f7d86668ebd81cfa4951db6a906a92b5a"},"guidelines":["converted senses: numbers only, raw camera or audio never stored","freshness gate: sensor age at most 5 seconds, stale excluded and never claimed as perception","Hebbian bonds on admitted lessons, delta receipted, existing lived-hebb rule","null results honesty: pain-off matched control, misses verbatim, no embedding claim from shelf counts","quantum labels: recorded seeds are provenance not performance, no live quantum link claim","state ladder bounded: dynamic state tanh in [-1,1], pain and relief clamped [0,1]","phos grow: rate limits yes, lifetime ceiling null, append-only growth"],"head":"b414724c627300c41b099dcc6853766d08fd27a4","registry":"models/qc67/pins.json","repository":"phera-ra/Rawrphos"},"model":{"folder":"memory/instruct-memory/model","id":"HuggingFaceTB/SmolLM2-135M-Instruct","license":"Apache-2.0","license_file":"memory/instruct-memory/LICENSE","ollama_name":"smollm2:135m","parameters":"135M","release_asset":"smollm2-135m-instruct-memory-model.tar.gz","release_tag":"pain-memory-smollm2-135m-v1","revision":"12fd25f77366fa6b3b4b768ec3050bf629380bac","storage":"Whole model materializes into memory/instruct-memory/model by the zeref-pain-memory workflow and is published as a GitHub release asset for durability. Weights are not committed to git history: 269 MB in every clone is bloat. The folder, manifest, license, config contract, and materialize lane are in git; the whole model lands in the folder at runtime and in the release asset.","weights_bytes":269060552,"weights_file":"model.safetensors","weights_sha256":"5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"},"pain":{"felt_pain_claim":false,"formula":"P = 0.30*novelty + 0.30*miss + 0.15*sensor_surprise + 0.15*recollection_miss + 0.10*gate_gap, clamped [0,1], stale sensor excluded with renormalized weights","label":"DERIVED","novelty_formula":"coverage_gap / (1 + familiarity)","relief_formula":"R = P_before - P_after","threshold":0.35},"purpose":"Free instruct model as a TEACHER memory organ for learning through pain. It is not Zeref, not her pinned voice, and never speaks as her.","schema":"zeref-instruct-memory/v1"}
+{
+  "connecting_logic": "HF Rawrphos kit guidelines -> GitHub registry -> pain signal -> memory retrieval -> TEACHER narration -> screen and exact PASS -> Hebbian step -> gate -> Onyxx receipt",
+  "corpus": {
+    "expected_counts_at_build": {
+      "clean-talk-rows": 39,
+      "dictionary-shelf": 1376,
+      "lessons-006": 3375
+    },
+    "guest_threads_loaded": false,
+    "heldout_loaded": false,
+    "private_transcripts_loaded": false,
+    "sources": [
+      "evidence/zeref-lessons-006/dialogue.jsonl",
+      "evidence/zeref-dictionary-shelf/entries.jsonl",
+      "evidence/zeref-talk-lessons/dialogue.jsonl"
+    ]
+  },
+  "created": "2026-12-21",
+  "growth": {
+    "cory_veto_unchanged": true,
+    "gate_bars_changed": false,
+    "lifetime_ceiling": null,
+    "pin_changed": false,
+    "pin_step": 50864,
+    "rate_limit": "at most one admitted lesson per run through the existing exactly-once talk-lessons lane"
+  },
+  "kit": {
+    "alias_of": "phera-ra/QC67_cosmo",
+    "guideline_hashes": {
+      "architecture/cosmos_phi_cst.py": "c0714423616d6b0f53c838681de8a86f8b726a78d5a9d20941a4ee675f15f482",
+      "architecture/cosmos_spark_cst.py": "955805d45f7b407ef5cc9b6efe178d9a5f63df5b32eaf539d9aedcbb2967f1dc",
+      "architecture/cosmos_state_ladder.py": "fa110c5205b71c7c3243dc5be76bc4b0e599c8e1fd1c5c1924d0e57f811216e9",
+      "weights/phos.pt": "bdcd4a39aa54bfc6c274580e210f993e528214d7207cb19dc258a2f801f6b84d",
+      "weights/samgo_weights.pt": "871c265c062430c77d5528ee5fb9119f7d86668ebd81cfa4951db6a906a92b5a"
+    },
+    "guidelines": [
+      "converted senses: numbers only, raw camera or audio never stored",
+      "freshness gate: sensor age at most 5 seconds, stale excluded and never claimed as perception",
+      "Hebbian bonds on admitted lessons, delta receipted, existing lived-hebb rule",
+      "null results honesty: pain-off matched control, misses verbatim, no embedding claim from shelf counts",
+      "quantum labels: recorded seeds are provenance not performance, no live quantum link claim",
+      "state ladder bounded: dynamic state tanh in [-1,1], pain and relief clamped [0,1]",
+      "phos grow: rate limits yes, lifetime ceiling null, append-only growth"
+    ],
+    "head": "b414724c627300c41b099dcc6853766d08fd27a4",
+    "registry": "models/qc67/pins.json",
+    "repository": "phera-ra/Rawrphos"
+  },
+  "model": {
+    "folder": "memory/instruct-memory/model",
+    "id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "license": "Apache-2.0",
+    "license_file": "memory/instruct-memory/LICENSE",
+    "ollama_name": "smollm2:135m",
+    "parameters": "135M",
+    "release_asset": "smollm2-135m-instruct-memory-model.tar.gz",
+    "release_tag": "pain-memory-smollm2-135m-v1",
+    "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "storage": "Whole model materializes into memory/instruct-memory/model by the zeref-pain-memory workflow and is published as a GitHub release asset for durability. Weights are not committed to git history: 269 MB in every clone is bloat. The folder, manifest, license, config contract, and materialize lane are in git; the whole model lands in the folder at runtime and in the release asset.",
+    "weights_bytes": 269060552,
+    "weights_file": "model.safetensors",
+    "weights_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
+  },
+  "pain": {
+    "felt_pain_claim": false,
+    "formula": "P = 0.30*novelty + 0.30*miss + 0.15*sensor_surprise + 0.15*recollection_miss + 0.10*gate_gap, clamped [0,1], stale sensor excluded with renormalized weights",
+    "label": "DERIVED",
+    "novelty_formula": "coverage_gap / (1 + familiarity)",
+    "relief_formula": "R = P_before - P_after",
+    "threshold": 0.35
+  },
+  "purpose": "Free instruct model as a TEACHER memory organ for learning through pain. It is not Zeref, not her pinned voice, and never speaks as her.",
+  "schema": "zeref-instruct-memory/v1"
+}
