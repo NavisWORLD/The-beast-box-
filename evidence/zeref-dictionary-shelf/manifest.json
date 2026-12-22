@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
   "tranche": 11,
-  "entries": 1376,
+  "entries": 1375,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 1376
+    "CC-BY-SA-4.0": 1375
   },
   "by_source": {
-    "wiktionary": 1376
+    "wiktionary": 1375
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,9 +27,9 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 1372,
-    "coverage_percent": 3.54,
-    "skipped_no_fit_accounted": 184,
+    "landed_in_whole_set": 1371,
+    "coverage_percent": 3.5374,
+    "skipped_no_fit_accounted": 185,
     "remaining_unaccounted": 37201,
     "shelf_words_outside_whole_set": 4,
     "whole_dictionary_ingested": false,
@@ -40,12 +40,12 @@
   "vocab_gap": {
     "pinned_vocab_size": 4096,
     "method": "space-prefixed word is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 1376,
+    "shelf_words": 1375,
     "single_token": 627,
     "not_single_token": 615,
     "note": "single_token counts from tranche 10 shelf 1242 (627 single, 615 not) pending recount for tranche 11; not-single-token words are queued for grow_vocab growth rounds; grow_vocab adds masked rows and assigns no tokenizer tokens by itself"
   },
-  "note": "Tranche 11 added 134 entries on 2026-12-22 under Cory teach everything mostly English order. Audited 182 everyday candidates fetched from Wiktionary, kept 134 with everyday senses, skipped 48 no-fit rather than taught wrong. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole dictionary is not ingested yet and the manifest says so.",
+  "note": "Tranche 11 added 133 entries on 2026-12-22 under Cory teach everything mostly English order. Audited 182 everyday candidates fetched from Wiktionary, kept 133 with everyday senses, skipped 49 no-fit rather than taught wrong, wife ledgered for failing the lesson quality screen. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole dictionary is not ingested yet and the manifest says so.",
   "skipped_no_fit_tranche_10": 58,
-  "skipped_no_fit_tranche_11": 48
+  "skipped_no_fit_tranche_11": 49
 }
