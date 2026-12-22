@@ -120,7 +120,7 @@ def _load_rows(path: Path) -> list:
 
 
 def retrieve_shelves(text: str, root: Path = ROOT,
-                     talk_rows_path=None) -> list:
+                     talk_rows_path=None, door_kinds=None) -> list:
     """Top bounded memory items for this turn, labelled, allowlist only.
 
     Dictionary exact word wins first (the lantern case: the definition
@@ -173,18 +173,34 @@ def retrieve_shelves(text: str, root: Path = ROOT,
                     + str(row.get("user") or "") + " "
                     + str(row.get("word") or ""))
                 overlap = len(words & hay)
-                if not exact and overlap == 0:
+                # Relevance floor, verdict 2026-12-21 misfires: one
+                # common word injected bed/advertising/airplane into
+                # open turns. Exact meaning word always wins. Else
+                # need two content words, or one when the whole query
+                # is at most two content words.
+                if not exact and overlap < 2 and not (
+                        overlap == 1 and len(words) <= 2):
                     continue
+                door_boost = 0
+                _door_words = {
+                    "senses": {"sense", "light", "sound", "numbers", "simulated", "measured"},
+                    "identity": {"zeref", "cory", "emeth", "person"},
+                    "recall": {"secret", "word", "remember"},
+                    "help": {"help", "kindly", "warmth"},
+                    "question_back": {"question", "ask", "kindly"},
+                }
+                for kind in door_kinds or []:
+                    door_boost += len(_door_words.get(kind, set()) & hay)
                 # Exact dictionary word first, then clean talk, then
                 # lessons; overlap breaks ties inside a shelf.
                 rank = (0 if exact and source == "dictionary-shelf"
                         else 1 if source == "clean-talk-rows"
                         else 2 if source == "dictionary-shelf" else 3)
-                scored.append((rank, -overlap, {
+                scored.append((rank, -(overlap + door_boost), {
                     "source": source, "key": key, "hash": digest,
                     "text": item_text[:MAX_ITEM_CHARS], "label": LABEL,
-                    "overlap": overlap, "exact_word": exact}))
-    scored.sort(key=lambda item: (item[0], item[1]))
+                    "overlap": overlap, "door_boost": door_boost, "exact_word": exact}))
+    scored.sort(key=lambda item: (item[1] - (100 if item[0] == 0 else 0), item[0]))
     out, used = [], set()
     for _, _, item in scored:
         if item["hash"] in used:
@@ -214,7 +230,8 @@ def connecting_receipt(text: str, novelty: float, door_kinds=None,
     trigger = pain_trigger(text, novelty, door_kinds)
     if retrieved is None:
         retrieved = (retrieve_shelves(text, root=root,
-                                      talk_rows_path=talk_rows_path)
+                                      talk_rows_path=talk_rows_path,
+                                      door_kinds=trigger["door_kinds"])
                      if trigger["triggered"] else [])
     return {
         "schema": SCHEMA,
