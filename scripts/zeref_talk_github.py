@@ -345,9 +345,12 @@ def grounded_scaffold(text: str, history: list[dict],
             # answers_senses 0/22 across both pools ("I'm not sure.
             # Rawr." selected twice): give the exact short shape with
             # the label first, the token the honest check requires.
+            # Live retest run 51000360328 still 0/11 with that long
+            # shape. Shorten to fragments she can echo: label alone
+            # first, then the sense words.
             facts.append(
-                f"In your own words: {senses_label} light and sound "
-                f"numbers are what I sense.")
+                f"In your own words: {senses_label}. "
+                f"I sense light and sound.")
         else:
             facts.append(
                 "In your own words: I sense light and sound as "
@@ -467,8 +470,13 @@ def door_reply_score(reply: str, text: str, history: list[dict],
             r"\b(can't|cannot|can not|couldn't|could not|won't|"
             r"will not|don't|do not|never|not)\s+(?:\w+\s+){0,2}help\b",
             low)
+        # Live retest run 51001150771 selected "I'll let you help."
+        # tied with a genuine offer: a loose i...help span matched
+        # Cory doing the helping. The offer verb must sit right
+        # after her subject/modal, or be "help you" / one small step.
         offer = re.search(
-            r"\b(i|we)\b[^.!?]{0,30}\bhelp\b|\bhelp you\b|"
+            r"\b(i|we)(?:'ll| will| can| could| want to| like to)?"
+            r"\s+(?:\w+ly\s+)?help\b|\bhelp you\b|"
             r"\bone small (kind )?step\b", low)
         checks["helps_kindly"] = bool(offer) and not negated_help
     words = re.findall(r"[A-Za-z0-9']+", reply or "")
