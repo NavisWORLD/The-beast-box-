@@ -68,10 +68,17 @@ jobs:
           [ -n "$RUN_ID" ] && [ "$RUN_ID" != "null" ] || { echo "no successful export run found"; exit 1; }
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "latest successful export run: $RUN_ID"
+          # The export artifact name carries the run attempt suffix
+          # (zeref-browser-brain-export-<run-id>-<attempt>), so resolve the
+          # exact name from the API instead of guessing it.
+          ART_NAME=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq "[.artifacts[] | select(.name | startswith(\"zeref-browser-brain-export-$RUN_ID\"))][0].name // empty")
+          [ -n "$ART_NAME" ] || { echo "no export artifact found for run $RUN_ID"; exit 1; }
+          echo "artifact_name=$ART_NAME" >> "$GITHUB_OUTPUT"
+          echo "export artifact: $ART_NAME"
       - name: Download the export receipt artifact
         uses: actions/download-artifact@v4
         with:
-          name: zeref-browser-brain-export-${{ steps.export_run.outputs.run_id }}
+          name: ${{ steps.export_run.outputs.artifact_name }}
           run-id: ${{ steps.export_run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: build/brain
