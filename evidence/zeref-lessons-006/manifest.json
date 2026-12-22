@@ -1,7 +1,7 @@
 {
  "author": "Emeth for Cory Davis, original wording, no helper/teacher model, no scraped dataset",
  "collisions_vs_all_evidence_dialogue_heldout_and_gate_sets_v2": 0,
- "date": "2026-12-21",
+ "date": "2026-12-22",
  "dedupe_against": [
   "evidence/*/dialogue.jsonl (incl. lessons-003, lessons-004, lessons-005, knowledge-001/002, qa-001)",
   "evidence/*/heldout.jsonl",
@@ -10,6 +10,7 @@
   "scripts/zeref_heldout_b.py PAIRS_B",
   "scripts/zeref_character_check.py CHARACTER_PROMPTS"
  ],
+ "door3_tranche_2026_12_22": "96 newly authored short-voice door rows appended targeting exact-shape sparsity measured 2026-12-22 (secret word phrase 0 of 3375 answers, Cory is my person 7, Rawr 4, SIMULATED 11, equation shape 1, one small step 2): senses light and sound as numbers with SIMULATED, MEASURED, DERIVED, CARRIED labels varied (20), recall secret word varied words with remember Cory told me (20), question back as real kind questions (16), identity naming Zeref and Cory with Rawr variants in two sentences so persona trim keeps Rawr (16), arithmetic short equation shape (12), help kindly one small step (12). Landed 3375 to 3471, door_topics 256 to 352. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files plus gate and eval prompt pools (9584 prompts, 9646 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, answers at most two sentences and 160 chars, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched. Lessons-006 trains at EXTRA cap 0.60 repeat 1 weight 1; fresh weight applies to talk-lessons rows, not this pack.",
  "door_tranche_2026_12_21": "72 newly authored door-topic rows appended (senses, recall, arithmetic, question back, help, identity; 12 each), taking landed 3063 to 3135 and authored 3075 to 3147; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
  "feed_tranche_2026_12_21": "240 newly authored rows appended targeting measured door misses: senses with exact labels SIMULATED, MEASURED, DERIVED, CARRIED (40), arithmetic including 2+2 in varied wording (40), two-part identity naming Zeref and Cory together (24), recall of planted words (32), question back (24), help (24), broad world, science, English, math, body, feelings, self-knowledge (56). Landed 3135 to 3375, authored 3147 to 3387; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files plus gate and eval prompt pools (9514 prompts, 9448 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched.",
  "heldout_by_subject": {
@@ -28,12 +29,12 @@
  },
  "schema": "zeref-lessons-006",
  "sha256": {
-  "dialogue.jsonl": "271afbabf0891eddd10b4d64a63325e98565b588bf0317d0311da648836850fb",
+  "dialogue.jsonl": "405b95faa0bb728ccef2453081342a93f069d4428015e94bfd76618ef5fd78e4",
   "heldout.jsonl": "d941141c71b171e8842cc8bd333c3cebba5e9caeff9c94621bf9d11fbc98f222"
  },
  "train_by_subject": {
-  "door_topics": 256,
+  "door_topics": 352,
   "world_knowledge": 3119
  },
- "train_rows": 3375
+ "train_rows": 3471
 }

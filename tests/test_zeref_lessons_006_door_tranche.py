@@ -17,9 +17,9 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 3375
+    assert manifest["train_rows"] == len(rows) == 3471
     assert manifest["train_by_subject"] == {
-        "world_knowledge": 3119, "door_topics": 256}
+        "world_knowledge": 3119, "door_topics": 352}
     assert manifest["heldout_rows"] == 140
     assert manifest["heldout_loaded_for_training"] is False
     digest = hashlib.sha256(
@@ -30,7 +30,7 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 256
+    assert len(rows) == 352
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
@@ -38,7 +38,10 @@ def test_door_tranche_shape_and_regex():
         assert sum(t.startswith(prefix) for t in topics) == 12
     for prefix, count in (("senses2-", 40), ("arith2-", 40),
                           ("identity2-", 24), ("recall2-", 32),
-                          ("qback2-", 24), ("help2-", 24)):
+                          ("qback2-", 24), ("help2-", 24),
+                          ("senses3-", 20), ("recall3-", 20),
+                          ("qback3-", 16), ("identity3-", 16),
+                          ("arith3-", 12), ("help3-", 12)):
         assert sum(t.startswith(prefix) for t in topics) == count
     for row in rows:
         assert row["source"] == "zeref-lessons-006"
