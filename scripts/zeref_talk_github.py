@@ -796,7 +796,11 @@ def recent_clean_lesson(rows_path, text: str) -> dict | None:
     # Zero overlap is no lesson, not the last row. Door proof
     # 2026-12-20: "What is 2 + 2?" carried the alone definition as
     # lesson context because every row scored 0 and ties kept last.
-    if best is None or best[0] == 0:
+    # Relevance floor: one shared word misfired bed/advertising/
+    # airplane lessons into open turns (verdict 2026-12-21). Two
+    # content words, or one when query itself is tiny.
+    if best is None or best[0] == 0 or (
+            best[0] < 2 and len(words) > 2):
         return None
     row = best[1]
     return {"topic": row.get("topic"),

@@ -316,9 +316,13 @@ def test_run_teacher_rejects_poison_and_duplicate_text():
 
     receipt = tt.run_teacher(RESULT, teacher=poison_teacher,
                              hebbian_fn=fake_hebbian)
-    assert receipt["status"] == "rejected:quality"
-    assert receipt["gate_verdict"] == "third_person_learned_to_say"
-    assert "row" not in receipt
+    # Poison text itself never admits. Grounded repair (2026-12-21)
+    # replaces it with a code-grounded first-person lesson, still
+    # screen plus exact PASS. That is teachers helping, not loosening.
+    assert receipt["status"] == "admitted"
+    assert receipt["lesson_source"] == "grounded_teacher_repair"
+    assert POISON_TEXT not in receipt["lesson"]["lesson"]
+    assert "learned to say" not in receipt["lesson"]["lesson"]
     # Same lesson text already admitted under another topic: duplicate.
     first = tt.run_teacher(RESULT, teacher=fake_teacher_factory(),
                            hebbian_fn=fake_hebbian)

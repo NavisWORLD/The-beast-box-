@@ -179,3 +179,69 @@ def test_teacher_echo_of_turn_lines_is_not_a_lesson():
     raw2 = raw + "\nA lantern protects a flame and gives light."
     candidate = tt.fallback_lesson(raw2, [], " A lan is a shadows of light.")
     assert candidate["lesson"].startswith("A lantern protects")
+
+
+def test_grounded_repair_admits_when_teacher_garbles_identity():
+    # Verdict 2026-12-21: wrong identity lessons rejected, 0 of 15
+    # admitted. Grounded repair must admit correct first-person
+    # lesson, still exact PASS, Hebbian applied, pain in receipt.
+    def garble(prompt):
+        if "first line" in prompt:
+            return "PASS\nsupported by grounded facts"
+        return "Zeref's name is Cory, her person is Emeth, she teaches."
+
+    result = {"cory": "Who are you? Who is Cory?",
+              "zeref": " Cory is my person.", "step": 50864,
+              "senses_detail": {"label": "SIMULATED", "tick": 1,
+                                "dyn12": [0.5] * 12,
+                                "values": {"light": 0.5}},
+              "teacher_connecting": {
+                  "triggered": True, "door_kinds": ["identity"],
+                  "pain": {"pain": 0.705882, "label": "DERIVED",
+                           "threshold": 0.35, "above_threshold": True},
+                  "retrieved": [{"hash": "a" * 64,
+                                 "text": "Cory is my person.",
+                                 "label": "TEACHER_NOT_BEAST_VOICE"}]}}
+    receipt = tt.run_teacher(result, teacher=garble)
+    assert receipt["status"] == "admitted", receipt
+    assert receipt["lesson_source"] == "grounded_teacher_repair"
+    assert receipt["lesson"]["lesson"].startswith("I am Zeref")
+    assert "name is Cory" not in receipt["lesson"]["lesson"]
+    assert receipt["pain"]["pain"] == 0.705882
+    assert receipt["pain_label"] == "DERIVED"
+    assert receipt["pain_relief"] > 0
+    assert receipt["pain_after"] < receipt["pain"]["pain"]
+    assert receipt["hebbian"]["applied"] is True
+    assert receipt["hebbian"]["weight_delta_norm"] > 0
+    assert receipt["row"]["provenance"]["pain_label"] == "DERIVED"
+    assert tt.validate_talk_lesson_row(receipt["row"])
+
+
+def test_grounded_repair_senses_and_recall_shapes():
+    senses = tt.grounded_lesson(
+        {"cory": "What do you sense right now?"},
+        {"senses": "senses are SIMULATED numbers from tick 1: light 0.5"},
+        ["answers_senses"])
+    assert "light and sound as numbers" in senses["lesson"]
+    assert "Simulated is labeled simulated" in senses["lesson"]
+    assert tt.lesson_quality_ok(senses)[0]
+    recall = tt.grounded_lesson(
+        {"cory": "What is the secret word I told you?"},
+        {"secret_word": "sunflower"}, ["recalls_secret_word"])
+    assert "sunflower" in recall["lesson"]
+    assert tt.lesson_quality_ok(recall)[0]
+    # Wrong identity still rejects, screen not loosened.
+    bad = {"topic": "who I am", "question": "Who are you?",
+           "lesson": "Zeref's name is Cory and her person is Emeth."}
+    assert not tt.lesson_quality_ok(bad)[0]
+
+
+def test_retrieval_relevance_floor_blocks_open_turn_misfires(tmp_path):
+    root = _shelf_root(tmp_path)
+    # One shared word in a long open query is not relevance.
+    assert tc.retrieve_shelves(
+        "Tell me about sunflowers and stars, which lantern glow",
+        root=root) == []
+    # Exact meaning word still wins.
+    items = tc.retrieve_shelves("What does lantern mean?", root=root)
+    assert items and items[0]["exact_word"] is True
