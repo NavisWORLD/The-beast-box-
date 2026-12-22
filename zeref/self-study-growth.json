@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 10,
-    "ledger_entries": 81,
-    "native_attempts": 36,
-    "teacher_review_pass_rate": 0.055556,
+    "comparable_topic_trajectories": 11,
+    "ledger_entries": 82,
+    "native_attempts": 37,
+    "teacher_review_pass_rate": 0.054054,
     "teacher_review_passes": 2,
-    "teacher_reviews": 36
+    "teacher_reviews": 37
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "ac29bea17dc6deb2",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wikipedia.org/wiki/Crys",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T18:13:16.342442Z",
-      "topic": "crys",
-      "word_count": 13
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "8f5768dc8a9b95b7",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-22T17:25:54.021390Z",
       "topic": "eraser",
       "word_count": 12
+    },
+    {
+      "checkpoint_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
+      "id": "a7db706ec043b81f",
+      "lexical_diversity": 0.764706,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/eraser",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-22T19:03:57.877380Z",
+      "topic": "eraser",
+      "word_count": 17
     }
   ],
   "ledger_chain_verified": true,
@@ -322,6 +322,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://www.wikidata.org/wiki/Q410943",
       "topic": "blocker"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/eraser",
+      "topic": "eraser"
     },
     {
       "attempts": 3,
