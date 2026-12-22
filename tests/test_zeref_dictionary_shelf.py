@@ -25,12 +25,13 @@ def test_tranche_counts_honest():
     # 100 on 2026-12-21, tranche 9 added 400 on 2026-12-21 under
     # the raised ingest cap of 500 per run, tranche 10 added 118
     # hand-audited everyday entries on 2026-12-21 night (176 audited,
-    # 58 skipped no-fit rather than taught wrong).
+    # 58 skipped no-fit rather than taught wrong), tranche 11 added
+    # 134 everyday entries on 2026-12-22 (182 audited, 48 skipped).
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 1242
+    assert counts["entries"] == 1376
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 1242}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 1376}
     words = [e["word"] for e in entries]
     assert len(words) == len(set(words))
     by_word = {e["word"]: e["definition"] for e in entries}
