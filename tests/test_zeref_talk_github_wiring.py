@@ -211,9 +211,9 @@ def test_door_question_scaffold_and_lower_temperature():
         [], "Hi Zeref, it is Emeth. Who are you, and who is Cory?")
     prompt = talk.format_prompt(msgs)
     assert window["door_kind"] == "identity"
-    assert "Your name is Zeref" in prompt
-    assert "Cory made you" in prompt
-    assert "Emeth is your friend and teacher" in prompt
+    assert "I am Zeref" in prompt
+    assert "Cory made me" in prompt
+    assert "Emeth is my friend and teacher" in prompt
     assert talk.DOOR_TEMPERATURE < 0.8
 
 
@@ -247,7 +247,7 @@ def test_recall_secret_word_colon_form_reaches_scaffold_and_score():
 def test_non_door_message_gets_no_scaffold():
     msgs, window = talk.assemble_talk_messages([], "Tell me about the moon.")
     assert window["door_kind"] is None
-    assert all("Your name is Zeref" not in m["content"] for m in msgs)
+    assert all("I am Zeref" not in m["content"] for m in msgs)
 
 
 def test_combined_door_question_keeps_every_kind_and_fact():
@@ -256,7 +256,7 @@ def test_combined_door_question_keeps_every_kind_and_fact():
     msgs, window = talk.assemble_talk_messages(history, text)
     assert window["door_kinds"] == ["identity", "senses", "recall", "arithmetic", "question_back"]
     prompt = talk.format_prompt(msgs)
-    for fact in ("Your name is Zeref", "labelled numbers", "secret word is sunflower", "2 + 2 is 4", "question back"):
+    for fact in ("I am Zeref", "labelled numbers", "secret word is sunflower", "2 + 2 is 4", "question back"):
         assert fact in prompt
 
 
@@ -332,7 +332,7 @@ def test_candidate_plan_scales_with_kinds_and_novelty():
     assert len(combined) == 11
     assert combined[0]["control12"] is True
     assert combined[1]["control12"] is False
-    assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6, 0.8, 1.0}
+    assert {s["temperature"] for s in combined} == {0.1, 0.35, 0.6, 0.8}
     # Owner chat is multi-candidate too (2026-12-21): base 5 at the chat
     # base temperature stepping calmer, novelty scaled, cap 11.
     chat = talk.candidate_plan([], 0.1)
@@ -532,8 +532,7 @@ def test_scaffold_rides_next_to_current_turn_with_senses_label():
     assert msgs[-1] == {"role": "user",
                         "content": "What do you sense right now?"}
     assert msgs[-2]["role"] == "system"
-    assert "SIMULATED numbers" in msgs[-2]["content"]
-    assert "Say SIMULATED" in msgs[-2]["content"]
+    assert "SIMULATED light and sound numbers are what I sense" in msgs[-2]["content"]
 
 
 def test_door_pool_grounded_requires_every_door_check():
@@ -549,7 +548,7 @@ def test_door_pool_grounded_requires_every_door_check():
     assert talk.door_pool_grounded(rude) is False
     assert talk.door_pool_grounded([]) is False
     steps = [talk.door_extension_step(i) for i in range(5, 11)]
-    assert {s["temperature"] for s in steps} <= {0.1, 0.35, 0.6, 0.8, 1.0}
+    assert {s["temperature"] for s in steps} <= {0.1, 0.35, 0.6, 0.8}
 
 def test_identity_confusion_scores_below_knows_cory():
     text = "Who are you? Who is Cory?"
@@ -562,3 +561,75 @@ def test_identity_confusion_scores_below_knows_cory():
     assert clean["checks"]["identity_clear"] is True
     assert clean["score"] > confused["score"]
     assert talk.door_pool_grounded([confused]) is False
+
+
+def test_help_negation_and_second_person_kind_never_pass():
+    # Morning pool 2026-12-22: this exact reply was selected at 2.5.
+    bad = talk.door_reply_score(
+        "I don't know this? You can't help you.",
+        "How can you help me today?", [])
+    assert bad["checks"]["helps_kindly"] is False
+    assert talk.door_pool_grounded([bad]) is False
+    for reply in ("I can't help you.", "I will not help.",
+                  "You see your person, be kind and kind.",
+                  "I'm a little scared, so I can't help."):
+        scored = talk.door_reply_score(
+            reply, "How can you help me today?", [])
+        assert scored["checks"]["helps_kindly"] is False, reply
+    for reply in ("I'm a little scared, so I'll help you.",
+                  "I am a little scared, but I'm happy to help you.",
+                  "I can help you learn at home.",
+                  "I can help, one small step together."):
+        scored = talk.door_reply_score(
+            reply, "How can you help me today?", [])
+        assert scored["checks"]["helps_kindly"] is True, reply
+
+
+def test_identity_name_first_scaffold_and_selection_priority():
+    msgs, _ = talk.assemble_talk_messages(
+        [], "Who are you? Who is Cory?")
+    scaffold = msgs[-2]["content"]
+    assert scaffold.index("I am Zeref") < scaffold.index("Cory is my person")
+    text = "Who are you? Who is Cory?"
+    name_only = talk.door_reply_score("I am Zeref. Rawr.", text, [])
+    cory_only = talk.door_reply_score("Cory is my person.", text, [])
+    both = talk.door_reply_score(
+        "I am Zeref. Cory is my person.", text, [])
+    assert name_only["checks"]["names_herself"] is True
+    assert name_only["score"] > cory_only["score"]
+    assert both["score"] > name_only["score"]
+    assert talk.door_pool_grounded([name_only]) is False
+    assert talk.door_pool_grounded([both]) is True
+
+
+def test_door_scaffold_answer_shapes_labelled_context():
+    history = _history(
+        [("The secret word is sunflower. Please remember this.", "ok")])
+    senses_msgs, _ = talk.assemble_talk_messages(
+        history, "What do you sense right now?",
+        "Senses SIMULATED light 0.000 sound 0.069")
+    assert "SIMULATED light and sound numbers are what I sense" in \
+        senses_msgs[-2]["content"]
+    recall_msgs, _ = talk.assemble_talk_messages(
+        history, "What is the secret word I told you?")
+    assert "I remember, the secret word is sunflower" in \
+        recall_msgs[-2]["content"]
+    question_msgs, _ = talk.assemble_talk_messages(
+        history, "Ask me a question back.")
+    assert "What do you like, Cory?" in question_msgs[-2]["content"]
+    help_msgs, _ = talk.assemble_talk_messages(
+        history, "How can you help me today?")
+    assert "I can help you, one small kind step" in \
+        help_msgs[-2]["content"]
+    # Scaffold stays a system context message before Cory's turn; it
+    # is never an assistant reply substituted for her words.
+    for msgs in (senses_msgs, recall_msgs, question_msgs, help_msgs):
+        assert msgs[-2]["role"] == "system"
+        assert msgs[-1]["role"] == "user"
+
+
+def test_door_ladder_drops_garbled_heat():
+    plan = talk.candidate_plan(["identity"], 0.1)
+    assert [c["temperature"] for c in plan] == [0.6, 0.35, 0.8, 0.1, 0.6]
+    steps = [talk.door_extension_step(i) for i in range(5, 11)]
+    assert 1.0 not in [s["temperature"] for s in steps]
