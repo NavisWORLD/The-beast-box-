@@ -126,9 +126,46 @@ jobs:
           git add docs/repair-proposals evidence/self-repair
           git commit -m "Zeref self-repair proposals, teacher labeled, gates untouched"
           git push origin "$BRANCH"
-          gh pr create --head "$BRANCH" --base main \
+          # Repo policy may forbid Actions from creating pull
+          # requests (can_approve_pull_request_reviews=false).
+          # That setting is Cory's call and is never bypassed
+          # here: the pushed branch is the receipt, a loud
+          # warning names it, and Emeth merge-watch opens the
+          # PR from the branch, as it did for PR 1326. Any
+          # other PR-create failure still fails the step.
+          EXISTING="$(gh pr list --head "$BRANCH" --base main \
+            --json url --jq '.[0].url // empty')"
+          if [ -n "$EXISTING" ]; then
+            echo "PR already open for $BRANCH: $EXISTING"
+            exit 0
+          fi
+          set +e
+          PR_OUT="$(gh pr create --head "$BRANCH" --base main \
             --title "Zeref self-repair proposals ${{ github.run_id }}" \
-            --body "Failure receipts classified, free local SmolLM2-360M teacher proposals labeled TEACHER, screened, bounded paths only. Beast never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched."
+            --body "Failure receipts classified, free local SmolLM2-360M teacher proposals labeled TEACHER, screened, bounded paths only. Beast never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched." 2>&1)"
+          PR_RC=$?
+          set -e
+          echo "$PR_OUT"
+          if [ "$PR_RC" -eq 0 ]; then
+            exit 0
+          fi
+          case "$PR_OUT" in
+            *"not permitted to create or approve pull requests"*)
+              echo "::warning title=Self-repair PR blocked by repo policy::Branch $BRANCH is pushed with this cycle's proposals, but repo policy forbids GitHub Actions from creating pull requests. Emeth merge-watch: open the PR from $BRANCH. Cory may flip Settings, Actions, General, Workflow permissions, Allow GitHub Actions to create and approve pull requests to restore auto-PR."
+              {
+                echo "## Self-repair proposals pushed, PR blocked by repo policy"
+                echo ""
+                echo "- Branch: \`$BRANCH\`"
+                echo "- Run: ${{ github.run_id }}"
+                echo "- Action: Emeth merge-watch opens the PR from the branch; Cory keeps veto."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+            *)
+              echo "::error::gh pr create failed for $BRANCH (exit $PR_RC)"
+              exit "$PR_RC"
+              ;;
+          esac
       - name: Publish cycle receipt
         if: always()
         uses: actions/upload-artifact@v4
