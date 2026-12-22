@@ -1,28 +1,28 @@
 {
  "disk_free_mb": 78085,
  "last_batch": {
-  "grad_norm": 5.347138404846191,
+  "grad_norm": 4.661445617675781,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
+   "talk006-alien-authored": 1,
    "zeref-knowledge-002": 1,
-   "zeref-lessons-006": 5,
-   "zeref-lyrics-001": 1,
-   "zeref-qa-001": 1,
-   "zeref-world-001": 2
+   "zeref-lessons-003": 1,
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 4,
+   "zeref-world-001": 4
   },
-  "step": 96
+  "step": 103
  },
  "last_lines": [
-  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 96, \"train_loss\": 2.565951347351074, \"anchor_drift\": 0.1466372162103653, \"grad_norm\": 5.347138404846191}",
-  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 96, \"selection_score\": 3.374393534362316}",
-  "ZEREF_006_INCYCLE_SELECTION={\"step\": 96, \"selection_score\": 3.5955201927423475, \"lr\": 4.090323435107975e-05}"
+  "ZEREF_006_BATCH={\"grad_norm\": 7.221184253692627, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 5, \"zeref-voice-guide-001\": 1, \"zeref-world-001\": 2}, \"step\": 101}",
+  "ZEREF_006_BATCH={\"grad_norm\": 6.141219139099121, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 4, \"zeref-reviewed-dialogue\": 2, \"zeref-talk-001\": 1, \"zeref-warm-001\": 1}, \"step\": 102}",
+  "ZEREF_006_BATCH={\"grad_norm\": 4.661445617675781, \"sources\": {\"game\": 4, \"pretrain\": 2, \"talk006-alien-authored\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-world-001\": 4}, \"step\": 103}"
  ],
- "log_bytes": 33124,
- "mem_available_mb": 9096,
+ "log_bytes": 35274,
+ "mem_available_mb": 10342,
  "run_id": "51080307104",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5819,
- "ts": 1797950357.5072963
+ "trainer_rss_mb": 4811,
+ "ts": 1797950419.4157286
 }
