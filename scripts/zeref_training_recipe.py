@@ -45,6 +45,25 @@ both sit about 0.08 worse than the pin, so this is parent drift
 plus dose, not a set B only failure. Winner recipe stays candidate
 0 so a growth round compares growth against the proven recipe.
 Bars unchanged, set B never selects.
+
+Kept dose diagnosis, run 51080307104 (2026-12-22): all four candidates
+kept step 16 of 320, A 3.352 to 3.354 across lr_mult 0.08 to 0.25,
+anchor 20 to 40, fresh weight 8 to 20. The kept snapshot is the EMA
+weights (decay 0.98), so at step 16 about 72 percent of the EMA is
+still the parent. EMA selection score then worsens steadily as the EMA
+catches up to the trained weights (candidate 1: 3.352 at step 16 to
+3.371 at step 304), while raw weights score worse than EMA at every
+eval. Anchor drift stayed near 0.0007, so anchor pull is not the root.
+Game rows are 1 of 16 per batch in the gentle candidates, so game pull
+is small. The pattern is parent averaging plus a real A cost from the
+current mix at any tested dose, not eval noise alone: the worsening is
+monotone in EMA across all four candidates. No recipe change is proven
+safe from this one round, so the grid is unchanged. Exact next
+experiment: step 0 eval now logs the parent selection score before any
+update (diagnostic only, never selectable, so a round cannot keep the
+parent and call it learning). If step 0 beats step 16 again, the next
+bounded change to test is one candidate slot with EMA decay 0.90
+against the proven winner, same bars, set B still never selects.
 """
 from __future__ import annotations
 import math
@@ -71,6 +90,41 @@ PIN_CHAT_A = GATE_BARS["chat_a"] / 1.005
 
 def is_fresh_source(source):
     return any(m in str(source or "") for m in FRESH_SOURCE_MARKERS)
+
+# Force feed roots 2026-12-22: fresh weight missed lessons-006 entirely.
+# The corpus builder now marks only the newest 700 lessons rows with
+# fresh_tranche. Their weight is bounded at 3.0 so 700 rows cannot take
+# over the pool the way weight 20 on all 4401 lessons would. Talk and
+# self-study TAUGHT rows keep the full recipe fresh weight.
+FRESH_TRANCHE_WEIGHT_CAP = 3.0
+
+def is_fresh_row(row):
+    if not isinstance(row, dict):
+        return False
+    return bool(row.get("fresh_tranche")) or is_fresh_source(row.get("source"))
+
+def row_fresh_weight(row, fresh_weight):
+    if isinstance(row, dict) and row.get("fresh_tranche"):
+        return min(float(fresh_weight), FRESH_TRANCHE_WEIGHT_CAP)
+    if is_fresh_row(row):
+        return float(fresh_weight)
+    return 1.0
+
+def kept_dose_receipt(parent_steps, pin_steps, kept_step, attempted=320):
+    """Kept dose beside the pin step counter, for the run report.
+
+    The lineage counter advances by attempted updates per round. The
+    kept snapshot may be far earlier (step 16 of 320 in run
+    51080307104). Both numbers ride together so nobody reads the pin
+    counter as learned dose.
+    """
+    return {
+        "parent_training_steps": int(parent_steps),
+        "pin_training_steps": int(pin_steps) if pin_steps is not None else None,
+        "kept_step_this_round": int(kept_step),
+        "attempted_this_round": int(attempted),
+        "attempts_discarded_after_snapshot": int(attempted) - int(kept_step),
+    }
 
 def fresh_share(fresh_rows, pool_rows, fresh_weight):
     if pool_rows <= 0 or fresh_rows <= 0:
