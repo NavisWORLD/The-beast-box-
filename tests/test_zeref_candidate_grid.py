@@ -16,7 +16,7 @@ def test_candidate_grid_explores_below_base_lr():
     # Run 50448794607: best candidate was the lowest lr and still regressed.
     # The grid must include gentler variants, not only hotter ones.
     s = specs()
-    assert all(len(x) == 7 for x in s)
+    assert all(len(x) == 10 for x in s)
     assert min(x[0] for x in s) <= 0.25
     assert sum(1 for x in s if x[0] < 0.6) >= 2
 
