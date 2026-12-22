@@ -118,7 +118,9 @@ def open_checkpoint(tar_bytes: bytes, dest: Path) -> tuple[int, str]:
     meta_path = checkpoint / "metadata.json"
     if model.is_symlink() or meta_path.is_symlink() or not model.is_file() or not meta_path.is_file():
         raise PromotePinError("promoted checkpoint sha256 mismatch")
-    if meta_path.stat().st_size > 65536:
+    # Metadata carries the full capacity-growth lineage and passed 64 KiB at
+    # cycle 104 (97093 bytes). Keep a bounded cap, sized for lineage growth.
+    if meta_path.stat().st_size > 1048576:
         raise PromotePinError("promoted checkpoint metadata mismatch")
     model_sha = hashlib.sha256(model.read_bytes()).hexdigest()
     try:
