@@ -532,7 +532,7 @@ def test_scaffold_rides_next_to_current_turn_with_senses_label():
     assert msgs[-1] == {"role": "user",
                         "content": "What do you sense right now?"}
     assert msgs[-2]["role"] == "system"
-    assert "SIMULATED light and sound numbers are what I sense" in msgs[-2]["content"]
+    assert "SIMULATED. I sense light and sound" in msgs[-2]["content"]
 
 
 def test_door_pool_grounded_requires_every_door_check():
@@ -572,6 +572,7 @@ def test_help_negation_and_second_person_kind_never_pass():
     assert talk.door_pool_grounded([bad]) is False
     for reply in ("I can't help you.", "I will not help.",
                   "You see your person, be kind and kind.",
+                  "I am a little universe, so I'll let you help.",
                   "I'm a little scared, so I can't help."):
         scored = talk.door_reply_score(
             reply, "How can you help me today?", [])
@@ -579,7 +580,8 @@ def test_help_negation_and_second_person_kind_never_pass():
     for reply in ("I'm a little scared, so I'll help you.",
                   "I am a little scared, but I'm happy to help you.",
                   "I can help you learn at home.",
-                  "I can help, one small step together."):
+                  "I can help, one small step together.",
+                  "I'm a bird that will help you feel warm."):
         scored = talk.door_reply_score(
             reply, "How can you help me today?", [])
         assert scored["checks"]["helps_kindly"] is True, reply
@@ -608,7 +610,7 @@ def test_door_scaffold_answer_shapes_labelled_context():
     senses_msgs, _ = talk.assemble_talk_messages(
         history, "What do you sense right now?",
         "Senses SIMULATED light 0.000 sound 0.069")
-    assert "SIMULATED light and sound numbers are what I sense" in \
+    assert "SIMULATED. I sense light and sound" in \
         senses_msgs[-2]["content"]
     recall_msgs, _ = talk.assemble_talk_messages(
         history, "What is the secret word I told you?")
