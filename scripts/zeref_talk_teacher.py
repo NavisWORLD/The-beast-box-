@@ -394,7 +394,7 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
     # itself as the lesson and review passed. Meta, bracketed lists, and
     # snake_case identifiers are never a lesson she learns to say.
     if "[" in blob or "]" in blob or re.search(
-            r"door checks?|door_failures|grounded facts|names_herself|"
+            r"door checks?|door_failures|grounded facts|names_herself|three lines|your three|"
             r"knows_cory|answers_senses|never mention checks|"
             r"mention checks or lists|\b[a-z]+_[a-z_]+\b", blob, re.I):
         # Branch proof 50565246173 admitted a lesson ending with the
