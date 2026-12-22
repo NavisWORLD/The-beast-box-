@@ -61,8 +61,8 @@ The dictionary is unbounded total, bounded resident:
    in the whole-set denominator. Heldout meaning words are screened
    out of new tranches. No duplicates: ingest is exactly once by
    word.
-5. Vocab: pinned byte BPE vocab is 4096. At 1,124 shelf words, 578
-   are single space-prefixed tokens and 546 are not. Not-single-token
+5. Vocab: pinned byte BPE vocab is 4096. At 1,246 shelf words, 629
+   are single space-prefixed tokens and 617 are not. Not-single-token
    words are the grow_vocab queue; grow_vocab adds masked rows and
    assigns no tokenizer tokens by itself, so vocab growth is its own
    gated round, not a shelf side effect.
@@ -80,14 +80,18 @@ The dictionary is unbounded total, bounded resident:
   counter in the manifest is the receipt; shelf size alone never
   flips it.
 
-## Coverage receipt at tranche 9
+## Coverage receipt at tranche 10
 
-- Shelf entries: 1,124 (tranche 9 added 400 on 2026-12-21).
-- Landed in whole set: 1,120. Outside whole set: 4.
-- Coverage: 1,120 / 38,757 = 2.8898 percent.
-- Skipped no-fit accounted: 78 in tranche 9 (478 audited, 400 kept).
-- Remaining unaccounted: 37,559.
-- At 500 ingest per landing, shelf coverage needs about 76 more
+- Shelf entries: 1,246 (tranche 9 added 400 on 2026-12-21; tranche 10
+  added 122 hand-audited everyday entries on 2026-12-21 night).
+- Landed in whole set: 1,242. Outside whole set: 4.
+- Coverage: 1,242 / 38,757 = 3.2046 percent.
+- Skipped no-fit accounted: 132 total (78 in tranche 9, 54 in
+  tranche 10; tranche 10 audited 176 candidates, kept 122, skipped
+  wrong first senses such as fridge, pilot, pen, and kite rather
+  than teaching them wrong).
+- Remaining unaccounted: 37,383.
+- At 500 ingest per landing, shelf coverage needs about 75 more
   landings if every candidate fits, more with skips. At 6 admitted
   lessons per instruct cycle, full lesson admission of the whole set
   is about 6,460 cycles; admission is novelty-ranked, so the words
