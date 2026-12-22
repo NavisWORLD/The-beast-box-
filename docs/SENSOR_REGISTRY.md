@@ -29,9 +29,8 @@ This doc is the human summary; the code table is the source tests check.
   snapshots revive on the next tick.
 - Inbox ranges enforced for sight, sound, and world channels.
 - B5 game band and B6 world band producers exist in
-  `beastbox/sensor_registry.py`, bounded and labelled DERIVED. They are not
-  yet wired into condition54 receipts; that wiring changes receipts and is
-  a separate reviewed step.
+  `beastbox/sensor_registry.py`, bounded and labelled DERIVED. The night
+  lane below wired them into condition54 receipts.
 - Growable serving: `widen_condition54` serves a 54-slot producer vector to
   a grown body past 42 (state_width above 54) with zero padded DERIVED new
   slots, function preserving until training wakes them. Widths below 54
@@ -49,8 +48,35 @@ This doc is the human summary; the code table is the source tests check.
 
 ## Still open, named honestly
 
-- B5 and B6 wiring into condition54 receipts.
-- D2 equals D3 duplicate: not located in the sensor or state code read for
-  this lane; needs the census lane's exact pointer before a fix.
 - Site weights still serve an older step than the pin; that is the Pages
   and export lane, not this one.
+
+## What changed 2026-12-21 night (sensor wires lane)
+
+- B5 game and B6 world DERIVED bands are wired into condition54 receipts:
+  `condition54_bands_receipt` in `beastbox/sensor_registry.py` produces the
+  `condition54_bands` block carried by the appetite cycle record and chain
+  payload, the onyxx cycle record, and the world tick hash-chained receipt
+  (B5 from the applied action, B6 from the field differential). Bounds are
+  [-1, 1], label DERIVED. A missing game batch, or input older than 30
+  seconds, records ABSENT with values null and stale named; stale or
+  missing input never becomes a zero vector. A genuine zero differential
+  or zero event batch on fresh input stays zero.
+- D2 equals D3 duplicate resolved as a documented duplicate with an exact
+  pointer: raw D2 = phi*E/c^2*1e17 and raw D3 = phi*E in
+  `beastbox/signal_fusion.py` `source_from_legacy_physics12`, so
+  D2 = D3 * 1e17/c^2 and the normalized channels are identical for E in
+  [0, 1]. The registry row `legacy_physics12.D2_D3`, the
+  `D2_D3_DUPLICATE` constant, and the fusion source provenance name it.
+  Values and mask are unchanged; dropping or masking a channel would
+  change fusion projections and needs its own receipted behavior change.
+- Temperature law (kit RK-G13) is consumed on the onyxx cycle receipt as
+  `sampling_temperature`: q = clamp(entropy, 0, 1), calm =
+  -0.10 * (clamp(introspection, 0, 1) - 0.5), T = clamp(base +
+  (q - 0.5) * 0.36 + calm, 0.30, 0.95). Entropy origin is defined: HER54
+  entropy54 in nats divided by ln(54), DERIVED. Introspection has no
+  GitHub origin and is explicitly UNAVAILABLE, contributing calm term 0,
+  never a fake 0.5. A genuine 0.0 entropy stays q = 0.0. Input older
+  than 5 seconds is stale, excluded, and returns UNAVAILABLE with
+  temperature null. Sampling temperature only, never the model forward
+  pass, and no perception claim.
