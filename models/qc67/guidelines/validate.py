@@ -55,6 +55,23 @@ ORPHAN_KIT_ENTRIES = (
     "cosmos_born.meta.json",
     "architecture/phos_grow.py",
 )
+# Manifest hashes at the pinned revision, mirrored in
+# models/qc67/orphans.json. Recording a hash documents the orphan; it does
+# not pin it in pins.json or consume it anywhere.
+ORPHAN_EXPECTED_SHA256 = {
+    "cosmos_born.pt":
+        "bfb49099ef6be5584175ca9ef5ffe0e5509b5fc9be3a2c9ff3cbef2f16153906",
+    "spark_cst.pt":
+        "aa0cb13c1e67d459db280a53b6407dfc2b5b5f3fd6f640bc43686b70d799acd1",
+    "phos_weights.pt":
+        "483f4b0170addfdc53718471401ec7f380daa944e995d30b551af420f8b0dd35",
+    "cosmos-cst.gguf":
+        "b833817230817921de8ed1aa52d92829f32a3ed222aedbba1d3237364596e1c6",
+    "cosmos_born.meta.json":
+        "3a232b739a4f5482fc328cbd5896119b2bd456cb9a59409a44a247dc36bd1f21",
+    "architecture/phos_grow.py":
+        "a98cf0d3cb749953a52e0507e3ea1db0d4ccb152df29b90a19df26990b53e264",
+}
 HF_API = "https://huggingface.co/api/models/"
 HF_RESOLVE = "https://huggingface.co/{repo}/resolve/{revision}/{path}"
 
@@ -209,9 +226,10 @@ def orphan_manifest_hashes(manifest_hashes):
         results.append({
             "entry": entry,
             "status": "ORPHAN_NOT_CONSUMED",
+            "expected_sha256": ORPHAN_EXPECTED_SHA256[entry],
             "observed_sha256": observed,
             "matched_by": matched_by,
-            "match": observed is not None,
+            "match": observed == ORPHAN_EXPECTED_SHA256[entry],
         })
     return results
 
@@ -320,8 +338,9 @@ def drift_check(registry, pins, fetch=fetch_json):
                 if not orphan["match"]:
                     ok = False
                     receipt["notes"].append(
-                        "%s orphan manifest entry missing for %s (%s); "
-                        "orphan status must stay receipted"
+                        "%s orphan manifest entry missing or hash "
+                        "mismatch for %s (%s); orphan status must stay "
+                        "receipted"
                         % (repo, orphan["entry"], orphan["matched_by"]))
             for result in results:
                 if not result["match"]:
