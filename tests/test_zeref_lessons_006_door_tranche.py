@@ -17,9 +17,33 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 3551
+    assert manifest["train_rows"] == len(rows) == 3881
     assert manifest["train_by_subject"] == {
-        "world_knowledge": 3199, "door_topics": 352}
+        "animals": 7,
+        "art": 6,
+        "body": 7,
+        "cooking": 6,
+        "door_topics": 352,
+        "english": 188,
+        "family": 7,
+        "feelings": 7,
+        "geography": 7,
+        "history": 7,
+        "kindness": 7,
+        "math": 7,
+        "money": 7,
+        "music": 6,
+        "nature": 7,
+        "plants": 7,
+        "safety": 7,
+        "school": 7,
+        "science": 7,
+        "space": 7,
+        "time": 7,
+        "weather": 6,
+        "work": 6,
+        "world_knowledge": 3199
+}
     assert manifest["heldout_rows"] == 140
     assert manifest["heldout_loaded_for_training"] is False
     digest = hashlib.sha256(
