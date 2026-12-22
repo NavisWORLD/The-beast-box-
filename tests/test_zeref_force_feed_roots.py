@@ -1,0 +1,147 @@
+"""Force feed roots contract, 2026-12-22 Cory order.
+
+Pool caps, persona trim, dictionary slice, bounded fresh weight,
+pin preflight and stale counters. Gate bars unchanged, heldout
+untouched, no lifetime ceilings.
+"""
+import json
+import re
+import sys
+import types
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+if "rawrphos_chat_eval" not in sys.modules:
+    _stub = types.ModuleType("rawrphos_chat_eval")
+    _gate = json.loads(
+        (ROOT / "scripts/zeref_gate_sets_v2.json").read_text())
+    _stub.PAIRS = [(r["user"], r["assistant"])
+                   for r in _gate["set_a_added"]]
+    _stub.CHAT = [r["user"] for r in _gate.get("chat_added", [])]
+    _stub.WARM = []
+    _stub.fmt = lambda p: p  # noqa: E731
+    sys.modules["rawrphos_chat_eval"] = _stub
+
+import zeref_chat_corpus as corpus  # noqa: E402
+from zeref_pin_preflight import preflight  # noqa: E402
+from zeref_training_recipe import (  # noqa: E402
+    GATE_BARS, is_fresh_row, kept_dose_receipt, row_fresh_weight)
+
+BASE = 2788  # measured base rows before EXTRA, run 51080307104 era
+
+
+def _cap(frac):
+    return int(BASE * frac / (1 - frac))
+
+
+def test_pool_caps_admit_lessons_and_talk_with_headroom():
+    caps = {p: f for p, f, _ in corpus.EXTRA}
+    assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.65
+    assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
+    assert _cap(0.65) == 5177 and _cap(0.65) > 4401
+    assert _cap(0.04) == 116 and _cap(0.04) > 85
+    assert GATE_BARS["chat_a"] < 3.369
+    assert GATE_BARS["retention"] == 4.549
+
+
+def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rows = [json.loads(line) for line in
+            (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
+            .read_text().splitlines()]
+    assert len(rows) == 4401
+    pool = corpus.extra_slice(
+        "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
+        BASE, corpus.held)
+    assert len(pool) == 4401
+    by_user = {r["user"]: r["assistant"] for r in pool}
+    for row in rows:
+        assert by_user[row["user"]] == row["assistant"].strip()
+        assert re.search(row["expect_regex"], by_user[row["user"]],
+                         re.I)
+    assert sum(1 for r in pool if r.get("fresh_tranche")) == 700
+
+
+def test_talk_and_self_study_pool_entry(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    talk = corpus.extra_slice(
+        "evidence/zeref-talk-lessons/dialogue.jsonl", 0.04, 1,
+        BASE, corpus.held)
+    study = corpus.extra_slice(
+        "evidence/zeref-growing-self-study/dialogue.jsonl", 0.02, 1,
+        BASE, corpus.held)
+    assert len(talk) == 85
+    assert len(study) == 1
+
+
+def test_dictionary_slice_rotates_with_source_and_license(
+        monkeypatch):
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "round-a")
+    first = corpus.dictionary_slice(BASE, corpus.held)
+    monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "round-b")
+    second = corpus.dictionary_slice(BASE, corpus.held)
+    assert len(first) == 146 and len(second) == 146
+    assert {r["user"] for r in first} != {r["user"] for r in second}
+    for row in first:
+        assert row["source"] == "zeref-dictionary-shelf"
+        assert row["license"] == "CC-BY-SA-4.0"
+        assert row["origin"].startswith("https://en.wiktionary.org/")
+        assert row["dictionary_source"] == "wiktionary"
+
+
+def test_fresh_weight_bounded_to_newest_tranche():
+    tranche = {"source": "zeref-lessons-006", "fresh_tranche": True}
+    old = {"source": "zeref-lessons-006"}
+    talk = {"source": "zeref-talk-teacher"}
+    assert is_fresh_row(tranche) and not is_fresh_row(old)
+    assert row_fresh_weight(tranche, 20.0) == 3.0
+    assert row_fresh_weight(old, 20.0) == 1.0
+    assert row_fresh_weight(talk, 20.0) == 20.0
+    receipt = kept_dose_receipt(51504, 51824, 16, 320)
+    assert receipt["kept_step_this_round"] == 16
+    assert receipt["pin_training_steps"] == 51824
+    assert receipt["attempts_discarded_after_snapshot"] == 304
+
+
+def test_pin_preflight_blocks_promotion_race_only():
+    now = datetime(2026, 12, 22, 22, 0, tzinfo=timezone.utc)
+    pin = {"training_steps": 51504, "promotion": {
+        "release_tag": "zeref-006-cycle-104-59d06f8eec67"}}
+    fresh = [{"tag_name": "zeref-006-cycle-105-539499877582",
+              "created_at": (now - timedelta(hours=1)).isoformat()}]
+    assert preflight(pin, fresh, [], now=now)["ok"] is False
+    old = [{"tag_name": "zeref-006-cycle-105-539499877582",
+            "created_at": (now - timedelta(days=3)).isoformat()}]
+    assert preflight(pin, old, [], now=now)["ok"] is True
+    promote_pr = [{"number": 1390, "title": "auto-promote step 51824",
+                   "head": {"ref": "emeth/auto-promote-x"}}]
+    assert preflight(pin, old, promote_pr, now=now)["ok"] is False
+    caught_up = {"training_steps": 51824, "promotion": {
+        "release_tag": "zeref-006-cycle-105-539499877582"}}
+    assert preflight(caught_up, fresh, promote_pr, now=now)["ok"]
+
+
+def test_stale_counters_recounted_and_ledger_derives():
+    shelf = json.loads((ROOT / "evidence/zeref-dictionary-shelf"
+                        / "manifest.json").read_text())
+    assert shelf["vocab_gap"]["single_token"] == 801
+    assert shelf["vocab_gap"]["not_single_token"] == 711
+    assert shelf["vocab_gap"]["fragmentation_accepted"] is True
+    assert shelf["lifetime_ceiling"] is None
+    manifest = json.loads((ROOT / "evidence/zeref-browser-brain-001"
+                           / "manifest.json").read_text())
+    ledger = manifest["ledger_accounting"]
+    assert ledger["S_taught_lessons"] == 4401
+    assert ledger["S_taught_self_study"] == 1
+    pin = json.loads((ROOT / "apps/beastbox-cloud/lib"
+                      / "rawrphos-public-pin.json").read_text())
+    assert "promotion time" in pin["promotion"][
+        "ledger_accounting_note"]
+    lessons = json.loads((ROOT / "evidence/zeref-lessons-006"
+                          / "manifest.json").read_text())
+    assert lessons["mix_cap"]["frac"] == 0.65
+    assert lessons["heldout_rows"] == 140
