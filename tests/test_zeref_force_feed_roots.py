@@ -14,7 +14,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-if "rawrphos_chat_eval" not in sys.modules:
+_stubbed = False
+try:
+    import rawrphos_chat_eval  # noqa: F401
+except Exception:
+    _stubbed = True
     _stub = types.ModuleType("rawrphos_chat_eval")
     _gate = json.loads(
         (ROOT / "scripts/zeref_gate_sets_v2.json").read_text())
@@ -26,6 +30,11 @@ if "rawrphos_chat_eval" not in sys.modules:
     sys.modules["rawrphos_chat_eval"] = _stub
 
 import zeref_chat_corpus as corpus  # noqa: E402
+
+if _stubbed:
+    # Do not pollute later tests: gate v2 tests import the real
+    # module and expect the full 100 pair sets.
+    del sys.modules["rawrphos_chat_eval"]
 from zeref_pin_preflight import preflight  # noqa: E402
 from zeref_training_recipe import (  # noqa: E402
     GATE_BARS, is_fresh_row, kept_dose_receipt, row_fresh_weight)
