@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 9,
-    "ledger_entries": 78,
-    "native_attempts": 33,
-    "teacher_review_pass_rate": 0.060606,
+    "comparable_topic_trajectories": 10,
+    "ledger_entries": 79,
+    "native_attempts": 34,
+    "teacher_review_pass_rate": 0.058824,
     "teacher_review_passes": 2,
-    "teacher_reviews": 33
+    "teacher_reviews": 34
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "e05ec26eee3d5990",
-      "lexical_diversity": 0.923077,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wikipedia.org/wiki/Forgiveness",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T14:19:42.801398Z",
-      "topic": "forgive",
-      "word_count": 13
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "548697769176ac52",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-22T06:47:07.893161Z",
       "topic": "eraser",
       "word_count": 15
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "7d5c7857a6081fcf",
+      "lexical_diversity": 0.928571,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/sunflower",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-22T14:20:14.286208Z",
+      "topic": "sunflowers",
+      "word_count": 14
     }
   ],
   "ledger_chain_verified": true,
@@ -366,6 +366,17 @@
       "source_term_coverage_delta": -0.142857,
       "source_url": "https://en.wiktionary.org/wiki/remember",
       "topic": "remember"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/sunflower",
+      "topic": "sunflowers"
     },
     {
       "attempts": 3,
