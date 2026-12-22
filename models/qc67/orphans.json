@@ -1,0 +1,87 @@
+{
+  "schema": "rawrphos-kit-orphans-v1",
+  "hf_repository": "phera-ra/QC67_cosmo",
+  "hf_alias_repository": "phera-ra/Rawrphos",
+  "hf_revision": "b414724c627300c41b099dcc6853766d08fd27a4",
+  "note": "Explicit orphan registry. These kit entries are present and hashed in the kit RELEASE_MANIFEST.json at the pinned revision, and deliberately not pinned in models/qc67/pins.json and not consumed by any GitHub adapter or serving path. sha256 is recorded per entry in the rawrphos-kit-drift receipt (orphan_manifest_hashes) from the manifest at the pinned revision; it is null here so an unrecorded hash can never masquerade as a pin. Pinning or consuming any entry is a separate owner-visible change. Sizes are from the 2026-12-21 kit examination of the manifest weights entries.",
+  "orphans": [
+    {
+      "name": "cosmos_born.pt",
+      "manifest_entry": "cosmos_born.pt",
+      "kit_path": null,
+      "size_bytes": 7390541,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_NOT_CONSUMED",
+      "label": "CARRIED",
+      "consumer_github": "none: no GitHub adapter, serving path, or pin consumes it",
+      "guideline": "RK-G03"
+    },
+    {
+      "name": "spark_cst.pt",
+      "manifest_entry": "spark_cst.pt",
+      "kit_path": null,
+      "size_bytes": 7723885,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_NOT_CONSUMED",
+      "label": "CARRIED",
+      "consumer_github": "none: no GitHub adapter, serving path, or pin consumes it",
+      "guideline": "RK-G03"
+    },
+    {
+      "name": "phos_weights.pt",
+      "manifest_entry": "phos_weights.pt",
+      "kit_path": null,
+      "size_bytes": 4640317,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_NOT_CONSUMED",
+      "label": "CARRIED",
+      "consumer_github": "none: served PHOS weights are the pinned weights/phos.pt, not this entry",
+      "guideline": "RK-G03"
+    },
+    {
+      "name": "cosmos-cst.gguf",
+      "manifest_entry": "cosmos-cst.gguf",
+      "kit_path": null,
+      "size_bytes": 7639104,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_NOT_CONSUMED",
+      "label": "CARRIED",
+      "consumer_github": "none: no GitHub GGUF consumer loads this entry",
+      "guideline": "RK-G03"
+    },
+    {
+      "name": "cosmos_born.meta.json",
+      "manifest_entry": "cosmos_born.meta.json",
+      "kit_path": null,
+      "size_bytes": 435,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_NOT_CONSUMED",
+      "label": "CARRIED",
+      "consumer_github": "none: metadata for the orphan cosmos_born.pt entry",
+      "guideline": "RK-G03"
+    },
+    {
+      "name": "phos_grow.py",
+      "manifest_entry": "architecture/phos_grow.py",
+      "kit_path": "architecture/phos_grow.py",
+      "size_bytes": null,
+      "sha256": null,
+      "hash_origin": "manifest_at_pinned_revision_recorded_in_drift_receipt",
+      "status": "ORPHAN_TRAINER_NOT_RUN",
+      "label": "UNLABELLED",
+      "consumer_github": "none: GitHub neither pins nor runs the kit trainer; beastbox/phos_grow_guard.py is the GitHub-side guard contract any future adoption must pass through (backup before overwrite, validation gate, rollback, rate limits kept, lifetime ceiling null)",
+      "guideline": "RK-G09",
+      "rate_limits": {
+        "burst_steps": 400,
+        "new_chars_to_burst": 2000,
+        "poll_s": 900,
+        "lifetime_ceiling": null
+      }
+    }
+  ]
+}
