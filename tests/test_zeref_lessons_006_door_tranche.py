@@ -17,31 +17,31 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 4135
+    assert manifest["train_rows"] == len(rows) == 4401
     assert manifest["train_by_subject"] == {
-        "animals": 7,
-        "art": 6,
-        "body": 7,
-        "cooking": 6,
-        "door_topics": 412,
-        "english": 323,
-        "family": 7,
-        "feelings": 12,
-        "geography": 12,
-        "history": 12,
-        "kindness": 12,
-        "math": 31,
-        "money": 7,
-        "music": 6,
-        "nature": 12,
-        "plants": 7,
-        "safety": 12,
-        "school": 7,
-        "science": 12,
-        "space": 7,
-        "time": 7,
-        "weather": 6,
-        "work": 6,
+        "animals": 15,
+        "art": 12,
+        "body": 13,
+        "cooking": 12,
+        "door_topics": 436,
+        "english": 423,
+        "family": 13,
+        "feelings": 18,
+        "geography": 20,
+        "history": 18,
+        "kindness": 18,
+        "math": 43,
+        "money": 13,
+        "music": 12,
+        "nature": 20,
+        "plants": 13,
+        "safety": 20,
+        "school": 13,
+        "science": 20,
+        "space": 13,
+        "time": 13,
+        "weather": 12,
+        "work": 12,
         "world_knowledge": 3199
 }
     assert manifest["heldout_rows"] == 140
@@ -54,7 +54,7 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 412
+    assert len(rows) == 436
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
@@ -66,7 +66,8 @@ def test_door_tranche_shape_and_regex():
                           ("senses3-", 20), ("recall3-", 20),
                           ("qback3-", 16), ("identity3-", 16),
                           ("arith3-", 12), ("help3-", 12),
-                          ("senses4-", 30), ("recall4-", 30)):
+                          ("senses4-", 30), ("recall4-", 30),
+                          ("senses5-", 12), ("recall5-", 12)):
         assert sum(t.startswith(prefix) for t in topics) == count
     for row in rows:
         assert row["source"] == "zeref-lessons-006"
@@ -82,3 +83,17 @@ def test_no_duplicate_prompts_and_heldout_disjoint():
     assert len(prompts) == len(set(prompts))
     held = {r["user"].strip().lower() for r in _rows("heldout.jsonl")}
     assert held.isdisjoint(prompts)
+
+
+def test_force_feed_long_tranche_shape():
+    rows = [r for r in _rows("dialogue.jsonl")
+            if r["topic"].startswith(("force-long-", "senses5-", "recall5-"))]
+    assert len(rows) == 266
+    for row in rows:
+        sentences = re.findall(r"[^.!?]+[.!?]+", row["assistant"])
+        assert 2 <= len(sentences) <= 4
+        first_two = " ".join(s.strip() for s in sentences[:2])
+        assert len(first_two) <= 160
+        assert len(row["assistant"]) <= 340
+        assert re.search(row["expect_regex"], row["assistant"])
+        assert "\u2014" not in row["user"] + row["assistant"]
