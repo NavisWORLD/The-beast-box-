@@ -132,10 +132,24 @@ matching. The checker is read-only: it never writes `pins.json` or
 ## What this logic deliberately does not do
 
 - It does not pin or consume the orphan kit weights (`cosmos_born.pt`,
-  `spark_cst.pt`, `phos_weights.pt`, `cosmos-cst.gguf`) or the orphan
-  trainer `architecture/phos_grow.py`. Those decisions are recorded as
-  RK-G03 and RK-G09 and wait for their own owner-visible change.
-- It does not adopt the kit temperature law into the Talk path (RK-G13),
+  `spark_cst.pt`, `phos_weights.pt`, `cosmos-cst.gguf`,
+  `cosmos_born.meta.json`) or the orphan trainer
+  `architecture/phos_grow.py`. Each entry is now documented explicitly in
+  `models/qc67/orphans.json` with size, status ORPHAN_NOT_CONSUMED (or
+  ORPHAN_TRAINER_NOT_RUN), label, and consumer none, and the drift receipt
+  records each manifest hash at the pinned revision under
+  `orphan_manifest_hashes`, failing closed if an entry goes missing.
+  Pinning or consuming any entry still waits for its own owner-visible
+  change (RK-G03, RK-G09). `beastbox/phos_grow_guard.py` is the GitHub
+  guard contract for any future adoption: backup before overwrite,
+  validation gate before atomic replace, rollback, rate limits kept
+  (400 burst steps, 2000 new chars, 900 s poll), lifetime ceiling null
+  (RK-G10).
+- It does not adopt the kit temperature law into the Talk path (RK-G13).
+  The law is consumed on the onyxx cycle receipt as `sampling_temperature`
+  with entropy origin HER54 entropy54 nats / ln(54) DERIVED and
+  introspection explicitly UNAVAILABLE; Talk sampling wiring is the
+  remaining partial piece.
   revive any dead channel (RK-G14 to RK-G18), or cite the hardcoded
   `quantum_source` string as provenance (RK-G24). The manifest archive
   split governs quantum labels: IBM hardware labelled, legacy unlabelled,
