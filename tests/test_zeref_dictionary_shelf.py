@@ -26,12 +26,12 @@ def test_tranche_counts_honest():
     # the raised ingest cap of 500 per run, tranche 10 added 118
     # hand-audited everyday entries on 2026-12-21 night (176 audited,
     # 58 skipped no-fit rather than taught wrong), tranche 11 added
-    # 134 everyday entries on 2026-12-22 (182 audited, 48 skipped).
+    # 133 everyday entries on 2026-12-22 (182 audited, 49 skipped).
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 1376
+    assert counts["entries"] == 1375
     assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 1376}
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 1375}
     words = [e["word"] for e in entries]
     assert len(words) == len(set(words))
     by_word = {e["word"]: e["definition"] for e in entries}
@@ -329,12 +329,12 @@ def test_whole_set_coverage_counter_and_caps():
                (ROOT / "evidence" / "zeref-dictionary-shelf"
                 / "skipped-no-fit.jsonl").read_text().splitlines()
                if line.strip()]
-    assert len(skipped) == 184
+    assert len(skipped) == 185
     cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped)
     assert cov["whole_set_total"] == 38757
-    assert cov["landed_in_whole_set"] == 1372
+    assert cov["landed_in_whole_set"] == 1371
     assert cov["shelf_words_outside_whole_set"] == 4
-    assert cov["skipped_no_fit_accounted"] == 184
+    assert cov["skipped_no_fit_accounted"] == 185
     assert cov["remaining_unaccounted"] == 37201
     assert cov["whole_dictionary_ingested"] is False
     assert cov["lifetime_ceiling"] is None
