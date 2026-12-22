@@ -2,40 +2,40 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 50864,
-  "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-  "release_tag": "zeref-006-cycle-102-8eec342bd24d",
-  "release_asset_sha256": "f83ec636a5869dad2a834d868a249b751e80a551f97ef8c2c0bda91378c41b00",
+  "training_steps": 51824,
+  "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
+  "release_tag": "zeref-006-cycle-105-539499877582",
+  "release_asset_sha256": "7d858ea675a77e02abfb281fbfa4e0c43efd0e0938574db4358cd845176f5ed6",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
   "onnxruntime": "1.32.0",
-  "onnx": "1.23.2",
-  "onnxslim": "0.1.99",
+  "onnx": "1.24.0",
+  "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-07T02:15:56+0000"
+  "exported_at": "2026-12-22T19:09:08+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
-  "bytes": 96773022,
-  "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
+  "bytes": 100841926,
+  "sha256": "38ae696bc3e61bdd93fb7bbcd4c87caf7c033d122622003897c517e267369044",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
+    "sha256": "4624810bb5e027040b34b38f59f8deec2130ecbe2cedca934d3b42e87a423f0f"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
+    "sha256": "81454efabd0e8dfc1274e5ae6a8aef77b6d0780fc85c725b47f07c6e3a253cee"
    },
    {
     "file": "zeref-step.onnx.part02",
-    "bytes": 2401182,
-    "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
+    "bytes": 6470086,
+    "sha256": "0788e79f8049692c01e480d09a2b27aea036b9575ce590f2257e2ca7b1812d31"
    }
   ]
  },
@@ -52,7 +52,7 @@
   ]
  },
  "dims": {
-  "n_layers": 44,
+  "n_layers": 46,
   "n_heads": 4,
   "head_dim": 64,
   "state_width": 54,
@@ -61,6 +61,38 @@
   "max_seq_len": 2048,
   "bos_id": 1,
   "eos_id": 2
+ },
+ "conditioning": {
+  "input": "condition54",
+  "dimensions": 54,
+  "path": "cond54_direct",
+  "trained_steps": 51824,
+  "direct_optimizer_member": "cond_in.weight",
+  "direct_cycle_optimizer_updates": 320,
+  "direct_kept_training_steps_total": 3936,
+  "direct_optimizer_provenance": "passed",
+  "direct_weight_l2": 0.25952669978141785,
+  "direct_weight_std": 0.002207280835136771,
+  "direct_weight_spectral_norm": 0.16041556000709534,
+  "weight_gate": "passed",
+  "nonzero_input_logit_max_abs_delta": 2.1762843132019043,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.0967254638671875e-05,
+  "step_receipts": [
+   {
+    "stage": "prefill_seq_gt_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 2.1762821674346924
+   },
+   {
+    "stage": "decode_step_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 1.0882353782653809
+   }
+  ],
+  "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
+  "per_token_dynamic": true,
+  "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",
+  "unobserved_channels": "zero-filled by browser adapter"
  },
  "decoding": {
   "mode": "greedy (temperature 0, argmax)",
@@ -88,11 +120,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 3375,
+  "S_taught_lessons": 4135,
   "S_taught_self_study": 0,
-  "R_pin": 50864,
-  "S_world_ticks": 104,
-  "world_chain_tail_sha256": "0c55e60e28db7d933c6a99b9ed47e2c087f43b51ff7484ba44c11e8e48cd42fd"
+  "R_pin": 51824,
+  "S_world_ticks": 127,
+  "world_chain_tail_sha256": "6abc83597f91ee44c657b52b4514ac48b6d058cd67f626dfee1fe66caada833f"
  },
- "ledger_sha256": "a2bb31df7ac3e140643dda414c967479645efe90eeb21f4bb928bde93d4fb78e"
+ "ledger_sha256": "3cc8bd6f82d77eefa7867794b826ee707a27e71a393a616727d3071954ba0a0f"
 }
