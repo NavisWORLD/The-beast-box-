@@ -61,6 +61,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from beastbox.sensor_registry import condition54_bands_receipt
 from zeref_license_registry import (
     APPETITE_ACCEPTED_LICENSES, STUDY_LICENSES,
     is_approved_study_origin, is_approved_study_source,
@@ -524,7 +525,9 @@ def initial_state() -> dict:
 def run_cycle(state: dict, study_event: dict | None = None,
               dice_table=None, pin: dict | None = None,
               spark_live=None, injection_receipts=None, spark_receipt=None,
-              field_overrides: dict | None = None) -> tuple[dict, dict]:
+              field_overrides: dict | None = None,
+              game_events: dict | None = None,
+              game_age_s: float | None = None) -> tuple[dict, dict]:
     """Run one appetite cycle. Returns (cycle_record, new_state).
 
     Fail-closed: the input state is copied first, so a raised stage leaves
@@ -626,6 +629,13 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 curr_fields[ch] = min(1.0, max(0.0, float(v)))
     condition54, state12, rms_12d, rms_42d, m42 = compute_condition54(
         prev_fields, curr_fields, prev_prev_fields, last_action, memory)
+    # B5 game and B6 world DERIVED bands on the condition54 receipt. B6 is
+    # computed from this tick field differential. B5 needs a fresh game
+    # event batch from the caller; without one it records ABSENT with
+    # values null, never a zero placeholder. A stale batch (older than
+    # 30s) records ABSENT stale. See beastbox/sensor_registry.py.
+    condition54_bands = condition54_bands_receipt(
+        prev_fields, curr_fields, game_events, game_age_s=game_age_s)
     # Novelty slot 7 receipt, captured before any spark stage can
     # overwrite condition54. Study mode: slot 7 is the topic novelty
     # that selected the lesson. Heartbeat: no novelty, slot is zero
@@ -778,6 +788,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "study_hash": _sha256_obj(event) if event is not None else None,
         "study_novelty": _novelty_value(event.get("novelty")) if event is not None else None,
         "condition54": [float(x) for x in condition54],
+        "condition54_bands": condition54_bands,
         "rms_12d": rms_12d,
         "rms_42d": rms_42d,
         "m42": m42,
@@ -830,6 +841,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "heart_seed": HEART_SEED_LABEL,
         "heart_seed_sha256": HEART_SEED_SHA256,
         "condition54": [float(x) for x in condition54],
+        "condition54_bands": condition54_bands,
         "study": {
             "question": event["question"],
             "topic": event["topic"],
