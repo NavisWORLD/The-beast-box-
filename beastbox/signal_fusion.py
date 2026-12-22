@@ -26,6 +26,25 @@ PHI = (1.0 + math.sqrt(5.0)) / 2.0
 C = 299_792_458.0
 LEGACY_D2_MAX = PHI * 1e17 / (C * C)
 LEGACY_POSITIVE_MAX = (1.0, LEGACY_D2_MAX, PHI, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+# D2 equals D3 duplicate, exact pointer (2026-12-21): raw D2 = phi*E/c^2*1e17
+# and raw D3 = phi*E, so D2 = D3 * 1e17/c^2. The declared maxima scale by the
+# same factor (LEGACY_D2_MAX = PHI * 1e17 / C^2, D3 max = PHI), so after
+# normalization in source_from_legacy_physics12 the two channels are
+# identical for E in [0, 1] and carry one piece of information twice.
+# Resolution: documented here, in beastbox/sensor_registry.py
+# (D2_D3_DUPLICATE and the legacy_physics12.D2_D3 registry row), and in the
+# source provenance. Values and mask are unchanged: dropping or masking a
+# channel would change fusion projections, which is a behavior change that
+# needs its own receipted review, not a silent cleanup.
+LEGACY_D2_D3_DUPLICATE = {
+    "channels": ["D2", "D3"],
+    "raw_formulas": {"D2": "phi*E/c^2*1e17", "D3": "phi*E"},
+    "relation": "D2 = D3 * 1e17/c^2",
+    "normalized": "identical after declared-max normalization for E in [0, 1]",
+    "resolution": "documented duplicate, provenance flagged, "
+                  "no behavior change",
+    "label": "DERIVED",
+}
 FUSION_MODES = frozenset({"pure_sensory", "pure_quantum", "fused"})
 
 
@@ -356,7 +375,7 @@ def source_from_legacy_physics12(
         family="sensory",
         kind=f"legacy-{modality}-physics12-v1",
         execution_mode="HISTORICAL_COMPATIBILITY_REPLAY",
-        channel_contract="D1 energy; D2 phi*E/c^2*1e17; D3 phi*E; D4 spectral entropy; D5-D7 gradients/temporal placeholders; D8 connectivity; D9 spectral centroid; D10 spread/entropy; D11 frequency; D12 adaptive state",
+        channel_contract="D1 energy; D2 phi*E/c^2*1e17; D3 phi*E; D2/D3 duplicate formula documented, normalized identical, no behavior change; D4 spectral entropy; D5-D7 gradients/temporal placeholders; D8 connectivity; D9 spectral centroid; D10 spread/entropy; D11 frequency; D12 adaptive state",
         vector=tuple(normalized),
         mask=tuple(mask),
         weight=weight,
@@ -373,6 +392,7 @@ def source_from_legacy_physics12(
                 "declared_max": list(LEGACY_POSITIVE_MAX),
                 "saturated_indices": saturation,
             },
+            "duplicate_channels": dict(LEGACY_D2_D3_DUPLICATE),
             "placeholder_policy": {
                 "audio_D5_D7_present": False if modality == "audio" else None,
                 "D8_connectivity_present": connectivity_valid,
