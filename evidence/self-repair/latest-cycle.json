@@ -12,7 +12,8 @@
         "ts": "2026-12-20T00:09:16Z"
       },
       "fingerprint": "7ff73502c16a3083",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 13
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -25,7 +26,10 @@
         "ts": "2026-12-20T00:09:16Z"
       },
       "fingerprint": "31eee9a66068c1e1",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 19,
+      "last_seen": "2026-12-21T21:50:39Z",
+      "last_run_id": 50907560238
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -38,7 +42,10 @@
         "ts": "2026-12-20T00:09:16Z"
       },
       "fingerprint": "c5c8e98d0e666ae9",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 13,
+      "last_seen": "2026-12-21T21:50:39Z",
+      "last_run_id": 50907560240
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -51,7 +58,8 @@
         "ts": "2026-12-20T00:09:16Z"
       },
       "fingerprint": "80a708caeaa06417",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 16
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -64,7 +72,8 @@
         "ts": "2026-12-20T00:09:16Z"
       },
       "fingerprint": "6c91a1c04205538a",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 15
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -77,7 +86,8 @@
         "ts": "2026-12-19T22:58:22Z"
       },
       "fingerprint": "0b02e6e7c039c515",
-      "state": "proposed"
+      "state": "proposed",
+      "count": 2
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -90,163 +100,10 @@
         "ts": "2026-12-19T22:15:59Z"
       },
       "fingerprint": "e140dd5eb2d3f518",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50546108961,
-        "ts": "2026-12-19T22:10:18Z"
-      },
-      "fingerprint": "5d38017b35acfc83",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50546108780,
-        "ts": "2026-12-19T22:10:18Z"
-      },
-      "fingerprint": "378093910627cc92",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50546108774,
-        "ts": "2026-12-19T22:10:18Z"
-      },
-      "fingerprint": "5a27b07e069a4c8a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50546108759,
-        "ts": "2026-12-19T22:10:18Z"
-      },
-      "fingerprint": "10adcb112a24ae1a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50545845474,
-        "ts": "2026-12-19T22:07:43Z"
-      },
-      "fingerprint": "997feb414f763eb6",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50545845625,
-        "ts": "2026-12-19T22:07:43Z"
-      },
-      "fingerprint": "1bb9af99d28cdef9",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50545845505,
-        "ts": "2026-12-19T22:07:43Z"
-      },
-      "fingerprint": "a8dd79ef92da8d6c",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50545845475,
-        "ts": "2026-12-19T22:07:43Z"
-      },
-      "fingerprint": "607720ca7084fbf0",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50544238549,
-        "ts": "2026-12-19T21:51:28Z"
-      },
-      "fingerprint": "4d1d82c3b1622c75",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50544238448,
-        "ts": "2026-12-19T21:51:27Z"
-      },
-      "fingerprint": "4275b2c23932ae1b",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50544238495,
-        "ts": "2026-12-19T21:51:27Z"
-      },
-      "fingerprint": "e5c6936c4ce61caf",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50544238512,
-        "ts": "2026-12-19T21:51:27Z"
-      },
-      "fingerprint": "45bad4d282d3ac29",
-      "state": "queued"
+      "state": "proposed",
+      "count": 5,
+      "last_seen": "2026-12-21T19:09:32Z",
+      "last_run_id": 50877193787
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -259,72 +116,8 @@
         "ts": "2026-12-19T21:44:22Z"
       },
       "fingerprint": "80c7f68fa03da0ca",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50543464614,
-        "ts": "2026-12-19T21:43:37Z"
-      },
-      "fingerprint": "dfb3573f540ad27d",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50543464446,
-        "ts": "2026-12-19T21:43:37Z"
-      },
-      "fingerprint": "944ad0ccd870a0c2",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50543464406,
-        "ts": "2026-12-19T21:43:37Z"
-      },
-      "fingerprint": "47e9da2be47e3a27",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50543464449,
-        "ts": "2026-12-19T21:43:37Z"
-      },
-      "fingerprint": "1fd10cca34733f79",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50543340691,
-        "ts": "2026-12-19T21:42:20Z"
-      },
-      "fingerprint": "3e1520872d6c6824",
-      "state": "queued"
+      "state": "proposed",
+      "count": 2
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -337,20 +130,8 @@
         "ts": "2026-12-19T20:55:19Z"
       },
       "fingerprint": "03bd0b238cede419",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50538484510,
-        "ts": "2026-12-19T20:53:55Z"
-      },
-      "fingerprint": "b439a9bd2e395007",
-      "state": "queued"
+      "state": "proposed",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -363,7 +144,8 @@
         "ts": "2026-12-19T20:48:13Z"
       },
       "fingerprint": "186258102e749e40",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -376,33 +158,8 @@
         "ts": "2026-12-19T20:48:13Z"
       },
       "fingerprint": "5099203afea7d53f",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50537927249,
-        "ts": "2026-12-19T20:48:12Z"
-      },
-      "fingerprint": "aad52c58d14bafaf",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50537927243,
-        "ts": "2026-12-19T20:48:12Z"
-      },
-      "fingerprint": "e8a8423df082803a",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -415,20 +172,8 @@
         "ts": "2026-12-19T20:48:12Z"
       },
       "fingerprint": "ea3f1c6fd5a1a97f",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50537927283,
-        "ts": "2026-12-19T20:48:12Z"
-      },
-      "fingerprint": "e3a1621255f0dc39",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -441,7 +186,8 @@
         "ts": "2026-12-19T20:48:12Z"
       },
       "fingerprint": "4dd24a7118b7ebd7",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -454,7 +200,10 @@
         "ts": "2026-12-19T20:45:59Z"
       },
       "fingerprint": "321959b3cefb594d",
-      "state": "queued"
+      "state": "queued",
+      "count": 2,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227814
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -467,20 +216,10 @@
         "ts": "2026-12-19T20:45:59Z"
       },
       "fingerprint": "8dd262d36be9b2c1",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50536504977,
-        "ts": "2026-12-19T20:33:49Z"
-      },
-      "fingerprint": "a5fb12189707c506",
-      "state": "queued"
+      "state": "queued",
+      "count": 2,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227910
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -493,7 +232,8 @@
         "ts": "2026-12-19T20:33:49Z"
       },
       "fingerprint": "44ecc96f83b97850",
-      "state": "queued"
+      "state": "queued",
+      "count": 3
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -506,137 +246,8 @@
         "ts": "2026-12-19T20:33:49Z"
       },
       "fingerprint": "de31639de20bdca0",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50536194849,
-        "ts": "2026-12-19T20:30:52Z"
-      },
-      "fingerprint": "cc478ce2b65bf6ec",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50536194830,
-        "ts": "2026-12-19T20:30:52Z"
-      },
-      "fingerprint": "c6e8d6496fa09449",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50535064644,
-        "ts": "2026-12-19T20:19:45Z"
-      },
-      "fingerprint": "c174fec2fe79056a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50532810005,
-        "ts": "2026-12-19T19:57:49Z"
-      },
-      "fingerprint": "6284d0875c93c3e3",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50532810097,
-        "ts": "2026-12-19T19:57:49Z"
-      },
-      "fingerprint": "39588f118e802cb8",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50528228570,
-        "ts": "2026-12-19T19:12:18Z"
-      },
-      "fingerprint": "527299e0c245c04a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Zeref Onyxx HER54 acceptance",
-        "run_id": 50527524396,
-        "ts": "2026-12-19T19:05:29Z"
-      },
-      "fingerprint": "67d7b8f89e0959c9",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Zeref onyxx layer",
-        "run_id": 50527524459,
-        "ts": "2026-12-19T19:05:29Z"
-      },
-      "fingerprint": "d80987a7a832475a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50527524428,
-        "ts": "2026-12-19T19:05:29Z"
-      },
-      "fingerprint": "45fdcfa14a2a6445",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50527200806,
-        "ts": "2026-12-19T19:02:23Z"
-      },
-      "fingerprint": "21a01ee9188dce60",
-      "state": "queued"
+      "state": "queued",
+      "count": 3
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -649,150 +260,8 @@
         "ts": "2026-12-20T19:31:23Z"
       },
       "fingerprint": "ec8985979a8b6156",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Opt-in bounded private Cosmos growth",
-        "run_id": 50663855169,
-        "ts": "2026-12-20T18:33:53Z"
-      },
-      "fingerprint": "9bd00d5c9d493cd8",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)",
-        "run_id": 50663722036,
-        "ts": "2026-12-20T18:32:38Z"
-      },
-      "fingerprint": "94dc5852552c0be2",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50662222804,
-        "ts": "2026-12-20T18:18:54Z"
-      },
-      "fingerprint": "ee8f7135f9b1cb91",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50662222805,
-        "ts": "2026-12-20T18:18:54Z"
-      },
-      "fingerprint": "e02bb1d7cf37eead",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50662222750,
-        "ts": "2026-12-20T18:18:54Z"
-      },
-      "fingerprint": "45721d39c644b9ea",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50662222739,
-        "ts": "2026-12-20T18:18:54Z"
-      },
-      "fingerprint": "c54d7874dd8bce6a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "zeref-autonomous-pulse",
-        "run_id": 50662206435,
-        "ts": "2026-12-20T18:18:44Z"
-      },
-      "fingerprint": "9b475a9e3c76f0e9",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50658021898,
-        "ts": "2026-12-20T17:39:49Z"
-      },
-      "fingerprint": "253fb2af6cd6a808",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50658021951,
-        "ts": "2026-12-20T17:39:49Z"
-      },
-      "fingerprint": "1eeb4b3beebcb790",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50658021874,
-        "ts": "2026-12-20T17:39:49Z"
-      },
-      "fingerprint": "659277a862a2bbf1",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50658021974,
-        "ts": "2026-12-20T17:39:49Z"
-      },
-      "fingerprint": "ec3afbaa4afb96b2",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -805,254 +274,8 @@
         "ts": "2026-12-20T17:25:18Z"
       },
       "fingerprint": "03200e8c453b2592",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50654629338,
-        "ts": "2026-12-20T17:08:06Z"
-      },
-      "fingerprint": "7efdda51e446fff8",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50654629310,
-        "ts": "2026-12-20T17:08:06Z"
-      },
-      "fingerprint": "f3eeec17f0d1c591",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50654629597,
-        "ts": "2026-12-20T17:08:06Z"
-      },
-      "fingerprint": "3a30b98625c13c38",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50654629376,
-        "ts": "2026-12-20T17:08:06Z"
-      },
-      "fingerprint": "a115a9cf5cd8f0e0",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50654061928,
-        "ts": "2026-12-20T17:02:48Z"
-      },
-      "fingerprint": "986ff2dc9086d394",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50654061912,
-        "ts": "2026-12-20T17:02:48Z"
-      },
-      "fingerprint": "1e478833b7d6e0da",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50654061972,
-        "ts": "2026-12-20T17:02:48Z"
-      },
-      "fingerprint": "4b349cec93b8d478",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50654061910,
-        "ts": "2026-12-20T17:02:48Z"
-      },
-      "fingerprint": "52576fd91cc2cab2",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50648745867,
-        "ts": "2026-12-20T16:13:17Z"
-      },
-      "fingerprint": "48468453a119aa89",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50648746004,
-        "ts": "2026-12-20T16:13:17Z"
-      },
-      "fingerprint": "9690c518851ba7dc",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50648745846,
-        "ts": "2026-12-20T16:13:17Z"
-      },
-      "fingerprint": "af9cff178fd81637",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50648745834,
-        "ts": "2026-12-20T16:13:17Z"
-      },
-      "fingerprint": "cf8f7d3fefe28d3a",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Zeref onyxx layer",
-        "run_id": 50645057804,
-        "ts": "2026-12-20T15:38:47Z"
-      },
-      "fingerprint": "2519afc4b9e2bf5d",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Zeref Onyxx HER54 acceptance",
-        "run_id": 50645057754,
-        "ts": "2026-12-20T15:38:47Z"
-      },
-      "fingerprint": "72970233cb7feda0",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50645057796,
-        "ts": "2026-12-20T15:38:47Z"
-      },
-      "fingerprint": "7192c75bd8c15b16",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50645057773,
-        "ts": "2026-12-20T15:38:47Z"
-      },
-      "fingerprint": "ec66ee6e1a049637",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50645029101,
-        "ts": "2026-12-20T15:38:30Z"
-      },
-      "fingerprint": "7352e13da5296f06",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50645029057,
-        "ts": "2026-12-20T15:38:30Z"
-      },
-      "fingerprint": "88923ef587eb1a19",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Product CI",
-        "run_id": 50644537104,
-        "ts": "2026-12-20T15:33:53Z"
-      },
-      "fingerprint": "d42dbed27c97cbd8",
-      "state": "queued"
+      "state": "queued",
+      "count": 1
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1065,20 +288,10 @@
         "ts": "2026-12-20T15:33:20Z"
       },
       "fingerprint": "f6d70778fef9d377",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Opt-in bounded private Cosmos growth",
-        "run_id": 50631438219,
-        "ts": "2026-12-20T13:29:57Z"
-      },
-      "fingerprint": "f1a85f8e448ce9f1",
-      "state": "queued"
+      "state": "queued",
+      "count": 2,
+      "last_seen": "2026-12-21T21:50:39Z",
+      "last_run_id": 50907560527
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1091,7 +304,10 @@
         "ts": "2026-12-20T12:09:21Z"
       },
       "fingerprint": "05dc084eb8990eea",
-      "state": "queued"
+      "state": "queued",
+      "count": 2,
+      "last_seen": "2026-12-21T15:10:21Z",
+      "last_run_id": 50830588736
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1099,12 +315,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50592018160,
-        "ts": "2026-12-20T06:36:46Z"
+        "workflow": "Zeref pain memory",
+        "run_id": 50905804650,
+        "ts": "2026-12-21T21:41:22Z"
       },
-      "fingerprint": "77c9858253a3127e",
-      "state": "queued"
+      "fingerprint": "b8cdbf34dfac95f0",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T21:41:22Z",
+      "last_run_id": 50905804650
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1112,12 +331,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50592018118,
-        "ts": "2026-12-20T06:36:46Z"
+        "workflow": "Workflow Lint Probe",
+        "run_id": 50890164903,
+        "ts": "2026-12-21T20:19:11Z"
       },
-      "fingerprint": "fb2ead1a3d6b4e6b",
-      "state": "queued"
+      "fingerprint": "e2147f6ecba0f071",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T20:19:11Z",
+      "last_run_id": 50890164903
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1125,12 +347,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50592018145,
-        "ts": "2026-12-20T06:36:46Z"
+        "workflow": "Cosmic Genesis real gameplay/browser",
+        "run_id": 50867227889,
+        "ts": "2026-12-21T18:16:18Z"
       },
-      "fingerprint": "ac56e10ed5c88468",
-      "state": "queued"
+      "fingerprint": "7cc40f33fef577b2",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227889
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1138,12 +363,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "CI",
-        "run_id": 50592018155,
-        "ts": "2026-12-20T06:36:46Z"
+        "workflow": "DevDay genuine 3D turntable video",
+        "run_id": 50867227797,
+        "ts": "2026-12-21T18:16:18Z"
       },
-      "fingerprint": "d6265e756d3cdacf",
-      "state": "queued"
+      "fingerprint": "bc857dfff1751375",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227797
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1151,12 +379,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "CI",
-        "run_id": 50591811932,
-        "ts": "2026-12-20T06:34:30Z"
+        "workflow": "Quantum Beast Bridge",
+        "run_id": 50867227933,
+        "ts": "2026-12-21T18:16:18Z"
       },
-      "fingerprint": "5a3d0881d214b48e",
-      "state": "queued"
+      "fingerprint": "92574a639f1ec088",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227933
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1164,12 +395,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50591811854,
-        "ts": "2026-12-20T06:34:30Z"
+        "workflow": "Cosmic Genesis real 3D and safe roaming",
+        "run_id": 50867227719,
+        "ts": "2026-12-21T18:16:18Z"
       },
-      "fingerprint": "6234556483f3cbeb",
-      "state": "queued"
+      "fingerprint": "4670a999a5a38888",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227719
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1177,12 +411,15 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50591811766,
-        "ts": "2026-12-20T06:34:29Z"
+        "workflow": "HF Genesis same-Beast world acceptance",
+        "run_id": 50867227748,
+        "ts": "2026-12-21T18:16:18Z"
       },
-      "fingerprint": "740c200efc04111a",
-      "state": "queued"
+      "fingerprint": "b13f67903fe2c65e",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T18:16:18Z",
+      "last_run_id": 50867227748
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -1190,137 +427,49 @@
       "reason": "workflow run did not succeed",
       "evidence": {
         "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50591811641,
-        "ts": "2026-12-20T06:34:29Z"
+        "workflow": "zeref-talk-lessons-land",
+        "run_id": 50843785682,
+        "ts": "2026-12-21T16:15:57Z"
       },
-      "fingerprint": "edc92dd7056e61dd",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Opt-in bounded private Cosmos growth",
-        "run_id": 50591628644,
-        "ts": "2026-12-20T06:32:27Z"
-      },
-      "fingerprint": "4ac8ccbd1d688abf",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50591565063,
-        "ts": "2026-12-20T06:31:45Z"
-      },
-      "fingerprint": "fe04a71b076548f3",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50591565024,
-        "ts": "2026-12-20T06:31:45Z"
-      },
-      "fingerprint": "6517e0655c4d511f",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Repository security audit",
-        "run_id": 50591564995,
-        "ts": "2026-12-20T06:31:45Z"
-      },
-      "fingerprint": "9bb0b26b80169021",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Configuration contract",
-        "run_id": 50591565055,
-        "ts": "2026-12-20T06:31:45Z"
-      },
-      "fingerprint": "798fedb7eca006c4",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "CI",
-        "run_id": 50591316425,
-        "ts": "2026-12-20T06:29:09Z"
-      },
-      "fingerprint": "59dc41f9d25c3952",
-      "state": "queued"
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "class": "workflow_failure",
-      "reason": "workflow run did not succeed",
-      "evidence": {
-        "status": "failure",
-        "workflow": "Build package",
-        "run_id": 50591316388,
-        "ts": "2026-12-20T06:29:09Z"
-      },
-      "fingerprint": "9cb04f0bb1a19c92",
-      "state": "queued"
+      "fingerprint": "69d1a249f16bcc17",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-21T16:15:57Z",
+      "last_run_id": 50843785682
     }
   ],
   "proposals": [
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-80a708caeaa06417.md",
-      "body": "# Repair proposal workflow_failure-80a708caeaa06417\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50557674754,\"status\":\"failure\",\"ts\":\"2026-12-20T00:09:16Z\",\"workflow\":\"Configuration contract\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nSuggesting a bounded fix would involve removing the failing work item and setting a new status, as the status \"failure\" is already set for the work item.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-e140dd5eb2d3f518.md",
+      "body": "# Repair proposal workflow_failure-e140dd5eb2d3f518\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50546688758,\"status\":\"failure\",\"ts\":\"2026-12-19T22:15:59Z\",\"workflow\":\"Opt-in bounded private Cosmos growth\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n\"Bounded fix: Reorganize workflow so that it can run only if the task is completed. This will prevent the failure and allow the task to run again.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "80a708caeaa06417",
+      "fingerprint": "e140dd5eb2d3f518",
       "merges_own_code": false
     },
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-6c91a1c04205538a.md",
-      "body": "# Repair proposal workflow_failure-6c91a1c04205538a\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50557674691,\"status\":\"failure\",\"ts\":\"2026-12-20T00:09:16Z\",\"workflow\":\"Build package\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nTo fix this workflow failure, perform the following bounded fixes:\n\n1. Reset the workspace and set it back to the default state.\n2. Create a new gate and set it to the same status as the original gate.\n3. Reset the workflow by setting its status to failed.\n4. Delete all existing gates, workflows, and workflow statuses.\n5. Create a new workflow and set it to the same status as the original workflow.\n6. Restore the workflow status to \"success\".\n\nRemember, do not alter any gates, the pin, or identity.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-80c7f68fa03da0ca.md",
+      "body": "# Repair proposal workflow_failure-80c7f68fa03da0ca\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50543535612,\"status\":\"failure\",\"ts\":\"2026-12-19T21:44:22Z\",\"workflow\":\"CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nIn the workflow failure class, the system failed due to a non-authorized game run on the Bell nonlocality network. The workflow failed with status \"failure\", and the run ID is 50543535612. There is a problem with the workflow that can be addressed through a bounded fix.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "6c91a1c04205538a",
+      "fingerprint": "80c7f68fa03da0ca",
       "merges_own_code": false
     },
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-0b02e6e7c039c515.md",
-      "body": "# Repair proposal workflow_failure-0b02e6e7c039c515\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50550847130,\"status\":\"failure\",\"ts\":\"2026-12-19T22:58:22Z\",\"workflow\":\"zeref-autonomous-pulse\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nTo resolve the workflow failure, please refer to the attached documentation and review the steps for troubleshooting and debugging.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-03bd0b238cede419.md",
+      "body": "# Repair proposal workflow_failure-03bd0b238cede419\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50538618376,\"status\":\"failure\",\"ts\":\"2026-12-19T20:55:19Z\",\"workflow\":\"Zeref self-study loop\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n1. Identify the workflow run failed\n2. Investigate the reason for the run failure (e.g., error code, resource issue, etc.)\n3. Document the workflow run's status\n4. Review the workflow's dependencies and requirements\n5. Identify the cause of the run failure and correct the issue\n6. Re-run the workflow with the corrected issue resolved\n\nProposed solution: Update the workflow's dependencies and requirements to ensure the desired workflow is executed successfully. This will prevent future run failures.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "0b02e6e7c039c515",
+      "fingerprint": "03bd0b238cede419",
       "merges_own_code": false
     }
   ],
@@ -3084,6 +2233,204 @@
         "state": "queued"
       },
       "hash": "f2656c3a87e8b89e346b80675c6ca4fa200646cb93f8d258248f74dd9e8cf50c"
+    },
+    {
+      "stage": "proposal",
+      "prev": "f2656c3a87e8b89e346b80675c6ca4fa200646cb93f8d258248f74dd9e8cf50c",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-e140dd5eb2d3f518.md",
+        "fingerprint": "e140dd5eb2d3f518",
+        "provenance": "TEACHER"
+      },
+      "hash": "79fcdc4f9208080c1c0beda6c24f9ddb9982be2881eb16ed7c4832e93df6cb8a"
+    },
+    {
+      "stage": "proposal",
+      "prev": "79fcdc4f9208080c1c0beda6c24f9ddb9982be2881eb16ed7c4832e93df6cb8a",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-80c7f68fa03da0ca.md",
+        "fingerprint": "80c7f68fa03da0ca",
+        "provenance": "TEACHER"
+      },
+      "hash": "e1f2c0525590ac835c0a59a11c998ddf2145b84e1a73cb13c0947008f635dc47"
+    },
+    {
+      "stage": "proposal",
+      "prev": "e1f2c0525590ac835c0a59a11c998ddf2145b84e1a73cb13c0947008f635dc47",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-03bd0b238cede419.md",
+        "fingerprint": "03bd0b238cede419",
+        "provenance": "TEACHER"
+      },
+      "hash": "d5182ccd7bea3fe87665e9434fbee6b03788748d89c70dc9da18dfdfcad6a5b5"
+    },
+    {
+      "stage": "failure",
+      "prev": "d5182ccd7bea3fe87665e9434fbee6b03788748d89c70dc9da18dfdfcad6a5b5",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Zeref pain memory",
+          "run_id": 50905804650,
+          "ts": "2026-12-21T21:41:22Z"
+        },
+        "fingerprint": "b8cdbf34dfac95f0",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T21:41:22Z",
+        "last_run_id": 50905804650
+      },
+      "hash": "03e157bbd131b8ee90fce8c132572140f79f74a6c40e40520a1baa461dbd872b"
+    },
+    {
+      "stage": "failure",
+      "prev": "03e157bbd131b8ee90fce8c132572140f79f74a6c40e40520a1baa461dbd872b",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Workflow Lint Probe",
+          "run_id": 50890164903,
+          "ts": "2026-12-21T20:19:11Z"
+        },
+        "fingerprint": "e2147f6ecba0f071",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T20:19:11Z",
+        "last_run_id": 50890164903
+      },
+      "hash": "e05b48d9bed13e4147dc1d808e15e9e63708040ed0a3d8fe4fb8177e8ef6f786"
+    },
+    {
+      "stage": "failure",
+      "prev": "e05b48d9bed13e4147dc1d808e15e9e63708040ed0a3d8fe4fb8177e8ef6f786",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Cosmic Genesis real gameplay/browser",
+          "run_id": 50867227889,
+          "ts": "2026-12-21T18:16:18Z"
+        },
+        "fingerprint": "7cc40f33fef577b2",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T18:16:18Z",
+        "last_run_id": 50867227889
+      },
+      "hash": "170a5b0f3c52d478526d6ce1caa6f4d1573a75a08901cb81499954d9be8b96d2"
+    },
+    {
+      "stage": "failure",
+      "prev": "170a5b0f3c52d478526d6ce1caa6f4d1573a75a08901cb81499954d9be8b96d2",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "DevDay genuine 3D turntable video",
+          "run_id": 50867227797,
+          "ts": "2026-12-21T18:16:18Z"
+        },
+        "fingerprint": "bc857dfff1751375",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T18:16:18Z",
+        "last_run_id": 50867227797
+      },
+      "hash": "ef88223aaac9c649521355df1a70df2b237a585ea0f02199b9982958412dd798"
+    },
+    {
+      "stage": "failure",
+      "prev": "ef88223aaac9c649521355df1a70df2b237a585ea0f02199b9982958412dd798",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Quantum Beast Bridge",
+          "run_id": 50867227933,
+          "ts": "2026-12-21T18:16:18Z"
+        },
+        "fingerprint": "92574a639f1ec088",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T18:16:18Z",
+        "last_run_id": 50867227933
+      },
+      "hash": "b4caf664e5cfe2af6eb52759e737d907ed6d561c4b8d4c77dcb3a52b458fadc6"
+    },
+    {
+      "stage": "failure",
+      "prev": "b4caf664e5cfe2af6eb52759e737d907ed6d561c4b8d4c77dcb3a52b458fadc6",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Cosmic Genesis real 3D and safe roaming",
+          "run_id": 50867227719,
+          "ts": "2026-12-21T18:16:18Z"
+        },
+        "fingerprint": "4670a999a5a38888",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T18:16:18Z",
+        "last_run_id": 50867227719
+      },
+      "hash": "422cb80d7f6c66c85b605d90d40fb27b34fe9a7ee8e4d4a3e7d5346c0230a021"
+    },
+    {
+      "stage": "failure",
+      "prev": "422cb80d7f6c66c85b605d90d40fb27b34fe9a7ee8e4d4a3e7d5346c0230a021",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "HF Genesis same-Beast world acceptance",
+          "run_id": 50867227748,
+          "ts": "2026-12-21T18:16:18Z"
+        },
+        "fingerprint": "b13f67903fe2c65e",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T18:16:18Z",
+        "last_run_id": 50867227748
+      },
+      "hash": "41de2385ddfedfee49aba273ca2df53eb7230e37fd20527df9182f5218156fc7"
+    },
+    {
+      "stage": "failure",
+      "prev": "41de2385ddfedfee49aba273ca2df53eb7230e37fd20527df9182f5218156fc7",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "zeref-talk-lessons-land",
+          "run_id": 50843785682,
+          "ts": "2026-12-21T16:15:57Z"
+        },
+        "fingerprint": "69d1a249f16bcc17",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-21T16:15:57Z",
+        "last_run_id": 50843785682
+      },
+      "hash": "a141bfbe8c77e9a3821f4e35ac36e88c1d59ab22e222633f56713ef43f6f655b"
     }
   ],
   "chain_verified": true,
