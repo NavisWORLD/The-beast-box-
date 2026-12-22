@@ -2,8 +2,9 @@ import io
 import json
 
 from beastbox.model_providers import (
-    PROVIDERS, ProviderSettings, fold_context, generate, list_models,
-    parse_stream_chunk, provider_by_id, redact_key,
+    PINNED_TEACHER_DIGEST, PROVIDERS, ProviderSettings, fold_context,
+    generate, list_models, parse_stream_chunk, provider_by_id, redact_key,
+    validate_user_model_manifest,
 )
 
 
@@ -73,3 +74,36 @@ def test_list_and_stream_parse():
     assert list_models(s, opener=opener) == ["a", "b"]
     assert parse_stream_chunk(s, 'data: {"choices":[{"delta":{"content":"x"}}]}') == "x"
     assert parse_stream_chunk(s, "data: [DONE]") == ""
+
+
+def test_user_model_manifest_accepts_pinned_teacher_borrowed():
+    receipt = validate_user_model_manifest(
+        {"model": "smollm2:360m", "license": "Apache-2.0",
+         "sha256": PINNED_TEACHER_DIGEST, "files": ["model.gguf"],
+         "label": "TEACHER/borrowed"},
+        weights_sha256=PINNED_TEACHER_DIGEST)
+    assert receipt["accepted"] is True
+    assert receipt["label"] == "TEACHER/borrowed"
+    assert receipt["pinned_voice"] is False
+
+
+def test_user_model_manifest_rejections_fail_closed():
+    import pytest
+    good = {"model": "m", "license": "MIT", "sha256": "0" * 64}
+    cases = [
+        (dict(good), "1" * 64),                      # bad hash
+        (dict(good, sha256="not-a-hash"), None),     # bad hash shape
+        (dict(good, license="unknown"), None),       # unlicensed
+        (dict(good, files=["run.sh"]), None),        # script file
+        (dict(good, script="run.py"), None),         # script field
+        (dict(good, api_key="placeholder"), None),   # secret field
+        (dict(good, endpoint="https://u:p@example.com"), None),
+        (dict(good, label="pinned voice"), None),    # borrowed mislabel
+    ]
+    for manifest, weights in cases:
+        with pytest.raises(ValueError, match="manifest rejected"):
+            validate_user_model_manifest(manifest, weights_sha256=weights)
+    # Key by environment name only is the accepted shape.
+    receipt = validate_user_model_manifest(
+        dict(good, key_env="BEASTBOX_PROVIDER_KEY"))
+    assert receipt["key_source"] == "environment only"

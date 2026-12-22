@@ -217,3 +217,105 @@ def generate(settings, turns, mode="resident", opener=None):
             if piece:
                 yield redact_key(piece, key)
     yield {"receipt": receipt, "provider_id": p.id, "model": settings.model}
+
+
+# Pinned local teacher (borrowed mouth). The digest is the Ollama manifest
+# digest served for smollm2:360m, verified against the registry and the
+# model-setup run receipt on 2026-12-21. A different digest fails closed
+# in the model-setup workflow; it is never silently accepted.
+PINNED_TEACHER_MODEL = "smollm2:360m"
+PINNED_TEACHER_DIGEST = (
+    "297281b699fc51376006233ca400cd664c4f7b80ed88a47ef084f1e4b089803b"
+)
+PINNED_TEACHER_LICENSE = "Apache-2.0"
+
+ALLOWED_MODEL_LICENSES = frozenset({
+    "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC",
+    "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0",
+})
+_SCRIPT_SUFFIXES = (
+    ".py", ".sh", ".bash", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl",
+    ".exe", ".dll", ".so", ".dylib", ".bat", ".cmd", ".ps1",
+)
+_SECRET_FIELD_PARTS = ("api_key", "apikey", "secret", "password", "token",
+                       "credential", "private_key")
+_SCRIPT_FIELDS = ("script", "command", "entrypoint", "executable", "hook")
+
+
+def validate_user_model_manifest(manifest, weights_sha256=None):
+    """Accept or reject a user-added model manifest, fail closed.
+
+    A borrowed model is data plus an endpoint, never code and never a
+    credential carrier: the manifest must name an allowed license and a
+    64-hex sha256 (matching the weights when they are supplied), carry
+    no script or executable files or fields, and carry no secret value.
+    A key may be referenced by environment variable name only
+    (``key_env``). Rejection messages never echo manifest values.
+    The accepted label is always TEACHER/borrowed, never pinned voice.
+    """
+    import re
+    from urllib.parse import urlparse
+
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest rejected: not an object")
+    for key in manifest:
+        name = str(key).lower()
+        if name == "key_env":
+            value = manifest[key]
+            if not isinstance(value, str) or not re.fullmatch(
+                    r"[A-Z][A-Z0-9_]*", value):
+                raise ValueError(
+                    "manifest rejected: key_env must name an environment "
+                    "variable, never carry a key value")
+            continue
+        if any(part in name for part in _SECRET_FIELD_PARTS):
+            raise ValueError(
+                "manifest rejected: secret field present; keys travel "
+                "by environment only")
+        if name in _SCRIPT_FIELDS:
+            raise ValueError(
+                "manifest rejected: script field present; a borrowed "
+                "model is data and an endpoint, never code")
+    label = manifest.get("label", "TEACHER/borrowed")
+    if label not in ("TEACHER", "TEACHER/borrowed", "borrowed"):
+        raise ValueError(
+            "manifest rejected: borrowed mouth must be labelled "
+            "TEACHER/borrowed, never pinned voice")
+    model = manifest.get("model")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("manifest rejected: model name missing")
+    license_name = manifest.get("license")
+    if license_name not in ALLOWED_MODEL_LICENSES:
+        raise ValueError(
+            "manifest rejected: unlicensed or unlisted license")
+    digest = manifest.get("sha256")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("manifest rejected: sha256 is not 64 lowercase hex")
+    if weights_sha256 is not None and weights_sha256 != digest:
+        raise ValueError("manifest rejected: sha256 does not match weights")
+    files = manifest.get("files", [])
+    if not isinstance(files, list) or not all(
+            isinstance(f, str) for f in files):
+        raise ValueError("manifest rejected: files must be a list of names")
+    for name in files:
+        if name.lower().endswith(_SCRIPT_SUFFIXES) or "/" in name and \
+                name.rsplit("/", 1)[-1].lower().endswith(_SCRIPT_SUFFIXES):
+            raise ValueError(
+                "manifest rejected: script or executable file present")
+    endpoint = manifest.get("endpoint", "")
+    if endpoint:
+        url = urlparse(str(endpoint))
+        if url.username or url.password:
+            raise ValueError(
+                "manifest rejected: secret in endpoint address; keys "
+                "travel by environment only")
+    return {
+        "accepted": True,
+        "label": "TEACHER/borrowed",
+        "pinned_voice": False,
+        "model": model,
+        "license": license_name,
+        "sha256": digest,
+        "key_source": "environment only" if manifest.get("key_env")
+        else "none",
+    }

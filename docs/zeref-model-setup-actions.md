@@ -33,10 +33,17 @@ live lanes need and verifies each one by hash before claiming success:
    `beastbox`, `rawrphos` and `torch` imports are checked.
 4. **Local SmolLM2 teacher, dispatch only.** With the `teacher` input
    set to `on`, Ollama is installed with a bounded download, the
-   server wait fails loudly instead of hanging, `smollm2:360m` is
-   pulled, and the served digest and size are recorded. Teacher words
-   stay labelled TEACHER in every lane that uses them. The teacher
-   never speaks as Zeref.
+   server wait fails loudly instead of hanging, and `smollm2:360m` is
+   pulled. The served digest must equal the pinned digest
+   `297281b699fc51376006233ca400cd664c4f7b80ed88a47ef084f1e4b089803b`
+   (Apache-2.0) or the step fails closed. The same step then proves
+   the add-any-model path live against that real local endpoint
+   through `scripts/check_user_model_endpoint.py`: list models,
+   generate a short reply through the user provider settings, and
+   receipt manifest rejection for a bad hash, an unlicensed model, a
+   script file and a secret field. That borrowed mouth is labelled
+   TEACHER/borrowed, never pinned voice, and keys travel by
+   environment only. The teacher never speaks as Zeref.
 
 ## Receipts
 
@@ -87,12 +94,14 @@ teacher digest when requested. The job summary repeats the pin facts.
 
 ## Known remaining bounds
 
-- The Ollama installer and the `smollm2:360m` tag are not hash pinned.
-  The receipt records the served digest after pull, and every teacher
-  step is time bounded, but a future pin of the Ollama version and
-  teacher digest is still open work.
-- Action versions use the repo convention of major tags
-  (`actions/checkout@v4`, `actions/cache@v6`), not commit SHAs.
+- The teacher digest is pinned and fails closed on mismatch (above).
+  The Ollama installer script itself is still fetched from
+  ollama.com without a hash pin; every teacher step is time bounded.
+- Actions in this workflow, `portable-state.yml` and
+  `rawrphos-kit-drift.yml` are pinned to commit SHAs with version
+  comments. Talk, self-study, instruct and idle-teachers still use
+  major tags and an unpinned teacher digest; those files belong to
+  the learning lane and were not edited here.
 - Public Pages deploy (`public-pages.yml`) stages the pinned 14000
   inference files through `scripts/stage_public_site_weights.py`,
   which verifies archive and per-file hashes. Its deploy concurrency

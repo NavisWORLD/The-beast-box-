@@ -15,9 +15,12 @@
 #      torch==2.6.0 from the PyTorch CPU index, and the repo packages
 #      in editable mode. Imports are checked, not assumed.
 #   4. Optional, dispatch only: the local SmolLM2 teacher through
-#      Ollama, with bounded install, wait and pull steps and the
-#      served model digest recorded in the receipt. The teacher is
-#      labelled TEACHER everywhere else and never speaks as Zeref.
+#      Ollama, with bounded install, wait and pull steps. The served
+#      digest must equal the pinned digest or the step fails closed.
+#      The same step proves the add-any-model path live against that
+#      real local endpoint (list, generate, manifest rejection
+#      receipts) as a borrowed mouth labelled TEACHER/borrowed,
+#      never pinned voice. Keys travel by environment only.
 #
 # This workflow writes nothing to the repo, the pin, gates, diary or
 # any data branch. Its only output is one receipt artifact per run
@@ -40,6 +43,9 @@ on:
       - "models/rawrphos/scripts/install_pinned_14k.py"
       - "docs/zeref-model-setup-actions.md"
       - "tests/test_zeref_model_setup_workflow.py"
+      - "beastbox/model_providers.py"
+      - "scripts/check_user_model_endpoint.py"
+      - "tests/test_modular_providers.py"
   push:
     branches: [main]
     paths:
@@ -48,6 +54,9 @@ on:
       - "models/rawrphos/scripts/install_pinned_14k.py"
       - "docs/zeref-model-setup-actions.md"
       - "tests/test_zeref_model_setup_workflow.py"
+      - "beastbox/model_providers.py"
+      - "scripts/check_user_model_endpoint.py"
+      - "tests/test_modular_providers.py"
 
 permissions:
   contents: read
@@ -64,10 +73,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -105,12 +114,12 @@ jobs:
       # previous checkpoint under the new pin.
       - name: Cache the pinned checkpoint (keyed by its sha256)
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: build/zeref-talk/asset
           key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}
       - name: Cache the pinned public 14000 baseline
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: build/public-14k
           # Archive sha256 pinned in install_pinned_14k.py.
@@ -195,6 +204,7 @@ jobs:
         timeout-minutes: 12
         env:
           ZEREF_TEACHER_MODEL: smollm2:360m
+          ZEREF_TEACHER_DIGEST: "297281b699fc51376006233ca400cd664c4f7b80ed88a47ef084f1e4b089803b"
         run: |
           set -Eeuo pipefail
           curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
@@ -218,17 +228,29 @@ jobs:
               tags = json.load(resp)
           served = [m for m in tags.get("models", []) if m.get("name") == model]
           assert len(served) == 1, tags
+          pinned = os.environ["ZEREF_TEACHER_DIGEST"]
+          assert served[0].get("digest") == pinned, (
+              "teacher digest mismatch: served "
+              + str(served[0].get("digest")) + ", pinned " + pinned
+              + "; failing closed")
           receipt = {
               "teacher_model": model,
               "teacher_digest": served[0].get("digest"),
+              "teacher_digest_pinned": True,
               "teacher_size_bytes": served[0].get("size"),
-              "label": "TEACHER",
+              "label": "TEACHER/borrowed",
+              "pinned_voice": False,
           }
           with open("build/model-setup/teacher-receipt.json", "w") as f:
               json.dump(receipt, f, indent=2, sort_keys=True)
               f.write("\n")
           print(json.dumps(receipt, sort_keys=True))
           PY
+          python scripts/check_user_model_endpoint.py \
+            --endpoint http://127.0.0.1:11434 \
+            --model "$ZEREF_TEACHER_MODEL" \
+            --expected-digest "$ZEREF_TEACHER_DIGEST" \
+            --receipt build/model-setup/borrowed-mouth-receipt.json
       - name: Write the model setup receipt (exactly once per attempt)
         timeout-minutes: 5
         env:
@@ -252,6 +274,10 @@ jobs:
           teacher_path = Path("build/model-setup/teacher-receipt.json")
           if teacher_path.is_file():
               teacher = json.loads(teacher_path.read_text())
+          borrowed = None
+          borrowed_path = Path("build/model-setup/borrowed-mouth-receipt.json")
+          if borrowed_path.is_file():
+              borrowed = json.loads(borrowed_path.read_text())
           receipt = {
               "schema": "zeref-model-setup-receipt-v1",
               "verified": True,
@@ -271,6 +297,7 @@ jobs:
               "torch": torch.__version__,
               "teacher_requested": os.environ.get("TEACHER") == "on",
               "teacher": teacher,
+              "borrowed_mouth": borrowed,
               "writes": "none: read-only setup proof, pin and gates untouched",
           }
           out.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
@@ -285,12 +312,13 @@ jobs:
               f.write("- Verified: asset, checkpoint, metadata, baseline, runtime imports\n")
           PY
       - name: Keep the receipt
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: zeref-model-setup-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/model-setup/receipt.json
             build/model-setup/teacher-receipt.json
+            build/model-setup/borrowed-mouth-receipt.json
           if-no-files-found: error
           retention-days: 30
           overwrite: false
