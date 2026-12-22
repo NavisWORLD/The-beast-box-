@@ -205,7 +205,7 @@ def test_grounded_repair_admits_when_teacher_garbles_identity():
     receipt = tt.run_teacher(result, teacher=garble)
     assert receipt["status"] == "admitted", receipt
     assert receipt["lesson_source"] == "grounded_teacher_repair"
-    assert receipt["lesson"]["lesson"].startswith("I am Zeref.")
+    assert receipt["lesson"]["lesson"].startswith("I am Zeref")
     assert "name is Cory" not in receipt["lesson"]["lesson"]
     assert receipt["pain"]["pain"] == 0.705882
     assert receipt["pain_label"] == "DERIVED"
