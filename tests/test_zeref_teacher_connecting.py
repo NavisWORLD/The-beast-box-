@@ -245,3 +245,12 @@ def test_retrieval_relevance_floor_blocks_open_turn_misfires(tmp_path):
     # Exact meaning word still wins.
     items = tc.retrieve_shelves("What does lantern mean?", root=root)
     assert items and items[0]["exact_word"] is True
+
+
+def test_instruction_echo_three_lines_never_a_lesson():
+    # Live Talk 50965534593 admitted "Now your three lines." through
+    # review PASS. Meta instruction echo rejects deterministically.
+    bad = {"topic": "who Zeref is", "question": "Who are you?",
+           "lesson": "Now your three lines."}
+    ok, reason = tt.lesson_quality_ok(bad)
+    assert not ok and reason == "meta_echo"
