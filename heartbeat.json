@@ -1,29 +1,30 @@
 {
  "disk_free_mb": 69064,
  "last_batch": {
-  "grad_norm": 8.222574234008789,
+  "grad_norm": 419.99920654296875,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 2,
-   "zeref-identity-001": 1,
-   "zeref-lessons-003": 2,
-   "zeref-lessons-004": 1,
-   "zeref-lessons-006": 2,
-   "zeref-lyrics-001": 1,
-   "zeref-talk-teacher": 3,
-   "zeref-world-001": 3
+   "talk006-alien-authored": 1,
+   "zeref-dad-voice-001": 1,
+   "zeref-ibm-play-001": 1,
+   "zeref-knowledge-002": 1,
+   "zeref-lessons-006": 5,
+   "zeref-qa-001": 1,
+   "zeref-warm-001": 1,
+   "zeref-world-001": 1
   },
-  "step": 256
+  "step": 261
  },
  "last_lines": [
-  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 256, \"selection_score\": 3.3990196269750594}",
-  "ZEREF_006_INCYCLE_SELECTION={\"step\": 256, \"selection_score\": 3.4017348074913025, \"lr\": 2.3569576354213733e-06}",
-  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 244, \"attempted_updates\": 256, \"candidate\": 2, \"checkpoint\": \"recovery/candidate-2-000256\", \"checkpoint_sha256\": \"9f4fdc04ae7a293fe15eb199add1f757fead22e52f777a12a0bab745c6a76f74\", \"parent_checkpoint_sha256\": \"59d06f8eec677d54bdbcccd42cbcb6ea340394478"
+  "ZEREF_006_BATCH={\"grad_norm\": 8.742850303649902, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-002\": 3, \"zeref-knowledge-003\": 1, \"zeref-lessons-004\": 1, \"zeref-reviewed-dialogue\": 1, \"zeref-world-001\": 4}, \"step\": 260}",
+  "ZEREF_006_BATCH={\"grad_norm\": 419.99920654296875, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 1, \"zeref-warm-001\": 1, \"zeref-world-001\": 1}, \"step",
+  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 419.99920654296875, \"median\": 6.80294942855835, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 2, \"talk006-alien-authored\": 1, \"zeref-dad-voice-001\": 1, \"zeref-ibm-play-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 1, \"zeref-warm-0"
  ],
- "log_bytes": 623373,
- "mem_available_mb": 8110,
+ "log_bytes": 625637,
+ "mem_available_mb": 8117,
  "run_id": "50999888385",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 6916,
- "ts": 1797941313.337655
+ "ts": 1797941375.177468
 }
