@@ -92,7 +92,11 @@ def test_live_lanes_repair_cached_asset_and_bound_teacher():
         assert "curl -fsSL --retry 3 --max-time 120" in text, path
     instruct = INSTRUCT.read_text(encoding="utf-8")
     assert "curl -fsSL --retry 3 --max-time 120" in instruct
-    assert "timeout=120" in instruct
+    # Teacher drafts are token-bounded and time-bounded per skill; one
+    # slow draft must not kill admission (run 51190168526).
+    assert '"num_predict": 180' in instruct
+    assert "timeout=240" in instruct
+    assert "teacher draft skipped" in instruct
     export = EXPORT.read_text(encoding="utf-8")
     assert "zeref-pin-asset-" in export
     assert "PR creation by the Actions token was refused" in export
