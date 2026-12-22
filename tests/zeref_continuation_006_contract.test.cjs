@@ -141,7 +141,10 @@ test('2026-10-25 multi-candidate rounds keep Gate v2 unchanged and select on set
  assert.ok(w.includes("ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}"),'body growth flag reaches trainer, default off');
  assert.ok(w.includes('ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN'),'growth flags exported to every phase');
  assert.ok(t.includes('GROW_BODY=int(os.environ.get("ZEREF_GROW_BODY","0"))'),'grow_body env flag, default 0 preserves old behavior');
- assert.ok(t.includes('"fresh_rows":sum(1 for r in chat_pool if is_fresh_source'),'fresh row count in candidate and report receipts');
+ assert.ok(t.includes('"fresh_rows":sum(1 for r in chat_pool if is_fresh_row'),'fresh row count in candidate and report receipts');
+ assert.ok(t.includes('row_fresh_weight(r,fresh_weight)'),'bounded fresh tranche weight in sampling');
+ assert.ok(t.includes('ZEREF_006_STEP0_EVAL='),'step 0 parent eval diagnostic');
+ assert.ok(w.includes('zeref_pin_preflight.py'),'pin preflight before resume');
 });
 
 test('006 training threads are 4 and reply eval outside the trainer stays at 2',()=>{

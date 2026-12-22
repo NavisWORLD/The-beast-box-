@@ -24,8 +24,8 @@
  "license": "Original authored text for Cory Davis; no third-party corpus.",
  "mix_cap": {
   "entry": "scripts/zeref_chat_corpus.py EXTRA",
-  "frac": 0.6,
-  "note": "cap raised 0.18 to 0.60 on 2026-11-16 in scripts/zeref_chat_corpus.py EXTRA so the whole pack trains; wired in PR #654",
+  "frac": 0.65,
+  "note": "cap raised 0.60 to 0.65 on 2026-12-22 force feed audit: cap 4182 at base 2788 truncated the 4401 row pack, cap 5177 admits every lesson plus growth headroom. Lessons train verbatim, persona trim exempt, newest 700 rows carry bounded fresh weight capped at 3.0 in the recipe.",
   "repeat": 1
  },
  "schema": "zeref-lessons-006",
