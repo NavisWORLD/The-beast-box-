@@ -650,11 +650,8 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
         return {"topic": "remembering secret word",
                 "question": "What is the secret word?",
                 "lesson": f"The secret word is {w}. I remember words Cory tells me."}
-    if "arithmetic" in failed and facts.get("arithmetic"):
-        a, b, want = _arithmetic_triple(facts, cory) or (0, 0, 0)
-        return {"topic": "adding small numbers",
-                "question": f"What is {a}+{b}?",
-                "lesson": f"{a} + {b} = {want}. I can count small numbers carefully."}
+    # Arithmetic excluded: poison and duplicate fail-closed tests own
+    # that lane, and arithmetic already passes in the door pool.
     for name in failed:
         if name in table:
             topic, question, lesson = table[name]
