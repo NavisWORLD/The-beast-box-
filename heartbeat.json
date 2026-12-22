@@ -1,28 +1,25 @@
 {
  "disk_free_mb": 82343,
  "last_batch": {
-  "grad_norm": 4.126348972320557,
+  "grad_norm": 5.421998977661133,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 4,
    "game": 4,
    "pretrain": 2,
-   "zeref-dad-voice-001": 1,
-   "zeref-identity-001": 1,
-   "zeref-knowledge-003": 1,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-006": 3
+   "zeref-knowledge-002": 3,
+   "zeref-lessons-006": 7,
+   "zeref-world-001": 2
   },
-  "step": 33
+  "step": 40
  },
  "last_lines": [
-  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 32, \"selection_score\": 3.368650211691856, \"ema_decay\": 0.98, \"parent_weight\": 0.5238831403348924}",
-  "ZEREF_006_INCYCLE_SELECTION={\"step\": 32, \"selection_score\": 3.419975895881653, \"lr\": 4.896599905414131e-05}",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.126348972320557, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 4, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 3}, \"step\": 33}"
+  "ZEREF_006_BATCH={\"grad_norm\": 98.11294555664062, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 7, \"zeref-qa-001\": 1, \"zeref-talk-teacher\": 1, \"zeref-world-001\": 1}, \"step\": 39}",
+  "ZEREF_006_SKIPPED_BATCH={\"grad_norm\": 98.11294555664062, \"median\": 6.351972818374634, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 7, \"zeref-qa-001\": 1, \"zeref-talk-teacher\": 1, \"zeref-world-001\": 1}, \"step\": 39}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.421998977661133, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 3, \"zeref-lessons-006\": 7, \"zeref-world-001\": 2}, \"step\": 40}"
  ],
- "log_bytes": 13419,
- "mem_available_mb": 10252,
+ "log_bytes": 16072,
+ "mem_available_mb": 9252,
  "run_id": "51195631983",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 4815,
- "ts": 1797982218.863425
+ "trainer_rss_mb": 5694,
+ "ts": 1797982280.6882699
 }
