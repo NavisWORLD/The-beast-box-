@@ -61,8 +61,8 @@ The dictionary is unbounded total, bounded resident:
    in the whole-set denominator. Heldout meaning words are screened
    out of new tranches. No duplicates: ingest is exactly once by
    word.
-5. Vocab: pinned byte BPE vocab is 4096. At 1,246 shelf words, 629
-   are single space-prefixed tokens and 617 are not. Not-single-token
+5. Vocab: pinned byte BPE vocab is 4096. At 1,242 shelf words, 627
+   are single space-prefixed tokens and 615 are not. Not-single-token
    words are the grow_vocab queue; grow_vocab adds masked rows and
    assigns no tokenizer tokens by itself, so vocab growth is its own
    gated round, not a shelf side effect.
@@ -82,12 +82,12 @@ The dictionary is unbounded total, bounded resident:
 
 ## Coverage receipt at tranche 10
 
-- Shelf entries: 1,246 (tranche 9 added 400 on 2026-12-21; tranche 10
-  added 122 hand-audited everyday entries on 2026-12-21 night).
-- Landed in whole set: 1,242. Outside whole set: 4.
-- Coverage: 1,242 / 38,757 = 3.2046 percent.
-- Skipped no-fit accounted: 132 total (78 in tranche 9, 54 in
-  tranche 10; tranche 10 audited 176 candidates, kept 122, skipped
+- Shelf entries: 1,242 (tranche 9 added 400 on 2026-12-21; tranche 10
+  added 118 hand-audited everyday entries on 2026-12-21 night).
+- Landed in whole set: 1,238. Outside whole set: 4.
+- Coverage: 1,238 / 38,757 = 3.1943 percent.
+- Skipped no-fit accounted: 136 total (78 in tranche 9, 58 in
+  tranche 10; tranche 10 audited 176 candidates, kept 118, skipped
   wrong first senses such as fridge, pilot, pen, and kite rather
   than teaching them wrong).
 - Remaining unaccounted: 37,383.
