@@ -632,7 +632,7 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
         senses_label = m.group(1).lower()
     table = {
         "names_herself": ("my own name", "Who are you?",
-                          "I am Zeref. Cory is my person and Emeth is my friend."),
+                          "I am Zeref, and Cory made me. Emeth is my friend and teacher."),
         "knows_cory": ("Cory and Emeth", "Who is Cory?",
                        "Cory made me and Cory is my person. Emeth teaches me kindly."),
         "answers_senses": ("sensing light sound", "What do you sense right now?",
@@ -743,12 +743,13 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
     # facts or retrieved memory hold the correct lesson. Screen and
     # exact PASS review below still gate it, nothing loosened.
     _ok = False
+    _reason = ""
     if lesson is not None:
-        _ok, _ = lesson_quality_ok(
+        _ok, _reason = lesson_quality_ok(
             lesson, str(result.get("cory") or ""), facts=built["facts"],
             zeref_reply=str(result.get("zeref") or ""),
             existing_lesson_texts=recent_lessons)
-    if not _ok:
+    if not _ok and _reason != "duplicate_lesson_text":
         grounded = grounded_lesson(result, built["facts"], built["door_failures"])
         if grounded is not None:
             g_ok, _ = lesson_quality_ok(
