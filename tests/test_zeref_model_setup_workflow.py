@@ -69,6 +69,21 @@ def test_teacher_setup_is_dispatch_only_and_time_bounded():
     assert "teacher_digest" in text
 
 
+def test_teacher_digest_pinned_and_borrowed_mouth_proven():
+    import re
+    text = WF.read_text(encoding="utf-8")
+    assert ("297281b699fc51376006233ca400cd664c4f7b80ed88a47ef084f1e4b089803b"
+            in text)
+    assert "failing closed" in text
+    assert "scripts/check_user_model_endpoint.py" in text
+    assert "TEACHER/borrowed" in text
+    # Every action is pinned to a commit SHA with a version comment.
+    uses = re.findall(r"uses:\s*(\S+)", text)
+    assert uses
+    for use in uses:
+        assert re.fullmatch(r"actions/[a-z-]+@[0-9a-f]{40}", use), use
+
+
 def test_live_lanes_repair_cached_asset_and_bound_teacher():
     for path in (TALK, STUDY):
         text = path.read_text(encoding="utf-8")
@@ -88,4 +103,5 @@ def test_docs_name_the_bounds():
     assert "50864" in text
     assert "8eec342bd24d" in text
     assert "action_required" in text
-    assert "not hash pinned" in text
+    assert "digest is pinned" in text
+    assert "commit SHAs" in text
