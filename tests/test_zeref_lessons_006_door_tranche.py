@@ -17,31 +17,31 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 4401
+    assert manifest["train_rows"] == len(rows) == 4725
     assert manifest["train_by_subject"] == {
-        "animals": 15,
-        "art": 12,
-        "body": 13,
-        "cooking": 12,
-        "door_topics": 436,
-        "english": 423,
-        "family": 13,
-        "feelings": 18,
-        "geography": 20,
-        "history": 18,
-        "kindness": 18,
-        "math": 43,
-        "money": 13,
-        "music": 12,
-        "nature": 20,
-        "plants": 13,
-        "safety": 20,
-        "school": 13,
-        "science": 20,
-        "space": 13,
-        "time": 13,
-        "weather": 12,
-        "work": 12,
+        "animals": 19,
+        "art": 16,
+        "body": 17,
+        "cooking": 16,
+        "door_topics": 596,
+        "english": 503,
+        "family": 17,
+        "feelings": 22,
+        "geography": 24,
+        "history": 22,
+        "kindness": 22,
+        "math": 47,
+        "money": 17,
+        "music": 16,
+        "nature": 24,
+        "plants": 17,
+        "safety": 24,
+        "school": 17,
+        "science": 24,
+        "space": 17,
+        "time": 17,
+        "weather": 16,
+        "work": 16,
         "world_knowledge": 3199
 }
     assert manifest["heldout_rows"] == 140
@@ -54,7 +54,7 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 436
+    assert len(rows) == 596
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
@@ -67,7 +67,9 @@ def test_door_tranche_shape_and_regex():
                           ("qback3-", 16), ("identity3-", 16),
                           ("arith3-", 12), ("help3-", 12),
                           ("senses4-", 30), ("recall4-", 30),
-                          ("senses5-", 12), ("recall5-", 12)):
+                          ("senses5-", 12), ("recall5-", 12), ("senses6-", 36),
+                          ("recall6-", 36), ("qback5-", 24), ("help5-", 24),
+                          ("hold1-", 20), ("self1-", 20)):
         assert sum(t.startswith(prefix) for t in topics) == count
     for row in rows:
         assert row["source"] == "zeref-lessons-006"
@@ -97,3 +99,40 @@ def test_force_feed_long_tranche_shape():
         assert len(row["assistant"]) <= 340
         assert re.search(row["expect_regex"], row["assistant"])
         assert "\u2014" not in row["user"] + row["assistant"]
+
+
+def test_finisher_teach_misses_tranche_shape():
+    breadth = tuple(
+        f"{s}6-{i:02d}" for s in (
+            "math", "science", "nature", "geography", "history", "body",
+            "feelings", "safety", "kindness", "space", "animals", "plants",
+            "time", "money", "family", "school", "art", "music", "cooking",
+            "weather", "work")
+        for i in range(1, 5))
+    rows = [r for r in _rows("dialogue.jsonl")
+            if r["topic"].startswith(("senses6-", "recall6-", "qback5-",
+                                      "help5-", "hold1-", "self1-",
+                                      "vocab6-", "grammar6-", "reading6-",
+                                      "instruct6-"))
+            or r["topic"].endswith(breadth)]
+    assert len(rows) == 324
+    topics = [r["topic"] for r in rows]
+    assert len(topics) == len(set(topics))
+    for row in rows:
+        assert row["source"] == "zeref-lessons-006"
+        assert row["split"] == "train"
+        assert row["teacher_role"] == "AUTHORED_BY_EMETH_FOR_CORY"
+        assert re.search(row["expect_regex"], row["assistant"])
+        assert "\u2014" not in row["user"] + row["assistant"]
+        assert len(row["assistant"]) <= 340
+        if not row["topic"].startswith("instruct6-"):
+            sentences = re.findall(r"[^.!?]+[.!?]+", row["assistant"])
+            assert 2 <= len(sentences) <= 4
+    senses = [r for r in rows if r["topic"].startswith("senses6-")]
+    for label in ("MEASURED", "DERIVED", "SIMULATED", "CARRIED"):
+        assert sum(label in r["assistant"] for r in senses) >= 5
+    recall = [r for r in rows if r["topic"].startswith("recall6-")]
+    assert all("Cory" in r["assistant"]
+               and "same conversation" in r["assistant"] for r in recall)
+    qback = [r for r in rows if r["topic"].startswith("qback5-")]
+    assert all(r["assistant"].rstrip().endswith("?") for r in qback)
