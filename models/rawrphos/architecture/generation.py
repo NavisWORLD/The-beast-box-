@@ -24,9 +24,9 @@ def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=N
         out=model(current,past_key_values=cache if use_cache else None,use_cache=use_cache,
                   control_vector=control_vector,**({'condition54':condition54} if condition54 is not None else {}))
         cache=out['past_key_values']; logits=out['logits'][:,-1,:].float()
+        if not bool(torch.isfinite(logits).all()): raise FloatingPointError('nonfinite generation logits')
         # Grown vocab rows past the tokenizer have no token string yet; never sample them.
         if vocab_limit is not None and vocab_limit<logits.shape[-1]: logits[:,vocab_limit:]=float('-inf')
-        if not bool(torch.isfinite(logits).all()): raise FloatingPointError('nonfinite generation logits')
         # Optional anti-repetition over GENERATED tokens only (defaults = old behavior).
         gen=full[0,start:].tolist()
         if repetition_penalty>1 and gen:
