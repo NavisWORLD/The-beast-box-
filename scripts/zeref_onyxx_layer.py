@@ -68,6 +68,7 @@ if str(_SCRIPTS) not in sys.path:
 
 import zeref_appetite_loop as _loop  # noqa: E402
 
+from beastbox.sensor_registry import her54_entropy_normalized, temperature_law
 from world.heartbeat_sensorium import heartbeat_receipt as _heartbeat_sensor_receipt
 
 try:
@@ -655,7 +656,9 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
                     sensors_path=None, qvm_receipt=None,
-                    spark_receipt=None) -> tuple[dict, dict]:
+                    spark_receipt=None, game_events=None,
+                    game_age_s=None,
+                    base_temperature: float = 0.7) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
     The backbone is one Appetite Loop cycle, run with validated browser
@@ -719,7 +722,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     record, loop_state = _loop.run_cycle(
         new_state, study_event=study_event, dice_table=dice_table,
         pin=pin, spark_live=spark_live, spark_receipt=spark_receipt,
-        field_overrides=overrides or None)
+        field_overrides=overrides or None, game_events=game_events,
+        game_age_s=game_age_s)
 
     # Simulate any channel not supplied by an opted-in measured browser feed.
     simulated_channels = [
@@ -741,6 +745,20 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         world_spark["condition54"], new_state.get("her54_state"),
         cycle_tick=record["tick"])
     loop_state["her54_state"] = her54_state
+
+    # Kit temperature law (RK-G13) consumed on this cycle receipt. Entropy
+    # origin is this cycle HER54 entropy54 in nats, normalized by ln(54),
+    # DERIVED. Introspection has no GitHub origin, so it stays UNAVAILABLE
+    # and contributes calm term 0, never a fake 0.5. The result is a
+    # sampling temperature for the next mouth sampling only; it never
+    # enters the model forward pass and claims no perception.
+    sampling_temperature = temperature_law(
+        base_temperature,
+        entropy=her54_entropy_normalized(her54["entropy54"]),
+        introspection=None, age_s=0.0,
+        entropy_origin="world.her54_oscillator entropy54 nats / ln(54), "
+                       "this onyxx cycle",
+        introspection_origin=None)
 
     # Feed HER54's computed 12D core output into all seven CNS roles.
     study_event_id = (
@@ -817,6 +835,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
             "output_state_sha256": her54["output_state_sha256"],
             "energy_measured": her54["energy_measured"],
             "entropy54": her54["entropy54"],
+            "sampling_temperature": sampling_temperature["temperature"],
+            "sampling_temperature_status": sampling_temperature["status"],
+            "condition54_bands_label": (
+                record.get("condition54_bands") or {}).get("label"),
             "her54_cns_feedback_state12_sha256": _canonical_hash(her54_state12),
             "her54_feedback_projection": "first_12_mean_state_values_clamped_to_unit_interval",
             "cns_conditioning_input_sha256": cns["conditioning_input_sha256"],
@@ -865,6 +887,8 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "appetite": record,
         "world_spark": world_spark,
         "her54": her54,
+        "condition54_bands": record.get("condition54_bands"),
+        "sampling_temperature": sampling_temperature,
         "her54_feedback_state12_sha256": _canonical_hash(her54_state12),
         "cns": cns,
         "experiment": experiment,
