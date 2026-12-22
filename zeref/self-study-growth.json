@@ -1,26 +1,13 @@
 {
   "counts": {
     "comparable_topic_trajectories": 10,
-    "ledger_entries": 79,
-    "native_attempts": 34,
-    "teacher_review_pass_rate": 0.058824,
+    "ledger_entries": 80,
+    "native_attempts": 35,
+    "teacher_review_pass_rate": 0.057143,
     "teacher_review_passes": 2,
-    "teacher_reviews": 34
+    "teacher_reviews": 35
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "548697769176ac52",
-      "lexical_diversity": 0.575758,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.016129,
-      "source_url": "https://en.wikipedia.org/wiki/Passenger",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T15:58:27.645633Z",
-      "topic": "passenger",
-      "word_count": 33
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "e526f2afcd7bd351",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-22T14:20:14.286208Z",
       "topic": "sunflowers",
       "word_count": 14
+    },
+    {
+      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+      "id": "2dd35278758eb036",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/sunflower",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-22T16:19:41.758198Z",
+      "topic": "sunflowers",
+      "word_count": 10
     }
   ],
   "ledger_chain_verified": true,
@@ -368,7 +368,7 @@
       "topic": "remember"
     },
     {
-      "attempts": 2,
+      "attempts": 3,
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "first_review": "fail",
       "latest_review": "fail",
