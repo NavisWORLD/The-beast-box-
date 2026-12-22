@@ -64,19 +64,64 @@ update (diagnostic only, never selectable, so a round cannot keep the
 parent and call it learning). If step 0 beats step 16 again, the next
 bounded change to test is one candidate slot with EMA decay 0.90
 against the proven winner, same bars, set B still never selects.
+
+Absorption fix, 2026-12-22 (full finisher, training absorption lane):
+the numbers above say strict minimum selection is the root, not only
+the decay. EMA decay 0.98 has horizon 50 steps and half-life 34.3
+steps, so the kept step 16 snapshot is 0.98**16 = 0.7238 parent and
+only 0.2762 trained weights, an effective dose near 4.4 steps. All
+four candidates kept step 16 with A spread only 3.352 to 3.354 across
+lr_mult 0.08 to 0.25, because the kept weights were mostly parent in
+every slot. Any later snapshot scored worse as the EMA caught up
+(candidate 1: 3.352 at step 16 to 3.371 at step 304), so strict
+minimum composite always keeps the earliest, most-parent snapshot,
+and a dose-preferring snapshot inside one candidate could never beat
+the strict-minimum candidate across candidates. The grid now runs a
+paired absorption experiment on one identical raw trajectory:
+candidate 0 is the proven recipe unchanged (EMA 0.98, strict
+minimum, own seed is the paired seed). Candidate 1 is the same
+recipe and same seed with EMA decay 0.90 (horizon 10 steps,
+half-life 6.6 steps, parent weight at step 16 is 0.1853, trained
+fraction 0.8147, effective dose near 13.0 steps at the same kept
+step). Candidate 2 is the same recipe, seed and EMA 0.98 with a
+bounded dose tolerance: a later snapshot replaces the kept snapshot
+while its composite stays within 0.005 of the best composite seen
+and at or under the unchanged chat A bar. Candidate 3 keeps grid
+diversity (lr_mult 0.25, anchor 40). Selection across candidates
+prefers higher effective dose only when both records are gate-clean
+on the selection composite and retention bar and the challenger is
+within 0.005 of the incumbent score; a challenger better by more
+than 0.005 always wins, and when nothing is gate-clean strict
+minimum wins exactly as before. Epsilon 0.005 is 0.15 percent of
+chat A, under the documented seed noise near 0.03 and the gate A
+tolerance 0.0168, and under the 0.016 headroom between the kept
+3.352 and the 3.368 bar in run 51080307104. Bars never change, set B
+never selects, step 0 stays diagnostic and never selectable.
+Decision rule after the next round: if candidate 1 or 2 selects and
+passes the unchanged gate, its rule becomes the default for every
+slot and grid diversity returns; if both lose by more than 0.005,
+trained weights cost real chat A at this mix and the next lever is
+mix or dose, not snapshot choice; if step 0 beats every kept
+snapshot, parent averaging was still hiding a mix cost and that is
+reported plainly, never kept as learning.
 """
 from __future__ import annotations
 import math
 
 # (lr_mult, lr_floor, anchor_mult, chat_per_batch, pretrain_per_batch,
-#  eval_every, fresh_weight)
+#  eval_every, fresh_weight, ema_decay, dose_tolerance, paired_seed)
+# Candidates 1 and 2 are paired with candidate 0: same recipe fields
+# and same seed, so the raw training trajectory is identical and only
+# the EMA decay (candidate 1) or the snapshot dose tolerance
+# (candidate 2) differs. Candidate 0 is the proven recipe unchanged.
+DOSE_TOLERANCE = 0.005
 CAND_SPECS = [
-    (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
-    (0.10, 0.10, 40.0, 15, 0, 16, 8.0),
-    (0.25, 0.10, 40.0, 14, 0, 16, 20.0),
-    (0.08, 0.10, 20.0, 15, 0, 16, 12.0),
-    (0.40, 0.10, 1.0, 12, 1, 16, 4.0),
-    (0.60, 0.10, 1.0, 12, 2, 32, 1.0),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.0, False),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.0, True),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.005, True),  # dose tolerance equals DOSE_TOLERANCE
+    (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.0, False),
+    (0.40, 0.10, 1.0, 12, 1, 16, 4.0, 0.98, 0.0, False),
+    (0.60, 0.10, 1.0, 12, 2, 32, 1.0, 0.98, 0.0, False),
 ]
 # Corpus rows preserve the row source field, not the EXTRA file path.
 # Talk rows say zeref-talk-teacher and self-study rows say
@@ -151,7 +196,7 @@ def simulate(spec, base_lr=5e-5, fresh_rows=28, pool_rows=10326, steps=320):
     chat share give a bounded gain. Coefficients chosen so the old recipe
     (0.4, 0.1, 1, 12, 2, 32, 1) lands near observed A 3.430. Estimate only.
     """
-    mult, floor, anchor, chat_pb, pre_pb, eval_every, fresh_w = spec
+    mult, floor, anchor, chat_pb, pre_pb, eval_every, fresh_w = spec[:7]
     # Best in cycle landed at steps 128 to 192, so dose to 192 ranks recipes.
     # Parent A is already behind the pin bar; delta vs pin is mostly that gap,
     # so the model starts at an estimated parent A of 3.435 and asks whether
@@ -174,8 +219,115 @@ def simulate(spec, base_lr=5e-5, fresh_rows=28, pool_rows=10326, steps=320):
 
 def recipe_receipt(spec):
     keys = ("lr_mult", "lr_floor", "anchor_mult", "chat_per_batch",
-            "pretrain_per_batch", "eval_every", "fresh_weight")
-    return dict(zip(keys, spec))
+            "pretrain_per_batch", "eval_every", "fresh_weight",
+            "ema_decay", "dose_tolerance", "paired_seed")
+    values = tuple(spec) + (0.98, 0.0, False)
+    return dict(zip(keys, values[:len(keys)]))
+
+
+def ema_parent_weight(decay, step):
+    """Parent fraction still inside an EMA snapshot at a kept step.
+
+    The EMA starts at the parent weights, so after step updates the
+    parent coefficient is decay**step. Decay 0 means raw weights, no
+    parent averaging. Step 0 is the parent itself, weight 1.
+    """
+    if step <= 0:
+        return 1.0
+    if not decay:
+        return 0.0
+    return float(decay) ** int(step)
+
+
+def effective_dose(step, decay, snapshot_kind="ema"):
+    """Absorbed dose estimate: kept step times trained fraction.
+
+    Step 16 at decay 0.98 gives 16 * 0.2762 = 4.4. Step 16 at decay
+    0.90 gives 16 * 0.8147 = 13.0. Step 64 at decay 0.98 gives
+    64 * 0.7255 = 46.4. A raw snapshot has no parent averaging, so
+    its trained fraction is 1. This ranks snapshots for the bounded
+    dose preference; it is never a gate input.
+    """
+    if step is None or int(step) <= 0:
+        return 0.0
+    if snapshot_kind == "raw":
+        return float(step)
+    return float(step) * (1.0 - ema_parent_weight(decay, step))
+
+
+def snapshot_replaces_kept(score, step, best_score, best_step,
+                           min_score, dose_tolerance):
+    """In-cycle snapshot choice for one candidate.
+
+    Strict minimum always replaces. With a dose tolerance, a later
+    snapshot also replaces the kept snapshot while its composite is
+    within the tolerance of the best composite seen so far (the
+    anchor is the true minimum, so replacements cannot chain upward)
+    and at or under the unchanged chat A bar. Step 0 never reaches
+    here; it is diagnostic only.
+    """
+    if best_score is None:
+        return True
+    if score < best_score and score <= min_score:
+        return True
+    if not dose_tolerance:
+        return score < best_score
+    return (step > best_step
+            and score <= min_score + float(dose_tolerance)
+            and score <= GATE_BARS["chat_a"])
+
+
+def _record_score(rec):
+    score = rec.get("selection_score")
+    if score is None:
+        score = selection_score(rec["chat_a_nll"], rec["retention_nll"])
+    return float(score)
+
+
+def _record_dose(rec):
+    dose = rec.get("effective_dose")
+    if dose is not None:
+        return float(dose)
+    best = rec.get("best_in_cycle") or {}
+    step = best.get("best_in_cycle_step")
+    if step is None:
+        step = rec.get("kept_step", 0)
+    recipe = rec.get("recipe") or {}
+    decay = rec.get("ema_decay", recipe.get("ema_decay", 0.98))
+    kind = best.get("best_in_cycle_snapshot_kind", "ema")
+    return effective_dose(step, decay, kind)
+
+
+def _gate_clean(rec, score):
+    retention = rec.get("retention_nll")
+    return (score <= GATE_BARS["chat_a"]
+            and retention is not None
+            and float(retention) <= GATE_BARS["retention"])
+
+
+def challenger_replaces(incumbent, challenger):
+    """Pairwise candidate selection, folded in index order.
+
+    A challenger better by more than DOSE_TOLERANCE always wins.
+    Within the tolerance, the higher effective dose wins only when
+    both records are gate-clean on the selection composite and the
+    retention bar, so dose preference can never spend gate headroom
+    that is not there. Otherwise strict minimum wins, ties keep the
+    earlier index. Set B is never an input.
+    """
+    inc_score = _record_score(incumbent)
+    chal_score = _record_score(challenger)
+    if chal_score < inc_score - DOSE_TOLERANCE:
+        return True
+    if (chal_score <= inc_score + DOSE_TOLERANCE
+            and _gate_clean(incumbent, inc_score)
+            and _gate_clean(challenger, chal_score)
+            and _record_dose(challenger) > _record_dose(incumbent)):
+        return True
+    return chal_score < inc_score and not (
+        _gate_clean(incumbent, inc_score)
+        and _gate_clean(challenger, chal_score)
+        and _record_dose(incumbent) > _record_dose(challenger))
 
 
 def selection_score(chat_a_nll, retention_nll,
@@ -192,13 +344,19 @@ def selection_score(chat_a_nll, retention_nll,
     return float(chat_a_nll) + max(0.0, float(retention_nll) - float(bar))
 
 def select_candidate(records):
-    """Lowest composite selection score wins; ties keep the earlier index."""
-    def key(rec):
-        score = rec.get("selection_score")
-        if score is None:
-            score = selection_score(rec["chat_a_nll"], rec["retention_nll"])
-        return (float(score), int(rec.get("index", 0)))
-    return min(records, key=key)
+    """Fold challenger_replaces in index order.
+
+    This is the same pairwise rule the split round applies as each
+    candidate finishes, so the persisted best and the final selection
+    over receipts always agree. Strict minimum still wins whenever
+    the dose preference conditions are not met.
+    """
+    ordered = sorted(records, key=lambda r: int(r.get("index", 0)))
+    best = ordered[0]
+    for rec in ordered[1:]:
+        if challenger_replaces(best, rec):
+            best = rec
+    return best
 
 def hebbian_lr(candidate_lr, base_lr, hebbian_lr=0.0003):
     """Scale the Hebbian dose with the candidate dose, never above base.

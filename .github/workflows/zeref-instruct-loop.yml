@@ -116,6 +116,13 @@ jobs:
           fi
           python3 - <<'PY'
           import json, urllib.request
+          # Run 51190168526 (2026-12-22) died here: 7 upgrade skills, each
+          # an unbounded CPU generation with a 120s timeout, and the first
+          # draft timed out, which also blocked lesson and dictionary
+          # admission later in the job. Bound every draft (num_predict
+          # caps the tokens the prompt already asks to keep under 120
+          # words) and let one slow draft fail alone, labeled, instead of
+          # killing the whole loop. Admission screens are untouched.
           skills = json.load(open("/tmp/skills.json"))
           texts = {}
           for skill in skills:
@@ -129,12 +136,18 @@ jobs:
                   "http://localhost:11434/api/generate",
                   data=json.dumps({"model": "smollm2:360m",
                                    "prompt": prompt,
-                                   "stream": False}).encode(),
+                                   "stream": False,
+                                   "options": {"num_predict": 180,
+                                               "temperature": 0.2}}).encode(),
                   headers={"Content-Type": "application/json"})
-              texts[skill] = json.load(
-                  urllib.request.urlopen(req, timeout=120))["response"]
+              try:
+                  texts[skill] = json.load(
+                      urllib.request.urlopen(req, timeout=240))["response"]
+              except Exception as exc:
+                  print(f"teacher draft skipped for {skill}: "
+                        f"{type(exc).__name__}")
           json.dump(texts, open("/tmp/teacher-texts.json", "w"))
-          print(f"teacher drafts: {len(texts)}")
+          print(f"teacher drafts: {len(texts)} of {len(skills)}")
           PY
       - name: Run instruct cycle and its tests
         run: |
