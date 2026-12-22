@@ -148,8 +148,13 @@ class DriftComparisonTest(unittest.TestCase):
 
     def fake_fetch_factory(self, head=None, manifest=None, fail=False):
         revision = self.pins["hf_revision"]
-        manifest = manifest if manifest is not None else {
-            "files": dict(self.kit_files)}
+        if manifest is None:
+            files = dict(self.kit_files)
+            # Orphan entries are receipted from the same manifest; a
+            # matching manifest carries a hash for each of them.
+            for entry in kit.ORPHAN_KIT_ENTRIES:
+                files[entry] = "a" * 64
+            manifest = {"files": files}
 
         def fetch(url):
             if fail:
@@ -167,6 +172,25 @@ class DriftComparisonTest(unittest.TestCase):
         for repo in receipt["repos"].values():
             self.assertTrue(repo["head_matches_pin"])
             self.assertTrue(all(f["match"] for f in repo["manifest_files"]))
+
+    def test_orphan_manifest_hashes_recorded_and_missing_fails(self):
+        hashes = {entry: "b" * 64 for entry in kit.ORPHAN_KIT_ENTRIES}
+        results = kit.orphan_manifest_hashes(hashes)
+        self.assertTrue(all(r["match"] for r in results))
+        self.assertTrue(all(r["status"] == "ORPHAN_NOT_CONSUMED"
+                            for r in results))
+        del hashes["cosmos_born.pt"]
+        results = {r["entry"]: r
+                   for r in kit.orphan_manifest_hashes(hashes)}
+        self.assertFalse(results["cosmos_born.pt"]["match"])
+        self.assertEqual(results["cosmos_born.pt"]["matched_by"], "absent")
+        receipt, ok = kit.drift_check(
+            self.registry, self.pins,
+            fetch=self.fake_fetch_factory(
+                manifest={"files": dict(self.kit_files)}))
+        self.assertFalse(ok)
+        self.assertTrue(any("orphan manifest entry missing" in n
+                            for n in receipt["notes"]))
 
     def test_drift_fails_when_head_moved(self):
         receipt, ok = kit.drift_check(
