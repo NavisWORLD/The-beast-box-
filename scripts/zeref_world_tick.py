@@ -58,6 +58,7 @@ from world.recorded_dice import (  # noqa: E402
     state12_hex,
     turn_seed,
 )
+from beastbox.sensor_registry import condition54_bands_receipt  # noqa: E402
 from world.sensorium_bridge import ambient_fields, compute_condition54  # noqa: E402
 from world.spark_sensor import fields_with_live_sense, spark_tick  # noqa: E402
 
@@ -262,6 +263,8 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
     for n in range(ticks):
         tick = int(state["tick"]) + 1
         node_before = state["node"]
+        visited_before = list(
+            (state.get("memory") or {}).get("visited_nodes") or [])
         curr_fields = ambient_fields(
             next(x for x in state["nodes"] if x["node_id"] == node_before), tick)
         curr_fields = fields_with_live_sense(curr_fields, sense_payload)
@@ -323,6 +326,19 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
             {"nodes": state["nodes"], "node": node_before, "tick": tick - 1}))
         world_hash_after = sha256_hex(canonical_json(
             {"nodes": new_state["nodes"], "node": new_state["node"], "tick": tick}))
+        # B5 game band from the applied action this tick and B6 world band
+        # from the field differential, both DERIVED and bounded, on the
+        # hash-chained condition54 receipt. Novelty is 1 only when the
+        # applied action lands on a node not visited before this tick.
+        applied = result["applied"]
+        game_events = {
+            "moves": 1 if applied.get("kind") == "MOVE" else 0,
+            "inspections": int(applied.get("inspected_count") or 0),
+            "mutations": 1 if result["mutated"] else 0,
+            "novelty": 1.0 if new_state["node"] not in visited_before else 0.0,
+        }
+        condition54_bands = condition54_bands_receipt(
+            prev_fields, curr_fields, game_events)
         receipt = {
             "schema": CHAIN_SCHEMA,
             "tick": tick,
@@ -334,6 +350,7 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
             "world_state_hash_after": world_hash_after,
             "state12": [round(float(x), 6) for x in state12],
             "condition54": [round(float(x), 6) for x in condition54],
+            "condition54_bands": condition54_bands,
             "rms_12d": round(float(rms_12d), 6),
             "rms_42d": round(float(rms_42d), 6),
             "m42": m42,
