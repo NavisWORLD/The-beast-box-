@@ -6,6 +6,8 @@ untouched, no lifetime ceilings.
 """
 import json
 import re
+
+import pytest
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -36,8 +38,11 @@ if _stubbed:
     # module and expect the full 100 pair sets.
     del sys.modules["rawrphos_chat_eval"]
 from zeref_pin_preflight import preflight  # noqa: E402
+from zeref_mouth12_train import encode_row, pool_entry  # noqa: E402
+from zeref_served_shape import encode_chat_row  # noqa: E402
 from zeref_training_recipe import (  # noqa: E402
-    GATE_BARS, is_fresh_row, kept_dose_receipt, row_fresh_weight)
+    GATE_BARS, fresh_tranche_guard, is_fresh_row, kept_dose_receipt,
+    row_fresh_weight)
 
 BASE = 2788  # measured base rows before EXTRA, run 51080307104 era
 
@@ -161,3 +166,76 @@ def test_stale_counters_recounted_and_ledger_derives():
                           / "manifest.json").read_text())
     assert lessons["mix_cap"]["frac"] == 0.65
     assert lessons["heldout_rows"] == 140
+
+
+def _word_encode(text, add_bos=False, add_eos=False):
+    ids = [len(word) + 3 for word in str(text).split()]
+    return ([1] if add_bos else []) + ids + ([2] if add_eos else [])
+
+
+def _fresh_rows(count=700):
+    rows = []
+    for i in range(count):
+        row = {"mode": "chat", "source": "zeref-lessons-006",
+               "user": "lesson question %d" % i,
+               "assistant": "lesson answer %d with care" % i,
+               "fresh_tranche": True}
+        if i % 2 == 0:
+            # Served-shape branch, with a recorded state descriptor
+            # so the Mouth12 lane also builds its hidden variant.
+            descriptor = json.dumps({
+                "schema": "lived-state-descriptor-v1",
+                "state12": [0.1] * 12})
+            row["served_shape"] = True
+            row["messages"] = [
+                {"role": "system", "content": descriptor},
+                {"role": "system", "content": "You are Zeref."},
+                {"role": "user", "content": row["user"]}]
+        rows.append(row)
+    return rows
+
+
+def test_fresh_tranche_survives_encode_and_pool_both_lanes():
+    # Run 106 break: corpus marked 700, trainer saw 0. The marker
+    # dropped in encode_chat_row (both branches), in Mouth12
+    # pool_entry, and in the plain lane inline pool dict. All 700
+    # must now reach the pool at bounded weight 3, both lanes.
+    rows = _fresh_rows(700)
+    plain_pool = [pool_entry(encode_chat_row(_word_encode, r))
+                  for r in rows]
+    mouth_pool = [pool_entry(encode_row(_word_encode, r))
+                  for r in rows]
+    for pool in (plain_pool, mouth_pool):
+        assert len(pool) == 700
+        assert sum(1 for r in pool if r.get("fresh_tranche")) == 700
+        assert {row_fresh_weight(r, 20.0) for r in pool} == {3.0}
+        receipt = fresh_tranche_guard(pool, 20.0)
+        assert receipt["lessons_006_rows"] == 700
+        assert receipt["fresh_tranche_rows"] == 700
+        assert receipt["fresh_tranche_weight"] == 3.0
+    # Served rows kept their state pairing in the Mouth12 lane.
+    assert sum(1 for r in mouth_pool if r.get("state12")) == 350
+    # Unmarked rows stay unmarked and weight 1.
+    old = {"mode": "chat", "source": "zeref-lessons-006",
+           "user": "old question", "assistant": "old answer here"}
+    entry = pool_entry(encode_chat_row(_word_encode, old))
+    assert "fresh_tranche" not in entry
+    assert row_fresh_weight(entry, 20.0) == 1.0
+
+
+def test_fresh_tranche_guard_fails_closed_when_marker_lost():
+    lost = [{"source": "zeref-lessons-006"} for _ in range(700)]
+    with pytest.raises(ValueError, match="fresh_tranche marker lost"):
+        fresh_tranche_guard(lost, 20.0)
+    # Small pools and empty pools are not the break.
+    assert fresh_tranche_guard(lost[:699], 20.0)[
+        "fresh_tranche_rows"] == 0
+    assert fresh_tranche_guard([], 20.0)["lessons_006_rows"] == 0
+    # Trainer and corpus both guard, one pool builder both lanes.
+    trainer = (ROOT / "scripts/zeref_continuation_006.py").read_text()
+    assert "chat_pool.append(M12.pool_entry(example))" in trainer
+    assert "fresh_tranche_guard(chat_pool,20.0)" in trainer
+    assert "fresh_tranche_guard(chat_pool,fresh_weight)" in trainer
+    corpus_src = (ROOT / "scripts/zeref_chat_corpus.py").read_text()
+    assert "fresh_tranche_guard(rows,20.0)" in corpus_src
+    assert '"fresh_tranche":fresh_tranche' in corpus_src
