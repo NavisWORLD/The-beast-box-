@@ -511,6 +511,22 @@ def talk_receipt_to_turn(reply: dict, teacher: dict | None = None,
         "checkpoint_sha256": reply.get("checkpoint_sha256"),
         "door_kinds": (reply.get("decoding") or {}).get("door_kinds", []),
         "teacher_status": (teacher or {}).get("status"),
+        # Admission receipt, 2026-12-22 audit: 232 public Talk turns
+        # carried only a coarse status, so 161 quality rejections had
+        # no recorded reason anywhere on the data branch. The reason,
+        # source, attempts, and Hebbian outcome ride here now. Screens
+        # unchanged; this only records why they decided as they did.
+        "teacher_gate_verdict": (teacher or {}).get("gate_verdict"),
+        "teacher_lesson_source": (teacher or {}).get("lesson_source"),
+        "teacher_attempts": (teacher or {}).get("teacher_attempts"),
+        "teacher_door_failures": (teacher or {}).get("door_failures") or [],
+        "teacher_parse_diagnostics": (
+            teacher or {}).get("parse_diagnostics"),
+        "teacher_hebbian_applied": bool(
+            ((teacher or {}).get("hebbian") or {}).get("applied")),
+        "teacher_hebbian_delta_norm": (
+            ((teacher or {}).get("hebbian") or {}).get(
+                "weight_delta_norm")),
         "teacher_lesson_clean": _clean_teacher_lesson(reply, teacher),
         "heartbeat_is_learning": False,
     }
