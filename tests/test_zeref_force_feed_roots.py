@@ -51,7 +51,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.65
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
     assert _cap(0.65) == 5177 and _cap(0.65) > 4725
-    assert _cap(0.04) == 116 and _cap(0.04) > 85
+    assert _cap(0.04) == 116 and _cap(0.04) > 97
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
 
@@ -82,7 +82,7 @@ def test_talk_and_self_study_pool_entry(monkeypatch):
     study = corpus.extra_slice(
         "evidence/zeref-growing-self-study/dialogue.jsonl", 0.02, 1,
         BASE, corpus.held)
-    assert len(talk) == 85
+    assert len(talk) == 97
     assert len(study) == 1
 
 
