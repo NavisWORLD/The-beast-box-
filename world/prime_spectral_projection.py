@@ -141,9 +141,16 @@ def project_distribution(counts: Sequence[float] | Mapping[str, float]) -> np.nd
     """phi(p) in R^54: centered prime-spectral projection of a distribution."""
     p = probabilities_from_counts(counts)
     k = len(p)
-    features = np.stack([raw_features(n + 1) for n in range(k)])
-    expected = p @ features
-    uniform = features.mean(axis=0)
+    features = [raw_features(n + 1) for n in range(k)]
+    # math.fsum is exactly rounded and summation-order independent, so
+    # the projection recomputes identically across BLAS builds and a
+    # uniform distribution cancels to exactly zero.
+    expected = np.array([
+        math.fsum(float(p[n]) * float(features[n][j]) for n in range(k))
+        for j in range(FEATURE_WIDTH)])
+    uniform = np.array([
+        math.fsum(float(features[n][j]) for n in range(k)) / k
+        for j in range(FEATURE_WIDTH)])
     phi = 0.5 * (expected - uniform)
     if phi.shape != (FEATURE_WIDTH,) or not np.isfinite(phi).all():
         raise ArithmeticError("prime-spectral projection produced an invalid vector")
