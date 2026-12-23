@@ -265,7 +265,7 @@ def test_draw_simulated_spark_recorded_path_monkeypatched(monkeypatch):
         # the bit at that position in the table.
         pos = gcr._shuffled_position(seq) % gcr._TOTAL_SHOTS
         assert draw["position"] == pos
-        assert draw["bit"] == (table[pos // 8] >> (pos % 8)) & 1
+        assert draw["bit"] == (table[pos // 8] >> (7 - (pos % 8))) & 1  # MSB-first packing
         assert draw["bit"] in (0, 1)
     # A small table also works when the position fits inside it
     # (seq 0 shuffles to position 0).
@@ -276,7 +276,7 @@ def test_draw_simulated_spark_recorded_path_monkeypatched(monkeypatch):
     draw = draw_simulated_spark(small, seq=0)
     assert draw["label"] == "RECORDED"
     assert draw["position"] == 0
-    assert draw["bit"] == 0  # low bit of 0b10110010
+    assert draw["bit"] == 1  # MSB-first: first packed bit of 0b10110010
 
 
 def test_recorded_pin_still_matches_appetite_loop():

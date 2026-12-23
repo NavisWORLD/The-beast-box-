@@ -25,10 +25,13 @@ import hashlib
 import json
 import re
 from pathlib import Path
-
-from world.graduation_gate import load_heldout_hashes, normalize_prompt, screen
+import sys
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from world.graduation_gate import load_heldout_hashes, normalize_prompt, screen
 
 
 def canonical_json(obj) -> str:

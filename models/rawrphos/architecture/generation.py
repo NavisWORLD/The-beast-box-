@@ -7,7 +7,7 @@ import torch
 @torch.inference_mode()
 def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=None,
              generator=None,use_cache=True,deadline=None,cancelled=None,control_vector=None,
-             repetition_penalty=1.0,no_repeat_ngram=0,condition54=None):
+             repetition_penalty=1.0,no_repeat_ngram=0,condition54=None,vocab_limit=None):
     if ids.ndim!=2 or ids.shape[0]!=1: raise ValueError('generation accepts one nonempty prompt')
     if type(max_new_tokens) is not int or not 1<=max_new_tokens<=1024: raise ValueError('invalid token budget')
     if not math.isfinite(temperature) or temperature<0: raise ValueError('invalid temperature')
@@ -15,6 +15,7 @@ def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=N
     if ids.shape[1]+max_new_tokens>model.config.max_seq_len: raise ValueError('prompt and output exceed context')
     if not math.isfinite(repetition_penalty) or repetition_penalty<1: raise ValueError('invalid repetition_penalty')
     if type(no_repeat_ngram) is not int or no_repeat_ngram<0: raise ValueError('invalid no_repeat_ngram')
+    if vocab_limit is not None and (type(vocab_limit) is not int or not 1<=vocab_limit<=model.config.vocab_size): raise ValueError('invalid vocab_limit')
     model.eval(); cache=None; full=ids; start=ids.shape[1]
     for _ in range(max_new_tokens):
         if (deadline is not None and time.monotonic()>deadline) or (cancelled is not None and cancelled()):
@@ -24,6 +25,8 @@ def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=N
                   control_vector=control_vector,**({'condition54':condition54} if condition54 is not None else {}))
         cache=out['past_key_values']; logits=out['logits'][:,-1,:].float()
         if not bool(torch.isfinite(logits).all()): raise FloatingPointError('nonfinite generation logits')
+        # Grown vocab rows past the tokenizer have no token string yet; never sample them.
+        if vocab_limit is not None and vocab_limit<logits.shape[-1]: logits[:,vocab_limit:]=float('-inf')
         # Optional anti-repetition over GENERATED tokens only (defaults = old behavior).
         gen=full[0,start:].tolist()
         if repetition_penalty>1 and gen:

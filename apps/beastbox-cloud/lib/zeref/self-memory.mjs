@@ -94,6 +94,10 @@ const BUNDLED=Object.freeze({
  'evidence/zeref-knowledge-001/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-001/dialogue.jsonl',import.meta.url),
  'evidence/zeref-knowledge-002/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-002/dialogue.jsonl',import.meta.url),
  'evidence/zeref-knowledge-003/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-knowledge-003/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-talk-lessons/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-talk-lessons/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-lessons-007/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-lessons-007/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-growing-self-study/dialogue.jsonl':()=>new URL('../../../../evidence/zeref-growing-self-study/dialogue.jsonl',import.meta.url),
+ 'evidence/zeref-dictionary-shelf/entries.jsonl':()=>new URL('../../../../evidence/zeref-dictionary-shelf/entries.jsonl',import.meta.url),
  'apps/beastbox-cloud/public/zeref-messages/seed-registry.json':()=>new URL('../../public/zeref-messages/seed-registry.json',import.meta.url),
 });
 const jsonl=t=>String(t??'').split('\n').map(l=>{try{return l.trim()?JSON.parse(l):null;}catch{return null;}}).filter(Boolean);
@@ -103,6 +107,7 @@ async function sourceText(path,ok){const tries=[];const u=BUNDLED[path];
  tries.push(async()=>{const r=await fetch(RAW+'main/'+path,{cache:'no-store',signal:AbortSignal.timeout(8000)});return r.ok?r.text():null;});
  for(const t of tries){try{const v=await t();if(v!=null&&ok(v))return v;}catch{}}return null;}
 const isDialogue=t=>jsonl(t).some(r=>typeof r?.assistant==='string');
+const isDictionary=t=>jsonl(t).some(r=>typeof r?.word==='string'&&typeof r?.definition==='string');
 const isReadLog=t=>jsonl(t).some(r=>typeof r?.text==='string'&&typeof r?.license==='string');
 const isRegistry=t=>{try{return Array.isArray(JSON.parse(t)?.seeds);}catch{return false;}};
 const readLogDates=()=>{const d=Date.now();return [0,1,2].map(i=>`evidence/zeref-read-001/${new Date(d-i*864e5).toISOString().slice(0,10)}.jsonl`);};
@@ -116,8 +121,15 @@ export const FABRIC=Object.freeze([
   try{const r=await fetch(RAW+'zeref-diary/zeref/latest.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});const j=r.ok?await r.json():null;return {diary:recent(j)||[],from:'github'};}catch{return {};}}},
  {source:'read',load:async()=>({reads:(await Promise.all(readLogDates().map(p=>sourceText(p,isReadLog)))).flatMap(t=>jsonl(t)),from:'repo'})},
  {source:'node',load:async()=>{const t=await sourceText('apps/beastbox-cloud/public/zeref-messages/seed-registry.json',isRegistry);try{return {seeds:JSON.parse(t).seeds,from:'repo'};}catch{return {};}}},
- ...[['zeref-lessons-006','lesson'],['zeref-knowledge-001','library'],['zeref-knowledge-002','library'],['zeref-knowledge-003','library']].map(([shelf,source])=>({source,shelf,
+ ...[['zeref-lessons-006','lesson'],['zeref-knowledge-001','library'],['zeref-knowledge-002','library'],['zeref-knowledge-003','library'],
+ ['zeref-talk-lessons','lesson'],['zeref-lessons-007','lesson'],['zeref-growing-self-study','library']].map(([shelf,source])=>({source,shelf,
   load:async()=>{const path=`evidence/${shelf}/dialogue.jsonl`;return {lessons:jsonl(await sourceText(path,isDialogue)).map(r=>({...r,shelf,path})),from:'repo'};}})),
+ // Dictionary shelf definitions join as TAUGHT library rows, word as topic, source and license kept on the row.
+ // Admission into training still runs through the bounded teacher gate; this shelf only lets Talk read a definition.
+ {source:'library',shelf:'zeref-dictionary-shelf',load:async()=>{const path='evidence/zeref-dictionary-shelf/entries.jsonl';
+  const lessons=jsonl(await sourceText(path,isDictionary)).filter(r=>r&&typeof r.word==='string'&&typeof r.definition==='string')
+   .map(r=>({topic:r.word,assistant:`${r.word}${r.part_of_speech?` (${r.part_of_speech})`:''} means ${r.definition}`,shelf:'zeref-dictionary-shelf',path,license:r.license||null}));
+  return {lessons,from:'repo'};}},
 ]);
 let cache=null;
 let teacherPending=Promise.resolve();

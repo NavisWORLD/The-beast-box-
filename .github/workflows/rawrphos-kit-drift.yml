@@ -1,0 +1,57 @@
+name: Rawrphos kit drift check
+
+# Connecting logic guard: the Hugging Face kit (phera-ra/Rawrphos, same head
+# as phera-ra/QC67_cosmo) is the canonical info and guidelines source, and
+# GitHub is the canonical implementation and receipts source. This workflow
+# proves the two still agree: both HF heads equal the pinned revision in
+# models/qc67/pins.json, and every pinned kit file hash matches the kit
+# RELEASE_MANIFEST.json at that revision. It never writes pins or registry.
+# A moved head or a hash mismatch fails closed and waits for an
+# owner-approved pull request. See docs/RAWRPHOS_KIT_CONNECTING_LOGIC.md.
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "models/qc67/pins.json"
+      - "models/qc67/guidelines/**"
+      - "docs/RAWRPHOS_KIT_CONNECTING_LOGIC.md"
+      - ".github/workflows/rawrphos-kit-drift.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rawrphos-kit-drift-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Registry validation and HF drift check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate guideline registry offline
+        run: python3 models/qc67/guidelines/validate.py
+
+      - name: Run guideline registry tests
+        run: python3 models/qc67/guidelines/test_guidelines.py -v
+
+      - name: Drift check against Hugging Face (bounded retry, fail closed)
+        run: >-
+          python3 models/qc67/guidelines/validate.py --drift
+          --receipt rawrphos-kit-drift-receipt.json
+
+      - name: Upload drift receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rawrphos-kit-drift-receipt
+          path: rawrphos-kit-drift-receipt.json
+          if-no-files-found: warn
+          retention-days: 90

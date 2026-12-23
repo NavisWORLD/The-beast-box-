@@ -28,6 +28,7 @@ def test_authenticated_real_generation_and_rejection(trained):
     assert response.status_code==200,response.text
     assert response.json()['usage']['completion_tokens']>0
     assert response.json()['checkpoint_sha256']==info['checkpoint_sha256']
+    assert response.json()['parameter_count']==info['parameter_count']
     assert client.post('/v1/completions',headers=auth,json=dict(request,model='other')).status_code==400
     assert client.post('/v1/completions',headers=auth,json=dict(request,max_tokens=10000)).status_code==400
     assert client.post('/v1/completions',headers=auth,json=dict(request,stream=True)).status_code==200
@@ -185,3 +186,56 @@ def test_native_control_reaches_every_cached_decode_step_not_only_prefill(traine
     assert cached_calls[0][1] is False
     assert all(past and width==1 for width,past in cached_calls[1:])
     assert all(not past for _,past in uncached_calls)
+
+
+def test_grown_width_vocab_body_checkpoint_serves_through_engine(tmp_path):
+    # Growth run shape: grow_width 32, grow_vocab 64, grow_body 8.
+    # Producers still emit 54 slots; the grown body serves at width 62,
+    # and grown vocab rows past the tokenizer are never sampled.
+    from rawrphos.architecture.model import (
+        RawrphosConfig, RawrphosLM, grow_body, grow_vocab, grow_width,
+        upgrade_to_cond54, upgrade_to_cond54_direct, upgrade_to_hebbian,
+        upgrade_to_trinity)
+    from rawrphos.inference.engine import Engine
+    from rawrphos.tokenizer.tokenizer import RawrphosTokenizer
+    from rawrphos.training.checkpoint import load_checkpoint, save_checkpoint, rng_state
+    t = RawrphosTokenizer.train(['The little cat sat on a warm mat.'] * 10, 300)
+    torch.manual_seed(11)
+    m = RawrphosLM(RawrphosConfig(
+        vocab_size=t.vocab_size, d_model=32, n_heads=4, n_layers=2,
+        max_seq_len=512))
+    m = upgrade_to_hebbian(upgrade_to_cond54_direct(
+        upgrade_to_cond54(upgrade_to_trinity(m))))
+    parent_vocab = m.config.vocab_size
+    m, _ = grow_width(m, add_hidden=32)
+    m, _ = grow_vocab(m, add=64)
+    m, _ = grow_body(m, add=8)
+    assert m.config.body_dim == 50 and m.state_width == 62
+    assert m.config.vocab_size == parent_vocab + 64
+    p = tmp_path / 'grown'
+    meta = save_checkpoint(p, m, t, {
+        'training_steps': 50864, 'training_tokens': 1, 'training_seq_len': 8,
+        'release_status': 'test-fixture-grown', 'hardware': {'device': 'cpu'}},
+        {'rng': rng_state()})
+    assert meta['body_dim'] == 50 and meta['max_body_dim'] is None
+    assert meta['tokenizer_vocab_size'] == parent_vocab
+    assert meta['unassigned_vocab_rows'] == 64
+    loaded = load_checkpoint(p, load_training_state=False)
+    assert loaded['model'].config.body_dim == 50
+    engine = Engine(p, max_new_tokens=8)
+    info = engine.info()
+    assert info['body_dim'] == 50 and info['state_width'] == 62
+    assert info['unassigned_vocab_rows'] == 64
+    producer = [0.1] * 54
+    widened = Engine.validate_condition54(producer, 62)
+    assert widened[:54] == producer and widened[54:] == [0.0] * 8
+    assert Engine.validate_condition54([0.0] * 62, 62) == [0.0] * 62
+    assert Engine.validate_condition54(producer) == producer
+    with pytest.raises(ValueError, match='condition54'):
+        Engine.validate_condition54([0.0] * 63, 62)
+    with pytest.raises(ValueError, match='condition54'):
+        Engine.validate_condition54([2.0] * 54, 62)
+    for cond in (producer, [0.0] * 62, None):
+        text = ''.join(engine.tokens(
+            'The cat', max_tokens=4, temperature=0, condition54=cond))
+        assert isinstance(text, str)

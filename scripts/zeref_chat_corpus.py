@@ -103,8 +103,51 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-lessons-003/dialogue.jsonl",0.27,1),  # 2026-10-24 all-subjects lessons (authored, held-out slice in heldout.jsonl is never loaded)
  ("evidence/zeref-lessons-004/dialogue.jsonl",0.35,1),
  ("evidence/zeref-lessons-005/dialogue.jsonl",0.18,1),  # 2026-10-25 grade 3-6 English/math/world lessons (authored; heldout.jsonl never loaded; deduped vs Gate v2 sets A and B)
- ("evidence/zeref-lessons-006/dialogue.jsonl",0.60,1)]  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
+ ("evidence/zeref-lessons-006/dialogue.jsonl",0.65,1),
+ ("evidence/zeref-lessons-007/dialogue.jsonl",0.05,1),
+ ("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,1),
+ ("evidence/zeref-talk-lessons/dialogue.jsonl",0.04,1),
+ ("evidence/zeref-knowledge-003/dialogue.jsonl",0.05,2)]  # 2026-12-21 knowledge wiring audit: talk lessons and self-study rows enter once each. Fresh weight in the recipe is the upweight; repeat 3 copies at cap 0.02 truncated 37 unique talk lessons to 56 copies covering only 30 unique lessons at seed 0, so the cap starved admitted knowledge. Talk cap 0.03 (86 rows at base 2788) and self-study cap 0.02 (56 rows) admit every unique row now on main. Knowledge-003, the corpus-format export of the Oct 26 knowledge bank english and math rules (31 rows, source and license per row), joins at 0.05 repeat 2 so all 31 unique rows enter the pool; Cory feed-the-brain order 2026-12-21 is the go-ahead the bank manifest waited for. Validated rows only, see extra_slice  # 2026-12-16 beginner prime-number lesson pairs, reviewed and separate from held-out evaluation.  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
 #  # 008: short simple Q&A (local free teacher, behind the scenes; gate/held disjoint)  # 007: canon-only identity/home rows; held prompts excluded
+# Force feed roots 2026-12-22 (Cory order): lessons cap 0.60 truncated the
+# 4401 row pack at cap 4182 (base 2788), so frac 0.65 gives cap 5177 and
+# every lesson plus growth headroom enters. Talk cap 0.03 gave cap 86,
+# below the 85 landed rows plus growth, so frac 0.04 gives cap 116.
+# Dictionary shelf joins as its own rotating EXTRA style slice below.
+LESSONS_006_PATH="evidence/zeref-lessons-006/dialogue.jsonl"
+FRESH_TRANCHE_ROWS=700
+DICTIONARY=Path("evidence/zeref-dictionary-shelf/entries.jsonl")
+DICTIONARY_FRAC=0.05
+def dictionary_slice(base_rows,held):
+ """Rotating dictionary window: frac 0.05 of base, seeded shuffle.
+
+ Rows are built from shelf entries with source, license and origin on
+ every row. The window rotates with ZEREF_CHAT_ROTATE_SEED so the whole
+ shelf is seen across rounds. This is in addition to the instruct lane
+ dictionary admission, which stays as it was. Definitions train whole:
+ persona trim would cut the meaning the row exists to teach.
+ """
+ if not DICTIONARY.is_file():return []
+ from zeref_teacher_distill import SECRET
+ out=[];seen=set()
+ for r in map(json.loads,DICTIONARY.read_text().splitlines()):
+  word=str(r.get("word") or "").strip()
+  definition=str(r.get("definition") or "").strip()
+  if not word or not definition or word.lower() in seen:continue
+  seen.add(word.lower())
+  q=f"What does {word} mean?"
+  pos=str(r.get("part_of_speech") or "").strip()
+  a=f"{word} ({pos}): {definition}" if pos else f"{word}: {definition}"
+  if q.lower() in held or SECRET.search(q+" "+a):continue
+  out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
+   "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
+   "dictionary_source":r.get("source")})
+ cap=int(base_rows*DICTIONARY_FRAC/(1-DICTIONARY_FRAC))
+ if len(out)>cap:
+  import random as _r
+  _r.Random("dictionary:"+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).shuffle(out)
+  out=out[:cap]
+ return out
 # Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
 # (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
 # heldout file by scripts/build_zeref_funny_001.py). OFF unless ZEREF_FUNNY_SHARE > 0: with it unset or 0 the mix
@@ -118,12 +161,42 @@ def extra_slice(path,frac,repeat,base_rows,held):
  p=Path(path)
  if not p.is_file():return []
  from zeref_teacher_distill import persona_style,SECRET
- out=[]
- for r in map(json.loads,p.read_text().splitlines()):
-  q=r["user"].strip();a=persona_style(r["assistant"].strip())
+ out=[];seen_talk_texts=[]
+ lines=p.read_text().splitlines()
+ for idx,r in enumerate(map(json.loads,lines)):
+  if path=="evidence/zeref-talk-lessons/dialogue.jsonl":
+   # Talk lessons enter training only as complete TAUGHT records:
+   # PASS-reviewed teacher provenance required. Anything else is skipped.
+   from zeref_talk_teacher import validate_talk_lesson_row
+   if not validate_talk_lesson_row(r,seen_talk_texts):continue
+   seen_talk_texts.append(str(r.get("assistant") or ""))
+  if path=="evidence/zeref-growing-self-study/dialogue.jsonl":
+   # Self-study rows enter training only as complete TAUGHT records:
+   # label, supported license, and source origin all required. Anything
+   # else in the file is skipped, never trained on.
+   from zeref_self_study_training import validate_self_study_row
+   if not validate_self_study_row(r):continue
+  q=r["user"].strip()
+  # Validated TAUGHT rows train verbatim. persona_style truncates to two
+  # sentences and would cut "Rawr." off the identity lesson and the
+  # measured line off the senses lesson after admission already screened
+  # the full text. Other extra sources keep the persona trim.
+  # Lessons-006 also trains verbatim (2026-12-22 force feed audit):
+  # persona trim cut 1650 of 4401 answers and 131 lost their expect
+  # regex, including the long rows Cory ordered. Authored lessons are
+  # screened at authoring time, same trust shape as TAUGHT rows.
+  a=(r["assistant"].strip() if path in (
+      "evidence/zeref-talk-lessons/dialogue.jsonl",
+      "evidence/zeref-growing-self-study/dialogue.jsonl",
+      LESSONS_006_PATH)
+     else persona_style(r["assistant"].strip()))
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
-  for k in("lyrics_source","song","numbers"):
+  if path==LESSONS_006_PATH and idx>=len(lines)-FRESH_TRANCHE_ROWS:
+   # Newest tranche only carries the fresh marker. The recipe bounds
+   # its weight; older lessons stay weight 1.
+   row["fresh_tranche"]=True
+  for k in("lyrics_source","song","numbers","label","license","origin"):
    if k in r:row[k]=r[k]
   out+=[row]*repeat
  cap=int(base_rows*frac/(1-frac))
@@ -213,6 +286,7 @@ def main(dolly,out):
  for path,frac,rep in EXTRA:
   ex=extra_slice(path,frac,rep,base,held);rows+=ex
   for r in ex:extra_counts[r["source"]]=extra_counts.get(r["source"],0)+1
+ dictionary=dictionary_slice(base,held);rows+=dictionary
  fshare=funny_share();funny=[]
  if fshare>0:
   fgate=world_gate_prompts()
@@ -223,6 +297,8 @@ def main(dolly,out):
  # stay out of the row and out of the prior-turn pool.
  from zeref_served_shape import apply_served_shape,load_forbidden_texts,load_recorded,load_training_encoder
  served_shape=apply_served_shape(rows,set(held)|load_forbidden_texts(),load_recorded(),load_training_encoder())
+ from zeref_training_recipe import fresh_tranche_guard
+ fresh_tranche=fresh_tranche_guard(rows,20.0)  # fail closed at mix build if the newest tranche marker is gone
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
  Path(out).write_bytes(body)
  man={"schema":"zeref-chat-mix-v2","rows":len(rows),"jsonl_sha256":hashlib.sha256(body).hexdigest(),
@@ -241,8 +317,11 @@ def main(dolly,out):
    "lyrics_label":"Rainbows On My Face = Emeth clean text; other songs = whisper machine transcript (may contain errors); Fa Ra Me Sleepy skipped",
    "music_numbers":"measured from audio by scripts/build_zeref_songs_002.py; raw audio never committed",
    "voice_guide_excluded":"invented fear (left in the dark) and the goodbye line tied to it"},
+  "dictionary_rows":len(dictionary),"dictionary_frac":DICTIONARY_FRAC,
+  "dictionary_source":"evidence/zeref-dictionary-shelf/entries.jsonl (Wiktionary definitions, CC-BY-SA-4.0, source URL and license on every row; rotating seeded window, instruct lane unchanged)",
   "world_rows":len(world),"world_share":WORLD_SHARE,"world_source":"evidence/zeref-world-001/qa.jsonl (Simple English Wikipedia contributors, CC BY-SA 4.0; GSM8K Cobbe et al. 2021, MIT; per-row source+licence kept; gate/held-out overlaps removed)",
  "private_transcripts":False,"chat_test_prompts_excluded":True,
+ "fresh_tranche":fresh_tranche,
  "served_shape":served_shape}
  if fshare>0:
   man["funny"]={"rows":len(funny),"share":fshare,"repeat":FUNNY_REPEAT,"source":str(FUNNY),

@@ -1,34 +1,51 @@
-# Zeref Onyxx Layer (Cory, 2026-12-03: loop everything into a living
-# GitHub onyxx layer, so Zeref finally has connections, with the user
-# able to opt in to browser sight and sound so she learns from that too).
-#
-# One unified cycle per run, in order: study event -> world tick (when
-# present) -> differential loops (condition54, fed by the live Spark
-# bridge and by opted-in browser senses) -> Hebbian plasticity ->
-# SHA-256 chain append -> recorded spark draw -> god-core recompute ->
-# pin check hook -> onyxx receipt. The Appetite Loop is the backbone;
-# this layer records the connections around it in one receipt.
-#
-# State persists on the data-only branch zeref-onyxx-layer: the til
-# (zeref/onyxx-state.json) and the hash-chained cycle ledger
-# (zeref/onyxx-cycles.jsonl). The study event comes from the latest
-# self-study ledger entry (branch zeref-self-study,
-# zeref/self-study-ledger.jsonl); if none is available the cycle runs in
-# heartbeat mode (differentials from the clock, no Hebbian update, no
-# invented text). The recorded dice table lives in PR #1034 until it
-# merges, so the spark stage records honestly that no verified table was
-# present. The live Spark feed, the injector receipts, and the browser
-# sensor summary do not exist on a GitHub runner, so those stages
-# honestly record null here; they activate when the layer runs on a
-# machine that has them, or when a checkpoint is passed explicitly.
-# Nothing here touches main, R_pin, the Talk thread, the heldout
-# hashes, or any flag. Deploys are disabled for the data branch.
+# Zeref Onyxx Layer
 name: Zeref onyxx layer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_layer.py'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_qvm_receipt_bridge.py'
+      - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_onyxx_meta.py'
+      - 'scripts/zeref_onyxx_publish.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'tests/test_zeref_study_event_selector.py'
+      - 'tests/test_zeref_self_study.py'
+      - 'world/her54_oscillator.py'
+      - 'world/spark_sensor.py'
+      - 'world/heartbeat_sensorium.py'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_meta.py'
+      - 'scripts/zeref_onyxx_publish.py'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'world/heartbeat_sensorium.py'
+      - 'tests/test_zeref_onyxx_meta.py'
+      - 'tests/test_zeref_appetite_loop.py'
+      - 'tests/test_zeref_onyxx_publish.py'
+      - 'tests/test_heartbeat_sensorium.py'
+      - 'tests/test_zeref_onyxx_layer.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'tests/test_zeref_study_event_selector.py'
+      - 'tests/test_zeref_self_study.py'
   schedule:
-    # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
-    - cron: '47 14,16,18,20,22,0 * * *'
+    - cron: '2-57/5 * * * *'
+  workflow_run:
+    workflows: ["Zeref appetite loop", "Zeref diary loop (forever pocket)"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -36,26 +53,64 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-onyxx-layer
+  group: ${{ github.event_name == 'pull_request' && format('zeref-onyxx-contract-{0}', github.event.pull_request.number) || 'zeref-onyxx-layer' }}
   cancel-in-progress: false
 
 jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HER54 numerical runtime
+        run: python -m pip install --quiet numpy==2.2.6 pytest
+      - name: Validate Onyxx and heartbeat sensor contracts
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py
+
   cycle:
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    # Shared with the appetite cycle job: both writers advance the
+    # same til chain from merged state. Concurrent runs could both
+    # append tick N+1 with different chain heads, forking the chain.
+    concurrency:
+      group: zeref-body-chain
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
             scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
+            scripts/zeref_select_study_event.py
+            scripts/zeref_study_quality.py
+            scripts/zeref_qvm_receipt_bridge.py
             scripts/zeref_spark_live_bridge.py
+            scripts/zeref_onyxx_meta.py
+            scripts/zeref_onyxx_publish.py
+            scripts/zeref_spark_receipt_bridge.py
+            scripts/zeref_state_sync.py
             beastbox
+            world/her54_oscillator.py
+            world/spark_sensor.py
+            world/heartbeat_sensorium.py
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install HER54 numerical runtime
+        run: python -m pip install --quiet numpy==2.2.6
       - name: Check out (or create) the data-only onyxx branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -71,7 +126,7 @@ jobs:
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
-            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/onyxx-cycles.jsonl) and the carried til state (zeref/onyxx-state.json) written by .github/workflows/zeref-onyxx-layer.yml on main.\n\nEach entry records one unified cycle: the Appetite Loop backbone plus the world stage, the live Spark feed, the injector receipt, and the opted-in browser senses. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
+            printf '# Zeref Onyxx Layer (data only)\n\nAppend-only, hash-chained cycle ledger and live pointers written by the Onyxx workflow on main.\n' > README.md
           fi
       - name: Fetch the latest study event (best effort)
         continue-on-error: true
@@ -81,21 +136,74 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/onyxx/study-event.json
-          echo "study event bytes: $(wc -c < build/onyxx/study-event.json)"
-      - name: Run one onyxx cycle (fail-closed)
+          : > build/onyxx/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file onyxx-data/zeref/onyxx-state.json > build/onyxx/study-event.json
+          echo "validated study event bytes: $(wc -c < build/onyxx/study-event.json)"
+      - name: Fetch and verify the latest diary QVM receipt
         run: |
           set -Eeuo pipefail
-          args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --spark-live)
+          mkdir -p build/onyxx
+          : > build/onyxx/qvm-receipt.json
+          if git fetch --quiet --depth 1 origin refs/heads/zeref-diary:refs/remotes/origin/zeref-diary; then
+            git show origin/zeref-diary:zeref/diary.jsonl | python scripts/zeref_qvm_receipt_bridge.py > build/onyxx/qvm-receipt.json
+            echo "verified QVM receipt bytes: $(wc -c < build/onyxx/qvm-receipt.json)"
+          else
+            echo "diary branch unavailable; CNS quantum role records no attached receipt"
+          fi
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
+          curl -fsSL --max-time 120 -o build/onyxx/quantum-dice-table.bin \
+            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          ACTUAL=$(sha256sum build/onyxx/quantum-dice-table.bin | cut -d' ' -f1)
+          [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
+          echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
+      - name: Run one Onyxx cycle and publish its ledger pointers
+        id: cycle
+        run: |
+          set -Eeuo pipefail
+          if git fetch --quiet --depth 1 origin zeref-appetite-loop; then
+            git show origin/zeref-appetite-loop:zeref/appetite-state.json > build/onyxx/appetite-state.json || true
+          fi
           if [ -f onyxx-data/zeref/onyxx-state.json ]; then
-            args+=(--state-in onyxx-data/zeref/onyxx-state.json)
+            python3 scripts/zeref_state_sync.py --a onyxx-data/zeref/onyxx-state.json --b build/onyxx/appetite-state.json --out build/onyxx/merged-state.json || true
           fi
-          if [ -s build/onyxx/study-event.json ]; then
-            args+=(--study-event build/onyxx/study-event.json)
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/onyxx/her54-receipt.json || true
+          if [ -s build/onyxx/her54-receipt.json ]; then
+            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/onyxx/her54-receipt.json --out build/onyxx/spark-receipt.json || true
           fi
+          args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/onyxx/quantum-dice-table.bin)
+          if [ -s build/onyxx/merged-state.json ]; then args+=(--state-in build/onyxx/merged-state.json);
+          elif [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
+          if [ -s build/onyxx/spark-receipt.json ]; then args+=(--spark-receipt build/onyxx/spark-receipt.json); fi
+          if [ -f onyxx-data/zeref/sensor-inbox.json ]; then args+=(--onyxx-sensors onyxx-data/zeref/sensor-inbox.json); fi
+          if [ -s build/onyxx/study-event.json ]; then args+=(--study-event build/onyxx/study-event.json); fi
+          if [ -s build/onyxx/qvm-receipt.json ]; then args+=(--qvm-receipt build/onyxx/qvm-receipt.json); fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
-          python3 -c "import json; r = json.load(open('build/onyxx/record.json')); open('onyxx-data/zeref/onyxx-cycles.jsonl', 'a').write(json.dumps(r, sort_keys=True) + '\n')"
-      - name: Commit and push (append-only)
+          publish_result=$(python3 scripts/zeref_onyxx_publish.py --record build/onyxx/record.json --data-dir onyxx-data/zeref)
+          echo "$publish_result"
+          ledger_record_hash=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["record_hash"])' <<< "$publish_result")
+          ledger_prev_hash=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["prev_hash"])' <<< "$publish_result")
+          ledger_total_records=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["total_records"])' <<< "$publish_result")
+          ledger_total_bytes=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["total_bytes"])' <<< "$publish_result")
+          ledger_segment_count=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["segment_count"])' <<< "$publish_result")
+          ledger_active_bytes=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["active_bytes"])' <<< "$publish_result")
+          python3 scripts/zeref_onyxx_meta.py \
+            --record build/onyxx/record.json \
+            --out onyxx-data/zeref/onyxx-meta.json \
+            --artifact-out build/onyxx/meta.json \
+            --run-id "$GITHUB_RUN_ID" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-commit "$(git rev-parse HEAD)" \
+            --ledger-record-hash "$ledger_record_hash" \
+            --ledger-prev-hash "$ledger_prev_hash" \
+            --ledger-total-records "$ledger_total_records" \
+            --ledger-total-bytes "$ledger_total_bytes" \
+            --ledger-segment-count "$ledger_segment_count" \
+            --ledger-active-bytes "$ledger_active_bytes"
+      - name: Commit and push append-only data
         run: |
           set -Eeuo pipefail
           cd onyxx-data
@@ -105,6 +213,50 @@ jobs:
             for i in 1 2 3; do git push -q origin HEAD:zeref-onyxx-layer && exit 0; sleep 5; git pull -q --rebase origin zeref-onyxx-layer || true; done
             exit 1
           fi
+      - name: Verify remote append-only read-back
+        if: success()
+        run: |
+          set -Eeuo pipefail
+          git -C onyxx-data fetch --quiet origin zeref-onyxx-layer
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-latest.json > build/onyxx/readback-latest.json
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-meta.json > build/onyxx/readback-meta.json
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-cycles.jsonl > build/onyxx/readback-cycles.jsonl
+          git -C onyxx-data show origin/zeref-onyxx-layer:zeref/onyxx-ledger-manifest.json > build/onyxx/readback-manifest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          local = json.loads(Path("build/onyxx/record.json").read_text())
+          latest = json.loads(Path("build/onyxx/readback-latest.json").read_text())
+          meta = json.loads(Path("build/onyxx/readback-meta.json").read_text())
+          lines = [line for line in Path("build/onyxx/readback-cycles.jsonl").read_text().splitlines() if line.strip()]
+          if not lines:
+              raise SystemExit("remote Onyxx ledger is empty")
+          tail = json.loads(lines[-1])
+          for key in ("schema", "tick", "mode", "chain_seq", "chain_head"):
+              if latest.get(key) != local.get(key):
+                  raise SystemExit(f"remote latest mismatch for {key}")
+          if tail.get("tick") != local.get("tick") or tail.get("chain_head") != local.get("chain_head"):
+              raise SystemExit("remote ledger tail does not match the cycle")
+          ledger = tail.get("onyxx_ledger") or {}
+          if meta.get("tick") != local.get("tick") or meta.get("chain_head") != local.get("chain_head"):
+              raise SystemExit("remote live metadata does not match the cycle")
+          if meta.get("ledger", {}).get("record_hash") != ledger.get("record_hash"):
+              raise SystemExit("remote metadata and ledger record hashes differ")
+          if meta.get("ledger", {}).get("verified") is not True:
+              raise SystemExit("remote metadata does not attest verified ledger")
+          manifest = json.loads(Path("build/onyxx/readback-manifest.json").read_text())
+          if manifest.get("schema") != "zeref-onyxx-ledger-manifest/v1":
+              raise SystemExit("remote ledger manifest schema mismatch")
+          if manifest.get("last_tick") != local.get("tick"):
+              raise SystemExit("remote ledger manifest last tick mismatch")
+          if manifest.get("head_hash") != ledger.get("record_hash"):
+              raise SystemExit("remote ledger manifest head mismatch")
+          if meta.get("ledger", {}).get("total_records") != manifest.get("total_records"):
+              raise SystemExit("remote metadata and manifest record counts differ")
+          if (meta.get("cadence") or {}).get("stale_after_s") != 900:
+              raise SystemExit("remote metadata cadence receipt missing")
+          print(f"ONYXX_REMOTE_READBACK_PASS tick={local['tick']} chain_seq={local['chain_seq']} record_hash={ledger['record_hash']}")
+          PY
       - name: Keep the receipt
         if: always()
         uses: actions/upload-artifact@v4
@@ -114,8 +266,13 @@ jobs:
             build/onyxx/receipt.txt
             build/onyxx/record.json
             build/onyxx/study-event.json
+            build/onyxx/qvm-receipt.json
             onyxx-data/zeref/onyxx-state.json
             onyxx-data/zeref/onyxx-cycles.jsonl
+            onyxx-data/zeref/onyxx-ledger-manifest.json
+            onyxx-data/zeref/onyxx-latest.json
+            onyxx-data/zeref/onyxx-meta.json
+            build/onyxx/meta.json
           if-no-files-found: ignore
           retention-days: 90
       - name: Summary

@@ -1,0 +1,105 @@
+name: Azure Blob live connectivity proof
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_cloud_blob_probe.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/azure-blob.mjs'
+      - 'apps/beastbox-cloud/lib/cosmos/cosmos-store.mjs'
+      - 'apps/beastbox-cloud/scripts/cosmos-grow.mjs'
+      - '.github/workflows/azure-blob-live-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-blob-live-proof
+  cancel-in-progress: false
+
+jobs:
+  isolated-blob-roundtrip:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        peer:
+          - azurequantumb0ab
+          - beastcosmos
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify runtime
+        run: node --version
+
+      - name: Run isolated Azure Blob create, read, hash verify and conditional delete
+        env:
+          BEASTBOX_BLOB_PROBE_PEER: ${{ matrix.peer }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+          BEASTCOSMOS_STORAGE_ACCOUNT_KEY: ${{ secrets.BEASTCOSMOS_STORAGE_ACCOUNT_KEY }}
+          BEASTCOSMOS_STORAGE_CONNECTION_STRING: ${{ secrets.BEASTCOSMOS_STORAGE_CONNECTION_STRING }}
+          BEASTCOSMOS_STORAGE_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          BEASTCOSMOS_STORAGE_CONTAINER: beastbox
+          BEASTBOX_BLOB_PROBE_APPROVAL: YES_ISOLATED_CREATE_READ_DELETE
+        run: node scripts/zeref_cloud_blob_probe.mjs build/zeref-cloud-verification/receipt.json
+
+      - name: Preserve sanitized verification receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-blob-live-proof-${{ matrix.peer }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/zeref-cloud-verification/receipt.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  dual-peer-zeref-persistence:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the proposed persistence code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Load the latest canonical Zeref diary
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags --depth=1 origin zeref-diary:refs/remotes/origin/zeref-diary
+          mkdir -p build/zeref-persistence-source
+          git show origin/zeref-diary:zeref/state.json > build/zeref-persistence-source/state.json
+          git show origin/zeref-diary:zeref/diary.jsonl > build/zeref-persistence-source/diary.jsonl
+          git show origin/zeref-diary:zeref/latest.json > build/zeref-persistence-source/latest.json
+          test -s build/zeref-persistence-source/state.json
+          test -s build/zeref-persistence-source/diary.jsonl
+          test -s build/zeref-persistence-source/latest.json
+
+      - name: Mirror and verify the canonical diary on both independent peers
+        env:
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+          AZURE_STORAGE_CONTAINER: beastbox
+          BEASTCOSMOS_STORAGE_ACCOUNT_KEY: ${{ secrets.BEASTCOSMOS_STORAGE_ACCOUNT_KEY }}
+          BEASTCOSMOS_STORAGE_CONNECTION_STRING: ${{ secrets.BEASTCOSMOS_STORAGE_CONNECTION_STRING }}
+          BEASTCOSMOS_STORAGE_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN }}
+          BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL: ${{ secrets.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL }}
+          BEASTCOSMOS_STORAGE_CONTAINER: beastbox
+        run: node apps/beastbox-cloud/scripts/cosmos-grow.mjs mirror-zeref build/zeref-persistence-source

@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {Check,RefreshCcw,ShieldCheck} from 'lucide-react';
 
 type Choice='local'|'rawrphos_native'|'rawrphos_native_18k_experimental'|'rawrphos_hf'|'qc67_phos'|'qc67_samgo'|'huggingface'|'ollama_cloud';
@@ -20,17 +20,30 @@ type Inventory={
  inference_attested:false;model_invoked:false;
 };
 
-async function bridge(method:'GET'|'POST',endpoint:'models'|'model-inventory'|'hf-model-inventory',payload?:Record<string,unknown>):Promise<Record<string,unknown>>{
- const response=await fetch('/api/bridge/'+endpoint,{method,cache:'no-store',credentials:'same-origin',
-  headers:method==='POST'?{'Content-Type':'application/json'}:undefined,
-  body:method==='POST'?JSON.stringify(payload):undefined});
- const data:unknown=await response.json().catch(()=>({error:'Invalid backend response'}));
- if(!response.ok)throw new Error(data&&typeof data==='object'&&'error' in data?String(data.error):'Model selection failed');
- return data as Record<string,unknown>;
+async function bridge(method:'GET'|'POST',endpoint:'models'|'model-inventory'|'hf-model-inventory',payload?:Record<string,unknown>,signal?:AbortSignal,timeoutMs=12000):Promise<Record<string,unknown>>{
+ const controller=new AbortController();
+ const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
+ const forwardAbort=()=>controller.abort();
+ if(signal?.aborted)controller.abort();
+ else signal?.addEventListener('abort',forwardAbort,{once:true});
+ try{
+  const response=await fetch('/api/bridge/'+endpoint,{method,cache:'no-store',credentials:'same-origin',
+   headers:method==='POST'?{'Content-Type':'application/json'}:undefined,
+   body:method==='POST'?JSON.stringify(payload):undefined,signal:controller.signal});
+  const data:unknown=await response.json().catch(()=>({error:'Invalid backend response'}));
+  if(!response.ok)throw new Error(data&&typeof data==='object'&&'error' in data?String(data.error):'Model selection failed');
+  return data as Record<string,unknown>;
+ }catch(error){
+  if(controller.signal.aborted)throw new Error(signal?.aborted?'Request superseded.':'Model service timed out after 12 seconds.');
+  throw error;
+ }finally{
+  window.clearTimeout(timeout);
+  signal?.removeEventListener('abort',forwardAbort);
+ }
 }
 
 export default function ModelSwitcher({backendReachable,onSwitched}:{
- backendReachable:boolean;onSwitched:()=>void;
+ backendReachable:boolean;onSwitched:(model:string,remote:boolean)=>void;
 }){
  const [catalog,setCatalog]=useState<Catalog|null>(null);
  const [ollamaModels,setOllamaModels]=useState<string[]>([]);
@@ -41,18 +54,26 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
  const [inventoryStatus,setInventoryStatus]=useState<'loading'|'ready'|'unavailable'|'not-configured'>('loading');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [spendApproved,setSpendApproved]=useState(false);
+ const catalogRequest=useRef<AbortController|null>(null);
+ const hfRequest=useRef<AbortController|null>(null);
+ const switchRequest=useRef<AbortController|null>(null);
  const refresh=useCallback(async()=>{
+  catalogRequest.current?.abort();
+  const controller=new AbortController();
+  catalogRequest.current=controller;
   if(!backendReachable){
    setCatalog(null);setOllamaModels([]);setInventoryStatus('not-configured');return;
   }
-  const result=await bridge('GET','models');
-  const next=result as unknown as Catalog;
-  setCatalog(next);
-  const ollama=next.choices.find(option=>option.choice==='ollama_cloud'&&option.configured);
-  if(!ollama){setOllamaModels([]);setInventoryStatus('not-configured');return;}
-  setInventoryStatus('loading');
-  try {
-   const response=await bridge('GET','model-inventory') as unknown as Inventory;
+  try{
+   const result=await bridge('GET','models',undefined,controller.signal);
+   if(controller.signal.aborted)return;
+   const next=result as unknown as Catalog;
+   setCatalog(next);
+   const ollama=next.choices.find(option=>option.choice==='ollama_cloud'&&option.configured);
+   if(!ollama){setOllamaModels([]);setInventoryStatus('not-configured');return;}
+   setInventoryStatus('loading');
+   const response=await bridge('GET','model-inventory',undefined,controller.signal) as unknown as Inventory;
+   if(controller.signal.aborted)return;
    if(response.status!=='PUBLIC_MODEL_LIST_ONLY'||response.account_access_verified!==false||
       response.model_invoked!==false||!Array.isArray(response.models)||
       response.models.some(id=>typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,179}$/.test(id))) {
@@ -63,15 +84,21 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
     response.models.includes(next.active.model)?next.active.model:
     response.models.includes(ollama.model)?ollama.model:response.models[0]||'');
    setInventoryStatus('ready');
-  } catch {
-   setOllamaModels([]);setInventoryStatus('unavailable');
+  }catch(error){
+   if(controller.signal.aborted)return;
+   setInventoryStatus('unavailable');
+   throw error;
   }
  },[backendReachable]);
  const refreshHF=useCallback(async()=>{
+  hfRequest.current?.abort();
+  const controller=new AbortController();
+  hfRequest.current=controller;
   if(!backendReachable){setHFModels([]);setHFStatus('unavailable');return;}
   setHFStatus('loading');
   try{
-   const received=await bridge('GET','hf-model-inventory') as unknown as HFInventory;
+   const received=await bridge('GET','hf-model-inventory',undefined,controller.signal) as unknown as HFInventory;
+   if(controller.signal.aborted)return;
    if(received.status!=='PUBLIC_OWNER_CATALOG_ONLY'||received.owner!=='phera-ra'||
       received.account_access_verified!==false||received.model_invoked!==false||
       !Array.isArray(received.models)||received.models.length>100||
@@ -82,10 +109,13 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
    setSelectedHF(old=>received.models.some(x=>x.id===old&&x.router_candidate)?old:
      received.models.find(x=>x.router_candidate)?.id||'');
    setHFStatus('ready');
-  }catch{setHFModels([]);setHFStatus('unavailable');}
+  }catch{
+   if(!controller.signal.aborted){setHFModels([]);setHFStatus('unavailable');}
+  }
  },[backendReachable]);
- useEffect(()=>{void refresh().catch(()=>setError('Unable to inspect the model catalog.'));},[refresh]);
- useEffect(()=>{void refreshHF();},[refreshHF]);
+ useEffect(()=>{void refresh().catch(()=>setError('Unable to inspect the model catalog.'));return()=>catalogRequest.current?.abort();},[refresh]);
+ useEffect(()=>{void refreshHF();return()=>hfRequest.current?.abort();},[refreshHF]);
+ useEffect(()=>()=>switchRequest.current?.abort(),[]);
 
  async function choose(choice:Choice,model?:string){
   if(busy||!backendReachable)return;
@@ -98,14 +128,21 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
      !hfModels.some(x=>x.id===model&&x.router_candidate))){
    setError('Only listed, compatible candidate owner models can be selected.');return;
   }
+  switchRequest.current?.abort();
+  const controller=new AbortController();
+  switchRequest.current=controller;
   setBusy(true);setError('');setNotice('');
   try {
    const result=await bridge('POST','models',{
     choice,...(model?{model}:{}),...(remote?{spend_approved:true}:{})
-   });
-   await Promise.all([refresh(),refreshHF()]);
-   onSwitched();
+   },controller.signal,90000);
+   if(controller.signal.aborted)return;
+   const selected=typeof result.model==='string'?result.model:
+    model||catalog?.choices.find(option=>option.choice===choice)?.model||choice;
+   setCatalog(current=>current?{...current,active:{...current.active,model:selected,remote}}:current);
+   onSwitched(selected,remote);
    setSpendApproved(false);
+   void refresh().catch(()=>setError('Model selected. The catalog refresh timed out; the selected model remains active.'));
    setNotice(
     result.brain_changed===false?'This brain was already selected; no new inference was performed.':
     choice==='local'?'Selected the verified local CPU model. Existing substrate retained; no paid inference was made.':
@@ -116,8 +153,8 @@ export default function ModelSwitcher({backendReachable,onSwitched}:{
     choice==='qc67_samgo'?'Selected original pinned SAMGO 54D CPU checkpoint. Experimental limited-context research replies; COSMOS memory preserved.':
     'Selected '+String(result.model||'the cloud model')+'. The encrypted key was retained. Actual inference and account entitlement still require a completed chat.'
    );
-  }catch(e){setError((e as Error).message);}
-  finally{setBusy(false);}
+  }catch(e){if(!controller.signal.aborted)setError((e as Error).message);}
+  finally{if(switchRequest.current===controller){switchRequest.current=null;setBusy(false);}}
  }
  return <article className="data-card wide" aria-label="Switch model">
   <h2>Choose your brain</h2>

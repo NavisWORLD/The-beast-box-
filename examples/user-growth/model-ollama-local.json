@@ -1,0 +1,23 @@
+{
+  "schema": "beastbox-extension/v1",
+  "id": "my-ollama-model",
+  "kind": "model",
+  "title": "My local Ollama model as an added mouth",
+  "source": "user local Ollama install",
+  "license": "model license stays with the model",
+  "label": "DERIVED",
+  "capabilities": [
+    "generate_text",
+    "propose_talk_context"
+  ],
+  "bounds": {
+    "max_reply_tokens": 256,
+    "max_context_tokens": 1024
+  },
+  "model": {
+    "provider_id": "ollama-local",
+    "endpoint": "http://localhost:11434",
+    "model": "YOUR_MODEL"
+  },
+  "claims": "Added mouth only. Memory, diary, and identity stay with the creature."
+}

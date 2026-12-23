@@ -25,3 +25,13 @@ jobs:
         run: python -m pip install numpy pytest
       - name: Run HER54 marathon
         run: python -m pytest tests/test_her54_marathon.py tests/test_her54_integrator_sweep.py -q -s
+  publish:
+    # The publisher reusable workflow expects a parent marathon job.
+    # Nothing called it, so that path was dead. Dispatch-only: PR runs
+    # test the oscillator, they do not publish a receipt artifact.
+    if: github.event_name == 'workflow_dispatch'
+    needs: marathon
+    uses: ./.github/workflows/publish-zeref-live.yml
+    permissions:
+      contents: read
+      actions: read

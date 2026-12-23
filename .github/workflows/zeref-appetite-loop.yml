@@ -15,16 +15,34 @@
 # self-study ledger entry (branch zeref-self-study,
 # zeref/self-study-ledger.jsonl); if none is available the cycle runs in
 # heartbeat mode (differentials from the clock, no Hebbian update, no
-# invented text). The recorded dice table lives in PR #1034 until it
-# merges, so the spark stage records honestly that no verified table was
-# present. Nothing here touches main, R_pin, the Talk thread, the heldout
+# invented text). The recorded dice table (11,354,112 RECORDED shots,
+# sha-verified, same fetch as the autonomous pulse) is fetched every run
+# and passed to the cycle, so the spark draw is a real recorded draw. Nothing here touches main, R_pin, the Talk thread, the heldout
 # hashes, or any flag. Deploys are disabled for the data branch.
 name: Zeref appetite loop
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-appetite-loop.yml'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_spark_injector.py'
+      - 'world/**'
+  workflow_run:
+    workflows: ["Zeref self-study loop"]
+    types: [completed]
   schedule:
     # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
-    - cron: '17 14,16,18,20,22,0 * * *'
+    # Offset 30 min after the study slot so the heartbeat fallback does
+    # not race the study run it should consume; workflow_run above is
+    # the primary path and fires on study completion.
+    - cron: '47 14,16,18,20,22,0 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,18 +50,31 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-appetite-loop
+  # Shared with the Onyxx cycle job: both writers advance the same
+  # til chain from merged state. Concurrent runs could both append
+  # tick N+1 with different chain heads, forking the chain.
+  group: zeref-body-chain
   cancel-in-progress: false
 
 jobs:
   cycle:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           sparse-checkout: |
             scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
+            scripts/zeref_study_quality.py
+            scripts/zeref_select_study_event.py
+            scripts/zeref_spark_live_bridge.py
+            scripts/zeref_spark_injector.py
+            scripts/zeref_spark_receipt_bridge.py
+            scripts/zeref_state_sync.py
+            world
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
           persist-credentials: false
@@ -75,14 +106,45 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/appetite
           git fetch --quiet --depth 1 origin zeref-self-study
-          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | tail -1 > build/appetite/study-event.json
-          echo "study event bytes: $(wc -c < build/appetite/study-event.json)"
+          : > build/appetite/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file appetite-data/zeref/appetite-state.json > build/appetite/study-event.json
+          echo "validated study event bytes: $(wc -c < build/appetite/study-event.json)"
+      - name: Sync with the Onyxx chain and fetch the spark receipt
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          if git fetch --quiet --depth 1 origin zeref-onyxx-layer; then
+            git show origin/zeref-onyxx-layer:zeref/onyxx-state.json > build/appetite/onyxx-state.json || true
+          fi
+          if [ -f appetite-data/zeref/appetite-state.json ]; then
+            python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json || true
+          fi
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/appetite/her54-receipt.json || true
+          if [ -s build/appetite/her54-receipt.json ]; then
+            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/appetite/her54-receipt.json --out build/appetite/spark-receipt.json || true
+          fi
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
+          curl -fsSL --max-time 120 -o build/appetite/quantum-dice-table.bin \
+            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          ACTUAL=$(sha256sum build/appetite/quantum-dice-table.bin | cut -d' ' -f1)
+          [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
+          echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
       - name: Run one appetite cycle (fail-closed)
         run: |
           set -Eeuo pipefail
-          args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json)
-          if [ -f appetite-data/zeref/appetite-state.json ]; then
+          args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/appetite/quantum-dice-table.bin)
+          if [ -s build/appetite/merged-state.json ]; then
+            args+=(--state-in build/appetite/merged-state.json)
+          elif [ -f appetite-data/zeref/appetite-state.json ]; then
             args+=(--state-in appetite-data/zeref/appetite-state.json)
+          fi
+          if [ -s build/appetite/spark-receipt.json ]; then
+            args+=(--spark-receipt build/appetite/spark-receipt.json)
           fi
           if [ -s build/appetite/study-event.json ]; then
             args+=(--study-event build/appetite/study-event.json)

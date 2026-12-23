@@ -40,12 +40,15 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-autonomous-pulse
+  # Pulse and world tick both commit to zeref/world-sandbox-log, so
+  # they share one writer group and can never race that branch.
+  group: zeref-world-sandbox-log-writers
   cancel-in-progress: false
 
 jobs:
   pulse:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         # Default checkout: the branch this workflow ran from.
@@ -55,7 +58,16 @@ jobs:
       - name: Test suite
         run: |
           set -Eeuo pipefail
-          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py tests/test_parse_12d_evidence_report.py -q
+          # numpy is required at collection time: test_zeref_world_tick
+          # imports scripts.zeref_world_tick, which imports
+          # world.spark_sensor, which imports numpy at top level. Installing
+          # only pytest made pytest exit 2 (ModuleNotFoundError: numpy) on
+          # every pulse run, before any pulse step could run.
+          python -m pip install --quiet pytest numpy
+          # tests/test_parse_12d_evidence_report.py was planned (PR 2 in
+          # scripts/verify_world_sandbox_pr.sh) but never landed on main;
+          # naming it made pytest exit 4 on every pulse run (26 of 26).
+          python -m pytest tests/test_zeref_world_tick.py tests/test_zeref_world_graduation.py -q
       - name: Install runtime (CPU torch, repo)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -100,9 +112,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || echo "no sandbox-log branch yet; starting from seed"
-          if git rev-parse --verify origin/zeref/world-sandbox-log >/dev/null 2>&1; then
-            git checkout origin/zeref/world-sandbox-log -- evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl evidence/zeref-world-sandbox/graduated_hashes.json 2>/dev/null || echo "sandbox-log branch has no state yet; starting from seed"
+          git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null || echo "no sandbox-log branch yet; starting from seed"
+          if git rev-parse --verify -q origin/zeref/world-sandbox-log >/dev/null; then
+            # Check out each state file separately. One combined checkout
+            # fails atomically when a listed file is absent on sandbox-log
+            # (graduated_hashes.json is not there), which silently restarted
+            # the world chain from seed every pulse instead of continuing it.
+            for f in world_state.json world_chain.jsonl graduated_hashes.json staged_taught_rows.jsonl staged_taught_provenance.jsonl world_diary.jsonl pending_study_queries.jsonl; do
+              git checkout origin/zeref/world-sandbox-log -- "evidence/zeref-world-sandbox/$f" 2>/dev/null || echo "no $f on sandbox-log yet"
+            done
           fi
           python3 scripts/zeref_autonomous_pulse.py \
             --ticks "${{ inputs.ticks || 12 }}" \
@@ -124,11 +142,34 @@ jobs:
           set -Eeuo pipefail
           git config user.name 'zeref-autonomous-pulse[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Commit ON TOP of the sandbox-log tip, not on top of main.
+          # sandbox-log diverged from main (its tip commit is not in main),
+          # so a pulse commit based on main is rejected as non-fast-forward;
+          # the old push/pull-rebase loop then conflicted on the chain files,
+          # left HEAD at the remote tip, and the HEAD == remote verify passed
+          # while the pulse output was silently discarded (run 50668839470:
+          # every step success, sandbox-log unchanged since 2026-12-04).
+          # Save the pulse output, check out the sandbox-log tip, restore the
+          # output over it, and push a fast-forward. A rejected push now
+          # fails the step honestly instead of being masked.
+          PIN_STEP=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['training_steps'])")
+          rm -rf /tmp/pulse-out && mkdir -p /tmp/pulse-out
+          cp -a evidence/zeref-world-sandbox /tmp/pulse-out/
+          cp -a public/live_telemetry /tmp/pulse-out/
+          git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null || true
+          if git rev-parse --verify -q origin/zeref/world-sandbox-log >/dev/null; then
+            git checkout -f -B zeref/world-sandbox-log origin/zeref/world-sandbox-log
+          else
+            git checkout -f -B zeref/world-sandbox-log
+          fi
+          rm -rf evidence/zeref-world-sandbox public/live_telemetry
+          mkdir -p evidence public
+          cp -a /tmp/pulse-out/zeref-world-sandbox evidence/
+          cp -a /tmp/pulse-out/live_telemetry public/
           git add evidence/zeref-world-sandbox public/live_telemetry
-          git status --porcelain | tee build/pulse/status.txt
+          git status --porcelain | tee /tmp/pulse-status.txt
           [ -n "$(git status --porcelain)" ] || { echo "no new pulse output; nothing to commit"; exit 0; }
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || true
-          git checkout -B zeref/world-sandbox-log
-          git commit -q -m "autonomous pulse: ${{ inputs.ticks || 12 }} ticks (pin $(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['training_steps'])"))"
-          for i in 1 2 3; do git push -q origin zeref/world-sandbox-log && break; sleep 5; git pull -q --rebase origin zeref/world-sandbox-log || true; done
-          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin zeref/world-sandbox-log | cut -f1)" ] || { echo "push failed after retries"; exit 1; }
+          git commit -q -m "autonomous pulse: ${{ inputs.ticks || 12 }} ticks (pin $PIN_STEP)"
+          git push -q origin zeref/world-sandbox-log
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin zeref/world-sandbox-log | cut -f1)" ] || { echo "push failed"; exit 1; }
+          echo "pulse landed on zeref/world-sandbox-log at $(git rev-parse HEAD)"

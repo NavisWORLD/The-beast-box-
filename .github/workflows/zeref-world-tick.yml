@@ -31,12 +31,15 @@ permissions:
   actions: read
 
 concurrency:
-  group: zeref-world-tick
+  # Pulse and world tick both commit to zeref/world-sandbox-log, so
+  # they share one writer group and can never race that branch.
+  group: zeref-world-sandbox-log-writers
   cancel-in-progress: false
 
 jobs:
   tick:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         # Default checkout: the branch this workflow ran from (the PR
@@ -87,9 +90,13 @@ jobs:
           set -Eeuo pipefail
           # State lives on the sandbox-log branch: fetch it (or start from
           # the seed on tick 0 if the branch has never run).
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || echo "no sandbox-log branch yet; starting from seed"
-          if git rev-parse --verify origin/zeref/world-sandbox-log >/dev/null 2>&1; then
-            git checkout origin/zeref/world-sandbox-log -- evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl 2>/dev/null || echo "sandbox-log branch has no state yet; starting from seed"
+          if git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null; then
+            # The branch exists, so its state files must exist. Masking a
+            # missing state file here would silently restart the chain
+            # from seed and fork it; fail visibly instead.
+            git checkout origin/zeref/world-sandbox-log -- evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl
+          else
+            echo "no sandbox-log branch yet; starting from seed"
           fi
           python3 scripts/zeref_world_tick.py \
             --ticks "${{ inputs.ticks || 10 }}" \
@@ -103,14 +110,29 @@ jobs:
           set -Eeuo pipefail
           git config user.name 'zeref-world-tick[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          PIN_STEP=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['training_steps'])")
+          # Commit ON TOP of the sandbox-log tip, not on top of main. The
+          # old main-based commit plus pull-rebase retry could conflict,
+          # leave HEAD at the remote tip, and pass the HEAD equals remote
+          # verify while the ticks were silently discarded. That exact
+          # failure was already found and fixed in the pulse workflow
+          # (run 50668839470); this is the same fix for world tick.
+          rm -rf /tmp/world-out && mkdir -p /tmp/world-out
+          cp evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl /tmp/world-out/
+          if git fetch origin zeref/world-sandbox-log:refs/remotes/origin/zeref/world-sandbox-log 2>/dev/null; then
+            git checkout -f -B zeref/world-sandbox-log origin/zeref/world-sandbox-log
+          else
+            git checkout -f -B zeref/world-sandbox-log
+          fi
+          mkdir -p evidence/zeref-world-sandbox
+          cp /tmp/world-out/world_state.json /tmp/world-out/world_chain.jsonl evidence/zeref-world-sandbox/
           git add evidence/zeref-world-sandbox/world_state.json evidence/zeref-world-sandbox/world_chain.jsonl
           git status --porcelain | tee build/world-tick/status.txt
           [ -n "$(git status --porcelain)" ] || { echo "no new ticks; nothing to commit"; exit 0; }
-          git fetch origin zeref/world-sandbox-log 2>/dev/null || true
-          git checkout -B zeref/world-sandbox-log
-          git commit -q -m "world ticks: ${{ inputs.ticks || 10 }} ticks (pin $(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['training_steps'])"))"
-          for i in 1 2 3; do git push -q origin zeref/world-sandbox-log && break; sleep 5; git pull -q --rebase origin zeref/world-sandbox-log || true; done
-          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin zeref/world-sandbox-log | cut -f1)" ] || { echo "push failed after retries"; exit 1; }
+          git commit -q -m "world ticks: ${{ inputs.ticks || 10 }} ticks (pin $PIN_STEP)"
+          git push -q origin zeref/world-sandbox-log
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin zeref/world-sandbox-log | cut -f1)" ] || { echo "push failed"; exit 1; }
+          echo "world ticks landed on zeref/world-sandbox-log at $(git rev-parse HEAD)"
       - name: Summary
         if: always()
         run: |

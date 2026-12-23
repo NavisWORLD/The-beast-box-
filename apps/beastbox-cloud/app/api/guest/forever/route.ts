@@ -247,7 +247,8 @@ async function foreverDoor(request:Request,allowedCrossOrigin:boolean):Promise<R
   const answeredStep=result.step,answeredSha=result.checkpoint_sha256;
   if(result.schema!=='beastbox-guest-local-v1'||result.model!=='rawrphos-native'||
      !Number.isInteger(answeredStep)||(answeredStep as number)<1||typeof answeredSha!=='string'||!/^[0-9a-f]{64}$/.test(answeredSha)||
-     result.owner_tools_used!==false||result.provider_key_shared!==false||typeof result.reply!=='string')
+     result.owner_tools_used!==false||result.provider_key_shared!==false||typeof result.parameter_count!=='number'||
+     !Number.isSafeInteger(result.parameter_count)||(result.parameter_count as number)<1||typeof result.reply!=='string')
    return safeJson(502,{error:'The answer did not come from Zeref\'s own brain, so it was not shown'});
   const onPin=answeredStep===PIN_STEP&&answeredSha===PIN_SHA;
   if(STRICT_PIN_MATCH&&!onPin)return safeJson(502,{error:'Unverified guest model response'});
@@ -307,7 +308,7 @@ async function foreverDoor(request:Request,allowedCrossOrigin:boolean):Promise<R
   const headers:Record<string,string>={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
   if(minted&&!allowedCrossOrigin)headers['Set-Cookie']=`${COOKIE}=${threadId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${request.url.startsWith('https:')?'; Secure':''}`;
   return Response.json({provider:'rawrphos-local',model:'rawrphos-native',
-   step:answeredStep,checkpoint_sha256:answeredSha,reply,
+   step:answeredStep,checkpoint_sha256:answeredSha,parameter_count:result.parameter_count,reply,
    pin_step:PIN_STEP,pin_checkpoint_sha256:PIN_SHA,serving_pin:onPin,answered_by:answeredBy,
    memory_claim_verified:memoryClaimVerified,
    hebbian:result.hebbian===true,hebbian_mode:hebbianMode,guest_thread:guestThread,

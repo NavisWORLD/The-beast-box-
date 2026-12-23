@@ -16,6 +16,12 @@ name: zeref-world-graduate
 # "zeref-world-sandbox". Landing them into dialogue.jsonl is a separate
 # reviewed step; this PR stages them only.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-world-graduate.yml'
+      - 'scripts/zeref_world_graduate.py'
+      - 'world/graduation_gate.py'
   workflow_dispatch:
   workflow_run:
     workflows: ["zeref-world-tick-sandbox"]
@@ -80,9 +86,16 @@ jobs:
           set -Eeuo pipefail
           git config user.name 'zeref-world-graduate[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add evidence/zeref-world-sandbox/graduated_hashes.json \
-                  evidence/zeref-world-sandbox/staged_taught_rows.jsonl \
-                  evidence/zeref-world-sandbox/staged_taught_provenance.jsonl
+          # A clean no-op graduation intentionally emits no files. Stage
+          # only artifacts that exist so an empty run exits successfully.
+          for path in \
+            evidence/zeref-world-sandbox/graduated_hashes.json \
+            evidence/zeref-world-sandbox/staged_taught_rows.jsonl \
+            evidence/zeref-world-sandbox/staged_taught_provenance.jsonl; do
+            if [ -f "$path" ]; then
+              git add "$path"
+            fi
+          done
           git status --porcelain | tee build/graduate/status.txt
           [ -n "$(git status --porcelain)" ] || { echo "nothing graduated; no PR"; exit 0; }
           BRANCH="zeref/world-graduate-$(date -u +%Y%m%d-%H%M)"

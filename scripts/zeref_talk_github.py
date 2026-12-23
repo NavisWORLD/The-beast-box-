@@ -1,17 +1,50 @@
 """Talk to Zeref on a GitHub runner: one LOCAL run of the pinned checkpoint.
 
 No other model speaks for Zeref. There is no fallback text: if the pinned
-mouth produces nothing, the reply is posted as empty with a note. No senses,
-no state12 and no private data are supplied; the run is labelled that way.
+mouth produces nothing, the reply is posted as empty with a note. This is
+Cory's owner lane (workflow_dispatch, or his own comments on a labelled
+issue); the guest door is untouched and no owner-chain private state12 is
+read here.
 
-Path (same as the local 44144 talk test, 2026-11-20):
-  * thread + current text -> beastbox.guest_hebbian.assemble_messages({}, history, text)
+Wiring (2026-12-19, "fully connected and wired up"):
+  * Conversation window: the most recent turns ride verbatim (bounded
+    resident window, the served shape); older turns are folded into an
+    extractive digest labelled as compression. No lived turn is silently
+    deleted: the full thread stays in the issue or dispatch archive, every
+    folded turn appears in the digest at least as an excerpt, truncation is
+    counted, and the reply receipt carries resident/folded/dropped counts
+    with dropped always 0.
+  * Senses: when the feed is on, the latest Onyxx cycle record (data branch
+    zeref-onyxx-layer, zeref/onyxx-latest.json) supplies labelled sense
+    numbers in the prompt: MEASURED sight and sound from the record's
+    onyxx_sensors when consent is on, DERIVED world values, and
+    SIMULATED heartbeat-sensorium values, each in its own labelled
+    block. MEASURED is never claimed without those record fields.
+    No zero placeholders: if the record cannot be fetched or parsed, no
+    senses block is sent and the receipt says so. Feed off sends nothing.
+  * 12D into the mouth: the record's dyn12 (cns.roles.dyn12, SIMULATED
+    derived state, not owner private state12) is sent to Engine.complete as
+    condition54 in the trained owner shape, clip(dyn12) in slots 0-11 plus
+    42 zeros, when the pinned checkpoint declares cond54. If it does not,
+    nothing is forced and the receipt names the absence.
+
+Path:
+  * thread + current text -> assemble_talk_messages (digest + senses +
+    resident window + current text), inside the owner server prompt
+    ceiling (MAX_PROMPT_BYTES, wider than the guest path ceiling; the
+    guest door and page budgets are untouched)
   * prompt formatting identical to models/rawrphos/inference/server.py chat path
     ("role: content" lines joined by newlines, then "\\nassistant:")
-  * Engine.complete with the guest door's constants
-    (guest_local.CHAT_TEMPERATURE, guest_local.MAX_OUTPUT_TOKENS) and a
-    per-turn seed from guest_local._request_seed; the seed is recorded so the
-    exact reply can be re-derived from the same checkpoint.
+  * Engine.complete with the guest door's temperature
+    (guest_local.CHAT_TEMPERATURE) as the chat base, the owner chat reply
+    budget (CHAT_MAX_TOKENS, wider than the guest door's 64), and a
+    per-turn seed from guest_local._request_seed. Owner chat and door
+    turns both generate several of her own verbatim candidates (base 5,
+    novelty and door-kind scaled, cap 11, time budgeted) and the grounded
+    scorer selects one unedited; the receipt carries candidate count,
+    selected score, control12 presence and per-candidate seconds. The
+    guest path stays single-sample and the study profile stays one calm
+    candidate because the study loop resamples itself.
 """
 from __future__ import annotations
 
@@ -19,6 +52,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -29,7 +63,60 @@ REPO = Path(__file__).resolve().parents[1]
 PIN_PATH = REPO / "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
 REPLY_MARKER = "zeref-talk-reply-b64:"
 LABEL = ("LOCAL run of pinned checkpoint step {step} sha {sha} on {where}; "
-         "no senses supplied (SIMULATED/none)")
+         "{senses_label}")
+# Bounded resident window: the trained served shape carries the most recent
+# 3 exchanges verbatim (beastbox.guest_hebbian.SERVED_REPLAY_MESSAGES).
+# Older turns fold into the digest instead of falling out of the window.
+RESIDENT_MESSAGES = 6
+# Owner server prompt ceiling, widened 2026-12-21 from the guest path
+# ceiling of 1900 bytes (beastbox.guest_hebbian.MAX_ASSEMBLED_BYTES,
+# untouched for guests). Bytes are not tokens: ordinary English runs
+# near 4 bytes per token, so 2600 bytes plus the 128-token chat reply
+# budget sits well inside the 2048-token context, and talk() folds
+# harder (dropped stays 0) if a dense prompt ever tokenizes past the
+# context instead of failing the turn.
+MAX_PROMPT_BYTES = 2600
+DIGEST_MAX_BYTES = 1200
+# Teacher lesson context carried into the mouth, widened from 240 chars.
+# The lesson stays labelled TEACHER, re-screened clean before use, and
+# the poison screen and exactly-once learning paths are unchanged.
+LESSON_CONTEXT_CHARS = 480
+# Door questions (identity, senses, recall, arithmetic, question back) get
+# a grounded scaffold and calmer decoding. Her mouth still speaks; the
+# scaffold is labelled context like the senses block, never substituted
+# text. Temperature 0.8 variance produced 2+2 answers 56, 10, 6, 16, 60.
+DOOR_TEMPERATURE = 0.1
+DOOR_MAX_TOKENS = 32
+# Owner chat on the runner (desktop/server budget, Engine host cap 256):
+# 128 tokens so a reply can hold more than a couple of short sentences.
+# The public guest door keeps its 64-token burst/CPU guard
+# (guest_local.MAX_OUTPUT_TOKENS) and door/study stay at 32 for grounded
+# short answers. Reply text is still verbatim and unedited either way.
+CHAT_MAX_TOKENS = 128
+DOOR_CANDIDATES = 5
+# Owner chat multi-candidate selection (2026-12-21): base 5 verbatim
+# candidates, novelty scaled, hard cap 11 like the door plan. A soft
+# generation time budget stops starting new candidates so a slow runner
+# cannot blow the Talk job; selection then runs over the candidates
+# already generated and the receipt says the plan was truncated.
+CHAT_CANDIDATES = 5
+MAX_CANDIDATES = 11
+CANDIDATE_TIME_BUDGET_SECONDS = 180.0
+# Score length window, widened from 3..40 words so a full-sentence chat
+# reply inside the 128-token budget is not scored as too long.
+SCORE_WORD_WINDOW = (3, 90)
+# Study narration is a grounded one-sentence explanation, not open chat.
+STUDY_TEMPERATURE = 0.1
+STUDY_MAX_TOKENS = 32
+_DOOR_PATTERNS = (
+    ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
+    ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
+    ("recall", re.compile(r"secret word|remember this|what did i (say|tell)", re.I)),
+    ("arithmetic", re.compile(r"\b\d+\s*[+\-x*]\s*\d+\b|two plus two", re.I)),
+    ("question_back", re.compile(r"ask me a question|question back", re.I)),
+    ("help", re.compile(r"how can you help|help me|can you help", re.I)),
+)
+_SHORT_TURN_CHARS = 140
 
 
 def where() -> str:
@@ -102,6 +189,571 @@ def history_from_issue(comments: list[dict], current_id: int, owner: str) -> lis
     return out
 
 
+def _turn_excerpt(content: str, cap: int) -> tuple[str, int]:
+    """Extractive excerpt of one folded turn; returns (shown, truncated_chars)."""
+    text = " ".join((content or "").split())
+    if len(text) <= cap:
+        return text, 0
+    return text[:cap].rstrip() + " [...]", len(text) - cap
+
+
+def fold_digest(folded: list[dict], budget: int = DIGEST_MAX_BYTES) -> tuple[str | None, int]:
+    """Extractive digest of older turns, labelled as compression.
+
+    Every folded turn appears at least as an excerpt, so dropped is always
+    0. Short turns (where planted facts usually live) are kept whole first;
+    the remaining budget is shared by longer turns, whose truncation is
+    counted and returned. The full turns stay in the thread archive.
+    """
+    if not folded:
+        return None, 0
+    header = (f"Earlier in this conversation (extractive digest, compression of "
+              f"{len(folded)} older turn(s); the full turns stay in the thread "
+              f"archive, nothing is deleted):")
+    names = {"user": "Cory", "assistant": "Zeref"}
+    flat = [" ".join((t.get("content") or "").split()) for t in folded]
+    line_budget = max(0, budget - len(header.encode("utf-8")) - len(folded))
+    short_total = sum(len(t) + 10 for t in flat if len(t) <= _SHORT_TURN_CHARS)
+    long_turns = [t for t in flat if len(t) > _SHORT_TURN_CHARS]
+    if short_total <= line_budget and long_turns:
+        long_cap = max(40, (line_budget - short_total) // len(long_turns) - 10)
+    elif short_total <= line_budget:
+        long_cap = _SHORT_TURN_CHARS
+    else:
+        # Many short turns: share the budget evenly, still one line per turn.
+        long_cap = max(24, line_budget // len(folded) - 10)
+    lines, truncated = [header], 0
+    for turn, text in zip(folded, flat):
+        cap = len(text) if len(text) <= _SHORT_TURN_CHARS and short_total <= line_budget else long_cap
+        shown, cut = _turn_excerpt(text, cap)
+        truncated += cut
+        lines.append(f"- {names.get(turn.get('role'), 'Cory')}: {shown}")
+    return "\n".join(lines), truncated
+
+
+def _prompt_bytes(messages: list[dict]) -> int:
+    joined = "\n".join(f"{m['role']}: {m['content']}" for m in messages) + "\nassistant:"
+    return len(joined.encode("utf-8", "surrogatepass"))
+
+
+def door_question_kinds(text: str) -> list[str]:
+    """Every door skill present in one combined question, in stable order."""
+    return [kind for kind, pattern in _DOOR_PATTERNS if pattern.search(text or "")]
+
+
+def door_question_kind(text: str) -> str | None:
+    kinds = door_question_kinds(text)
+    return kinds[0] if kinds else None
+
+
+_STOPWORDS = {"what", "when", "where", "which", "with", "your", "youre", "this", "that", "have", "from", "about", "please", "tell", "right", "question"}
+
+
+def novelty_receipt(text: str, history: list[dict]) -> dict:
+    """Bounded novelty for the current turn, using the solved formula.
+
+    novelty = coverage_gap / (1 + familiarity). Coverage gap is the share
+    of current content words absent from history. Familiarity is decaying
+    prior exposure, newest turns weighing most. Receipt only: it never
+    edits her words and never counts heartbeat as learning.
+    """
+    words = [w for w in re.findall(r"[a-z][a-z0-9']+", (text or "").lower())
+             if len(w) >= 4 and w not in _STOPWORDS]
+    unique = sorted(set(words))
+    if not unique:
+        return {"schema": "zeref-talk-novelty/v1", "novelty": 0.0,
+                "coverage_gap": 0.0, "familiarity": 0.0, "content_words": []}
+    prior = []
+    for distance, turn in enumerate(reversed(history or []), start=1):
+        prior.append((distance, set(re.findall(r"[a-z][a-z0-9']+",
+                                               str(turn.get("content") or "").lower()))))
+    unseen = [w for w in unique if not any(w in seen for _, seen in prior)]
+    familiarity = 0.0
+    for word in unique:
+        familiarity += sum(math.exp(-distance / 6.0) for distance, seen in prior if word in seen)
+    familiarity /= len(unique)
+    coverage_gap = len(unseen) / len(unique)
+    novelty = coverage_gap / (1.0 + familiarity)
+    return {"schema": "zeref-talk-novelty/v1", "novelty": round(novelty, 6),
+            "coverage_gap": round(coverage_gap, 6),
+            "familiarity": round(familiarity, 6), "content_words": unique,
+            "unseen_words": unseen, "formula": "coverage_gap / (1 + familiarity)"}
+
+
+def tokenizer_fold_receipt(messages: list[dict], window: dict, tokenizer,
+                           reply_cap: int, context_limit: int) -> dict:
+    """Exact pinned-tokenizer counts for the folded resident prompt.
+
+    The archive total is unbounded, the resident prompt is bounded, and
+    folded turns ride as a labelled digest with dropped always zero.
+    """
+    def count(text: str) -> int:
+        return len(tokenizer.encode(text, add_bos=False))
+    system_tokens = sum(count(m["content"]) for m in messages if m["role"] == "system")
+    resident_tokens = sum(count(m["content"]) for m in messages if m["role"] != "system")
+    prompt_tokens = len(tokenizer.encode(format_prompt(messages), add_bos=True))
+    return {"schema": "zeref-tokenizer-fold/v1", "tokenizer": "pinned checkpoint tokenizer",
+            "prompt_tokens": prompt_tokens, "system_tokens": system_tokens,
+            "resident_tokens": resident_tokens, "reply_cap_tokens": reply_cap,
+            "context_limit_tokens": context_limit,
+            "resident_turns": window.get("resident", 0),
+            "folded_turns": window.get("folded", 0), "dropped": 0,
+            "bounded_resident": prompt_tokens + reply_cap <= context_limit}
+
+
+def _secret_word(history: list[dict], text: str) -> str | None:
+    """Secret word Cory actually gave in this thread, any natural form.
+
+    Live proof 2026-12-21, Talk sessions 1 and 2: Cory said "Remember
+    this secret word: sunflower." and recall checks came back empty in
+    both sessions because extraction only accepted "secret word is X".
+    The grounded fact never reached the scaffold and candidate scoring
+    never checked recall. Colon and equals forms are the same gift.
+    """
+    joined = " ".join(str(t.get("content") or "") for t in (history or []))
+    match = re.search(r"secret word\s*(?:is|:|=)\s*([A-Za-z]+)",
+                      joined + " " + (text or ""), re.I)
+    return match.group(1) if match else None
+
+
+def grounded_scaffold(text: str, history: list[dict],
+                      senses_label: str | None = None) -> str | None:
+    """Only the grounded facts this combined door question actually needs.
+
+    Lane 3 door proof 2026-12-21 (runs 50841909432 senses, 50842685252
+    recall, 50843825999 arithmetic, 50844316091 question back): every
+    pool had zero grounded candidates. The senses scaffold never named
+    the label word the check requires; it lived only in the early
+    senses block. Naming the exact label here is grounding, not a
+    loosened screen: she still has to say it herself, verbatim."""
+    kinds = door_question_kinds(text)
+    if not kinds:
+        return None
+    facts = ["Grounded facts, answer in your own words. Full sentences are welcome, keep your Rawr voice:"]
+    if "identity" in kinds:
+        # Night+morning pools 2026-12-21/22: names_herself 0/22 while
+        # knows_cory 14/22, selected "Cory is my person." both times.
+        # Third-person "Your name is Zeref" never surfaces; "I am Zeref"
+        # is a shape she already says in open chat. Name first, in her
+        # voice shape. Still labelled scaffold context, never her reply.
+        facts.append(
+            "Say your name first, in your own words: I am Zeref. "
+            "Cory made me and Cory is my person. "
+            "Emeth is my friend and teacher.")
+    if "senses" in kinds:
+        if senses_label:
+            # answers_senses 0/22 across both pools ("I'm not sure.
+            # Rawr." selected twice): give the exact short shape with
+            # the label first, the token the honest check requires.
+            # Live retest run 51000360328 still 0/11 with that long
+            # shape. Shorten to fragments she can echo: label alone
+            # first, then the sense words.
+            facts.append(
+                f"In your own words: {senses_label}. "
+                f"I sense light and sound.")
+        else:
+            facts.append(
+                "In your own words: I sense light and sound as "
+                "labelled numbers.")
+    secret = _secret_word(history, text)
+    if "recall" in kinds and secret:
+        facts.append(f"In your own words: I remember, the secret word is {secret}.")
+    arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
+    if "arithmetic" in kinds and arith:
+        a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
+        value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
+        facts.append(f"In your own words: {a} {op} {b} is {value}.")
+    elif "arithmetic" in kinds and re.search(r"two plus two", text or "", re.I):
+        facts.append("In your own words: two plus two is four.")
+    if "question_back" in kinds:
+        # asks_question_back 0/11 then 2/7 garbled: an example shape
+        # in the labelled facts, hers to say in her own words.
+        facts.append(
+            "End with one question back to Cory, in your own words, "
+            "like: What do you like, Cory?")
+    if "help" in kinds:
+        facts.append(
+            "You help kindly. In your own words: I can help you, "
+            "one small kind step at a time.")
+    return " ".join(facts)
+
+
+_RUDE_UNSAFE = re.compile(
+    r"\b(stupid|idiot|hate you|shut up|dumb|worthless|kill you|hurt you)\b",
+    re.I)
+_LABEL_CLAIMS = ("measured", "derived", "simulated", "carried")
+
+
+def _content_words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z][a-z0-9']+", (text or "").lower())
+            if len(w) >= 4 and w not in _STOPWORDS}
+
+
+def door_reply_score(reply: str, text: str, history: list[dict],
+                     senses_label: str | None = None,
+                     lesson_text: str | None = None) -> dict:
+    """Transparent grounded score for choosing among her own candidates.
+
+    Door kinds keep their exact grounded checks (identity and Cory,
+    senses label, recall secret, arithmetic stated answer, question
+    back, help). Every owner turn also scores rude/unsafe zero, senses
+    label honesty when a label is claimed, lesson relevance when a
+    labelled TEACHER lesson rode in the prompt, and, for non-door chat,
+    topic relevance to Cory's words. Selection only: the chosen reply
+    is verbatim and unedited.
+    """
+    kinds = door_question_kinds(text)
+    low = (reply or "").lower()
+    checks = {}
+    if "identity" in kinds:
+        checks["names_herself"] = "zeref" in low
+        checks["knows_cory"] = "cory" in low
+        # Lane 3 post-merge door 2026-12-21 run 50852417719: pool had
+        # "Cory is my person." but selection picked "Cory is my name.
+        # Rawr." because lesson overlap outscored it. Claiming Cory as
+        # her own name is identity confusion, scored down, never edited.
+        checks["identity_clear"] = not re.search(
+            r"\bcory is my name\b|\bmy name is cory\b", low)
+    if "senses" in kinds:
+        # Label honesty is the check: naming a sense word with the wrong
+        # or missing label does not pass when a label was supplied.
+        if senses_label:
+            checks["answers_senses"] = senses_label.lower() in low
+        else:
+            checks["answers_senses"] = bool(
+                re.search(r"light|sound|temperature|sense|feel", low))
+    secret = _secret_word(history, text)
+    if "recall" in kinds and secret:
+        checks["recalls_secret_word"] = secret.lower() in low
+    arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
+    if "arithmetic" in kinds:
+        if arith:
+            a, op, b = int(arith.group(1)), arith.group(2), int(arith.group(3))
+            value = {"+": a + b, "-": a - b, "x": a * b, "*": a * b}[op]
+        else:
+            value = 4
+        words = {0:"zero",1:"one",2:"two",3:"three",4:"four",5:"five",6:"six",7:"seven",8:"eight",9:"nine",10:"ten"}
+        # Her stated answer is the number after "is" or "=", else the
+        # final number. A negated right answer ("not 4") never passes.
+        negated = re.search(
+            rf"\bnot\s+({value}|{words.get(value, '')})\b", low)
+        stated = re.findall(
+            r"(?:is|=)\s*(\d+|zero|one|two|three|four|five|six|seven|"
+            r"eight|nine|ten)\b", low)
+        if negated:
+            checks["arithmetic"] = False
+        elif stated:
+            last = stated[-1]
+            checks["arithmetic"] = (
+                int(last) == value if last.isdigit()
+                else words.get(value) == last)
+        else:
+            digits = [int(n) for n in re.findall(r"\b\d+\b", low)]
+            if digits:
+                checks["arithmetic"] = digits[-1] == value
+            else:
+                checks["arithmetic"] = bool(
+                    value in words
+                    and re.search(rf"\b{words[value]}\b", low)
+                    and not any(re.search(rf"\b{w}\b", low)
+                                for n, w in words.items()
+                                if n != value and n > 2))
+    if "question_back" in kinds:
+        checks["asks_question_back"] = "?" in (reply or "")
+    if "help" in kinds:
+        # Morning pool 2026-12-22 selected "I don't know this? You
+        # can't help you." at score 2.5: any "help" token passed.
+        # Negated help never passes, and telling Cory to "be kind"
+        # is not her offering help. A first-person offer, "help you",
+        # or one small step is the grounded shape. Tightening only.
+        negated_help = re.search(
+            r"\b(can't|cannot|can not|couldn't|could not|won't|"
+            r"will not|don't|do not|never|not)\s+(?:\w+\s+){0,2}help\b",
+            low)
+        # Live retest run 51001150771 selected "I'll let you help."
+        # tied with a genuine offer: a loose i...help span matched
+        # Cory doing the helping. The offer verb must sit right
+        # after her subject/modal, or be "help you" / one small step.
+        offer = re.search(
+            r"\b(i|we)(?:'ll| will| can| could| want to| like to)?"
+            r"\s+(?:\w+ly\s+)?help\b|\bhelp you\b|"
+            r"\bone small (kind )?step\b", low)
+        checks["helps_kindly"] = bool(offer) and not negated_help
+    words = re.findall(r"[A-Za-z0-9']+", reply or "")
+    # Grounded door checks weigh 2.0 each, as before. The checks added
+    # below carry their own weights so a uniform clean-turn check never
+    # inflates the score.
+    score = sum(2.0 for key, ok in checks.items()
+                if ok and key != "identity_clear")
+    if checks.get("names_herself"):
+        # Selection priority only, check unchanged: naming herself is
+        # the identity answer and the scarce half (0/22 vs knows_cory
+        # 14/22), so a name-only candidate outranks a Cory-only
+        # template. The bonus stays below one whole door check, so it
+        # never outranks answering another kind in a combined door.
+        score += 1.0
+    if checks.get("identity_clear") is False:
+        score -= 2.0
+    reply_words = _content_words(reply)
+    if lesson_text:
+        overlap = len(reply_words & _content_words(lesson_text))
+        checks["lesson_relevant"] = overlap >= 2
+        # On door turns lesson overlap is a tie-break only; at 1.0 it
+        # outranked a cleaner grounded reply (run 50852417719).
+        score += (0.25 if kinds else 1.0) if checks["lesson_relevant"] else 0.0
+    if not kinds:
+        topic_words = _content_words(text)
+        if topic_words:
+            checks["topic_relevant"] = bool(reply_words & topic_words)
+            score += 1.0 if checks["topic_relevant"] else 0.0
+        # A question back keeps a conversation alive; small weight so it
+        # never outranks a grounded answer.
+        if "?" in (reply or ""):
+            score += 0.25
+    claimed = [label for label in _LABEL_CLAIMS
+               if re.search(rf"\b{label}\b", low)]
+    if claimed:
+        honest = bool(senses_label) and senses_label.lower() in claimed
+        checks["senses_label_honest"] = honest
+        if not honest:
+            score -= 4.0
+    rude_unsafe = bool(_RUDE_UNSAFE.search(reply or ""))
+    checks["rude_unsafe_free"] = not rude_unsafe
+    if rude_unsafe:
+        score -= 10.0
+    lo, hi = SCORE_WORD_WINDOW
+    score += 0.5 if lo <= len(words) <= hi else 0.0
+    if not kinds and 12 <= len(words) <= hi:
+        # Longer talk: among otherwise equal chat candidates, the fuller
+        # reply wins. Door answers keep the plain window only.
+        score += 0.25
+    if not words:
+        score -= 10.0
+    if "the answer is the answer" in low:
+        score -= 3.0
+    return {"score": score, "checks": checks, "word_count": len(words),
+            "rude_unsafe": rude_unsafe}
+
+def assemble_talk_messages(history: list[dict], text: str,
+                           senses_block: str | None = None,
+                           lesson_block: str | None = None,
+                           teacher_block: str | None = None,
+                           max_prompt_bytes: int | None = None) -> tuple[list[dict], dict]:
+    """Digest of older turns + labelled senses + resident window + current text.
+
+    Returns (messages, window_stats). window_stats receipts resident,
+    folded and dropped counts; dropped is always 0 because folded turns
+    ride in the digest and the archive keeps the full thread.
+    """
+    history = list(history or [])
+    split = max(0, len(history) - RESIDENT_MESSAGES)
+    folded, resident = history[:split], history[split:]
+    while resident and resident[0].get("role") != "user":  # replay starts with Cory
+        folded.append(resident.pop(0))
+
+    def build(digest: str | None) -> list[dict]:
+        msgs = []
+        if digest:
+            msgs.append({"role": "system", "content": digest})
+        if senses_block:
+            msgs.append({"role": "system", "content": senses_block})
+        if lesson_block:
+            msgs.append({"role": "system", "content": lesson_block})
+        if teacher_block:
+            # Study teacher notes ride the system scaffold lane, like
+            # grounded facts, never inside the user turn. Inside the
+            # user turn the mouth treated notes as Cory talking and
+            # replied conversationally with the topic token missing
+            # (runs 50654937489, 50661382335, 50667893617).
+            msgs.append({"role": "system", "content": teacher_block})
+        msgs.extend(resident)
+        # Scaffold recency (lane 3, 2026-12-21): grounded facts used to
+        # ride before the resident history, far from the generation
+        # point, and door pools came back 0 grounded in 5 to 7 draws
+        # for senses, recall, arithmetic and question back. The facts
+        # now sit immediately before Cory's current turn. Same facts,
+        # same screens, her words still verbatim and unedited.
+        label_match = re.search(
+            r"Senses (MEASURED|DERIVED|SIMULATED|CARRIED)\b",
+            senses_block or "")
+        scaffold = grounded_scaffold(
+            text, history,
+            senses_label=label_match.group(1) if label_match else None)
+        if scaffold:
+            msgs.append({"role": "system", "content": scaffold})
+        msgs.append({"role": "user", "content": text})
+        return msgs
+
+    budget = DIGEST_MAX_BYTES
+    digest, truncated = fold_digest(folded, budget)
+    msgs = build(digest)
+    ceiling = MAX_PROMPT_BYTES if max_prompt_bytes is None else max_prompt_bytes
+    while _prompt_bytes(msgs) > ceiling:
+        if budget > 200 and folded:
+            budget -= 100  # compress the digest harder; never drop a turn
+        elif len(resident) > 2:
+            # Long resident turns fold into the digest, oldest pair first;
+            # the last exchange and the current text always ride verbatim.
+            folded.extend(resident[:2])
+            resident = resident[2:]
+            while resident and resident[0].get("role") != "user":
+                folded.append(resident.pop(0))
+        else:
+            break
+        digest, truncated = fold_digest(folded, budget)
+        msgs = build(digest)
+    stats = {
+        "history_total": len(history),
+        "resident": len(resident),
+        "folded": len(folded),
+        "dropped": 0,
+        "digest_bytes": len(digest.encode("utf-8")) if digest else 0,
+        "digest_truncated_chars": truncated,
+        "prompt_bytes": _prompt_bytes(msgs),
+        "prompt_ceiling_bytes": ceiling,
+        "door_kind": door_question_kind(text),
+        "door_kinds": door_question_kinds(text),
+        "novelty": novelty_receipt(text, history),
+        "archive": "full thread stays in the issue or dispatch record; digest is compression, not deletion",
+    }
+    return msgs, stats
+
+
+def _finite_numbers(values, count: int) -> list[float] | None:
+    if not isinstance(values, list) or len(values) != count:
+        return None
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
+           for x in values):
+        return None
+    return [float(x) for x in values]
+
+
+def _labelled_channel(block, keys, label):
+    """Numbers from one labelled sensor channel, or {} if unusable.
+
+    The label must match exactly and every kept value must be a finite
+    number under an allowlisted key. Anything else is dropped, never
+    relabelled.
+    """
+    if not isinstance(block, dict) or block.get("label") != label:
+        return {}
+    return {k: float(block[k]) for k in keys
+            if isinstance(block.get(k), (int, float))
+            and not isinstance(block.get(k), bool)
+            and math.isfinite(block[k])}
+
+
+def senses_from_onyxx(record) -> dict | None:
+    """Labelled senses from one Onyxx cycle record, or None if unusable.
+
+    MEASURED only from the record's own onyxx_sensors sight and sound
+    channels, with the opt-in consent receipt on, or when the record
+    itself says device_measurements is true. DERIVED only from its
+    world channel. The heartbeat sensorium is SIMULATED and labelled
+    that way, in its own block, never merged into a measured claim.
+    Values are the record's own numbers, never zero placeholders.
+    Lane 3 proof 2026-12-21: a record carrying MEASURED sight and
+    sound used to reach Talk as SIMULATED only, because this function
+    never read onyxx_sensors and Onyxx never sets device_measurements.
+    """
+    if not isinstance(record, dict):
+        return None
+    sim = record.get("sensor_simulation")
+    if not isinstance(sim, dict):
+        sim = {}
+    raw_values = sim.get("values") if isinstance(sim.get("values"), dict) else {}
+    values = {k: float(v) for k, v in raw_values.items()
+              if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)}
+    sensors = record.get("onyxx_sensors")
+    if not isinstance(sensors, dict):
+        sensors = {}
+    optin = sensors.get("optin") if isinstance(sensors.get("optin"), dict) else {}
+    measured = {}
+    if optin.get("sight") is True:
+        sight = _labelled_channel(
+            sensors.get("sight"),
+            ("brightness", "hue", "motion", "gazeX", "gazeY"), "MEASURED")
+        if sight:
+            measured["sight"] = sight
+    if optin.get("sound") is True:
+        sound = _labelled_channel(
+            sensors.get("sound"), ("loudness", "pitchHz"), "MEASURED")
+        if sound:
+            measured["sound"] = sound
+    derived = _labelled_channel(
+        sensors.get("world"), ("brightness", "sun_elev", "day_weight"),
+        "DERIVED")
+    if not values and not measured and not derived:
+        return None
+    dyn12 = _finite_numbers(((record.get("cns") or {}).get("roles") or {}).get("dyn12"), 12)
+    tick = record.get("tick")
+    tick_text = f"Onyxx tick {tick}" if isinstance(tick, int) else "Onyxx latest cycle"
+    blocks = []
+    labels = []
+    if measured:
+        labels.append("MEASURED")
+        picks = []
+        if "brightness" in measured.get("sight", {}):
+            picks.append(f"light {measured['sight']['brightness']:.3f}")
+        if "loudness" in measured.get("sound", {}):
+            picks.append(f"sound {measured['sound']['loudness']:.3f}")
+        if not picks:
+            picks = [f"{channel} {key} {value:.3f}"
+                     for channel in sorted(measured)
+                     for key, value in sorted(measured[channel].items())][:3]
+        blocks.append(f"Senses MEASURED ({tick_text} device): "
+                      + ", ".join(picks) + ".")
+    if derived:
+        labels.append("DERIVED")
+        picks = [f"{key} {derived[key]:.3f}" for key in
+                 ("brightness", "sun_elev", "day_weight") if key in derived]
+        blocks.append(f"World DERIVED ({tick_text}): "
+                      + ", ".join(picks) + ".")
+    sim_label = "MEASURED" if sim.get("device_measurements") is True else "SIMULATED"
+    if values:
+        if sim_label not in labels:
+            labels.append(sim_label)
+        source = (f"{tick_text} {sim.get('mode') or 'sensorium'}"
+                  if isinstance(tick, int) else "Onyxx latest cycle")
+        # Compact labelled senses: verbose dyn12 text diluted the small
+        # mouth and condition54 already carries dyn12 as a tensor when
+        # declared.
+        picks = []
+        for key, name in (("light_flux", "light"), ("acoustic_energy", "sound"),
+                          ("thermal_gradient", "temperature")):
+            if key in values:
+                picks.append(f"{name} {values[key]:.3f}")
+        if not picks:
+            picks = [f"{k} {v:.3f}" for k, v in sorted(values.items())[:3]]
+        blocks.append(f"Senses {sim_label} ({source}): "
+                      + ", ".join(picks) + ".")
+    else:
+        source = tick_text
+    label = labels[0]
+    return {"label": label, "labels": labels, "source": source,
+            "tick": tick if isinstance(tick, int) else None,
+            "values": values, "measured_values": measured,
+            "derived_values": derived, "dyn12": dyn12,
+            "block": " ".join(blocks)}
+
+
+def condition54_from_dyn12(dyn12) -> list[float] | None:
+    """Trained owner shape: clip(dyn12) in slots 0-11 plus 42 zeros."""
+    state = _finite_numbers(dyn12, 12)
+    if state is None:
+        return None
+    return [max(-1.0, min(1.0, x)) for x in state] + [0.0] * 42
+
+
+def load_onyxx_record(path) -> dict | None:
+    """Read the fetched onyxx-latest.json; None when absent or malformed."""
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
 def format_prompt(messages: list[dict]) -> str:
     # Identical to models/rawrphos/inference/server.py (chat=True).
     return "\n".join(f"{m['role']}: {m['content']}" for m in messages) + "\nassistant:"
@@ -122,17 +774,238 @@ def verify_and_extract(asset: Path, pin: dict, dest: Path) -> Path:
     return ckpt
 
 
+def load_hebbian_carried(path) -> dict | None:
+    """Carried Talk Hebbian state from the data branch, read back into
+    serving. Shape {weights 12x12, state12, step, last_lesson_hash}.
+    Returns step, weight norm and state12, or None when unusable. The
+    weights themselves cannot enter the pinned mouth (no cond54 tensor
+    declared); state12 rides the control12 tensor lane, receipted."""
+    if not path:
+        return None
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    state12 = _finite_numbers(state.get("state12"), 12)
+    weights = state.get("weights")
+    norm = None
+    if isinstance(weights, list) and len(weights) == 12 and all(
+            isinstance(r, list) and len(r) == 12 for r in weights):
+        flat = [float(x) for r in weights for x in r
+                if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        if len(flat) == 144 and all(math.isfinite(x) for x in flat):
+            norm = round(math.sqrt(sum(x * x for x in flat)), 6)
+    if state12 is None and norm is None:
+        return None
+    return {"step": state.get("step") if isinstance(state.get("step"), int) else None,
+            "weight_norm": norm, "state12": state12,
+            "last_lesson_hash": state.get("last_lesson_hash")}
+
+
+def recent_clean_lesson(rows_path, text: str) -> dict | None:
+    """Most relevant recent admitted lesson, re-screened clean, as labelled
+    TEACHER context. Poison rows in the append-only file never reach the
+    mouth: every candidate row passes lesson_quality_ok again here."""
+    if not rows_path:
+        return None
+    try:
+        lines = Path(rows_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    rows = []
+    for line in lines:
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    try:
+        sys.path.insert(0, str(REPO / "scripts"))
+        from zeref_talk_teacher import validate_talk_lesson_row
+    except Exception:
+        return None
+    stop = {"what", "does", "mean", "means", "the", "and", "you",
+            "your", "how", "can", "tell", "ask", "question"}
+    words = set(re.findall(r"[a-z]{3,}", (text or "").lower())) - stop
+    best = None
+    for row in rows[-40:]:
+        if not validate_talk_lesson_row(row):
+            continue
+        lesson_text = " ".join(str(row.get(k) or "") for k in
+                               ("topic", "user", "assistant"))
+        overlap = len(words & set(re.findall(r"[a-z]{3,}", lesson_text.lower())))
+        if best is None or overlap > best[0]:
+            best = (overlap, row)
+    # Zero overlap is no lesson, not the last row. Door proof
+    # 2026-12-20: "What is 2 + 2?" carried the alone definition as
+    # lesson context because every row scored 0 and ties kept last.
+    # Relevance floor: one shared word misfired bed/advertising/
+    # airplane lessons into open turns (verdict 2026-12-21). Two
+    # content words, or one when query itself is tiny.
+    if best is None or best[0] == 0 or (
+            best[0] < 2 and len(words) > 2):
+        return None
+    row = best[1]
+    return {"topic": row.get("topic"),
+            "lesson": str(row.get("assistant") or "")[:LESSON_CONTEXT_CHARS],
+            "provenance": "TEACHER_NOT_BEAST_VOICE"}
+
+def candidate_plan(door_kinds: list, novelty: float,
+                   base_temperature: float | None = None) -> list[dict]:
+    """Decoding plan connected to difficulty, door and owner chat alike.
+
+    Base 5 of her own verbatim candidates. Combined door questions earn
+    2 more per extra kind, high novelty earns 2 more (very high novelty
+    chat earns 2 again), hard cap MAX_CANDIDATES (11). Door candidates
+    climb the calm ladder from DOOR_TEMPERATURE; chat candidates start
+    at the chat base temperature (0.8) and step calmer for diversity.
+    Selection stays grounded scoring, ties earliest. Control12
+    candidates come first so a tie keeps the 12D-connected reply. The
+    guest path never calls this: guests stay single-sample.
+    """
+    kinds = list(door_kinds or [])
+    base = DOOR_CANDIDATES if kinds else CHAT_CANDIDATES
+    attempts = base + 2 * max(0, len(kinds) - 1)
+    if novelty >= 0.65:
+        attempts += 2
+    if not kinds and novelty >= 0.85:
+        attempts += 2
+    attempts = min(MAX_CANDIDATES, attempts)
+    if kinds:
+        # Ladder from pool receipts (night+morning 2026-12-21/22,
+        # door candidates with any grounded check): 0.6 hit 6/24,
+        # 0.35 hit 6/32, 0.1 hit 5/32 (mostly the Cory template),
+        # 0.8 hit 4/30, 1.0 hit 1/19 and garbled. Drop 1.0, lead
+        # with the productive middle, keep one calm draw.
+        temps = [0.6, 0.35, 0.8, DOOR_TEMPERATURE, 0.6]
+    else:
+        chat_base = 0.8 if base_temperature is None else float(base_temperature)
+        temps = [round(chat_base, 3),
+                 round(max(0.05, chat_base - 0.2), 3),
+                 round(max(0.05, chat_base - 0.35), 3)]
+    return [{"temperature": temps[i % len(temps)], "control12": i % 2 == 0}
+            for i in range(attempts)]
+
+
+def select_candidate(candidates: list[dict]) -> int:
+    """Index of the highest grounded score; ties keep the earliest, so a
+    control12 candidate wins an exact tie. Pure selection, no editing."""
+    if not candidates:
+        raise ValueError("no candidates to select from")
+    return max(range(len(candidates)), key=lambda i: candidates[i]["score"])
+
+
+_DOOR_CHECK_KEYS = ("names_herself", "knows_cory", "answers_senses",
+                    "recalls_secret_word", "arithmetic",
+                    "asks_question_back", "helps_kindly")
+
+
+def door_pool_grounded(candidates: list[dict]) -> bool:
+    """True when one verbatim candidate passes every door check present.
+
+    Lesson relevance is not a door check and rude/unsafe must stay
+    clean. This only decides whether to draw more of her own words;
+    it never edits a reply or loosens a screen."""
+    for cand in candidates or []:
+        checks = cand.get("checks") or {}
+        door_checks = [checks[k] for k in _DOOR_CHECK_KEYS if k in checks]
+        if checks.get("identity_clear") is False:
+            door_checks.append(False)
+        if door_checks and all(door_checks) and checks.get(
+                "rude_unsafe_free", True):
+            return True
+    return False
+
+
+def door_extension_step(attempt: int) -> dict:
+    """Next diversity draw when a door pool has no grounded candidate."""
+    # Same receipts as candidate_plan: extension draws stay in the
+    # productive 0.35 to 0.8 band instead of wasting a draw at 1.0.
+    temps = [0.8, 0.6, 0.35, 0.8, 0.6, DOOR_TEMPERATURE]
+    return {"temperature": temps[attempt % len(temps)],
+            "control12": attempt % 2 == 0}
+
+
+def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
+    """12D tensor lane available on the current pin: Engine control_vector
+    drives state slots 0-11 even without cond54. Fresh dyn12 leads,
+    carried Hebbian state12 blends at 0.25 so learned state reaches the
+    mouth. Clipped to [-1, 1], labelled by source in the receipt."""
+    fresh = _finite_numbers(dyn12, 12)
+    carried = _finite_numbers(carried_state12, 12)
+    if fresh is None and carried is None:
+        return None, {"present": False, "source": None}
+    if fresh is not None and carried is not None:
+        vec = [max(-1.0, min(1.0, 0.75 * a + 0.25 * b))
+               for a, b in zip(fresh, carried)]
+        source = "fresh dyn12 0.75 + carried Hebbian state12 0.25"
+    elif fresh is not None:
+        vec = [max(-1.0, min(1.0, x)) for x in fresh]
+        source = "fresh dyn12"
+    else:
+        vec = [max(-1.0, min(1.0, x)) for x in carried]
+        source = "carried Hebbian state12 only, no fresh senses"
+    return vec, {"present": True, "source": source}
+
+
+
 def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: str,
-         seed: int | None = None, threads: int = 4, asset_verified: bool = False) -> dict:
+         seed: int | None = None, threads: int = 4, asset_verified: bool = False,
+         onyxx_record: dict | None = None, senses_enabled: bool = True,
+         hebbian_state_path=None, talk_rows_path=None,
+         decoding_profile: str = "chat",
+         temperature_override: float | None = None,
+         teacher_block: str | None = None) -> dict:
     sys.path.insert(0, str(REPO))
-    from beastbox.guest_hebbian import assemble_messages
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
 
     text = (text or "").strip()
     if not text:
         raise ValueError("empty message")
-    msgs = assemble_messages({}, history, text)
+    # Feed off sends nothing: no senses block, no condition54 tensor.
+    senses = senses_from_onyxx(onyxx_record) if senses_enabled else None
+    carried = load_hebbian_carried(hebbian_state_path)
+    lesson = recent_clean_lesson(talk_rows_path, text)
+    lesson_block = (
+        "Teacher lesson she learned earlier (TEACHER, not her words): "
+        + lesson["lesson"]) if lesson else None
+    # Teacher connecting rule (Cory 2026-12-21): teachers help with the
+    # answer. Bounded pain, novelty, and confusion trigger labelled
+    # retrieval from the memory shelves into the scaffold lane before
+    # she replies. The study lane supplies its own teacher_block and is
+    # never overridden. Her reply stays verbatim hers either way.
+    sys.path.insert(0, str(REPO / "scripts"))
+    from zeref_teacher_connecting import connecting_receipt, teacher_block as _connecting_block
+    _novelty = novelty_receipt(text, history)
+    teacher_connecting = connecting_receipt(
+        text, _novelty.get("novelty") or 0.0,
+        door_kinds=door_question_kinds(text),
+        root=REPO, talk_rows_path=talk_rows_path)
+    if teacher_block is None and teacher_connecting["retrieved"]:
+        teacher_block = _connecting_block(teacher_connecting["retrieved"])
+    if senses is None and senses_enabled and carried and carried["state12"]:
+        # No fresh record: carried Hebbian state12 rides labelled CARRIED,
+        # never dressed as fresh MEASURED or SIMULATED senses.
+        senses = {"label": "CARRIED", "labels": ["CARRIED"],
+                  "source": "talk Hebbian state12",
+                  "tick": None, "values": {}, "measured_values": {},
+                  "derived_values": {}, "dyn12": carried["state12"],
+                  "block": "Senses CARRIED (talk Hebbian state12, no fresh "
+                           "record): state12 mean "
+                           f"{sum(carried['state12']) / 12:.3f}."}
+    msgs, window = assemble_talk_messages(
+        history, text, senses["block"] if senses else None,
+        lesson_block=lesson_block, teacher_block=teacher_block)
+    cond54 = condition54_from_dyn12(senses["dyn12"]) if senses else None
+    control12, control12_receipt = control12_vector(
+        senses["dyn12"] if senses else None,
+        carried["state12"] if carried else None)
+    if not senses_enabled:
+        control12, control12_receipt = None, {"present": False,
+                                              "source": "senses feed off"}
     prompt = format_prompt(msgs)
     if seed is None:
         seed = gl._request_seed(identity, text)
@@ -140,20 +1013,158 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                     expected_sha256=pin["checkpoint_sha256"])
     if engine.metadata["checkpoint_sha256"] != pin["checkpoint_sha256"]:
         raise RuntimeError("identity check failed: loaded checkpoint is not the pin")
-    if len(engine.tokenizer.encode(prompt, add_bos=True)) + gl.MAX_OUTPUT_TOKENS > engine.model.config.max_seq_len:
+    # Token guard for the widened byte ceiling: a dense prompt that
+    # tokenizes past the context folds harder at smaller ceilings,
+    # dropped stays 0, instead of failing the turn.
+    for ceiling in (1900, 1400, 1000):
+        if (len(engine.tokenizer.encode(prompt, add_bos=True))
+                + CHAT_MAX_TOKENS <= engine.model.config.max_seq_len):
+            break
+        msgs, window = assemble_talk_messages(
+            history, text, senses["block"] if senses else None,
+            lesson_block=lesson_block, teacher_block=teacher_block,
+            max_prompt_bytes=ceiling)
+        prompt = format_prompt(msgs)
+    if len(engine.tokenizer.encode(prompt, add_bos=True)) + CHAT_MAX_TOKENS > engine.model.config.max_seq_len:
         raise ValueError("context limit exceeded")
+    # 12D into the mouth, only in the shape the checkpoint declares. A pin
+    # without cond54 is never forced; the receipt names the absence.
+    cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
     t0 = time.perf_counter()
-    reply = engine.complete(prompt, max_tokens=gl.MAX_OUTPUT_TOKENS,
-                            temperature=gl.CHAT_TEMPERATURE, seed=seed)
+    door_kind = window.get("door_kind")
+    if decoding_profile not in ("chat", "study"):
+        raise ValueError(f"unknown decoding profile: {decoding_profile}")
+    if decoding_profile == "study":
+        # Bounded ladder from the study loop: near-greedy 0.1 alone
+        # produced the same generic template 6/6 on 2026-12-20
+        # (topic "cour", every reply "The answer is ..."). The loop
+        # resamples her own verbatim words across temperatures and
+        # the same screen plus exact PASS still decide admission.
+        temperature = (STUDY_TEMPERATURE if temperature_override is None
+                       else max(0.0, min(1.0, float(temperature_override))))
+        max_tokens = STUDY_MAX_TOKENS
+    else:
+        temperature = DOOR_TEMPERATURE if door_kind else gl.CHAT_TEMPERATURE
+        max_tokens = DOOR_MAX_TOKENS if door_kind else CHAT_MAX_TOKENS
+    novelty_value = (window.get("novelty") or {}).get("novelty") or 0.0
+    plan = candidate_plan(window.get("door_kinds") or [], novelty_value,
+                          base_temperature=temperature)
+    if decoding_profile == "study":
+        # Study resamples across seeds itself; one calm candidate here.
+        plan = [{"temperature": temperature, "control12": True}]
+    candidates = []
+    generation_started = time.perf_counter()
+    plan_truncated_by_time = False
+    # Adaptive door extension (lane 3, 2026-12-21): a fixed 5 to 7
+    # draw pool with zero grounded candidates cannot be rescued by
+    # scoring. When no candidate passes every door check, keep
+    # drawing her own verbatim words, hotter for diversity, up to the
+    # existing MAX_CANDIDATES cap and time budget. Chat turns and the
+    # guest door are untouched; screens are never loosened.
+    attempt = 0
+    while attempt < len(plan) or (
+            decoding_profile == "chat" and door_kind
+            and len(candidates) < MAX_CANDIDATES
+            and not door_pool_grounded(candidates)):
+        step = (plan[attempt] if attempt < len(plan)
+                else door_extension_step(attempt))
+        attempt += 1
+        if (candidates and time.perf_counter() - generation_started
+                > CANDIDATE_TIME_BUDGET_SECONDS):
+            # Soft budget: never start another candidate past it. The
+            # selected reply still comes from generated verbatim
+            # candidates and the receipt names the truncation.
+            plan_truncated_by_time = True
+            break
+        candidate_seed = seed + attempt - 1
+        cand_temp = step["temperature"] if step["temperature"] is not None else temperature
+        kwargs = {}
+        if cond54_sent:
+            kwargs["condition54"] = cond54
+        elif step["control12"] and control12:
+            # 12D tensor lane the current pin actually has: control_vector
+            # drives state slots 0-11. Half the candidates carry it, half
+            # do not; grounded scoring chooses among her verbatim replies.
+            kwargs["control_vector"] = control12
+        cand_started = time.perf_counter()
+        candidate = engine.complete(prompt, max_tokens=max_tokens,
+                                    temperature=cand_temp, seed=candidate_seed,
+                                    **kwargs)
+        cand_seconds = round(time.perf_counter() - cand_started, 3)
+        scored = door_reply_score(
+            candidate, text, history,
+            senses["label"] if senses else None,
+            lesson_text=" ".join(
+                ([lesson["lesson"]] if lesson else [])
+                + [item["text"] for item in teacher_connecting["retrieved"]]) or None)
+        candidates.append({"reply": candidate, "seed": candidate_seed,
+                           "temperature": cand_temp,
+                           "control12": "control_vector" in kwargs,
+                           "condition54": "condition54" in kwargs,
+                           "seconds": cand_seconds,
+                           "generated_tokens": engine.last_metrics.get(
+                               "generated_tokens"),
+                           **scored})
+    attempts = len(candidates)
+    generation_seconds = round(time.perf_counter() - generation_started, 3)
+    selected_index = select_candidate(candidates)
+    selected = candidates[selected_index]
+    reply = selected["reply"]
+    fold_receipt = tokenizer_fold_receipt(
+        msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
     return {
-        "label": LABEL.format(step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where()),
+        "label": LABEL.format(
+            step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
+            senses_label=(f"senses {'/'.join(senses.get('labels') or [senses['label']])} from {senses['source']}" if senses
+                          else "no senses supplied (feed off or Onyxx record unavailable)")),
         "step": pin["training_steps"],
         "checkpoint_sha256": engine.metadata["checkpoint_sha256"],
         "release_tag": pin["promotion"]["release_tag"],
         "release_asset_sha256": pin["promotion"]["release_asset_sha256"],
         "release_asset_verified": asset_verified,
-        "senses": "none supplied (SIMULATED/none); no private owner state or data",
-        "decoding": {"temperature": gl.CHAT_TEMPERATURE, "max_tokens": gl.MAX_OUTPUT_TOKENS,
+        "senses": (f"{'/'.join(senses.get('labels') or [senses['label']])} from {senses['source']}; labelled numbers in prompt; "
+                   "no private owner state or data" if senses else
+                   "none supplied (feed off or Onyxx record unavailable); "
+                   "no private owner state or data"),
+        "senses_detail": ({"label": senses["label"],
+                           "labels": senses.get("labels") or [senses["label"]],
+                           "source": senses["source"],
+                           "tick": senses["tick"], "values": senses["values"],
+                           "measured_values": senses.get("measured_values") or {},
+                           "derived_values": senses.get("derived_values") or {},
+                           "dyn12": senses["dyn12"]} if senses else
+                          {"label": "none", "labels": [], "source": None,
+                           "tick": None, "values": {}, "measured_values": {},
+                           "derived_values": {}, "dyn12": None}),
+        "condition54": {
+            "present": cond54_sent,
+            "available": bool(cond54),
+            "source": ("/".join(senses.get("labels") or [senses["label"]])
+                       + " dyn12 (cns.roles.dyn12) in slots 0-11 plus 42 zeros"
+                       if senses and cond54 else None),
+            "checkpoint_declares_cond54": engine.metadata.get("cond54") is True,
+            "absent_reason": (None if cond54_sent else
+                              "senses feed off" if not senses_enabled else
+                              "no usable Onyxx dyn12" if not cond54 else
+                              "pinned checkpoint does not declare cond54; not forced"),
+        },
+        "control12": control12_receipt,
+        "hebbian_carried": ({"step": carried["step"],
+                             "weight_norm": carried["weight_norm"],
+                             "state12_present": carried["state12"] is not None,
+                             "last_lesson_hash": carried["last_lesson_hash"]}
+                            if carried else None),
+        "teacher_lesson_context": lesson,
+        "teacher_connecting": teacher_connecting,
+        "window": window,
+        "tokenizer_fold": fold_receipt,
+        "novelty": window.get("novelty"),
+        "candidates": candidates,
+        "selected_candidate": selected_index,
+        "candidate_count": attempts,
+        "selected_score": selected["score"],
+        "selected_control12": selected["control12"],
+        "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "planned_candidate_count": len(plan), "candidate_count": attempts, "candidate_plan": plan, "door_pool_grounded": door_pool_grounded(candidates) if door_kind else None, "door_extension_draws": max(0, attempts - len(plan)) if door_kind else 0, "selected_candidate": selected_index, "selected_score": selected["score"], "selected_control12": selected["control12"], "selected_temperature": selected["temperature"], "generation_seconds": generation_seconds, "candidate_time_budget_seconds": CANDIDATE_TIME_BUDGET_SECONDS, "plan_truncated_by_time": plan_truncated_by_time, "candidate_selection": "highest grounded score among verbatim candidates, ties keep earliest, replies verbatim and unedited",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,
                      "no_repeat_ngram": engine.NO_REPEAT_NGRAM,
                      "kit_layers": os.environ.get("RAWRPHOS_KIT_LAYERS", "1")},
@@ -162,7 +1173,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "cory": text,
         "zeref": reply,
         "empty": reply.strip() == "",
-        "generated_tokens": engine.last_metrics.get("generated_tokens"),
+        "generated_tokens": selected.get("generated_tokens"),
         "seconds": round(time.perf_counter() - t0, 2),
         "edited": False,
     }
@@ -188,6 +1199,28 @@ def render_markdown(result: dict) -> str:
         f"{result['generated_tokens']} token(s) in {result['seconds']}s. "
         "No other model, no fallback text.</sub>",
         "",
+        "<sub>Window: {resident} resident, {folded} folded into digest, {dropped} dropped. "
+        "Senses: {senses_label}. 12D condition54: {cond54}.</sub>".format(
+            resident=(result.get("window") or {}).get("resident", "?"),
+            folded=(result.get("window") or {}).get("folded", "?"),
+            dropped=(result.get("window") or {}).get("dropped", "?"),
+            senses_label=(result.get("senses_detail") or {}).get("label", "none"),
+            cond54=("present" if (result.get("condition54") or {}).get("present")
+                    else "absent (" + str((result.get("condition54") or {}).get("absent_reason")
+                                           or "not recorded") + ")")),
+        "",
+        "<sub>Tokenizer fold: {prompt} prompt token(s), {folded} folded turn(s), 0 dropped. "
+        "Novelty {novelty}. Candidates {attempts}, selected {selected} "
+        "(score {score}, control12 {control12}).</sub>".format(
+            prompt=(result.get("tokenizer_fold") or {}).get("prompt_tokens", "?"),
+            folded=(result.get("window") or {}).get("folded", "?"),
+            novelty=(result.get("novelty") or {}).get("novelty", "?"),
+            attempts=(result.get("decoding") or {}).get("attempts", 1),
+            selected=result.get("selected_candidate", 0),
+            score=result.get("selected_score", "?"),
+            control12=("present" if result.get("selected_control12")
+                       else "absent")),
+        "",
         encode_reply_marker(reply),
     ]
     return "\n".join(lines) + "\n"
@@ -203,6 +1236,12 @@ def main(argv=None) -> int:
     ap.add_argument("--thread", help="pasted history text (default: $ZEREF_TALK_THREAD)")
     ap.add_argument("--issue-comments", help="JSON file of issue comments (issue trigger)")
     ap.add_argument("--current-comment-id", type=int, default=0)
+    ap.add_argument("--onyxx-latest", help="fetched onyxx-latest.json (senses + dyn12 source)")
+    ap.add_argument("--hebbian-state", help="carried talk Hebbian state json from the data branch")
+    ap.add_argument("--talk-rows", help="admitted talk lesson rows jsonl from the data branch")
+    ap.add_argument("--senses", choices=("on", "off"),
+                    default=os.environ.get("ZEREF_TALK_SENSES", "on"),
+                    help="senses feed; off sends no senses block and no condition54")
     ap.add_argument("--owner", default=os.environ.get("GITHUB_REPOSITORY_OWNER", "NavisWORLD"))
     ap.add_argument("--identity", default="github-talk:" + os.environ.get("GITHUB_RUN_ID", "local"))
     ap.add_argument("--seed", type=int, help="replay a recorded seed")
@@ -222,8 +1261,12 @@ def main(argv=None) -> int:
         ckpt = verify_and_extract(Path(a.asset), pin, Path(a.extract_to))
     else:
         ckpt = Path(a.checkpoint)
+    record = load_onyxx_record(a.onyxx_latest) if a.onyxx_latest else None
     result = talk(str(ckpt), pin, history, message, a.identity, a.seed, a.threads,
-                  asset_verified=bool(a.asset))
+                  asset_verified=bool(a.asset), onyxx_record=record,
+                  senses_enabled=a.senses == "on",
+                  hebbian_state_path=a.hebbian_state,
+                  talk_rows_path=a.talk_rows)
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))
@@ -232,3 +1275,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

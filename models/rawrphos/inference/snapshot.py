@@ -68,7 +68,7 @@ def load_inference_snapshot(checkpoint: str | Path, expected_checkpoint_sha256: 
             or (expected_checkpoint_sha256 is not None and sha != expected_checkpoint_sha256)):
         raise ValueError("inference snapshot identity mismatch")
     tokenizer = RawrphosTokenizer.load(directory / "tokenizer")
-    if tokenizer.sha256 != metadata.get("tokenizer_sha256") or tokenizer.vocab_size != config.vocab_size:
+    if tokenizer.sha256 != metadata.get("tokenizer_sha256") or tokenizer.vocab_size > config.vocab_size:
         raise ValueError("inference tokenizer/model mismatch")
     model = RawrphosLM(config)
     model.load_state_dict(load_file(str(directory / "model.safetensors")), strict=True)

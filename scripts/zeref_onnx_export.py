@@ -97,15 +97,64 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def condition54_weight_receipt(model, checkpoint: Path) -> dict:
+    """Reject a declared but untrained or numerically degenerate direct condition path."""
+    cfg = model.config
+    if not cfg.cond54 or not cfg.cond54_direct:
+        raise RuntimeError("Checkpoint must enable both cond54 and cond54_direct")
+    weight = model.cond_in.weight.detach().float()
+    if not bool(torch.isfinite(weight).all()):
+        raise RuntimeError("condition54 direct weights contain non-finite values")
+    l2 = float(torch.linalg.vector_norm(weight).item())
+    dispersion = float(weight.std(unbiased=False).item())
+    spectral = float(torch.linalg.matrix_norm(weight, ord=2).item())
+    metadata = json.loads((checkpoint / "metadata.json").read_text(encoding="utf-8"))
+    trained_steps = metadata.get("training_steps")
+    if type(trained_steps) is not int or trained_steps <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive training_steps")
+    optimizer_groups = metadata.get("optimizer_group_param_names")
+    if (not isinstance(optimizer_groups, list)
+            or not any(isinstance(group, list) and "cond_in.weight" in group
+                       for group in optimizer_groups)):
+        raise RuntimeError("Checkpoint metadata does not prove cond_in.weight was included in an optimizer group")
+    cycle_updates = metadata.get("cycle_optimizer_updates")
+    if type(cycle_updates) is not int or cycle_updates <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive cycle optimizer updates")
+    kept_steps = metadata.get("kept_training_steps_total")
+    if type(kept_steps) is not int or kept_steps <= 0:
+        raise RuntimeError("Checkpoint metadata does not prove positive kept training steps")
+    if not np.isfinite(l2) or l2 <= 0:
+        raise RuntimeError("condition54 direct weights have zero or invalid Frobenius norm")
+    if not np.isfinite(dispersion) or not 1e-4 <= dispersion <= 2.0:
+        raise RuntimeError(f"condition54 weight dispersion outside [1e-4, 2.0]: {dispersion}")
+    if not np.isfinite(spectral) or spectral <= 0:
+        raise RuntimeError("condition54 direct weights have zero or invalid spectral norm")
+    return {
+        "trained_steps": trained_steps,
+        "direct_optimizer_member": "cond_in.weight",
+        "direct_cycle_optimizer_updates": cycle_updates,
+        "direct_kept_training_steps_total": kept_steps,
+        "direct_optimizer_provenance": "passed",
+        "direct_weight_l2": l2,
+        "direct_weight_std": dispersion,
+        "direct_weight_spectral_norm": spectral,
+        "weight_gate": "passed",
+    }
+
+
 class Step(torch.nn.Module):
     def __init__(self, model):
         super().__init__(); self.m = model; self.L = model.config.n_layers
+        self.has_condition54 = bool(model.config.cond54)
 
-    def forward(self, ids, pk, pv, ps, fast):
+    def forward(self, ids, pk, pv, ps, fast, condition54=None):
         mask = torch.ones((1, pk.shape[3]), dtype=torch.bool)
         past = [{"key": pk[i], "value": pv[i], "state": ps[i], "key_mask": mask} for i in range(self.L)]
         past[-1]["hebbian_fast"] = fast
-        out = self.m(ids, past_key_values=past, use_cache=True)
+        kwargs = {"past_key_values": past, "use_cache": True}
+        if self.has_condition54:
+            kwargs["condition54"] = condition54
+        out = self.m(ids, **kwargs)
         c = out["past_key_values"]
         return (out["logits"][:, -1].float(), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
                 torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
@@ -125,6 +174,51 @@ def apply_rules(logits: np.ndarray, gen: list[int]) -> np.ndarray:
     return lg
 
 
+def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4):
+    """Compare conditioned and zero-state ONNX passes at prefill and each decode step."""
+    L, H, Dh, W, n = (dims[k] for k in ("n_layers", "n_heads", "head_dim", "state_width", "hebbian_dim"))
+    condition54 = np.asarray(condition54, dtype=np.float32).reshape(1, 54)
+    zero = np.zeros((1, 54), dtype=np.float32)
+    state_hash = sha256_bytes(condition54.tobytes())
+
+    def fresh():
+        key = np.zeros((L, 1, H, 0, Dh), np.float32)
+        return {"pk": key, "pv": key.copy(), "ps": np.zeros((L, 1, 0, W), np.float32),
+                "fast": np.zeros((1, n, n), np.float32)}
+
+    def feed(cache, token_ids, condition):
+        inputs = {"ids": np.asarray([token_ids], dtype=np.int64), **cache, "condition54": condition}
+        logits, nk, nv, ns, nf = sess.run(None, inputs)
+        cache.update({"pk": nk, "pv": nv, "ps": ns, "fast": nf})
+        if logits.ndim != 2 or logits.shape[0] != 1:
+            raise RuntimeError(f"condition54 step logits must have shape [1, vocab], got {logits.shape}")
+        return logits.astype(np.float32)
+
+    conditioned, baseline = fresh(), fresh()
+    prompt = np.asarray(ids, dtype=np.int64).reshape(-1).tolist()
+    cond_logits = feed(conditioned, prompt, condition54)
+    base_logits = feed(baseline, prompt, zero)
+    receipts = []
+
+    def record(stage, c_logits, z_logits):
+        shift = float(np.max(np.abs(c_logits - z_logits)))
+        if not np.isfinite(shift):
+            raise RuntimeError("condition54 per-step logit shift is non-finite")
+        receipts.append({"stage": stage, "c54_hash": state_hash, "max_logit_shift": shift})
+
+    record("prefill_seq_gt_1", cond_logits, base_logits)
+    generated = []
+    for step in range(1, max_decode + 1):
+        token = int(np.argmax(apply_rules(cond_logits[0], generated)))
+        generated.append(token)
+        if token == eos_id:
+            break
+        cond_logits = feed(conditioned, [token], condition54)
+        base_logits = feed(baseline, [token], zero)
+        record(f"decode_step_{step}", cond_logits, base_logits)
+    return receipts
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", required=True, help="extracted accepted-checkpoint dir of the PINNED release")
@@ -140,13 +234,17 @@ def main(argv=None) -> int:
         c = m(torch.tensor([[1, 5, 9]]), use_cache=True)["past_key_values"]
         ex = (torch.tensor([[7, 8, 9, 10]]), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
               torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
+        condition54_weights = condition54_weight_receipt(m, Path(a.checkpoint))
+        ex = (*ex, torch.zeros((1, 54), dtype=torch.float32))
         original = rawrphos_model.HebbianFastWeights.forward
         rawrphos_model.HebbianFastWeights.forward = _hebbian_forward_for_export
         try:
-            torch.onnx.export(Step(m).eval(), ex, str(onnx_path), input_names=["ids", "pk", "pv", "ps", "fast"],
+            input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]
+            dynamic_axes = {"ids": {1: "T"}, "pk": {3: "S"}, "pv": {3: "S"}, "ps": {2: "S"},
+                            "nk": {3: "S1"}, "nv": {3: "S1"}, "ns": {2: "S1"}}
+            torch.onnx.export(Step(m).eval(), ex, str(onnx_path), input_names=input_names,
                           output_names=["logits", "nk", "nv", "ns", "nfast"],
-                          dynamic_axes={"ids": {1: "T"}, "pk": {3: "S"}, "pv": {3: "S"}, "ps": {2: "S"}, "nk": {3: "S1"}, "nv": {3: "S1"}, "ns": {2: "S1"}},
-                          opset_version=17, dynamo=False)
+                          dynamic_axes=dynamic_axes, opset_version=17, dynamo=False)
         finally:
             rawrphos_model.HebbianFastWeights.forward = original
     # Fold the trace's shape/constant chains (16.6k -> ~9k nodes). Without this, ONNX Runtime
@@ -165,10 +263,15 @@ def main(argv=None) -> int:
     sess = ort.InferenceSession(str(onnx_path), so, providers=["CPUExecutionProvider"])
     L, H, Dh, W, n = dims["n_layers"], dims["n_heads"], dims["head_dim"], dims["state_width"], dims["hebbian_dim"]
 
-    def ort_greedy(ids):
+    zero_condition54 = np.zeros((1, 54), np.float32)
+
+    def ort_greedy(ids, condition54=zero_condition54):
         k = np.zeros((L, 1, H, 0, Dh), np.float32); v = k.copy(); st = np.zeros((L, 1, 0, W), np.float32)
         f = np.zeros((1, n, n), np.float32); gen = []
-        feed = lambda t: sess.run(None, {"ids": np.array([t], np.int64), "pk": k, "pv": v, "ps": st, "fast": f})
+        def feed(t):
+            inputs = {"ids": np.array([t], np.int64), "pk": k, "pv": v, "ps": st, "fast": f,
+                      "condition54": condition54}
+            return sess.run(None, inputs)
         lo, k, v, st, f = feed(list(ids))  # whole-prompt prefill, as the server
         for _ in range(gl.MAX_OUTPUT_TOKENS):
             t = int(np.argmax(apply_rules(lo[0], gen))); gen.append(t)
@@ -176,6 +279,23 @@ def main(argv=None) -> int:
                 break
             lo, k, v, st, f = feed([t])
         return gen
+
+    # Prove that a nonzero 54D input reaches the exported graph and matches PyTorch.
+    probe_condition54 = np.linspace(-0.5, 0.5, 54, dtype=np.float32)[None, :]
+    probe_ids = np.array([tok.encode("condition54 browser injection probe", add_bos=True)], dtype=np.int64)
+    torch_probe = m(torch.from_numpy(probe_ids), condition54=torch.from_numpy(probe_condition54))["logits"][:, -1, :].detach().cpu().numpy()
+    onnx_probe_inputs = {"ids": probe_ids, "pk": np.zeros((L, 1, H, 0, Dh), np.float32),
+                         "pv": np.zeros((L, 1, H, 0, Dh), np.float32), "ps": np.zeros((L, 1, 0, W), np.float32),
+                         "fast": np.zeros((1, n, n), np.float32), "condition54": probe_condition54}
+    onnx_probe = sess.run(None, onnx_probe_inputs)[0]
+    if onnx_probe.shape != torch_probe.shape:
+        raise RuntimeError(f"condition54 ONNX/PyTorch logit shape mismatch: onnx={onnx_probe.shape}, torch={torch_probe.shape}")
+    conditioned_logit_delta = float(np.max(np.abs(torch_probe - m(torch.from_numpy(probe_ids))["logits"][:, -1, :].detach().cpu().numpy())))
+    conditioned_onnx_max_abs_diff = float(np.max(np.abs(torch_probe - onnx_probe)))
+    if not np.isfinite(conditioned_logit_delta) or conditioned_logit_delta <= 0:
+        raise RuntimeError("Nonzero condition54 did not change pinned model logits")
+    if not np.isfinite(conditioned_onnx_max_abs_diff) or conditioned_onnx_max_abs_diff > 1e-4:
+        raise RuntimeError(f"condition54 ONNX/PyTorch parity failed: max_abs_diff={conditioned_onnx_max_abs_diff}")
 
     greedy, ok = [], 0
     for hist, text in GREEDY_CASES:
@@ -222,6 +342,15 @@ def main(argv=None) -> int:
         "tokenizer": {"file": "tokenizer.json", "sha256": sha256_bytes(tok_src.read_bytes()),
                       "metadata_sha256": tok.sha256, "type": "byte-level BPE", "special_ids": [0, 1, 2, 3]},
         "dims": dims,
+        "conditioning": {"input": "condition54", "dimensions": 54, "path": "cond54_direct",
+                         **condition54_weights,
+                         "nonzero_input_logit_max_abs_delta": conditioned_logit_delta,
+                         "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
+                         "step_receipts": condition54_step_receipts(sess, dims, probe_ids[0], probe_condition54, tok.eos_id),
+                         "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
+                         "per_token_dynamic": True,
+                         "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",
+                         "unobserved_channels": "zero-filled by browser adapter"},
         "decoding": {"mode": "greedy (temperature 0, argmax)", "max_new_tokens": gl.MAX_OUTPUT_TOKENS,
                      "repetition_penalty": Engine.REPETITION_PENALTY, "no_repeat_ngram": Engine.NO_REPEAT_NGRAM,
                      "stop": "eos_id", "prefill": "whole prompt in one call (S=0), then one token per call", "prompt": "guest_hebbian.assemble_messages({}, history, text) then "

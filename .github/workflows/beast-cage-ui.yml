@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   app:
     runs-on: ubuntu-24.04
@@ -32,7 +36,16 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
-      - name: Install real Chromium (isolated public preview only)
+      - name: Disable unreachable optional Microsoft apt feed
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "${source}.ci-disabled"
+            fi
+          done
+      - name: Install real Chromium and required system libraries
         run: |
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium

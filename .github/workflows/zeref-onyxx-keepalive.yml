@@ -1,0 +1,143 @@
+name: Zeref Onyxx keep-alive (chained; dispatches the Onyxx cycle on time)
+# GitHub scheduled cron is delayed or dropped for hours. The Onyxx
+# layer declares a 300 second expected interval and a 900 second stale
+# bound, but its every-5-minutes schedule produced no run for over
+# 3 hours on 2026-12-20, so cycles only advanced when the appetite or
+# diary workflows happened to trigger them. This run is chained like
+# the diary keep-alive: it queues the next run at its start
+# (concurrency keeps one running and one pending), then checks every
+# 2 minutes whether an Onyxx cycle has started in the last 600
+# seconds and dispatches ONE cycle of the existing
+# zeref-onyxx-layer.yml when it has not.
+# It writes no data, touches no diary, pin, gate, identity, study, or
+# teacher admission path, and holds no secrets beyond the workflow
+# token. Heartbeat cycles dispatched this way are never learning:
+# the Onyxx cycle itself records heartbeat mode and skips Hebbian
+# plasticity when no study event is available.
+on:
+  schedule:
+    - cron: '31 * * * *'
+  workflow_dispatch:
+    inputs:
+      run_seconds:
+        description: 'Seconds this run keeps watching (max 19800)'
+        required: false
+        default: '19200'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  gate:
+    # Schedule runs must not enter the concurrency group while a chained
+    # successor is already waiting: with the default single pending slot,
+    # each hourly cron cancelled the dispatched successor (about half of recent
+    # runs cancelled in each chained loop, 2026-12-21 audit). The gate
+    # job runs outside the group and only lets a schedule run proceed when
+    # fewer than two loop jobs are active (one running, one successor).
+    # A waiting run with no loop job listed yet counts as pending, which
+    # covers successors queued by the old workflow-level concurrency.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      proceed: ${{ steps.check.outputs.proceed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          ids=""
+          for attempt in 1 2 3; do
+            if ids=$(gh api "repos/$R/actions/workflows/zeref-onyxx-keepalive.yml/runs?branch=main&per_page=10" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\") | .id"); then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::could not list zeref-onyxx-keepalive.yml runs after 3 attempts; failing visibly instead of risking a cancelled successor"
+              exit 1
+            fi
+            sleep 10
+          done
+          active=0
+          for id in $ids; do
+            if ! status=$(gh api "repos/$R/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "keepalive") | .status][0] // "pending"'); then
+              echo "::error::could not read jobs for run $id; failing visibly instead of risking a cancelled successor"
+              exit 1
+            fi
+            echo "other run $id keepalive job status $status"
+            case "$status" in
+              in_progress|queued|waiting|pending|requested) active=$((active + 1)) ;;
+            esac
+          done
+          if [ "$active" -ge 2 ]; then
+            echo "chain healthy: $active active keepalive jobs (running plus successor); this schedule run exits without entering the concurrency group"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "chain needs a successor: $active active keepalive jobs; this schedule run proceeds"
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+  keepalive:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.proceed == 'true') }}
+    concurrency:
+      group: zeref-onyxx-keepalive
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Queue the next run now (it waits in the concurrency group until this one ends)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SECONDS: ${{ github.event.inputs.run_seconds || '19200' }}
+        run: |
+          case "$RUN_SECONDS" in ''|*[!0-9]*) RUN_SECONDS=19200;; esac
+          [ "$RUN_SECONDS" -gt 19800 ] && RUN_SECONDS=19800
+          echo "RUN_SECONDS=$RUN_SECONDS" >> "$GITHUB_ENV"
+          queued=0
+          for attempt in 1 2 3; do
+            if gh workflow run zeref-onyxx-keepalive.yml -R "${{ github.repository }}" -f run_seconds=19200; then
+              queued=1
+              break
+            fi
+            echo "next-run dispatch attempt $attempt failed"
+            sleep 10
+          done
+          if [ "$queued" != 1 ]; then
+            echo "::warning::Onyxx keep-alive next-run dispatch failed after 3 attempts; the hourly schedule gate will become the successor because no successor is waiting"
+            echo "Onyxx keep-alive next-run dispatch failed after 3 attempts; hourly schedule gate is the successor path." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Watch the Onyxx layer and dispatch a cycle when it is late
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          end=$(( $(date -u +%s) + RUN_SECONDS ))
+          fails=0
+          while [ "$(date -u +%s)" -lt "$end" ]; do
+            if last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml --branch main -L 20 --json createdAt,event -q '[.[] | select(.event != "pull_request")][0].createdAt // ""' 2>/dev/null) && [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -gt 600 ]; then
+                if gh workflow run zeref-onyxx-layer.yml -R "$R" --ref main; then
+                  echo "keep-alive: last Onyxx run ${age}s ago, dispatched one cycle"
+                  fails=0
+                else
+                  fails=$((fails + 1))
+                  echo "::warning::Onyxx cycle dispatch failed ($fails/15 consecutive failures)"
+                fi
+              else
+                fails=0
+              fi
+            else
+              fails=$((fails + 1))
+              echo "::warning::could not read the Onyxx layer last run ($fails/15 consecutive failures)"
+            fi
+            if [ "$fails" -ge 15 ]; then
+              echo "::error::Onyxx keep-alive failed 15 checks in a row over about 30 minutes; failing visibly so the queued successor takes over instead of reporting green while dispatching nothing"
+              exit 1
+            fi
+            sleep 120
+          done

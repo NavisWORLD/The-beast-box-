@@ -1,7 +1,11 @@
 """HER54 v6.78 coupled oscillator for Zeref.
 
 This is a computational state engine, not a biological or consciousness claim.
-The coupled dynamics are integrated with RK4. External drives are tanh bounded.
+The coupled dynamics are integrated with RK4. External drives are tanh bounded,
+and the state itself is tanh bounded after every step, so every x12, x42 and
+condition54 coordinate stays in (-1, 1) by construction. Receipts keep their
+shape and fields; only the previously unbounded tail (observed max abs 1.438)
+is folded back inside the unit bound.
 """
 from __future__ import annotations
 
@@ -154,13 +158,13 @@ class HER54Engine:
             raise ValueError("burn-in steps must include a positive target lock step")
         snapshots = []
         for idx in range(1, steps + 1):
-            snapshot = self.step()
+            snapshot = self.step(apply_noise=False)
             snapshots.append(snapshot)
             if idx == target_lock_step:
                 self.e_target = self._energy_metric(self.x12, self.x42)
         return snapshots
 
-    def step(self, ext_drive12=None, ext_drive42=None) -> HER54Snapshot:
+    def step(self, ext_drive12=None, ext_drive42=None, *, apply_noise: bool = True) -> HER54Snapshot:
         drive12 = self._bounded_drive(ext_drive12, (N, 12))
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
         h = self.dt * self.step_scale
@@ -181,9 +185,14 @@ class HER54Engine:
         self.x12 += (h / 6.0) * (k1_12 + 2.0 * k2_12 + 2.0 * k3_12 + k4_12)
         self.x42 += (h / 6.0) * (k1_42 + 2.0 * k2_42 + 2.0 * k3_42 + k4_42)
         energy_deterministic = self._energy_metric(self.x12, self.x42)
-        if self.noise_sigma:
+        if apply_noise and self.noise_sigma:
             self.x12 += self.rng.normal(0.0, self.noise_sigma, self.x12.shape)
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
+        # Hard bound: tanh folds the state into (-1, 1) every step. Smooth,
+        # sign preserving, near identity for small values, so receipts and
+        # downstream [-1, 1] contracts hold without a clipping kink.
+        self.x12 = np.tanh(self.x12)
+        self.x42 = np.tanh(self.x42)
         self.time += h
         self.steps += 1
         return self.snapshot(energy_deterministic=energy_deterministic)

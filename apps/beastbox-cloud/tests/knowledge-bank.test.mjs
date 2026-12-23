@@ -24,7 +24,7 @@ test('manifest hashes match the files (versioned library)', () => {
   const m = JSON.parse(readFileSync(new URL('manifest.json', KB), 'utf8'));
   for (const [name, info] of Object.entries(m.files)) assert.equal(createHash('sha256').update(readFileSync(new URL(name, KB))).digest('hex'), info.sha256, name);
   assert.equal(createHash('sha256').update(raw).digest('hex'), m.bank_json_sha256);
-  assert.equal(m.corpus_export.in_training_mix, false);
+  assert.equal(m.corpus_export.in_training_mix, true);
 });
 
 test('retrieval finds the right passage and shows source, license and version', () => {
