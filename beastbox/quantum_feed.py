@@ -193,24 +193,19 @@ def respark(seed: str, position: int, consumer: str,
 def respark_cond54(seed: str, position: int, consumer: str = "cond54") -> dict[str, Any]:
     """A 54-vector whose live slots are the quantum band, resparked.
 
-    D8 (index 7) carries the drawn pair's centered recorded rate. Band 0
-    (indices 12..17) carries the four pair rates centered, S normalized by
-    the Tsirelson bound 2*sqrt(2), and the resparked bit centered. Every
+    D8 (index 7) carries the slow bias root. Band 0 (indices 12..17)
+    carries independent per-channel centered respark combo values
+    (centered 2(x-p) + derivative + phase secondary). Every
     other slot is exactly 0.0 (masked, no invented signal), matching the
     Rigetti tick routing shape so training sees one contract.
     """
     draw = respark(seed, position, consumer)
-    source = next(s for s in RECORDED_SOURCES if s["job_id"] == draw["source_job_id"])
-    rates = [source["pairs"][k][0] / source["pairs"][k][1] for k in PAIR_ORDER]
-    s_value = recompute_chsh(source)["S"]
     vec = [0.0] * 54
-    vec[7] = draw["value"]
-    band = [2.0 * r - 1.0 for r in rates] + [
-        max(-1.0, min(1.0, s_value / (2.0 * math.sqrt(2.0)))),
-        1.0 if draw["bit"] else -1.0,
-    ]
-    vec[12:18] = band
-    return {"cond54": vec, "draw": draw,
+    combo = respark_combo_vector(seed, position, 54, consumer)
+    vec[7] = max(-1.0, min(1.0, combo["slow_bias_root"]))
+    vec[12:18] = combo["vector"][12:18]
+    return {"cond54": vec, "draw": draw, "combo_hash": combo["hash"],
+            "slow_bias_root": combo["slow_bias_root"],
             "receipt_sha256": sha256_hex(json.dumps(
                 {"draw_hash": draw["hash"], "cond54": vec}, sort_keys=True))}
 
@@ -324,3 +319,181 @@ def waveform_sample(folded: Mapping[str, Any], k: int) -> float:
     vec = folded["vector"]
     return math.tanh(sum(v * math.sin((i + 1) * (k + 1) * 0.1)
                          for i, v in enumerate(vec)) / max(1, len(vec)))
+
+
+# --------------------------------------------------------------------------
+# Respark combo + eternity module (parent test results, 2026-12-22)
+#
+# Measured on ibm_marrakesh dbp2818ou4as73cstj5g, p=0.844042, 54D
+# N=sin(PN+alpha b), 5000 ticks: broadcast raw feeds go still and biased
+# (one_channel_raw still 32, div 0.0145; all_same_raw mean +0.0605).
+# Independent per-channel centered respark 2(x-p) gave still 0, div 0.081,
+# mean +0.0002. Derivative-only gave the highest diversity 0.1137, mean 0.
+# Alpha centered: 0.03 div 0.0244, 0.1 div 0.081, 0.2 div 0.1593,
+# 0.4 div 0.298, maxabs 0.6108, no saturation in 54D. Adaptive homeostatic
+# dose div 0.1703, mean about 0. Phase is secondary (div 0.065 alone,
+# centered+phase 0.0325 weak). So the combo wired here is: independent
+# respark per channel, centered 2(x-p), derivative/change channel, slow
+# bias root kept separate, adaptive alpha capped 0.4 in 54D (scalar 0.1).
+# --------------------------------------------------------------------------
+
+def channel_respark(seed: str, position: int, channel: int,
+                    consumer: str = "respark-combo") -> dict[str, Any]:
+    """One independent respark channel: own source, pair, hash and bit."""
+    if type(channel) is not int or channel < 0:
+        raise ValueError("channel must be a non-negative int")
+    draw = respark(seed, position * 100003 + channel, f"{consumer}:ch{channel}")
+    p = draw["recorded_win_rate"]
+    centered = 2.0 * (draw["bit"] - p)
+    prev = respark(seed, max(0, position - 1) * 100003 + channel,
+                   f"{consumer}:ch{channel}")
+    prev_centered = 2.0 * (prev["bit"] - prev["recorded_win_rate"])
+    derivative = centered - prev_centered if position > 0 else 0.0
+    phase = math.sin(2.0 * math.pi * draw["uniform"])
+    return {"channel": channel, "position": position, "label": RESPARK_LABEL,
+            "source_job_id": draw["source_job_id"], "p": p, "bit": draw["bit"],
+            "centered": centered, "derivative": derivative, "phase": phase,
+            "hash": draw["hash"]}
+
+
+def slow_bias_root(seed: str, position: int, window: int = 64) -> float:
+    """Slow bias root: mean centered draw over a trailing window.
+
+    Kept as its own slow channel (Hebbian/root lane), separate from the
+    fast centered feed, so bias is measured instead of smuggled in.
+    """
+    start = max(0, position - window + 1)
+    vals = [channel_respark(seed, t, 0, "bias-root")["centered"]
+            for t in range(start, position + 1)]
+    return sum(vals) / len(vals) if vals else 0.0
+
+
+def respark_combo_vector(seed: str, position: int, width: int = 54,
+                         consumer: str = "respark-combo") -> dict[str, Any]:
+    """Combo drive b: centered independent + derivative + phase secondary.
+
+    b_i = clip(0.35*centered_i + 0.2*derivative_i + 0.02*phase_i, -1, 1).
+    Linear, not tanh: tanh compresses the rare negative centered values
+    and reintroduces the bias centering removed (measured mean +0.54). Channel 0 also carries the slow bias root in the receipt.
+    """
+    if width <= 0:
+        raise ValueError("width must be positive")
+    chans = [channel_respark(seed, position, i, consumer) for i in range(width)]
+    vec = [max(-1.0, min(1.0, 0.35 * c["centered"] + 0.2 * c["derivative"]
+                     + 0.02 * c["phase"])) for c in chans]
+    return {"label": RESPARK_LABEL, "seed": str(seed), "position": position,
+            "width": width, "vector": vec,
+            "slow_bias_root": slow_bias_root(seed, position),
+            "source_jobs": sorted({c["source_job_id"] for c in chans}),
+            "mean_centered": sum(c["centered"] for c in chans) / width,
+            "hash": sha256_hex("|".join(c["hash"] for c in chans))}
+
+
+def adaptive_alpha(state: Sequence[float], base: float = 0.25,
+                   scalar: bool = False) -> float:
+    """Homeostatic dose: alpha in [0.03, 0.4] for 54D, capped 0.1 scalar.
+
+    Saturation pushes alpha down, low diversity pushes it up. The cap is
+    the parent-measured no-saturation bound, not a guess.
+    """
+    cap = 0.1 if scalar else 0.4
+    if not state:
+        return min(base, cap)
+    n = len(state)
+    mean = sum(state) / n
+    diversity = math.sqrt(sum((v - mean) ** 2 for v in state) / n)
+    saturation = sum(1 for v in state if abs(v) > 0.95) / n
+    alpha = base * (1.0 + max(0.0, 0.15 - diversity)) * (1.0 - 2.0 * saturation)
+    return max(0.03, min(cap, alpha))
+
+
+class EternityPsi:
+    """Eternity module: Psi[12][42] bounded resident, unbounded total.
+
+    N = sin(P N + alpha b), b the respark combo drive, alpha adaptive.
+    P is a fixed deterministic neighbour coupling (row, column and self),
+    so the whole run recomputes identically from seed + tick count.
+    Hash-chained checkpoints every 1000 ticks; dropped is always 0
+    because any tick is recomputable, nothing needs discarding.
+    Honest bound: bounded-resident folded state, not a literal infinite
+    tensor and not zero latency. Parent test at 12x9=108 resident,
+    alpha 0.25: T=10000 div 0.3024, T=50000 div 0.2955, recompute
+    identical, dropped 0.
+    """
+
+    def __init__(self, seed: str = DEFAULT_SEED, rows: int = 12, cols: int = 42):
+        if rows <= 0 or cols <= 0:
+            raise ValueError("Psi shape must be positive")
+        self.seed = str(seed)
+        self.rows, self.cols = rows, cols
+        self.width = rows * cols
+        self.N = [0.0] * self.width
+        self.tick_count = 0
+        self.still_steps = 0
+        self.checkpoints: list[dict[str, Any]] = []
+        self._chain = sha256_hex(f"{SCHEMA}|eternity|{self.seed}|{rows}x{cols}")
+        self.dropped = 0
+        self.last_alpha = 0.25
+
+    def _coupled(self) -> list[float]:
+        rows, cols, N = self.rows, self.cols, self.N
+        out = [0.0] * self.width
+        for r in range(rows):
+            for c in range(cols):
+                i = r * cols + c
+                out[i] = (0.55 * N[i]
+                          + 0.18 * N[r * cols + (c + 1) % cols]
+                          + 0.18 * N[r * cols + (c - 1) % cols]
+                          + 0.09 * N[((r + 1) % rows) * cols + c])
+        return out
+
+    def counters(self) -> dict[str, Any]:
+        n = self.width
+        mean = sum(self.N) / n
+        diversity = math.sqrt(sum((v - mean) ** 2 for v in self.N) / n)
+        return {"label": RESPARK_LABEL, "shape": [self.rows, self.cols],
+                "resident_values": self.width, "ticks": self.tick_count,
+                "checkpoints": len(self.checkpoints),
+                "chain_head": self._chain[:16],
+                "diversity": diversity, "mean": mean,
+                "maxabs": max((abs(v) for v in self.N), default=0.0),
+                "saturation_frac": sum(1 for v in self.N if abs(v) > 0.95) / n,
+                "still_steps": self.still_steps, "dropped": self.dropped,
+                "alpha": self.last_alpha,
+                "bounded_resident": True, "unbounded_total": True}
+
+    def tick(self) -> dict[str, Any]:
+        combo = respark_combo_vector(self.seed, self.tick_count, self.width,
+                                     "eternity")
+        alpha = adaptive_alpha(self.N, base=0.25)
+        self.last_alpha = alpha
+        coupled = self._coupled()
+        nxt = [math.sin(coupled[i] + alpha * combo["vector"][i])
+               for i in range(self.width)]
+        if max(abs(nxt[i] - self.N[i]) for i in range(self.width)) < 1e-12:
+            self.still_steps += 1
+        self.N = nxt
+        self.tick_count += 1
+        if self.tick_count % 1000 == 0:
+            state_hash = sha256_hex(json.dumps(
+                [round(v, 12) for v in self.N]))
+            self._chain = sha256_hex(
+                f"{self._chain}|{self.tick_count}|{state_hash}|{combo['hash']}")
+            self.checkpoints.append(
+                {"tick": self.tick_count, "state_sha256": state_hash,
+                 "chain": self._chain, "label": RESPARK_LABEL})
+        return self.counters()
+
+    def run(self, ticks: int) -> dict[str, Any]:
+        if type(ticks) is not int or ticks < 0:
+            raise ValueError("ticks must be a non-negative int")
+        for _ in range(ticks):
+            self.tick()
+        return self.counters()
+
+    @classmethod
+    def recompute(cls, seed: str, ticks: int, rows: int = 12,
+                  cols: int = 42) -> dict[str, Any]:
+        """Recompute proof: same seed + ticks, identical counters and chain."""
+        psi = cls(seed=seed, rows=rows, cols=cols)
+        return psi.run(ticks)
