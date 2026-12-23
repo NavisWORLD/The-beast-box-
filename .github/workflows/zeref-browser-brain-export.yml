@@ -226,7 +226,7 @@ jobs:
         # R_pin from the pin file) + ledger_sha256 into the manifest, so the
         # exported brain carries its ledger. The sandbox chain lives on the
         # zeref/world-sandbox-log branch, not in this checkout: fetch it
-        # (tolerate 404 — the branch does not exist until the first tick
+        # (tolerate 404, the branch does not exist until the first tick
         # run lands it) and pass it when present so S_world_ticks and the
         # chain tail are stamped too; otherwise they stay null, labelled,
         # never invented. Runs AFTER the contract tests (the manifest must
