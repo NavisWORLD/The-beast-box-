@@ -789,14 +789,21 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    # effective dose receipt knows raw from EMA parent averaging.
    def consider(score,kind,clone):
     nonlocal best,min_score
+    # Dose is applied optimizer steps, not attempts: a spike-skipped
+    # batch never updates the weights or the EMA, so parent weight
+    # and effective dose computed from the attempt number overstate
+    # absorption whenever a skip lands before the kept snapshot.
+    # Applied 0 is the parent itself and is never selectable, the
+    # same rule as the step 0 diagnostic.
+    if applied<=0:return
     if min_score is None or score<min_score:min_score=score
-    if snapshot_replaces_kept(score,n+1,best[0] if best else None,best[1] if best else 0,min_score,dose_tolerance,selection_chat_a_bar):
-     best=(score,n+1,clone(),kind)
+    if snapshot_replaces_kept(score,applied,best[0] if best else None,best[4] if best else 0,min_score,dose_tolerance,selection_chat_a_bar):
+     best=(score,n+1,clone(),kind,applied)
    c=chat_eval(model)
    consider(c,"raw",lambda:{k:v.detach().clone() for k,v in model.state_dict().items()})
    if ema is not None:  # 008: also score the running-average weights; same selection rule
     live={k:v.detach().clone() for k,v in model.state_dict().items()};model.load_state_dict(ema);ce=chat_eval(model)
-    print("ZEREF_006_INCYCLE_EMA_SELECTION="+json.dumps({"step":n+1,"selection_score":ce,"ema_decay":decay,"parent_weight":ema_parent_weight(decay,n+1)}),flush=True)
+    print("ZEREF_006_INCYCLE_EMA_SELECTION="+json.dumps({"step":n+1,"applied_steps":applied,"selection_score":ce,"ema_decay":decay,"parent_weight":ema_parent_weight(decay,applied)}),flush=True)
     consider(ce,"ema",lambda:{k:v.clone() for k,v in ema.items()})
     model.load_state_dict(live)
    print("ZEREF_006_INCYCLE_SELECTION="+json.dumps({"step":n+1,"selection_score":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
@@ -809,7 +816,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":attempted,"final":True}),flush=True)  # 2026-11-18: bookkeeping save, never fatal
  logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"optimizer_group_lrs":group_lrs,"optimizer_group_params":[len(g["params"]) for g in opt.param_groups],"elapsed_s":round(time.perf_counter()-t0,3)})
  if best is not None:
-  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[1]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[1],decay,best[3])})
+  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_applied_steps":best[4],"best_in_cycle_skipped_before_kept":best[1]-best[4],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[4]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[4],decay,best[3])})
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
@@ -923,7 +930,7 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
  print("ZEREF_006_RECIPE_SIM="+json.dumps({"index":ci,"recipe":recipe_receipt(CAND_SPECS[ci]),"estimate":simulate(CAND_SPECS[ci],base_lr=LR)}),flush=True)
  m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w,ema_decay=ema_d,dose_tolerance=dose_tol,selection_chat_a_bar=(selection_bars_actual or {}).get("chat_a"))
  a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c,(selection_bars_actual or {}).get("retention"))
- _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
+ _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"attempted_updates":next((x.get("attempted_updates") for x in l_c if "attempted_updates" in x),None),"applied_optimizer_steps":next((x.get("applied_optimizer_steps") for x in l_c if "attempted_updates" in x),None),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
@@ -1147,7 +1154,7 @@ def main(recovery=False):
    t_c=time.perf_counter()
    m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w,ema_decay=ema_d,dose_tolerance=dose_tol,selection_chat_a_bar=selection_bars_actual["chat_a"])
    a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c,selection_bars_actual["retention"])
-   _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
+   _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"attempted_updates":next((x.get("attempted_updates") for x in l_c if "attempted_updates" in x),None),"applied_optimizer_steps":next((x.get("applied_optimizer_steps") for x in l_c if "attempted_updates" in x),None),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
     "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
    cands.append(rec);print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
    if best_c is None or challenger_replaces(best_rec,rec,selection_bars_actual):
@@ -1170,26 +1177,43 @@ def main(recovery=False):
  if recovery:kept_at=recovery_progress["applied_optimizer_steps"]
  else:kept_at=((SEL.get("best_in_cycle") or {}).get("best_in_cycle_step")) or UPDATES
  _pk=parent["metadata"].get("kept_training_steps_total")
+ # Actual attempted and applied counts for the selected candidate,
+ # from its own logs. Planned updates (UPDATES) is not either count
+ # when a spike skip or a time budget break lands: reporting the
+ # plan as real optimizer steps claimed steps that never happened.
+ _sel_log=next((x for x in logs if isinstance(x,dict) and "attempted_updates" in x),{})
+ if recovery:
+  _attempted_actual=recovery_progress["attempted_updates"];_applied_actual=recovery_progress["applied_optimizer_steps"];_kept_applied=kept_at
+ else:
+  _attempted_actual=_sel_log.get("attempted_updates",UPDATES);_applied_actual=_sel_log.get("applied_optimizer_steps",_attempted_actual)
+  _kept_applied=((SEL.get("best_in_cycle") or {}).get("best_in_cycle_applied_steps"))
+  if _kept_applied is None:_kept_applied=kept_at
  _pin_steps=None
  try:
   _pin_file=Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json")
   if _pin_file.is_file():_pin_steps=json.loads(_pin_file.read_text()).get("training_steps")
  except Exception:_pin_steps=None
- STEP_ACCOUNTING={"training_steps_counter":"attempted updates per round (lineage contract, unchanged)",
-  "kept_dose":kept_dose_receipt(parent["metadata"]["training_steps"],_pin_steps,kept_at,UPDATES if not recovery else recovery_progress["applied_optimizer_steps"]),
-  "attempted_this_round":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,
+ STEP_ACCOUNTING={"training_steps_counter":"planned updates per round (lineage contract, unchanged); attempted and applied below are the measured counts",
+  "kept_dose":kept_dose_receipt(parent["metadata"]["training_steps"],_pin_steps,kept_at,_attempted_actual,applied=_applied_actual,kept_applied=_kept_applied),
+  "planned_updates_this_round":UPDATES,
+  "attempted_this_round":_attempted_actual,
+  "applied_this_round":_applied_actual,
+  "skipped_this_round":_attempted_actual-_applied_actual,
   "selected_snapshot_attempt":kept_at,
-  "attempts_discarded_after_snapshot":(UPDATES-kept_at) if not recovery else 0,
-  "kept_training_steps_total":(int(_pk) if type(_pk) is int else 0)+int(kept_at),
+  "selected_snapshot_applied_steps":_kept_applied,
+  "attempts_discarded_after_snapshot":(_attempted_actual-kept_at) if not recovery else 0,
+  "kept_training_steps_total":(int(_pk) if type(_pk) is int else 0)+int(_kept_applied),
   "kept_counting_since_cycle":parent["metadata"].get("kept_counting_since_cycle") or (cycle+1),
-  "note":"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches"}
+  "note":"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches; selected_snapshot_applied_steps and kept_training_steps_total count only optimizer steps that actually ran"}
  print("ZEREF_006_STEP_ACCOUNTING="+json.dumps(STEP_ACCOUNTING,sort_keys=True),flush=True)
  meta={"schema":"rawrphos-zeref-resumable-native-006",
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],
   "canonical_lineage_root_sha256":CANONICAL_APPROVED_ROOT,
   "approved_cycle_count":cycle+1,
   "training_steps":parent["metadata"]["training_steps"]+(recovery_progress["applied_optimizer_steps"] if recovery else UPDATES),
-  "cycle_optimizer_updates":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,
+  "cycle_optimizer_updates":_applied_actual,
+  "cycle_attempted_updates":_attempted_actual,
+  "cycle_planned_updates":UPDATES,
   # Honest step accounting (Cory, 2026-11-12): training_steps above stays the attempt counter the
   # lineage contract (expected_steps) and the pin rely on; these record what the kept weights saw.
   "step_accounting":STEP_ACCOUNTING,
@@ -1280,7 +1304,7 @@ def main(recovery=False):
   "candidate_training_steps":saved["training_steps"],
   "step_accounting":STEP_ACCOUNTING,
   "approved_cycle_number_if_accepted":cycle+1,
-  "real_cpu_optimizer_steps_this_run":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,"new_ibm_qpu_jobs":0,
+  "real_cpu_optimizer_steps_this_run":_applied_actual,"attempted_updates_this_run":_attempted_actual,"planned_updates_this_run":UPDATES,"new_ibm_qpu_jobs":0,
   "heldout_before_nll":original_held,"heldout_after_nll":new_held,
   "retention_before_nll":original_ret,"retention_after_nll":new_ret,
   "parent_heldout":baseline,"candidate_heldout":trial,
@@ -1338,7 +1362,7 @@ def main(recovery=False):
     "candidate_sha256":saved["checkpoint_sha256"],"reuse_last_accepted_parent":True})
  print("ZEREF_006_OBSERVATION_DIAGNOSTICS="+json.dumps(report["native_observation_diagnostics"]),flush=True)
  print("ZEREF_006_NEXT_PARENT="+json.dumps({"accepted":accepted,
-       "optimizer_steps_completed":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,"checkpoint_preserved":accepted and not recovery}),flush=True)
+       "optimizer_steps_completed":_applied_actual,"attempted_updates":_attempted_actual,"checkpoint_preserved":accepted and not recovery}),flush=True)
 if __name__=="__main__":
  import sys
  try:main(recovery="--score-recovery" in sys.argv)

@@ -205,17 +205,34 @@ def extra_slice(path,frac,repeat,base_rows,held):
      else persona_style(r["assistant"].strip()))
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
-  if path==LESSONS_006_PATH and idx>=len(lines)-FRESH_TRANCHE_ROWS:
-   # Newest tranche only carries the fresh marker. The recipe bounds
-   # its weight; older lessons stay weight 1.
-   row["fresh_tranche"]=True
   for k in("lyrics_source","song","numbers","label","license","origin"):
    if k in r:row[k]=r[k]
   out+=[row]*repeat
+ if path==LESSONS_006_PATH:
+  # Mark the newest ADMITTED lessons rows, not the newest file
+  # lines: a held, secret or too-short row inside the last 700
+  # lines used to shrink the tranche below 700 with no receipt
+  # saying so. The recipe bounds the weight; older lessons stay 1.
+  for row in out[-FRESH_TRANCHE_ROWS:]:
+   row["fresh_tranche"]=True
  cap=int(base_rows*frac/(1-frac))
  if len(out)>cap:
   import random as _r
-  _r.Random("extra:"+path+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).shuffle(out);out=out[:cap]
+  rng=_r.Random("extra:"+path+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0"))
+  fresh_idx=[i for i,r in enumerate(out) if r.get("fresh_tranche")]
+  if fresh_idx:
+   # The cap shuffle must never eat the fresh tranche: as lessons
+   # grow past the cap, truncating a shuffled pool would keep a
+   # random subset of the newest 700 and the fresh dose would
+   # shrink silently. Fresh rows always enter; the shuffle only
+   # chooses which older rows fill the rest of the cap. Original
+   # order is restored so served-shape priors still precede rows.
+   rest_idx=[i for i in range(len(out)) if i not in set(fresh_idx)]
+   rng.shuffle(rest_idx)
+   keep=set(fresh_idx)|set(rest_idx[:max(0,cap-len(fresh_idx))])
+   out=[r for i,r in enumerate(out) if i in keep]
+  else:
+   rng.shuffle(out);out=out[:cap]
  return out
 # Zeref World 001 (2026-10-31, Cory's yes at 1:10 AM CT): word-for-word Simple English Wikipedia leads
 # (CC BY-SA 4.0, per-row oldid source) + GSM8K train problems (MIT). Capped at WORLD_SHARE of the final mix
@@ -311,7 +328,7 @@ def main(dolly,out):
  from zeref_served_shape import apply_served_shape,load_forbidden_texts,load_recorded,load_training_encoder
  served_shape=apply_served_shape(rows,set(held)|load_forbidden_texts(),load_recorded(),load_training_encoder())
  from zeref_training_recipe import fresh_tranche_guard
- fresh_tranche=fresh_tranche_guard(rows,20.0)  # fail closed at mix build if the newest tranche marker is gone
+ fresh_tranche=fresh_tranche_guard(rows,20.0,exact=True)  # fail closed at mix build if the newest tranche is lost or partial
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
  Path(out).write_bytes(body)
  man={"schema":"zeref-chat-mix-v2","rows":len(rows),"jsonl_sha256":hashlib.sha256(body).hexdigest(),

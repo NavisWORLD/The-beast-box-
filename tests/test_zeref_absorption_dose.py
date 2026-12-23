@@ -15,9 +15,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from zeref_training_recipe import (  # noqa: E402
     CAND_SPECS, DOSE_TOLERANCE, GATE_BARS, challenger_replaces,
-    effective_dose, ema_parent_weight, pairing_receipt,
-    recipe_receipt, select_candidate, selection_score,
-    snapshot_replaces_kept)
+    effective_dose, ema_parent_weight, kept_dose_receipt,
+    pairing_receipt, recipe_receipt, select_candidate,
+    selection_score, snapshot_replaces_kept)
 
 
 def _rec(index, score, dose, retention=4.40):
@@ -176,3 +176,38 @@ def test_pairing_receipt_applied_vs_attempted():
     logs[1]["applied_optimizer_steps"] = 320
     bad = pairing_receipt(12345, logs, paired_seed=True)
     assert bad["applied_equals_attempted_minus_skipped"] is False
+
+
+def test_kept_dose_counts_applied_not_attempted():
+    # Two spike skips before the kept snapshot and a time budget
+    # break at attempt 200: attempted, applied and kept applied
+    # are three different counts and the receipt says all three.
+    receipt = kept_dose_receipt(51824, 52144, 16, attempted=200,
+                                applied=197, kept_applied=14)
+    assert receipt["attempted_this_round"] == 200
+    assert receipt["applied_this_round"] == 197
+    assert receipt["skipped_this_round"] == 3
+    assert receipt["kept_step_this_round"] == 16
+    assert receipt["kept_applied_step_this_round"] == 14
+    assert receipt["skipped_before_kept_snapshot"] == 2
+    assert receipt["attempts_discarded_after_snapshot"] == 184
+    # EMA parent weight at the kept snapshot uses applied steps:
+    # 0.98**14, not 0.98**16, because skipped batches never
+    # updated the EMA.
+    assert abs(ema_parent_weight(0.98, 14) - 0.98 ** 14) < 1e-15
+    assert effective_dose(14, 0.98) < effective_dose(16, 0.98)
+
+
+def test_trainer_applied_step_wiring():
+    src = (ROOT / "scripts/zeref_continuation_006.py").read_text()
+    # Snapshot choice and dose math run on applied steps.
+    assert "snapshot_replaces_kept(score,applied," in src
+    assert '"best_in_cycle_applied_steps":best[4]' in src
+    assert "effective_dose(best[4],decay,best[3])" in src
+    assert "ema_parent_weight(decay,applied)" in src
+    # The report claims measured applied steps, never the plan.
+    assert '"real_cpu_optimizer_steps_this_run":_applied_actual' in src
+    assert '"cycle_optimizer_updates":_applied_actual' in src
+    assert '"attempted_this_round":_attempted_actual' in src
+    assert "kept_dose_receipt(parent" in src
+    assert "applied=_applied_actual,kept_applied=_kept_applied" in src
