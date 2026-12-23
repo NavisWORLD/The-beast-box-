@@ -16,14 +16,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.361529, -0.29255, 0.271612, -0.255757, 0.386108, -0.353558, 0.251476, 0.379143, 0.329184, -0.367297, -0.342829, 0.447135], \"gain_slots0_11_kept\": [-0.362326, -0.291443, 0.270622, -0.25371, 0.387456, -0.354052, 0.",
-  "ZEREF_006_CANDIDATE={\"anchor_mult\": 40.0, \"best_in_cycle\": {\"best_in_cycle_min_selection_score\": 3.355925045609474, \"best_in_cycle_selection_score\": 3.355925045609474, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step\": 144, \"dose_tolerance\": 0.0, \"effective_dose\": 144.0, \"ema_decay\": 0.98, ",
-  "ZEREF_006_BEST_IN_CYCLE={\"best_in_cycle\": {\"best_in_cycle_min_selection_score\": 3.355925045609474, \"best_in_cycle_selection_score\": 3.355925045609474, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step\": 144, \"dose_tolerance\": 0.0, \"effective_dose\": 144.0, \"ema_decay\": 0.98, \"parent_weight_at"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_min_selection_score\": 3.355925045609474, \"best_in_cycle_selection_score\": 3.355925045609474, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step\": 144, \"dose_tolerance\": 0.0, \"effective_dose\": 144.0, \"ema_decay\": 0.98, \"",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 3, \"chat_a_nll\": 3.355925045609474, \"of\": 4, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_sha256\": \"bfed78f9ddd2006ae0300a83ad9629a0a76295efc13f6afe0d60174191cd619c\", \"drop\": 0.5, \"first_tick\": 82507, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0\", \"last_tick\": 83108, \"pairing\": \"by training-step time, not by meaning (no owner sens"
  ],
- "log_bytes": 563893,
- "mem_available_mb": 14822,
+ "log_bytes": 565861,
+ "mem_available_mb": 13749,
  "run_id": "51195631983",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1797998827.0508344
+ "trainer_rss_mb": 1267,
+ "ts": 1797998893.7220397
 }
