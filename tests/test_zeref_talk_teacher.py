@@ -70,6 +70,9 @@ def test_prompt_reads_her_logic_and_state():
     assert "SIMULATED" in prompt
     assert "2 + 2 = 4" in prompt
     assert "self-knowledge first" in prompt
+    # Scaffold shape targets the third-person screen root, screen intact.
+    assert "start with I" in prompt
+    assert "never use she or her about her" in prompt
 
 
 def test_admitted_lesson_row_hebbian_and_note():
