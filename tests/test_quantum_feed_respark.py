@@ -168,3 +168,11 @@ def test_eternity_psi_recompute_checkpoints_counters():
     big = EternityPsi()       # default Psi[12][42]
     assert big.counters()["resident_values"] == 504
     assert big.run(5)["ticks"] == 5
+
+
+def test_respark_manifest_matches_source_counters():
+    manifest = json.loads((ROOT / "evidence/zeref-respark/manifest.json").read_text())
+    assert manifest["label"] == RESPARK_LABEL and manifest["live_qpu"] is False
+    assert manifest["counters"] == source_counters()
+    assert manifest["eternity_12x9_T1000"]["dropped"] == 0
+    assert manifest["sample_draws"][0]["source_job_id"] == "dbp2818ou4as73cstj5g"
