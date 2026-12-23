@@ -66,7 +66,25 @@ def main(argv=None) -> int:
                                 encoding="utf-8")
     if args.check:
         landed = json.loads(RECEIPT_PATH.read_text(encoding="utf-8"))
-        if landed != receipt:
+        # Float fields recompute within libm ulp tolerance across
+        # platforms; identity fields and the receipt hash are exact.
+        float_keys = {"probabilities", "phi54", "b0", "b_last", "N42",
+                      "condition54_prime", "phi_max_abs", "b0_mean",
+                      "b0_max_abs", "N_max_abs", "condition54_max_abs",
+                      "hebbian_P_spectral_norm", "decay_half_life_steps"}
+        disagrees = landed.keys() != receipt.keys()
+        for key, value in receipt.items():
+            other = landed.get(key)
+            if key in float_keys:
+                flat = value if isinstance(value, list) else [value]
+                other_flat = other if isinstance(other, list) else [other]
+                if len(flat) != len(other_flat) or any(
+                        abs(float(a) - float(b)) > 1e-12
+                        for a, b in zip(flat, other_flat)):
+                    disagrees = True
+            elif other != value:
+                disagrees = True
+        if disagrees:
             print("landed prime receipt disagrees with recomputation", file=sys.stderr)
             return 1
     return 0
