@@ -333,13 +333,13 @@ def test_whole_set_coverage_counter_and_caps():
                (ROOT / "evidence" / "zeref-dictionary-shelf"
                 / "skipped-no-fit.jsonl").read_text().splitlines()
                if line.strip()]
-    assert len(skipped) == 329
+    assert len(skipped) == 380
     cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped)
     assert cov["whole_set_total"] == 38757
-    assert cov["landed_in_whole_set"] == 1724
+    assert cov["landed_in_whole_set"] == 1853
     assert cov["shelf_words_outside_whole_set"] == 19
-    assert cov["skipped_no_fit_accounted"] == 328
-    assert cov["remaining_unaccounted"] == 36705
+    assert cov["skipped_no_fit_accounted"] == 379
+    assert cov["remaining_unaccounted"] == 36525
     assert cov["whole_dictionary_ingested"] is False
     assert cov["lifetime_ceiling"] is None
     assert 0 < cov["coverage_percent"] < 100
