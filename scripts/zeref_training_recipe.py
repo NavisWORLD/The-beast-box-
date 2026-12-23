@@ -179,7 +179,7 @@ def fresh_tranche_receipt(rows, fresh_weight=20.0):
     }
 
 def fresh_tranche_guard(rows, fresh_weight=20.0,
-                        tranche_rows=FRESH_TRANCHE_ROWS):
+                        tranche_rows=FRESH_TRANCHE_ROWS, exact=False):
     """Fail closed when the tranche marker was dropped in transit.
 
     Run 106 trained with fresh_tranche_rows 0 while 700 newest
@@ -188,6 +188,14 @@ def fresh_tranche_guard(rows, fresh_weight=20.0,
     A pool with at least a full tranche of lessons and zero fresh
     rows is that break, never a valid mix, so refuse to train.
     Pools with fewer lessons (fixtures, small mixes) pass.
+
+    exact=True is for the corpus build, where the full tranche is
+    marked before any encode step can drop a long row: a partial
+    tranche there means the cap shuffle or an admission filter ate
+    fresh rows, so the mix must not build at a silently smaller
+    fresh dose. The trainer keeps the zero check only, because its
+    pool is post-encode and a row over the token cap drops whole;
+    its receipt still reports the exact count it trained on.
     """
     receipt = fresh_tranche_receipt(rows, fresh_weight)
     if receipt["lessons_006_rows"] >= tranche_rows \
@@ -196,6 +204,14 @@ def fresh_tranche_guard(rows, fresh_weight=20.0,
             "fresh_tranche marker lost: %d lessons-006 rows in pool "
             "but 0 fresh_tranche rows; refusing to train at weight 1"
             % receipt["lessons_006_rows"])
+    if exact and receipt["lessons_006_rows"] >= tranche_rows \
+            and receipt["fresh_tranche_rows"] != tranche_rows:
+        raise ValueError(
+            "fresh_tranche incomplete: %d lessons-006 rows in pool "
+            "but %d fresh_tranche rows, expected %d; refusing to "
+            "build a mix at a silently smaller fresh dose"
+            % (receipt["lessons_006_rows"],
+               receipt["fresh_tranche_rows"], tranche_rows))
     return receipt
 
 def pairing_receipt(seed, logs, paired_seed=False):
@@ -240,21 +256,36 @@ def pairing_receipt(seed, logs, paired_seed=False):
         "applied_equals_attempted_minus_skipped": consistent,
     }
 
-def kept_dose_receipt(parent_steps, pin_steps, kept_step, attempted=320):
+def kept_dose_receipt(parent_steps, pin_steps, kept_step, attempted=320,
+                      applied=None, kept_applied=None):
     """Kept dose beside the pin step counter, for the run report.
 
     The lineage counter advances by attempted updates per round. The
     kept snapshot may be far earlier (step 16 of 320 in run
     51080307104). Both numbers ride together so nobody reads the pin
     counter as learned dose.
+
+    Attempted and applied are different counts: a spike-skipped
+    batch is attempted but never reaches the optimizer, and a time
+    budget break attempts fewer than the planned updates. Applied
+    counts ride beside attempted so the receipt never claims
+    optimizer steps that did not happen.
     """
-    return {
+    receipt = {
         "parent_training_steps": int(parent_steps),
         "pin_training_steps": int(pin_steps) if pin_steps is not None else None,
         "kept_step_this_round": int(kept_step),
         "attempted_this_round": int(attempted),
         "attempts_discarded_after_snapshot": int(attempted) - int(kept_step),
     }
+    if applied is not None:
+        receipt["applied_this_round"] = int(applied)
+        receipt["skipped_this_round"] = int(attempted) - int(applied)
+    if kept_applied is not None:
+        receipt["kept_applied_step_this_round"] = int(kept_applied)
+        receipt["skipped_before_kept_snapshot"] = (
+            int(kept_step) - int(kept_applied))
+    return receipt
 
 def fresh_share(fresh_rows, pool_rows, fresh_weight):
     if pool_rows <= 0 or fresh_rows <= 0:
@@ -379,7 +410,10 @@ def _record_dose(rec):
     if dose is not None:
         return float(dose)
     best = rec.get("best_in_cycle") or {}
-    step = best.get("best_in_cycle_step")
+    # Applied steps are the dose; the attempt number includes
+    # spike-skipped batches that never updated the weights.
+    step = best.get("best_in_cycle_applied_steps",
+                    best.get("best_in_cycle_step"))
     if step is None:
         step = rec.get("kept_step", 0)
     recipe = rec.get("recipe") or {}
