@@ -15,8 +15,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from zeref_training_recipe import (  # noqa: E402
     CAND_SPECS, DOSE_TOLERANCE, GATE_BARS, challenger_replaces,
-    effective_dose, ema_parent_weight, recipe_receipt,
-    select_candidate, snapshot_replaces_kept)
+    effective_dose, ema_parent_weight, pairing_receipt,
+    recipe_receipt, select_candidate, selection_score,
+    snapshot_replaces_kept)
 
 
 def _rec(index, score, dose, retention=4.40):
@@ -114,8 +115,11 @@ def test_trainer_wiring_paired_seed_and_receipts():
     # pairwise rule, and receipts carry step 0 and effective dose.
     assert "ema_decay=ema_d,dose_tolerance=dose_tol" in src
     assert src.count("cseed=order_seed if ci==0 or paired else") == 2
-    assert "challenger_replaces(best,rec)" in src
-    assert "challenger_replaces(best_rec,rec)" in src
+    assert "challenger_replaces(best,rec,selection_bars_actual)" in src
+    assert "challenger_replaces(best_rec,rec,selection_bars_actual)" in src
+    assert src.count("pairing_receipt(cseed,l_c,paired)") == 2
+    assert "ZEREF_006_SELECTION_BARS=" in src
+    assert "selection_bars_actual" in src
     assert '"step0_selection_score"' in src
     assert '"effective_dose"' in src
     assert '"best_in_cycle_snapshot_kind"' in src
@@ -124,3 +128,51 @@ def test_trainer_wiring_paired_seed_and_receipts():
     # No em dashes in the absorption lane files.
     recipe = (ROOT / "scripts" / "zeref_training_recipe.py").read_text()
     assert "\u2014" not in src and "\u2014" not in recipe
+
+
+def test_selection_uses_actual_bars_not_stale_constants():
+    # Stale GATE_BARS froze at an older pin. With a tighter actual
+    # bar measured this run, dose preference must not spend
+    # headroom that no longer exists. Gate bars do not move.
+    proven = _rec(0, 3.352, effective_dose(16, 0.98))
+    ema_arm = _rec(1, 3.355, effective_dose(16, 0.90))
+    assert challenger_replaces(proven, ema_arm)  # stale fallback
+    tighter = {"chat_a": 3.354, "retention": 4.549}
+    assert not challenger_replaces(proven, ema_arm, tighter)
+    assert select_candidate([proven, ema_arm], tighter)["index"] == 0
+    ret_tighter = {"chat_a": 3.368182819703221, "retention": 4.39}
+    assert not challenger_replaces(proven, ema_arm, ret_tighter)
+    # Snapshot dose tolerance also stops at the actual bar.
+    assert snapshot_replaces_kept(3.356, 64, 3.352, 16, 3.352, 0.005)
+    assert not snapshot_replaces_kept(
+        3.356, 64, 3.352, 16, 3.352, 0.005, chat_a_bar=3.354)
+    # Retention excess is charged over the actual bar.
+    assert selection_score(3.35, 4.40) == 3.35
+    assert abs(selection_score(3.35, 4.40, 4.39) - 3.36) < 1e-12
+    assert GATE_BARS["chat_a"] == 3.368182819703221
+    assert GATE_BARS["retention"] == 4.549
+
+
+def test_pairing_receipt_applied_vs_attempted():
+    logs = [
+        {"step0_selection_score": 3.40},
+        {"attempted_updates": 320, "applied_optimizer_steps": 318,
+         "optimizer_group_lrs": [7.5e-06, 7.5e-05],
+         "optimizer_group_params": [120, 40]},
+        {"skipped_batches": [{"step": 7}, {"step": 99}]},
+    ]
+    receipt = pairing_receipt(12345, logs, paired_seed=True)
+    assert receipt["seed"] == 12345 and receipt["paired_seed"]
+    assert receipt["data_rng_seed"] == 12345
+    assert receipt["conditioning_rng_seed"] == 12345 ^ 0xC054
+    assert receipt["mouth12_rng_seed"] == 12345 ^ 0x12D0
+    assert receipt["attempted_updates"] == 320
+    assert receipt["applied_optimizer_steps"] == 318
+    assert receipt["skipped_batch_steps"] == [7, 99]
+    assert receipt["optimizer_group_lrs"] == [7.5e-06, 7.5e-05]
+    assert receipt["optimizer_group_params"] == [120, 40]
+    assert receipt["applied_equals_attempted_minus_skipped"] is True
+    # Applied claiming every attempt despite skips is inconsistent.
+    logs[1]["applied_optimizer_steps"] = 320
+    bad = pairing_receipt(12345, logs, paired_seed=True)
+    assert bad["applied_equals_attempted_minus_skipped"] is False

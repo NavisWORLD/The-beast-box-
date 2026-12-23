@@ -297,6 +297,8 @@ def main(dolly,out):
  # stay out of the row and out of the prior-turn pool.
  from zeref_served_shape import apply_served_shape,load_forbidden_texts,load_recorded,load_training_encoder
  served_shape=apply_served_shape(rows,set(held)|load_forbidden_texts(),load_recorded(),load_training_encoder())
+ from zeref_training_recipe import fresh_tranche_guard
+ fresh_tranche=fresh_tranche_guard(rows,20.0)  # fail closed at mix build if the newest tranche marker is gone
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
  Path(out).write_bytes(body)
  man={"schema":"zeref-chat-mix-v2","rows":len(rows),"jsonl_sha256":hashlib.sha256(body).hexdigest(),
@@ -319,6 +321,7 @@ def main(dolly,out):
   "dictionary_source":"evidence/zeref-dictionary-shelf/entries.jsonl (Wiktionary definitions, CC-BY-SA-4.0, source URL and license on every row; rotating seeded window, instruct lane unchanged)",
   "world_rows":len(world),"world_share":WORLD_SHARE,"world_source":"evidence/zeref-world-001/qa.jsonl (Simple English Wikipedia contributors, CC BY-SA 4.0; GSM8K Cobbe et al. 2021, MIT; per-row source+licence kept; gate/held-out overlaps removed)",
  "private_transcripts":False,"chat_test_prompts_excluded":True,
+ "fresh_tranche":fresh_tranche,
  "served_shape":served_shape}
  if fshare>0:
   man["funny"]={"rows":len(funny),"share":fshare,"repeat":FUNNY_REPEAT,"source":str(FUNNY),
