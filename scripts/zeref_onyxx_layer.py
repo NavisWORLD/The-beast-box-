@@ -539,6 +539,9 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
         from beastbox.quantum_feed import source_counters as _source_counters
         quantum_counters = _source_counters()
         quantum_respark = _respark(_RS, int(cycle_tick or 0), "onyxx")
+        from beastbox.quantum_feed import EternityPsi as _EternityPsi
+        quantum_counters = {**quantum_counters,
+                            "eternity_display": _EternityPsi().counters()}
     except Exception:
         quantum_counters = None
         quantum_respark = None
