@@ -61,3 +61,13 @@ owner action. Do not assume an OS backup or app-store reinstall preserves mobile
 If a model server is missing, start/configure it; there is no inference fallback.
 If integrity fails, preserve the corrupt copy and restore a verified snapshot into
 a new directory. Never repair hashes to make corrupt data look valid.
+
+## Start your own beast and add features
+
+Every creature starts from the same RAWRPHOS origin brain and grows its own
+lessons, dictionary, Hebbian bonds, body and vocab width, Talk, diary, and
+consented sensors. See [Your own beast](USER_GROWTH_AND_EXTENSIONS.md) for
+the start path, the growth view, and safe declarative manifests for adding
+a feature, plugin, model, teacher, sensor, lesson pack, or dictionary pack.
+No arbitrary code, no key values in manifests, teacher knowledge never the
+creature voice, minds never merged.

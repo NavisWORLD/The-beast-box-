@@ -6,6 +6,8 @@ on:
       - 'apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'
       - 'scripts/zeref_continuation_006.py'
       - 'scripts/zeref_chat_corpus.py'
+      - 'scripts/zeref_pin_preflight.py'
+      - 'scripts/zeref_training_recipe.py'
       - 'scripts/zeref_served_shape.py'
       - 'scripts/zeref_resume_parent.py'
       - 'tests/test_zeref_resume_parent.py'
@@ -16,6 +18,9 @@ on:
       - 'models/rawrphos/tests/test_round_recovery.py'
       - 'tests/zeref_round_recovery_contract.test.cjs'
       - 'scripts/zeref_promotion_rule.py'
+      - 'scripts/zeref_growth_rollback.py'
+      - 'models/rawrphos/architecture/model.py'
+      - 'tests/test_zeref_growth_torch.py'
       - 'tests/test_zeref_promotion_rule.py'
       - 'tests/zeref_recovery_decision_contract.test.cjs'
       - 'scripts/zeref_english_mix.py'
@@ -26,6 +31,19 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      grow_width:
+        description: 'FFN hidden units to add this round (0 = off, function preserving)'
+        required: false
+        default: '0'
+      grow_vocab:
+        description: 'Vocab rows to add this round (0 = off, function preserving)'
+        required: false
+        default: '0'
+      grow_body:
+        description: 'Trinity body slots to add this round (0 = off, function preserving)'
+        required: false
+        default: '0'
 permissions:
   contents: write   # only to publish approved Zeref checkpoints as durable release assets
   actions: read
@@ -101,6 +119,15 @@ jobs:
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py
           python -m unittest discover -s tests -p test_zeref_resume_parent.py
           python -m unittest discover -s tests -p test_zeref_served_shape.py
+      - name: Pin preflight (fail if pin lags a promotion in flight)
+        run: |
+          set -Eeuo pipefail
+          # 2026-12-22 race: parent step 51824 dispatched against a pin
+          # file still at 51504. Fail fast while promotion is in flight
+          # instead of training against a lagging gate bar.
+          gh api "repos/${{ github.repository }}/releases?per_page=100" > /tmp/releases.json
+          gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100&sort=updated&direction=desc" > /tmp/pulls.json
+          python3 scripts/zeref_pin_preflight.py apps/beastbox-cloud/lib/rawrphos-public-pin.json /tmp/releases.json /tmp/pulls.json
       - name: Resume ONLY the canonical SHA-pinned Zeref 006 model and AdamW state
         run: |
           set -Eeuo pipefail
@@ -425,6 +452,11 @@ jobs:
           # One-line revert: set this to '0' (byte-identical training to before this PR).
           ZEREF_12D_DIRECT: '1'
           ZEREF_GROW_LAYERS: ${{ steps.growth.outputs.add_layers || '0' }}
+          # Width/vocab growth (2026-12-20): dispatch inputs only, schedule runs stay 0 (off).
+          # Function preserving zero-init expansion in the trainer; same gate bars decide.
+          ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}
+          ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}
+          ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}
           ZEREF_GROWTH_WIP_IN: ${{ steps.growth.outputs.wip || '' }}
           ZEREF_GROWTH_WIP_OUT: build/zeref-006/growth/growth-wip-new.pt
           # 2026-10-25 multi-candidate rounds: 4 candidates (seed/lr/lr-floor variants) resume the accepted training parent;
@@ -466,7 +498,7 @@ jobs:
           {
             printf 'export ZEREF_006_JOB_T0_UNIX=%q\n' "${ZEREF_006_JOB_T0_UNIX:-0}"
             for k in ZEREF_COND54 ZEREF_SPARK_TICKS ZEREF_006_PUBLIC_REF_DIR ZEREF_HEBBIAN ZEREF_TRINITY ZEREF_006_LR ZEREF_GEAR_LR_MULT \
-                     ZEREF_12D_MOUTH ZEREF_12D_DIRECT ZEREF_GROW_LAYERS ZEREF_GROWTH_WIP_IN ZEREF_GROWTH_WIP_OUT ZEREF_006_CANDIDATES ZEREF_006_CANDIDATE_BUDGET_S \
+                     ZEREF_12D_MOUTH ZEREF_12D_DIRECT ZEREF_GROW_LAYERS ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN ZEREF_GROWTH_WIP_OUT ZEREF_006_CANDIDATES ZEREF_006_CANDIDATE_BUDGET_S \
                      ZEREF_006_TIME_BUDGET_S ZEREF_006_GRAD_CKPT_EVERY ZEREF_006_LENGTH_GROUPING ZEREF_006_GROUP_MAX_TOKENS ZEREF_006_LOSS_WEIGHTING \
                      ZEREF_006_JOB_DEADLINE_S ZEREF_006_FINAL_RESERVE_S ZEREF_006_VARIANT_SLACK_S ZEREF_006_PHASE_TIMEOUT_S; do
               printf 'export %s=%q\n' "$k" "${!k}"
@@ -671,7 +703,9 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_promotion_rule.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
-          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py
+          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py
+          python -m pip install --quiet pytest
+          python -m pytest tests/test_zeref_growth_torch.py -q
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.

@@ -28,8 +28,11 @@
 #      the exported pin (each replacement asserted exactly once, values parsed
 #      out of the files themselves, never hardcoded), then run the 3 contract
 #      tests.
-#   5. Commit manifest.json + test + README to a new branch
-#      zeref/browser-brain-export-<step> and open a PR to main (no [skip ci]:
+#   5. Verify the exported chunk, tokenizer, checkpoint, and 9/9 parity
+#      evidence against the stamped manifest, then commit manifest.json +
+#      test + README to a run-scoped branch
+#      zeref/browser-brain-export-<step>-<run-id>-<attempt> and open a PR
+#      to main (no [skip ci]:
 #      the PR's CI is part of the gate). The ONNX chunks, parity-reference.json
 #      and tokenizer.json are NOT committed here: the chunks ship to the
 #      NavisWORLD repo's docs/zeref-brain/ via the release, and ~97 MB of
@@ -64,10 +67,11 @@ permissions:
 concurrency:
   group: zeref-browser-brain-export
   cancel-in-progress: false
+  queue: max
 
 jobs:
   export:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -86,46 +90,87 @@ jobs:
           man = json.load(open("evidence/zeref-browser-brain-001/manifest.json"))
           print("pin:", pin["training_steps"], pin["checkpoint_sha256"][:12], pin["promotion"]["release_tag"])
           print("landed manifest:", man["provenance"]["training_steps"], man["provenance"]["checkpoint_sha256"][:12])
-          needed = pin["training_steps"] > man["provenance"]["training_steps"]
+          conditioning = man.get("conditioning") or {}
+          browser_conditioning_missing = (
+              conditioning.get("input") != "condition54" or
+              conditioning.get("path") != "cond54_direct" or
+              conditioning.get("dimensions") != 54
+          )
+          needed = (pin["training_steps"] > man["provenance"]["training_steps"]
+                    or browser_conditioning_missing)
           if needed:
               import subprocess
-              branch = f"zeref/browser-brain-export-{pin['training_steps']}"
               result = subprocess.run(
                   ["gh", "pr", "list", "--repo", os.environ["GITHUB_REPOSITORY"],
-                   "--head", f"{os.environ['GITHUB_REPOSITORY_OWNER']}:{branch}",
-                   "--state", "open", "--json", "number", "--jq", "length"],
+                   "--state", "open", "--json", "headRefName,title",
+                   "--jq", '[.[] | select(.headRefName | startswith("zeref/browser-brain-export-"))] | length'],
                   check=True, capture_output=True, text=True)
               if int(result.stdout.strip() or "0") > 0:
-                  print(f"export PR already open for step {pin['training_steps']}; waiting for its checks and review")
+                  print(f"an export PR is already open for pin step {pin['training_steps']}; waiting for its checks and review")
                   needed = False
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"export_needed={'true' if needed else 'false'}\n")
               f.write(f"pin_step={pin['training_steps']}\n")
+          print("browser condition54 export missing:", browser_conditioning_missing)
           print("export needed:", needed)
           PY
+      - name: Read the pin for the shared asset cache
+        id: pin
+        if: steps.check.outputs.export_needed == 'true'
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+          print("tag=" + p["promotion"]["release_tag"])
+          print("asset_sha=" + p["promotion"]["release_asset_sha256"])
+          PY
+      # Same path and key as talk-to-zeref.yml and
+      # zeref-model-setup.yml, keyed by the asset sha256.
+      - name: Cache the pinned checkpoint (keyed by its sha256)
+        if: steps.check.outputs.export_needed == 'true'
+        uses: actions/cache@v6
+        with:
+          path: build/zeref-talk/asset
+          key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}
       - name: Install runtime (CPU torch, repo, onnx stack)
         if: steps.check.outputs.export_needed == 'true'
+        timeout-minutes: 20
         run: |
           set -Eeuo pipefail
           python -m pip install --upgrade pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           pip install -e . -e ./models/rawrphos
           pip install onnx onnxruntime onnxslim pytest
-      - name: Download pinned checkpoint release (sha-verified)
+      - name: Download or repair pinned checkpoint release (sha-verified)
         if: steps.check.outputs.export_needed == 'true'
+        timeout-minutes: 10
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pin.outputs.tag }}
+          EXPECTED: ${{ steps.pin.outputs.asset_sha }}
         run: |
           set -Eeuo pipefail
-          TAG=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_tag'])")
-          EXPECTED=$(python -c "import json; print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_asset_sha256'])")
           echo "tag=$TAG expected=$EXPECTED"
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*.tar.gz' -D build/export
-          FILE=$(ls build/export/*.tar.gz)
-          ACTUAL=$(sha256sum "$FILE" | cut -d' ' -f1)
-          [ "$ACTUAL" = "$EXPECTED" ] || { echo "sha mismatch: $ACTUAL != $EXPECTED"; exit 1; }
-          echo "tarball sha OK: $ACTUAL"
-          tar -xzf "$FILE" -C build/export
+          asset="build/zeref-talk/asset/$TAG.tar.gz"
+          mkdir -p build/zeref-talk/asset build/export
+          if [ -f "$asset" ] && echo "$EXPECTED  $asset" | sha256sum -c -; then
+            echo "pinned asset already present and hash verified"
+          else
+            # Missing, partial or corrupt cached copy: remove it and
+            # download again instead of failing every later export.
+            rm -f "$asset"
+            for attempt in 1 2 3; do
+              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset; then
+                break
+              fi
+              echo "download attempt $attempt failed"
+              rm -f "$asset"
+              sleep $((attempt * 5))
+            done
+            echo "$EXPECTED  $asset" | sha256sum -c -
+          fi
+          tar -xzf "$asset" -C build/export
           [ -f build/export/accepted-checkpoint/tokenizer/tokenizer.json ] || { echo "checkpoint layout unexpected"; exit 1; }
       - name: Export pinned checkpoint to ONNX (fails unless 9/9 parity)
         if: steps.check.outputs.export_needed == 'true'
@@ -167,6 +212,37 @@ jobs:
         run: |
           set -Eeuo pipefail
           python -m pytest tests/test_zeref_onnx_export_contract.py -q
+      - name: Stamp the ledger into the manifest (PR 1, world stack)
+        # Syncs classification + ledger_accounting (S_lived from the pin's
+        # promotion.ledger_accounting, counted at promote time on the box;
+        # S_taught counted live from dialogue.jsonl in this checkout;
+        # R_pin from the pin file) + ledger_sha256 into the manifest, so the
+        # exported brain carries its ledger. The sandbox chain lives on the
+        # zeref/world-sandbox-log branch, not in this checkout: fetch it
+        # (tolerate 404 — the branch does not exist until the first tick
+        # run lands it) and pass it when present so S_world_ticks and the
+        # chain tail are stamped too; otherwise they stay null, labelled,
+        # never invented. Runs AFTER the contract tests (the manifest must
+        # pass contract before it is stamped) and BEFORE the commit step
+        # (the stamped manifest is what the PR carries).
+        if: steps.check.outputs.export_needed == 'true'
+        run: |
+          set -Eeuo pipefail
+          CHAIN_ARG=""
+          if curl -fsSL --max-time 60 -o /tmp/world_chain.jsonl \
+              "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref/world-sandbox-log/evidence/zeref-world-sandbox/world_chain.jsonl"; then
+            CHAIN_ARG="--world-chain /tmp/world_chain.jsonl"
+            echo "sandbox chain fetched; stamping S_world_ticks + tail"
+          else
+            echo "no sandbox chain yet (branch absent or fetch failed); stamping ledger without world fields"
+          fi
+          python3 scripts/zeref_ledger_guard.py sync-manifest \
+            --manifest evidence/zeref-browser-brain-001/manifest.json \
+            --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json \
+            --root . $CHAIN_ARG
+      - name: Verify exported chunks, tokenizer, checkpoint, and parity evidence
+        if: steps.check.outputs.export_needed == 'true'
+        run: python3 scripts/verify_zeref_browser_export.py evidence/zeref-browser-brain-001
       - name: Commit refreshed evidence and open the PR (the gate)
         if: steps.check.outputs.export_needed == 'true'
         env:
@@ -180,16 +256,19 @@ jobs:
           [ -n "$(git status --porcelain)" ] || { echo "nothing changed; refusing empty commit"; exit 1; }
           STEPS=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['training_steps'])")
           TAG=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['release_tag'])")
-          BRANCH="zeref/browser-brain-export-$STEPS"
-          git fetch origin "$BRANCH" 2>/dev/null || true
-          git checkout -B "$BRANCH"
+          BRANCH="zeref/browser-brain-export-$STEPS-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git checkout -B "$BRANCH" "$GITHUB_SHA"
           git commit -q -m "zeref browser brain: re-export from pin step $STEPS ($TAG)"
-          for i in 1 2 3; do git push -q origin "$BRANCH" && break; sleep 5; git pull -q --rebase origin "$BRANCH" || true; done
-          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "$BRANCH" | cut -f1)" ] || { echo "push failed after retries"; exit 1; }
+          git push -q origin "$BRANCH"
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin "$BRANCH" | cut -f1)" ] || { echo "push failed; remote branch does not match export commit"; exit 1; }
           if [ "$(gh pr list --head "$BRANCH" --json number --jq 'length')" = "0" ]; then
+            # Actions-token PR creation is refused under current repo
+            # policy (branch push works, gh pr create fails; Cory
+            # security call, not changed here). Warn loudly and keep
+            # the pushed branch as the receipt for an owner-lane PR.
             gh pr create --base main --head "$BRANCH" \
               --title "Zeref browser brain: re-export from pin step $STEPS" \
-              --body "Automated refresh from pin step $STEPS ($TAG). Export proved 9/9 parity and the 3 contract tests passed on the runner. The refreshed manifest lands via this reviewed PR (the gate); the release + place stages run automatically after the merge. Do not merge until the board is green."
+              --body "Automated refresh from pin step $STEPS ($TAG). Export proved 9/9 parity and the 3 contract tests passed on the runner. The refreshed manifest lands via this reviewed PR (the gate); the release + place stages run automatically after the merge. Do not merge until the board is green." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing exported is lost."
           else
             echo "PR for $BRANCH already exists:"
             gh pr list --head "$BRANCH" --json number,url --jq '.[0] | "\(.number) \(.url)"'
@@ -198,7 +277,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zeref-browser-brain-export-${{ github.run_id }}
+          name: zeref-browser-brain-export-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             evidence/zeref-browser-brain-001/manifest.json
             evidence/zeref-browser-brain-001/parity-reference.json
@@ -208,6 +287,7 @@ jobs:
             build/export/status.txt
           if-no-files-found: ignore
           retention-days: 90
+          overwrite: false
       - name: Summary
         if: always()
         run: |
@@ -216,3 +296,4 @@ jobs:
             echo
             python -c "import json; m=json.load(open('evidence/zeref-browser-brain-001/manifest.json')); p=m['provenance']; print(f\"pin step {p['training_steps']}, checkpoint {p['checkpoint_sha256'][:12]}, release {p['release_tag']}\"); print(f\"onnx {m['onnx']['sha256'][:12]}, {m['onnx']['bytes']} bytes, {len(m['onnx']['chunks'])} chunks, parity {m['parity']['onnxruntime_python_vs_torch_greedy']}\")" 2>/dev/null || echo "export did not complete"
           } >> "$GITHUB_STEP_SUMMARY"
+

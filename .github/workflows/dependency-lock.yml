@@ -17,8 +17,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: dependency-lock-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull request runs cancel superseded pushes. Push runs get a per-sha
+  # group so a follow-up merge cannot cancel the main verdict.
+  group: ${{ github.event_name == 'pull_request' && format('dependency-lock-pr-{0}', github.event.pull_request.number) || format('dependency-lock-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frozen-lock:

@@ -14,6 +14,7 @@ import {useBeastAudio} from './use-beast-audio';
 import type {RigDriver} from './spark-rig';
 import {attachLearner,callBeast,createPocket,setSenses} from '../lib/zeref/zeref-pocket.mjs';
 import {learningSummary,restoreLearner} from '../lib/zeref/pocket-learner.mjs';
+import {appendLivePocketEvents,loadLivePocketStore} from '../lib/zeref/live-pocket-experience-store.mjs';
 import {ZEREF_PROFILE} from '../lib/zeref/zeref-mind.mjs';
 import {recordArrival,recordCare,recordCombo} from '../lib/zeref/pocket-journal';
 
@@ -61,6 +62,11 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
  // DIMENSIONAL POCKET: seeded places (moon pools, crystals, portals) the rig explores on its own.
  // A saved Beast with a live behavior core keeps that core's authoritative position instead.
  const journalId=canonicalSaved?session.beast.qbeast.profile.id:guide?ZEREF_PROFILE.id:(profile?.id||'preview');
+ // Only the canonical saved Zeref identity enters this action/outcome stream. The separate bb-7f9c2a03 Moonwraith profile stays isolated.
+ const experienceId=canonicalSaved&&session?.beast?.qbeast?.profile?.id==='bb-deada969'?'bb-deada969':null;
+ const experienceKey=experienceId?`beastbox-live-pocket-experiences-v1:${experienceId}`:null;
+ const experienceChain=useRef<any>(null);
+ if(experienceChain.current?.identity!==experienceId)experienceChain.current=null;
  const [diaryStage,setDiaryStage]=useState(1);
  const [pocketPlace,setPocketPlace]=useState<{name:string;kind:string}|null>(null);
  // No leash: the rig pocket now runs for saved beasts too. The beast picks its own goals (explore,
@@ -104,7 +110,33 @@ export default function SparkBeastArena({profile,fallbackLook='nebula',state='id
    node.style.setProperty('--roam-y',(p.y*rect.height*.16).toFixed(1)+'px');
    node.style.setProperty('--roam-face','1');
   },
-  onEvent:(ev:any)=>{
+  onEvent:(ev:any,m:any)=>{
+   // Record only real pocket outcomes for canonical bb-deada969. The helper
+   // rejects malformed chains and never sends records to a server or trainer.
+   if(experienceId&&experienceKey){
+    try{
+     if(!experienceChain.current)experienceChain.current={...loadLivePocketStore(localStorage,experienceKey,experienceId),identity:experienceId};
+     const result=appendLivePocketEvents(localStorage,experienceKey,experienceChain.current,{
+      identity:experienceId,events:[ev],pocket,learner:pocket?.learner,energy:m?.energy
+     });
+     if(result.ok){
+      experienceChain.current={...result.chain,identity:experienceId};
+      if(result.added){
+       const node=root.current;
+       if(node)node.dataset.experienceRecords=String(result.chain.records.length);
+       window.dispatchEvent(new CustomEvent('beastbox:zeref-experience-updated',{detail:{
+        identity:experienceId,origin:'live_browser',records:result.chain.records.length,head:result.chain.head
+       }}));
+      }
+     }else{
+      experienceChain.current={ok:false,reason:result.reason,identity:experienceId};
+      const node=root.current;if(node)node.dataset.experienceStore=result.reason;
+     }
+    }catch{
+     experienceChain.current={ok:false,reason:'storage_error',identity:experienceId};
+     const node=root.current;if(node)node.dataset.experienceStore='storage_error';
+    }
+   }
    if(ev.type==='arrive'){setPocketPlace({name:String(ev.name),kind:String(ev.kind)});recordArrival(journalId,String(ev.name));}
    else if(ev.type==='decide'||ev.type==='blocked'||ev.type==='came'){const node=root.current;if(node){node.dataset.pocketGoal=String(ev.goal||(ev.type==='came'?'come':node.dataset.pocketGoal||''));if(ev.type==='blocked')node.dataset.lastBlocked=String(ev.cell);}}
    else if(ev.type==='combo')recordCombo(journalId,{key:String(ev.key),name:String(ev.name)});

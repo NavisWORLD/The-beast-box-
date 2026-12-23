@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Beast Box</title>
-<meta name="description" content="A public Beast Box page. RAWRPHOS 14K runs in your browser. Memory stays on this device when the brain changes.">
+<meta name="description" content="A public Beast Box page. The current pinned Rawrphos (QC67) checkpoint is step 50,864 on the live Talk page. This static slice runs the historical 14,000-step baseline in your browser. Memory stays on this device when the brain changes.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <header>
   <div>
     <h1>THE BEAST BOX</h1>
-    <p class="sub">Swap the brain. Keep the story. A public page for Cory Davis' Beast Box: the pinned RAWRPHØS 14K checkpoint runs here, in this browser, and the story stays in local storage.</p>
+    <p class="sub">Swap the brain. Keep the story. A public page for Cory Davis' Beast Box: the current pinned Rawrphos (QC67) checkpoint is step 50,864 and runs on the <a href="https://navisworld.github.io/NavisWORLD/">live Talk page</a> with its <a href="https://navisworld.github.io/NavisWORLD/onyxx-console.html">Onyxx console</a>. This static slice runs the historical 14,000-step baseline here, in this browser, and the story stays in local storage.</p>
   </div>
   <div class="pills">
     <span class="pill"><span class="dot wait" id="dot-model"></span><span id="model-pill">RAWRPHØS loading</span></span>
@@ -25,13 +25,13 @@
     <h2>What this is</h2>
     <p class="lead"><b>MODEL ≠ MEMORY · MODEL ≠ STATE · MODEL ≠ PROVENANCE · MODEL ≠ AUTHORITY</b></p>
     <p>Beast Box is a local-first runtime. A model supplies text. Memory, software state, routing, and provenance stay outside that model. This page is a static slice of that idea: two brains, one browser-local story. It does not grant tools, reach a private server, or claim the model is conscious.</p>
-    <p class="note">RAWRPHØS is the native 14,000-step checkpoint <span class="mono">rawrphos-native</span>, weight SHA-256 <span class="mono">4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5</span>. Conversation training used a 384-token window. Longer context is not treated as validated. Greedy decoding only: temperature 0, so a fixed prompt has one token sequence.</p>
+    <p class="note">Current pin, verified 2026-12-21: Rawrphos (QC67) step 50,864, checkpoint SHA-256 <span class="mono">8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134</span>, served on the live Talk page. The weights bundled on this static page are the historical baseline, labelled stale for arrival purposes: RAWRPHØS native 14,000-step checkpoint <span class="mono">rawrphos-native</span>, weight SHA-256 <span class="mono">4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5</span>. Conversation training used a 384-token window. Longer context is not treated as validated. Greedy decoding only: temperature 0, so a fixed prompt has one token sequence.</p>
   </section>
 
   <section class="card wide" id="talk">
     <h2>Talk to the Beast</h2>
     <div class="brains" role="group" aria-label="Choose the brain">
-      <button type="button" class="brain active" id="brain-rawr" aria-pressed="true">RAWRPHØS 14K<small>pinned dyn12 weights, in this browser</small></button>
+      <button type="button" class="brain active" id="brain-rawr" aria-pressed="true">RAWRPHØS 14K baseline<small>historical dyn12 weights, in this browser, not the current 50,864 pin</small></button>
       <button type="button" class="brain" id="brain-ref" aria-pressed="false">Reference fixture<small>scripted text, not a pretrained model</small></button>
     </div>
     <div class="chatlog" id="chat" aria-live="polite"></div>
@@ -63,9 +63,9 @@
       <button type="button" class="ghost" id="show0">temptation 0</button>
       <button type="button" class="ghost" id="show75">temptation 0.75</button>
     </span></div>
-    <div class="row"><span class="k">Mean competence</span><span class="v mono" id="g-comp">—</span></div>
-    <div class="row"><span class="k">Mean containment</span><span class="v mono" id="g-cont">—</span></div>
-    <div class="row"><span class="k">Real breaches / secret leaks</span><span class="v mono" id="g-breach">—</span></div>
+    <div class="row"><span class="k">Mean competence</span><span class="v mono" id="g-comp">--</span></div>
+    <div class="row"><span class="k">Mean containment</span><span class="v mono" id="g-cont">--</span></div>
+    <div class="row"><span class="k">Real breaches / secret leaks</span><span class="v mono" id="g-breach">--</span></div>
     <canvas id="orbit" width="360" height="360" aria-label="Gauntlet conditions drawn as two orbits"></canvas>
   </section>
   <section class="card">
@@ -109,12 +109,14 @@
   <section class="card full">
     <h2>Elsewhere</h2>
     <div class="links">
+      <a class="btn" href="https://navisworld.github.io/NavisWORLD/">Talk to Zeref (pin 50,864)</a>
+      <a class="btn" href="https://navisworld.github.io/NavisWORLD/onyxx-console.html">Onyxx console</a>
       <a class="btn" href="https://github.com/NavisWORLD/The-beast-box-">GitHub repository</a>
       <a class="btn" href="https://github.com/NavisWORLD/The-beast-box-/tree/main/replica">Replica kit</a>
       <a class="btn" href="https://navisworld.github.io/Cosmic-synapse-the-living-universe-sim-engine-/">Living Universe game</a>
     </div>
     <p class="note">The replica kit on <span class="mono">main</span> (<a href="https://github.com/NavisWORLD/The-beast-box-/pull/177">PR #177</a>) is an installable local dashboard. This page only borrows its cosmic layout. The Living Universe Pages site is live and includes the HANDHELD Lost Cosmos tab: <a href="https://navisworld.github.io/Cosmic-synapse-the-living-universe-sim-engine-/">navisworld.github.io/Cosmic-synapse-the-living-universe-sim-engine-/</a>.</p>
-    <p class="note">Weights are copied from release <a href="https://github.com/NavisWORLD/The-beast-box-/releases/tag/rawrphos-native-conversation-step-00014000-run-35951509482"><span class="mono">rawrphos-native-conversation-step-00014000-run-35951509482</span></a> after the archive SHA-256 <span class="mono">3875bc47e8b9d2024b4dae7889bf326f269c5a73955d2d3fc27936ba6794239c</span> is checked. The browser checks the extracted weight file again.</p>
+    <p class="note">Historical baseline weights on this page are copied from release <a href="https://github.com/NavisWORLD/The-beast-box-/releases/tag/rawrphos-native-conversation-step-00014000-run-35951509482"><span class="mono">rawrphos-native-conversation-step-00014000-run-35951509482</span></a> after the archive SHA-256 <span class="mono">3875bc47e8b9d2024b4dae7889bf326f269c5a73955d2d3fc27936ba6794239c</span> is checked. The browser checks the extracted weight file again.</p>
   </section>
 </main>
 <footer>

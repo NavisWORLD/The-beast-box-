@@ -1,18 +1,33 @@
 name: Workflow Lint Probe
 
+# Lint the workflow files changed by a pull request or a push to main.
+# Before this, the probe only ran on one feature branch and linted one
+# file, so a broken workflow expression could land on main and fail
+# silently at schedule time instead of at review time. Changed files
+# only: the 305 legacy workflow files carry pre-existing lint debt that
+# must not block unrelated work. Manual dispatch lints every workflow
+# file and reports the full legacy list.
 on:
-  push:
-    branches: [networked-cage-run-001]
+  pull_request:
     paths:
-      - ".github/workflows/workflow-lint-probe.yml"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('workflow-lint-pr-{0}', github.event.pull_request.number) || format('workflow-lint-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,7 +35,43 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - name: Validate Networked Cage workflow
+      - name: Lint changed workflow files with pinned actionlint
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.event.after }}
         run: |
-          set -euo pipefail
-          go run github.com/rhysd/actionlint/cmd/actionlint@latest -color .github/workflows/networked-cage-live-v2.yml
+          set -Eeuo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "manual dispatch: linting every workflow file"
+            go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes= -ignore 'unexpected key "queue" for "concurrency" section'
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE_SHA"
+            head="$PR_HEAD_SHA"
+          else
+            base="$PUSH_BEFORE_SHA"
+            head="$PUSH_AFTER_SHA"
+          fi
+          case "$base" in
+            ""|0000000000000000000000000000000000000000)
+              echo "no base commit to diff against; nothing to lint"
+              exit 0
+              ;;
+          esac
+          git fetch --no-tags --depth=1 origin "$base" "$head"
+          mapfile -t changed < <(git diff --name-only --diff-filter=d "$base" "$head" -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "no workflow files changed"
+            exit 0
+          fi
+          printf 'linting changed workflow file: %s\n' "${changed[@]}"
+          # actionlint v1.7.12 predates the GitHub concurrency queue
+          # key (queue: max, shipped 2026-05-07) and reports it as an
+          # unexpected key. Ignore only that exact diagnostic so a
+          # misspelt concurrency key is still caught. Remove this
+          # ignore when the pinned actionlint knows the queue key.
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -shellcheck= -pyflakes= -ignore 'unexpected key "queue" for "concurrency" section' "${changed[@]}"

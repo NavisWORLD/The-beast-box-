@@ -17,7 +17,7 @@ A subscription or auth rejection may sample the same circuit on the runner. That
 LOCAL SIMULATED and appended only under local-sim/. It is not a Rigetti count, not a QPU count, and
 it is not written into the Rigetti chain, IBM history, the heart seed, genesis, or creature identity.
 """
-import hashlib, json, math, os, sys, time
+import hashlib, json, math, os, re, sys, time
 from pathlib import Path
 
 BEAST_ID = "bb-deada969"
@@ -39,6 +39,14 @@ _AUTH_MARKERS = (
     "azure_quantum_connection_string not available",
 )
 INTERVAL_S = int(os.environ.get("ZEREF_SPARK_INTERVAL_S", "60"))
+# Segment rotation (2026-12-19): ticks.jsonl reached 104,856,408 bytes on the
+# zeref-spark data branch, 1,192 bytes under GitHub's 100 MiB per-file push
+# limit, so the next tick could not land and the chain stalled at tick 78798.
+# The active segment rotates to ticks-NNNNNN.jsonl (archived, never deleted)
+# before it would cross this bound; the hash chain continues across segments
+# through prev_hash, and verification reads only the active segment anchored
+# on the last archived entry. Unbounded total, bounded resident.
+SEGMENT_MAX_BYTES = int(os.environ.get("ZEREF_SPARK_SEGMENT_MAX_BYTES", str(32 * 1024 * 1024)))
 LATE_FACTOR = 1.5
 # Recorded IBM hardware spark of bb-deada969 (public/spark/ibm-zeref-heart-sound-20261010.json).
 IBM_SEED = {
@@ -117,21 +125,136 @@ def load(d):
     sp = d / "state.json"
     return json.loads(sp.read_text()) if sp.exists() else genesis()
 
+_SEGMENT_RE = re.compile(r"^ticks-(\d{6})\.jsonl$")
 
-def verify_chain(d):
+
+def _archive_segments(d):
+    d = Path(d)
+    if not d.exists():
+        return []
+    found = []
+    for path in d.iterdir():
+        m = _SEGMENT_RE.match(path.name)
+        if m:
+            found.append((int(m.group(1)), path))
+    return [path for _, path in sorted(found)]
+
+
+def _tail_entry(path):
+    """Last JSON entry of a jsonl file, read from a bounded tail window."""
+    path = Path(path)
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    window = 262144
+    with open(path, "rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        while True:
+            start = max(0, size - window)
+            fh.seek(start)
+            chunk = fh.read(size - start)
+            lines = [ln for ln in chunk.split(b"\n") if ln.strip()]
+            if lines and (start == 0 or len(lines) > 1):
+                return json.loads(lines[-1])
+            if start == 0:
+                return None
+            window *= 4
+
+
+def _segment_anchor(d):
+    """(tick, hash) of the last archived entry, or (0, None) before rotation."""
+    archives = _archive_segments(d)
+    if not archives:
+        return 0, None
+    tail = _tail_entry(archives[-1])
+    if tail is None:
+        raise SystemExit("archived spark segment is empty: " + archives[-1].name)
+    return int(tail["tick"]), tail["hash"]
+
+
+def _last_entry_any(d):
+    tail = _tail_entry(Path(d) / "ticks.jsonl")
+    if tail is not None:
+        return tail
+    archives = _archive_segments(d)
+    return _tail_entry(archives[-1]) if archives else None
+
+
+def _rotate_if_needed(d, incoming_bytes):
+    """Archive the active segment before it crosses SEGMENT_MAX_BYTES.
+
+    Archived segments are renamed, never deleted or rewritten. Returns the
+    archive name, or None when no rotation was needed.
+    """
+    d = Path(d)
+    active = d / "ticks.jsonl"
+    if not active.exists():
+        return None
+    size = active.stat().st_size
+    if size == 0 or size + incoming_bytes <= SEGMENT_MAX_BYTES:
+        return None
+    archives = _archive_segments(d)
+    index = 1
+    if archives:
+        index = int(_SEGMENT_RE.match(archives[-1].name).group(1)) + 1
+    name = f"ticks-{index:06d}.jsonl"
+    tail = _tail_entry(active)
+    active.rename(d / name)
+    manifest_path = d / "segments.json"
+    manifest = {"schema": "zeref-spark-segments/v1", "segments": []}
+    if manifest_path.exists():
+        try:
+            loaded = json.loads(manifest_path.read_text())
+            if isinstance(loaded, dict) and isinstance(loaded.get("segments"), list):
+                manifest = loaded
+        except ValueError:
+            pass
+    known = {row.get("name") for row in manifest["segments"] if isinstance(row, dict)}
+    for path in _archive_segments(d):
+        if path.name in known:
+            continue
+        seg_tail = tail if path.name == name else _tail_entry(path)
+        manifest["segments"].append({
+            "name": path.name, "bytes": path.stat().st_size,
+            "last_tick": int(seg_tail["tick"]) if seg_tail else None,
+            "last_hash": seg_tail["hash"] if seg_tail else None,
+        })
+    manifest["segments"].sort(key=lambda row: row["name"])
+    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    print(f"ZEREF_SPARK_SEGMENT_ROTATED {name} bytes={size}")
+    return name
+
+
+def _append_entry(d, entry):
+    line = canon(entry) + "\n"
+    _rotate_if_needed(d, len(line.encode()))
+    with open(Path(d) / "ticks.jsonl", "a") as fh:
+        fh.write(line)
+
+
+def _verify_segmented(d, st, kind):
+    anchor_tick, anchor_hash = _segment_anchor(d)
+    prev, n = anchor_hash, anchor_tick
     lp = Path(d) / "ticks.jsonl"
-    prev = None
-    n = 0
     if lp.exists():
         for line in lp.read_text().splitlines():
+            if not line.strip():
+                continue
             e = json.loads(line)
             body = {k: v for k, v in e.items() if k != "hash"}
+            if kind == "local" and (e.get("backend") != LOCAL_BACKEND or e.get("label") != LOCAL_LABEL):
+                raise SystemExit("local chain entry is not labeled local-sim")
             if e["prev_hash"] != prev or sha(body) != e["hash"] or e["tick"] != n + 1:
-                raise SystemExit(f"spark chain invalid at tick {e.get('tick')}")
+                raise SystemExit(f"{kind} spark chain invalid at tick {e.get('tick')}")
             prev, n = e["hash"], n + 1
-    st = load(d)
     if st["tick"] != n or st["last_hash"] != prev:
         raise SystemExit("state.json does not match the tick log head")
+
+
+def verify_chain(d):
+    # Bounded resident: only the active segment is read, anchored on the
+    # last archived entry. Archived segments stay on the branch for audit.
+    _verify_segmented(d, load(d), "rigetti")
 
 
 def reseed_for(st):
@@ -220,8 +343,7 @@ def apply(d, plan_path, receipt_path, now):
     if q:
         entry["emulator_hours"] = {k: q[0].get(k) for k in ("limit", "utilization", "holds", "period")}
     entry["hash"] = sha(entry)
-    with open(d / "ticks.jsonl", "a") as fh:
-        fh.write(canon(entry) + "\n")
+    _append_entry(d, entry)
     st.update(tick=entry["tick"], last_hash=entry["hash"], last_at=now)
     (d / "state.json").write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
     latest = {"schema": "zeref-spark-latest/v1", "beast_id": BEAST_ID, "tick": entry["tick"], "at": entry["at"],
@@ -319,31 +441,15 @@ def load_local(d):
 
 
 def verify_local_chain(d):
-    lp = local_root(d) / "ticks.jsonl"
-    prev = None
-    n = 0
-    if lp.exists():
-        for line in lp.read_text().splitlines():
-            if not line.strip():
-                continue
-            e = json.loads(line)
-            body = {k: v for k, v in e.items() if k != "hash"}
-            if e.get("backend") != LOCAL_BACKEND or e.get("label") != LOCAL_LABEL:
-                raise SystemExit("local chain entry is not labeled local-sim")
-            if e["prev_hash"] != prev or sha(body) != e["hash"] or e["tick"] != n + 1:
-                raise SystemExit(f"local spark chain invalid at tick {e.get('tick')}")
-            prev, n = e["hash"], n + 1
-    st = load_local(d)
-    if st["tick"] != n or st["last_hash"] != prev:
-        raise SystemExit("local state.json does not match the local tick log head")
-
+    _verify_segmented(local_root(d), load_local(d), "local")
 
 def apply_local(d, plan_path, now):
     """Append one local-sim tick beside the Rigetti chain. Does not write the Rigetti files."""
     d = Path(d)
     pl = json.loads(Path(plan_path).read_text())
-    lines = [ln for ln in (d / "ticks.jsonl").read_text().splitlines() if ln.strip()]
-    rig = json.loads(lines[-1])
+    rig = _last_entry_any(d)
+    if rig is None:
+        raise SystemExit("local fallback follows a failed Rigetti tick only")
     if rig.get("tick") != pl["tick"] or rig.get("status") != "failed" or rig.get("beast_id") != BEAST_ID:
         raise SystemExit("local fallback follows a failed Rigetti tick only")
     if pl.get("shots") != SHOTS or pl.get("beast_id") != BEAST_ID:
@@ -355,7 +461,7 @@ def apply_local(d, plan_path, now):
         verify_local_chain(d)
     st = load_local(d)
     if st.get("last_rigetti_tick") == pl["tick"] and (root / "latest.json").exists():
-        return json.loads((root / "ticks.jsonl").read_text().splitlines()[-1])
+        return _last_entry_any(root)
     counts = local_counts(pl["angles"], pl["shots"], pl["tick"], prior)
     feat = features(counts, int(pl["shots"]))
     entry = {"schema": LOCAL_SCHEMA, "beast_id": BEAST_ID, "tick": st["tick"] + 1,
@@ -371,8 +477,7 @@ def apply_local(d, plan_path, now):
                                "features": feat},
              "prev_hash": st["last_hash"]}
     entry["hash"] = sha(entry)
-    with open(root / "ticks.jsonl", "a") as fh:
-        fh.write(canon(entry) + "\n")
+    _append_entry(root, entry)
     st.update(tick=entry["tick"], last_hash=entry["hash"], last_rigetti_tick=pl["tick"], last_ok_at=now)
     (root / "state.json").write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
     latest = {"schema": "zeref-spark-local-latest/v1", "beast_id": BEAST_ID, "tick": entry["tick"],

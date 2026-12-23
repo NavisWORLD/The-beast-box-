@@ -85,7 +85,7 @@ jobs:
           nproc; free -m; df -h .
 
       - name: Cache Hugging Face model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface/hub
           key: hf-${{ env.BASE_MODEL }}-v1
