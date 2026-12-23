@@ -41,7 +41,11 @@ def test_bank_loads_and_ab_is_report_only(ticks_file, monkeypatch):
     import zeref_continuation_006 as Z
     from rawrphos.architecture.model import RawrphosLM, RawrphosConfig, upgrade_to_trinity, upgrade_to_hebbian, upgrade_to_cond54
     bank = Z.cond54_bank()
-    assert len(bank) == 6 and Z.COND_INFO["pairing"].startswith("by training-step time")
+    assert len(bank) == 7 and  # 6 SIMULATED ticks + 1 respark vector
+    assert Z.COND_INFO["pairing"].startswith("by training-step time")
+    assert Z.COND_INFO["respark"]["label"] == "RECORDED-derived/SIMULATED-respark"
+    assert Z.COND_INFO["respark"]["counters"]["resparks_drawn"] >= 1
+    assert "RECORDED-derived/SIMULATED-respark" in Z.COND_INFO["label"]
     torch.manual_seed(0)
     m = upgrade_to_hebbian(upgrade_to_trinity(RawrphosLM(RawrphosConfig(vocab_size=64, d_model=32, n_layers=2, n_heads=2, max_seq_len=16))))
     c = upgrade_to_cond54(m)
@@ -109,3 +113,4 @@ def test_ab_reports_content_keyed_arms_and_stays_report_only(ticks_file, monkeyp
     for k in ("content_keyed_ticks", "content_keyed_shuffled"):
         assert abs(ab[k] - ab["unconditioned"]) < 1e-5  # zero gain at upgrade: arms equal unconditioned
     assert ab["pairing_mode"] == "time" and "SIMULATED" in ab["label"]
+    assert "RECORDED-derived/SIMULATED-respark" in ab["label"]
