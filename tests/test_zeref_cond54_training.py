@@ -41,7 +41,7 @@ def test_bank_loads_and_ab_is_report_only(ticks_file, monkeypatch):
     import zeref_continuation_006 as Z
     from rawrphos.architecture.model import RawrphosLM, RawrphosConfig, upgrade_to_trinity, upgrade_to_hebbian, upgrade_to_cond54
     bank = Z.cond54_bank()
-    assert len(bank) == 7 and  # 6 SIMULATED ticks + 1 respark vector
+    assert len(bank) == 7  # 6 SIMULATED ticks + 1 respark vector
     assert Z.COND_INFO["pairing"].startswith("by training-step time")
     assert Z.COND_INFO["respark"]["label"] == "RECORDED-derived/SIMULATED-respark"
     assert Z.COND_INFO["respark"]["counters"]["resparks_drawn"] >= 1
