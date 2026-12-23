@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 12,
-    "ledger_entries": 87,
-    "native_attempts": 42,
-    "teacher_review_pass_rate": 0.047619,
+    "comparable_topic_trajectories": 13,
+    "ledger_entries": 88,
+    "native_attempts": 43,
+    "teacher_review_pass_rate": 0.046512,
     "teacher_review_passes": 2,
-    "teacher_reviews": 42
+    "teacher_reviews": 43
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "f6e652c17535fb78",
-      "lexical_diversity": 0.933333,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.2,
-      "source_url": "https://en.wiktionary.org/wiki/petal",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-21T05:30:15.583833Z",
-      "topic": "petal",
-      "word_count": 15
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "7dcf7b26aa91abe2",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-23T09:31:00.736946Z",
       "topic": "cosmos",
       "word_count": 19
+    },
+    {
+      "checkpoint_sha256": "7b93780a8eeb14a08b425e060e43640168f62a0299ee64f7b352c0082a32423d",
+      "id": "e0b279bc5925dbe2",
+      "lexical_diversity": 0.857143,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/cosmos",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-23T14:19:15.072680Z",
+      "topic": "cosmos",
+      "word_count": 14
     }
   ],
   "ledger_chain_verified": true,
@@ -322,6 +322,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://www.wikidata.org/wiki/Q410943",
       "topic": "blocker"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "7b93780a8eeb14a08b425e060e43640168f62a0299ee64f7b352c0082a32423d",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/cosmos",
+      "topic": "cosmos"
     },
     {
       "attempts": 2,
