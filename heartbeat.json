@@ -1,29 +1,28 @@
 {
- "disk_free_mb": 80859,
+ "disk_free_mb": 80587,
  "last_batch": {
-  "grad_norm": 6.383472442626953,
+  "grad_norm": 5.7904863357543945,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 2,
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
-   "zeref-dictionary-shelf": 1,
-   "zeref-knowledge-002": 2,
+   "zeref-knowledge-002": 1,
    "zeref-lessons-005": 1,
-   "zeref-lessons-006": 3,
-   "zeref-qa-001": 2,
-   "zeref-talk-teacher": 3,
-   "zeref-world-001": 1
+   "zeref-lessons-006": 6,
+   "zeref-qa-001": 1,
+   "zeref-talk-teacher": 1,
+   "zeref-world-001": 4
   },
-  "step": 187
+  "step": 192
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 6.557764530181885, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 6, \"zeref-self-study-taught\": 1, \"zeref-talk-teacher\": 2, \"zeref-world-001\": 1}, \"step\": 185}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.7363200187683105, \"sources\": {\"game\": 1, \"zeref-dictionary-shelf\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-knowledge-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 7, \"zeref-music-001\": 1, \"zeref-qa-001\": 1, \"zeref-world-001\": 1}, \"step\": 1",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.383472442626953, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 1, \"zeref-dictionary-shelf\": 1, \"zeref-knowledge-002\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 3, \"zeref-qa-001\": 2, \"zeref-talk-teacher\": 3, \"zeref-world-001\": 1}, \"step\": 187}"
+  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 192, \"applied_steps\": 189, \"selection_score\": 3.3728986468911173, \"ema_decay\": 0.9, \"parent_weight\": 2.2481965862720546e-09}",
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 192, \"selection_score\": 3.3695595651865005, \"lr\": 3.1136296901376344e-06}",
+  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 189, \"attempted_updates\": 192, \"candidate\": 1, \"checkpoint\": \"recovery/candidate-1-000192\", \"checkpoint_sha256\": \"4ec5d2a9bca87bf0cba9f3a4afcd9d21c367032c66c7d6eb3c196a673fe125d2\", \"parent_checkpoint_sha256\": \"7b93780a8eeb14a08b425e060e43640168f62a029"
  ],
- "log_bytes": 279149,
- "mem_available_mb": 9188,
+ "log_bytes": 281674,
+ "mem_available_mb": 8984,
  "run_id": "51350765937",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5590,
- "ts": 1798042240.9499552
+ "trainer_rss_mb": 5768,
+ "ts": 1798042302.5493734
 }
