@@ -1,31 +1,27 @@
 {
  "disk_free_mb": 85746,
  "last_batch": {
-  "grad_norm": 4.5544281005859375,
+  "grad_norm": 3.8998677730560303,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 4,
    "pretrain": 2,
-   "zeref-dad-voice-001": 1,
-   "zeref-identity-001": 1,
-   "zeref-lessons-003": 1,
-   "zeref-lessons-004": 1,
    "zeref-lessons-005": 1,
-   "zeref-lessons-006": 3,
-   "zeref-qa-001": 1,
-   "zeref-warm-002": 1,
-   "zeref-world-001": 2
+   "zeref-lessons-006": 5,
+   "zeref-music-001": 1,
+   "zeref-world-001": 3
   },
-  "step": 317
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 4.661078929901123, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-funny-001\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-006\": 7, \"zeref-talk-teacher\": 1}, \"step\": 315}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.072425842285156, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dictionary-shelf\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 2, \"zeref-lessons-007\": 1, \"zeref-lyrics-001\": 1, \"zeref-music-001\": 1, \"zeref-reviewed-d",
-  "ZEREF_006_BATCH={\"grad_norm\": 4.5544281005859375, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 3, \"zeref-qa-001\": 1, \"zeref-warm-002\": 1, \"zeref-world-001\": 2}, \"s"
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 320, \"selection_score\": 3.3898375552892683, \"lr\": 5.0010842984151205e-06}",
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.362339, -0.29149, 0.270601, -0.253772, 0.387542, -0.35418, 0.250054, 0.379953, 0.328606, -0.367389, -0.343242, 0.450063], \"gain_slots0_11_kept\": [-0.362736, -0.291767, 0.27086, -0.253876, 0.388304, -0.3545, 0.250",
+  "ZEREF_006_CONTROL={\"chat_nll\": 3.3717763885855674, \"heldout_nll\": 0.0016838412931455033, \"observations\": 14, \"retention_nll\": 4.254133701324463, \"script_teacher_matches\": 14, \"unique_actions\": 4, \"valid_actions\": 14}"
  ],
- "log_bytes": 96509,
- "mem_available_mb": 9446,
+ "log_bytes": 98520,
+ "mem_available_mb": 14605,
  "run_id": "51350765937",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5371,
- "ts": 1798037655.6538916
+ "trainer_rss_mb": null,
+ "ts": 1798037702.635655
 }
