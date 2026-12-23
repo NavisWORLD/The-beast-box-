@@ -130,3 +130,41 @@ def test_no_live_link_wording_in_receipts():
     for banned in ("live quantum", "live qpu link", "entanglement claim",
                    "bell violation", "new hardware measurement\": true"):
         assert banned not in blob
+
+
+def test_respark_combo_centered_independent_derivative():
+    from beastbox.quantum_feed import (adaptive_alpha, channel_respark,
+                                       respark_combo_vector, slow_bias_root)
+    chans = [channel_respark("seed-a", 5, i) for i in range(16)]
+    assert len({c["hash"] for c in chans}) == 16  # independent per channel
+    assert all(c["label"] == RESPARK_LABEL for c in chans)
+    assert all(abs(c["centered"] - 2 * (c["bit"] - c["p"])) < 1e-12 for c in chans)
+    combo = respark_combo_vector("seed-a", 5, 54)
+    assert len(combo["vector"]) == 54
+    assert all(-1.0 <= v <= 1.0 for v in combo["vector"])
+    assert respark_combo_vector("seed-a", 5, 54)["hash"] == combo["hash"]
+    assert respark_combo_vector("seed-a", 6, 54)["hash"] != combo["hash"]
+    # Centered feed mean is near zero over time, unlike raw broadcast.
+    means = [respark_combo_vector("seed-a", t, 54)["mean_centered"]
+             for t in range(60)]
+    assert abs(sum(means) / len(means)) < 0.15
+    assert isinstance(slow_bias_root("seed-a", 10), float)
+    assert 0.03 <= adaptive_alpha([0.0] * 54) <= 0.4
+    assert adaptive_alpha([0.99] * 54) == 0.03          # saturation brakes
+    assert adaptive_alpha([0.0], scalar=True) <= 0.1     # scalar cap
+
+
+def test_eternity_psi_recompute_checkpoints_counters():
+    from beastbox.quantum_feed import EternityPsi
+    psi = EternityPsi(rows=12, cols=9)  # 108 resident, parent test shape
+    counters = psi.run(1000)
+    assert counters["resident_values"] == 108 and counters["ticks"] == 1000
+    assert counters["checkpoints"] == 1 and counters["dropped"] == 0
+    assert counters["still_steps"] == 0 and counters["saturation_frac"] == 0.0
+    assert counters["diversity"] > 0.05 and abs(counters["mean"]) < 0.2
+    assert counters["maxabs"] <= 1.0 and counters["label"] == RESPARK_LABEL
+    again = EternityPsi.recompute(psi.seed, 1000, rows=12, cols=9)
+    assert again == counters  # recompute identical, chain included
+    big = EternityPsi()       # default Psi[12][42]
+    assert big.counters()["resident_values"] == 504
+    assert big.run(5)["ticks"] == 5
