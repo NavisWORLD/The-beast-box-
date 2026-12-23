@@ -209,10 +209,27 @@ def rigetti_order_seed(cycle,fresh_digest=None,run_id=None):
  # Next heart-connected spark (real IBM tagged by Cory's MEASURED, quality-gated fingertip packet): present only after that evidence is merged.
  hs9=Path(__file__).resolve().parents[1]/"evidence/zeref-bio-spark-001/heart-seed-v9.json"
  if hs9.exists():mix["heart_seed_v9_sha256"]=json.loads(hs9.read_text()).get("heart_seed_sha256")
+ # 2026-12-22 resparking wire: heart seeds v10-v15 (RECORDED IBM hardware,
+ # v15 ibm_marrakesh job dbp2818ou4as73cstj5g) finally reach batch order.
+ # They sat archived while the seed mixed only up to v9. Order only; the
+ # respark draw at this cycle is receipted, labelled
+ # RECORDED-derived/SIMULATED-respark, never a new hardware measurement.
+ for _v in (10,11,12,13,14,15):
+  _hs=Path(__file__).resolve().parents[1]/f"evidence/zeref-heart-seed-v{_v}/heart-seed-v{_v}.json"
+  if _hs.exists():mix[f"heart_seed_v{_v}_sha256"]=json.loads(_hs.read_text()).get("heart_seed_sha256")
+ _respark=None
+ try:
+  import sys as _sys;_sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+  from beastbox.quantum_feed import DEFAULT_SEED as _RS,respark as _rsp
+  _respark=_rsp(_RS,int(cycle),"training-batch-order")
+  mix["respark_hash"]=_respark["hash"]
+ except Exception:
+  _respark=None
  h=sha(json.dumps(mix,sort_keys=True).encode())
  return int(h[:15],16),{"rigetti_sim_job_id":job["job_id"],"counts":job["counts"],
    "order_seed_sha256":h,"source_class":d.get("source_class"),"label":"SIMULATED",
-   "seed_mix":sorted(mix),"backend":"rigetti.sim.qvm (SIMULATED, not QPU)"}
+   "seed_mix":sorted(mix),"backend":"rigetti.sim.qvm (SIMULATED, not QPU)",
+   "respark":_respark}
 # 2026-10-22 (007): optional in-context Hebbian fast weights, trained end-to-end.
 # Upgrading copies every approved tensor exactly and adds zero-output hebbian.* params.
 HEBBIAN=os.environ.get("ZEREF_HEBBIAN","1")=="1"
@@ -264,10 +281,32 @@ def cond54_bank():
  from beastbox.spark_feed import load_ticks,tick_condition54
  ticks=load_ticks(COND54_TICKS,int(os.environ.get("ZEREF_COND54_MAX_TICKS","600")))
  rows=[tick_condition54(t) for t in ticks]
- _COND_BANK.extend(r["cond54"] for r in rows)
- COND_INFO.update({"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
+ # 2026-12-22 resparking wire: RECORDED IBM hardware measurements enter the
+ # cond54 quantum band beside the Rigetti SIMULATED ticks. One respark
+ # vector after every 8 ticks, positions 0.. in order, each labelled
+ # RECORDED-derived/SIMULATED-respark with source job ID. Same 54 shape,
+ # same masked-zero contract, gate scoring stays unconditioned.
+ _respark_rows=[];_stride=8
+ try:
+  from beastbox.quantum_feed import DEFAULT_SEED as _RS,ResparkCounter as _RC,respark_bank as _rb
+  _stride=max(1,min(8,len(rows))) if rows else 8
+  _respark_rows=_rb(_RS,len(rows)//_stride,"cond54") if rows else []
+  _counter=_RC()
+  for _r in _respark_rows:_counter.record(_r["draw"])
+  _respark_info={"label":"RECORDED-derived/SIMULATED-respark","seed":_RS,
+   "stride_ticks":_stride,"counters":_counter.snapshot(),
+   "first_draw":_respark_rows[0]["draw"] if _respark_rows else None}
+ except Exception as _e:
+  _respark_rows=[];_respark_info={"label":"RECORDED-derived/SIMULATED-respark","error":type(_e).__name__}
+ _bank=[]
+ for _i,_r in enumerate(rows):
+  _bank.append(_r["cond54"])
+  if (_i+1)%_stride==0 and _respark_rows:
+   _bank.append(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"])
+ _COND_BANK.extend(_bank)
+ COND_INFO.update({"respark":_respark_info,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
-  "label":"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0",
+  "label":"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; other bands masked 0.0",
   "pairing":("by deterministic sha256 content key of each row's token ids (opt-in ZEREF_COND54_PAIR=content; content-keyed, not semantic)" if COND54_PAIR=="content"
    else "by training-step time, not by meaning (no owner sensor feed in training yet)")})
  print("ZEREF_COND54_BANK="+json.dumps(COND_INFO,sort_keys=True),flush=True)
@@ -291,7 +330,7 @@ def cond54_ab(model,rows):
  res["real_ticks"]=run(lambda i:bank[i%M]);res["mismatched_ticks"]=run(lambda i:bank[(i*7+M//2+1)%M])
  # report-only (additive): the content-keyed pairing vs its own shuffled control (key shifted by a fixed odd offset)
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
- res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks; report-only; gate scoring unconditioned"
+ res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks + RECORDED-derived/SIMULATED-respark vectors; report-only; gate scoring unconditioned";res["respark"]=COND_INFO.get("respark")
  res["gain_abs_sum"]=float(model.cond_gain.detach().abs().sum());res["gain_nonzero_slots"]=int((model.cond_gain.detach().abs()>1e-9).sum())
  model.train();return res
 EMA_DECAY=float(os.environ.get("ZEREF_006_EMA_DECAY","0.98"))  # 008 steadier training (0 = off)

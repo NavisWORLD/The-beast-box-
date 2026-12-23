@@ -227,6 +227,22 @@ def load_dice_table(args) -> tuple[bytes | None, str, bool]:
     return build_test_table(), "synthetic-test-table", False
 
 
+def _respark_receipt(prev_hash, dice_offset, dice_is_real):
+    """RECORDED-derived/SIMULATED-respark draw for this world tick.
+
+    Seed is the previous chain hash, position is the dice offset: anyone
+    can recompute the same draw from chain + seed. Dry runs get None,
+    never a RECORDED-derived label on synthetic dice.
+    """
+    if not dice_is_real:
+        return None
+    try:
+        from beastbox.quantum_feed import respark as _respark
+        return _respark("world-chain:" + str(prev_hash), int(dice_offset), "world-tick")
+    except Exception:
+        return None
+
+
 def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
              mouth, dice_table, dice_is_real: bool, pin_step: int,
              pending_study_path: Path | None = None,
@@ -363,6 +379,10 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
             },
             "dice_offset": dice_offset,
             "dice_label": dice_label,
+            "dice_lineage": ("mixed lineage: 7,770,112 IBM hardware shots + "
+                             "3,584,000 legacy UNVERIFIED shots; Rigetti "
+                             "SIMULATED excluded" if dice_is_real else "DRY-RUN synthetic"),
+            "respark": _respark_receipt(prev_hash, dice_offset, dice_is_real),
             "raw_prompt_sha256": sha256_hex(raw_prompt),
             "effective_prompt_sha256": sha256_hex(effective_prompt),
             "parsed_action": dict(result["applied"], mutated=result["mutated"]),

@@ -475,9 +475,24 @@ def draw_spark(table_path, position: int) -> dict:
     # The draw receipt carries its label. A bare bit and position
     # could be read as live quantum output; it is one parity bit from
     # the recorded archive, sha-verified, never a live link.
+    # Resparking receipt beside the dice bit: the same position resparked
+    # from a RECORDED IBM hardware distribution, labelled exactly. The dice
+    # table lineage is mixed (IBM hardware + legacy UNVERIFIED) and the
+    # receipt now says so instead of a bare RECORDED.
+    respark_receipt = None
+    try:
+        from beastbox.quantum_feed import QC67_ARCHIVE, respark as _respark
+        respark_receipt = _respark("qc67-dice:" + TABLE_SHA256, pos, "appetite")
+        lineage = QC67_ARCHIVE["dice_table_lineage"]
+        shots_by_class = dict(QC67_ARCHIVE["shots_by_class"])
+    except Exception:
+        lineage = "mixed lineage; see beastbox.quantum_feed.QC67_ARCHIVE"
+        shots_by_class = None
     return {"drawn": True, "position": pos, "bit": bit,
             "table_sha256": TABLE_SHA256, "label": "RECORDED",
             "source": "QC67_cosmo recorded shot archive",
+            "lineage": lineage, "shots_by_class": shots_by_class,
+            "respark": respark_receipt,
             "total_shots": TOTAL_SHOTS}
 
 
