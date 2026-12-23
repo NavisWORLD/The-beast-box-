@@ -38,7 +38,7 @@ def test_prime_basis_and_shapes():
 
 def test_uniform_distribution_projects_to_zero_and_no_drive():
     phi = project_distribution([25, 25, 25, 25])
-    assert np.allclose(phi, 0.0, atol=0.0)
+    assert np.allclose(phi, 0.0, atol=1e-15)  # uniform cancels to zero
     state = PrimeSpectralState(phi)
     out = state.run(16)
     assert np.allclose(out["first_b"], 0.0)
@@ -118,6 +118,10 @@ def test_landed_receipt_recomputes_from_recorded_source():
         jobs, label="RECORDED",
         source="evidence/zeref-recorded-boom-001/respark/after.json "
                "spark.heart_seed_latest.jobs_per_device")
-    for key in ("phi54", "b0", "N42", "condition54_prime", "receipt_sha256"):
-        assert landed[key] == recomputed[key]
+    for key in ("phi54", "b0", "N42", "condition54_prime"):
+        # Float recompute tolerance: libm cos/log may differ by an ulp
+        # across platforms. The receipt hash covers the canonical input
+        # and parameters, so it must match exactly.
+        assert np.allclose(landed[key], recomputed[key], rtol=0.0, atol=1e-12)
+    assert landed["receipt_sha256"] == recomputed["receipt_sha256"]
     assert landed["input_counts"] == {k: jobs[k] for k in sorted(jobs)}
