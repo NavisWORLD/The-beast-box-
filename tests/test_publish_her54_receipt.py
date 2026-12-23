@@ -60,7 +60,8 @@ def test_workflow_script_exists_and_receipt_is_honest():
     assert "spark_live_step" not in receipt
     assert "spark_prev_step" not in receipt
     assert "classical simulation" in receipt["source"]
-    assert "Pin 50,864" in receipt["governance"]
+    assert "rawrphos-public-pin.json" in receipt["governance"]
+    assert "50,864" not in receipt["governance"]
     assert "\u2014" not in str(receipt)
 
 
