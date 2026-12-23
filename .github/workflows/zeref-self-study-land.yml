@@ -3,48 +3,66 @@ name: zeref-self-study-land
 # Bridge: land clean TAUGHT rows from the zeref-self-study branch onto main.
 #
 # Flow:
-#   1. Triggered by a push to zeref-self-study (or manual dispatch).
+#   1. Triggered after the self-study workflow succeeds (or manual dispatch).
 #   2. Reads zeref/self-study-rows.jsonl from the self-study branch.
-#   3. Keeps only label == "TAUGHT" rows not already on main.
+#   3. Keeps only quality-checked label == "TAUGHT" rows not already on main.
 #   4. Screens each row's prompt against evidence/zeref-self-study/heldout-hashes.json
 #      (hashes only; the raw heldout oracle is NEVER in the repo and the runner
 #      never sees it). Exact/normalized overlap -> HELD, never landed.
 #   5. Opens a reviewed PR (zeref/self-study-land-<run_id> -> main) appending
-#      only the clean rows to evidence/zeref-lessons-006/dialogue.jsonl.
+#      only the clean rows to evidence/zeref-growing-self-study/dialogue.jsonl.
 #   6. The heldout hash list itself is NEVER modified (verified before the PR).
 #   7. Held rows are NEVER committed and NEVER quoted in the PR body (a held
 #      prompt may itself be a heldout prompt); they go to a run artifact only.
 #
-# Additive only: this workflow touches dialogue.jsonl by append and opens a PR.
+# Additive only: this workflow touches the growing-only dialogue.jsonl by append and opens a PR.
 # It does not touch the export workflow, the export script, model.py, or the
 # talk script. It never merges anything itself; a human reviews the PR.
 
 on:
   push:
-    branches: [zeref-self-study]
+    branches: [main]
     paths:
-      - 'zeref/self-study-rows.jsonl'
-      - 'zeref/self-study-ledger.jsonl'
+      - '.github/workflows/zeref-self-study-land.yml'
+      - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_self_study_training.py'
+      - 'scripts/zeref_license_registry.py'
+  workflow_run:
+    workflows: ["Zeref self-study loop"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
 
+# Landing runs serialize: two bridges screening the same data branch
+# must not race to append the same clean rows to two branches.
+concurrency:
+  group: zeref-self-study-land
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   land:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out self-study branch
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: zeref-self-study
+          fetch-depth: 1
 
       - name: Fetch main (destination + hash list)
         run: |
           git fetch origin main
-          git show origin/main:evidence/zeref-lessons-006/dialogue.jsonl > /tmp/dialogue-main.jsonl
+          git show origin/main:evidence/zeref-growing-self-study/dialogue.jsonl > /tmp/dialogue-main.jsonl
           git show origin/main:evidence/zeref-self-study/heldout-hashes.json > /tmp/heldout-hashes.json
+          git show origin/main:scripts/zeref_study_quality.py > /tmp/zeref_study_quality.py
+          git show origin/main:scripts/zeref_self_study_training.py > /tmp/zeref_self_study_training.py
+          git show origin/main:scripts/zeref_license_registry.py > /tmp/zeref_license_registry.py
           wc -l /tmp/dialogue-main.jsonl
           python3 -c "import json; d=json.load(open('/tmp/heldout-hashes.json')); print('heldout hashes:', len(d['hashes']), 'oracle:', d['oracle_sha256'][:16], '...')"
 
@@ -52,7 +70,10 @@ jobs:
         id: screen
         run: |
           cat > /tmp/screen.py <<'PYEOF'
-          import hashlib, json, re
+          import hashlib, json, re, sys
+          sys.path.insert(0, "/tmp")
+          from zeref_study_quality import is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+          from zeref_self_study_training import validate_self_study_row
 
           def normalize(s: str) -> str:
               # MUST match heldout-hashes-README.md exactly:
@@ -84,7 +105,7 @@ jobs:
                   if normalize(p):
                       on_main.add(prompt_hash(p))
 
-          clean, held, skipped = [], [], {"not_taught": 0, "already_on_main": 0}
+          clean, held, skipped = [], [], {"not_taught": 0, "already_on_main": 0, "bad_narration": 0}
           with open("zeref/self-study-rows.jsonl") as f:
               for line in f:
                   line = line.strip()
@@ -93,6 +114,18 @@ jobs:
                   row = json.loads(line)
                   if row.get("label") != "TAUGHT":
                       skipped["not_taught"] += 1
+                      continue
+                  answer = row.get("assistant", "")
+                  topic = topic_from_prompt(row.get("user", "") or row.get("prompt", "")) or topic_from_answer(answer)
+                  if row.get("narrator") == "pinned-rawrphos":
+                      provenance = row.get("narration_provenance") or {}
+                      narration_ok = bool(topic and is_valid_zeref_narration(
+                          topic, answer, provenance.get("source_excerpt", "")
+                      ))
+                  else:
+                      narration_ok = bool(topic and is_valid_narration(topic, answer))
+                  if not narration_ok or not validate_self_study_row(row):
+                      skipped["bad_narration"] += 1
                       continue
                   if line in main_lines:
                       skipped["already_on_main"] += 1
@@ -114,12 +147,14 @@ jobs:
               for h in held:
                   f.write(json.dumps(h["row"], ensure_ascii=False) + "\n")
           print(f"clean={len(clean)} held={len(held)} "
-                f"not_taught={skipped['not_taught']} already_on_main={skipped['already_on_main']}")
+                f"not_taught={skipped['not_taught']} already_on_main={skipped['already_on_main']} "
+                f"bad_narration={skipped['bad_narration']}")
           for h in held:
               print(f"HELD {h['reason']}: normalized={normalize(h['row'].get('user','') or h['row'].get('prompt',''))!r}")
           with open("/tmp/counts.txt", "w") as f:
               f.write(f"clean={len(clean)}\nheld={len(held)}\n"
-                      f"not_taught={skipped['not_taught']}\nalready_on_main={skipped['already_on_main']}\n")
+                      f"not_taught={skipped['not_taught']}\nalready_on_main={skipped['already_on_main']}\n"
+                      f"bad_narration={skipped['bad_narration']}\n")
           PYEOF
           python3 /tmp/screen.py
           cat /tmp/counts.txt
@@ -128,9 +163,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: held-rows-${{ github.run_id }}
+          name: held-rows-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/held.jsonl
           if-no-files-found: warn
+          retention-days: 30
+          overwrite: false
 
       - name: Open landing PR (clean rows only)
         if: steps.screen.outcome == 'success'
@@ -144,24 +181,29 @@ jobs:
           fi
           BRANCH="zeref/self-study-land-${{ github.run_id }}"
           git checkout -b "$BRANCH" origin/main
-          cat /tmp/clean.jsonl >> evidence/zeref-lessons-006/dialogue.jsonl
+          cat /tmp/clean.jsonl >> evidence/zeref-growing-self-study/dialogue.jsonl
           # Guard: the heldout hash list must be untouched.
           git diff --exit-code -- evidence/zeref-self-study/heldout-hashes.json
           git status --porcelain
-          git add evidence/zeref-lessons-006/dialogue.jsonl
+          git add evidence/zeref-growing-self-study/dialogue.jsonl
           git -c user.name="emeth-self-study-land" -c user.email="emeth@local" commit \
             -m "Land $clean clean TAUGHT row(s) from zeref-self-study (run ${{ github.run_id }})"
           git push origin "$BRANCH"
+          # Actions-token PR creation is refused under current repo policy
+          # (branch push works, gh pr create fails; Cory security call, not
+          # changed here). Warn loudly and keep the pushed branch as the
+          # receipt for an owner-lane PR instead of failing the whole loop.
           gh pr create --base main --head "$BRANCH" \
             --title "Land $clean clean TAUGHT row(s) from zeref-self-study (run ${{ github.run_id }})" \
             --body "Self-study landing bridge (run ${{ github.run_id }}).
 
           - Clean TAUGHT rows landed: $clean
-          - Held (heldout-overlap / already-on-main / empty): $held — NOT in this PR; see the held-rows run artifact. Held prompts are never quoted here.
+          - Held (heldout-overlap / already-on-main / empty): $held. NOT in this PR; see the held-rows run artifact. Held prompts are never quoted here.
           - Non-TAUGHT rows skipped: $not_taught; already on main: $already_on_main
+          - Malformed narration rows skipped: $bad_narration
           - Screen: normalized-prompt SHA-256 vs evidence/zeref-self-study/heldout-hashes.json (hashes only; raw oracle never in repo).
           - Source branch: zeref-self-study (zeref/self-study-rows.jsonl).
-          - Destination: evidence/zeref-lessons-006/dialogue.jsonl (append only).
+          - Destination: evidence/zeref-growing-self-study/dialogue.jsonl (append only; Growing Zeref only, never the pinned corpus).
           - Heldout hash list untouched (verified by git diff --exit-code before commit).
 
-          Human review required; this workflow never merges."
+          Human review required; this workflow never merges." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."

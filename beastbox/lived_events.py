@@ -219,6 +219,35 @@ def feelings_from_face(face: Mapping[str, Any] | None, pulse: Mapping[str, Any] 
     }
 
 
+def confused_score(reply: str = "", target: str | None = None,
+                   drill: str | None = None, *, opt_in: bool = False) -> dict[str, Any] | None:
+    """Opt-in confused feeling, same trigger as emotion.mjs confusedState.
+
+    Returns None unless opt_in is True: the camera feelings block keeps
+    confused null on purpose, because a face proxy cannot turn this on.
+    Math: score is 50 per trigger (drill marked miss; target word absent
+    as a whole word from the reply), capped at 100, label DERIVED.
+    """
+    if opt_in is not True:
+        return None
+    why = []
+    if drill == "miss":
+        why.append("drill marked a miss")
+    word = str(target or "").strip().lower()
+    if word:
+        pattern = r"(^|[^\w])" + re.escape(word) + r"($|[^\w])"
+        if not re.search(pattern, str(reply or "").lower(), re.UNICODE):
+            why.append(f'target word "{word}" not in his reply')
+    return {
+        "feeling": "confused",
+        "active": bool(why),
+        "score": min(100, 50 * len(why)),
+        "why": why,
+        "label": "DERIVED",
+        "source": "lived_events.confused_score (emotion.mjs confusedState parity)",
+    }
+
+
 def _basis(tag: str, index: int) -> float:
     digest = hashlib.sha256(f"{PROJECTION_ID}:{tag}:{index}".encode("utf-8")).digest()
     unit = int.from_bytes(digest[:8], "big") / float(2**64)

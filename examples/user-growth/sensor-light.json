@@ -1,0 +1,20 @@
+{
+  "schema": "beastbox-extension/v1",
+  "id": "light-sense",
+  "kind": "sensor",
+  "title": "Consented light summary",
+  "source": "user device, opt in",
+  "license": "Apache-2.0",
+  "label": "MEASURED",
+  "capabilities": [
+    "read_sensor_summary"
+  ],
+  "bounds": {
+    "max_sensor_hz": 2,
+    "max_bytes_per_write": 1024
+  },
+  "sensor": "light",
+  "consent_required": true,
+  "raw_retention": false,
+  "claims": "Light to numbers only. No image kept."
+}

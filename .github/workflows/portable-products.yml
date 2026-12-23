@@ -1,9 +1,13 @@
 name: Portable desktop and native client gates
 on:
   workflow_call:
+  workflow_dispatch:
   push:
-    branches: [polish/beast-box-launch-003]
-    paths: ['apps/**', 'sdk/**', 'beastbox/**', 'kits/**', 'scripts/**', '.github/workflows/portable-products.yml']
+    branches: [main, polish/beast-box-launch-003]
+    paths: &portable-paths ['apps/**', 'sdk/**', 'beastbox/**', 'kits/**', 'scripts/**', 'pyproject.toml', '.github/workflows/portable-products.yml']
+  pull_request:
+    branches: [main]
+    paths: *portable-paths
 permissions:
   contents: read
 jobs:

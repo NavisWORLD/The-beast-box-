@@ -3,7 +3,7 @@ name: Product CI
 on:
   workflow_call:
   push:
-    branches: ["**"]
+    branches: ["main"]
     paths: &product-paths
       - "beastbox/**"
       - "tests/**"
@@ -26,8 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: product-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight matrix alive while follow-up fixes are committed.
+  # Push runs get a per-sha group: with one shared group and the default
+  # single pending slot, bot merge churn on main cancelled 6 of the last
+  # 50 runs as pending replacements even with cancel-in-progress false
+  # (2026-12-21 audit).
+  group: ${{ github.event_name == 'pull_request' && format('product-ci-pr-{0}', github.event.pull_request.number) || format('product-ci-{0}', github.sha) }}
+  cancel-in-progress: false
 
 jobs:
   quality:
@@ -35,18 +40,25 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # The full-history fetch was stalling for ~30 minutes. The verifier
+          # needs one historical object, not every branch and tag in the repo.
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
       - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - run: python -m pip install -r requirements-dev.txt -e .
+      - name: Fetch only the pinned historical source anchors
+        run: |
+          git fetch --no-tags --depth=1 origin c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f
+          git fetch --no-tags --depth=1 origin b43f2883425e56446d3db8c009ea301b0adc21bc
       - name: Verify frozen historical and V2 source contracts
         run: |
           scripts/smoke/sealed-evidence-guard.sh
@@ -76,12 +88,12 @@ jobs:
         run: |
           mkdir -p build
           if make package-smoke > build/package-smoke.log 2>&1; then
-            printf '%s\n' '{"gate":"package-smoke","passed":true,"workflow":"product-ci"}' > build/package-smoke.json
-            printf '%s\n' '<testsuite name="package-smoke" tests="1" failures="0"><testcase name="clean-wheel-install"/></testsuite>' > build/package-junit.xml
+            printf '%s\\n' '{"gate":"package-smoke","passed":true,"workflow":"product-ci"}' > build/package-smoke.json
+            printf '%s\\n' '<testsuite name="package-smoke" tests="1" failures="0"><testcase name="clean-wheel-install"/></testsuite>' > build/package-junit.xml
           else
             status=$?
-            printf '%s\n' '{"gate":"package-smoke","passed":false,"workflow":"product-ci"}' > build/package-smoke.json
-            printf '%s\n' '<testsuite name="package-smoke" tests="1" failures="1"><testcase name="clean-wheel-install"><failure>package smoke failed; see log</failure></testcase></testsuite>' > build/package-junit.xml
+            printf '%s\\n' '{"gate":"package-smoke","passed":false,"workflow":"product-ci"}' > build/package-smoke.json
+            printf '%s\\n' '<testsuite name="package-smoke" tests="1" failures="1"><testcase name="clean-wheel-install"><failure>package smoke failed; see log</failure></testcase></testsuite>' > build/package-junit.xml
             cat build/package-smoke.log
             exit "$status"
           fi

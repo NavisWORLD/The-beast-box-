@@ -21,7 +21,7 @@ function fakeBlobFetch(){
   const etag='"e'+(++n)+'"';blobs.set(name,{text:String(body??''),etag});return new Response('',{status:201,headers:{etag}});
  }};
 }
-const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
 const AT='2026-10-29T21:00:00.000Z',SECRET='s'.repeat(40);
 const withFake=async fn=>{const f=fakeBlobFetch();const real=globalThis.fetch;globalThis.fetch=f.fetch;try{await fn(f.blobs);}finally{globalThis.fetch=real;}};
 

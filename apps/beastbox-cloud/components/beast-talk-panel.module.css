@@ -74,3 +74,6 @@
 .workstationLink{display:inline-flex;align-items:center;min-height:34px;padding:2px 0;margin-top:2px;color:#9fe8ff;font-size:11px;text-decoration:underline;text-underline-offset:2px}
 .advancedBrain{margin:0 0 8px;font-size:11px;opacity:.78}
 .empty small{display:block;margin-top:6px;font-size:11px;opacity:.7}
+
+/* Inline Brain Bay chat has no overlay header above it, so its own identity header stays visible. */
+.panel[data-inline] .who{display:flex}

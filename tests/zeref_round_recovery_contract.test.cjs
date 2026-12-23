@@ -27,9 +27,9 @@ test('bounded multi-variant work has independent interruption scoring and CI hea
 });
 test('split round: each workload resumes the same parent, best-in-cycle persisted across steps, same selection rule',()=>{
  for(const needle of ['PHASE=os.environ.get("ZEREF_006_PHASE","all")','def split_candidate_step(','def split_final_state(',
-   'train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci)',
-   'if best is None or a_c<best["chat_a_nll"]:','tmp.replace(CYCLE_DIR/"best-state.pt")','ZEREF_006_CANDIDATE_MISSING=',
-   'best-in-cycle is not the lowest set-A candidate'])assert.ok(t.includes(needle),'missing '+needle);
+   'train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb',
+   'if best is None or challenger_replaces(best,rec,selection_bars_actual):','tmp.replace(CYCLE_DIR/"best-state.pt")','ZEREF_006_CANDIDATE_MISSING=',
+   'best-in-cycle disagrees with the pairwise selection rule over candidate receipts'])assert.ok(t.includes(needle),'missing '+needle);
  assert.equal((t.match(/print\("ZEREF_006_CANDIDATE="/g)||[]).length,2);
 });
 test('recovery reuses unchanged scoring, never trains or publishes partial checkpoints',()=>{

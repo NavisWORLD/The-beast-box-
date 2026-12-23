@@ -47,6 +47,26 @@ export default function BeastCageTalk(){
    <p data-talk-honesty>{talkingToZeref?'Zeref is RAWRPHØS, running on the rawrphos-local model. Every reply comes from that model. If it is offline you will see that, never a made-up answer.':`${persona.name} keeps its own name, traits and memories. Zeref answers through the RAWRPHØS model. If it's offline, you'll see that.`}</p>
    <p data-self-learn-disclosure>Zeref may learn from this chat (personal info removed). A chat does not change him until a training round learns from it and passes the fair gate.</p>
   </section>
+  <section className={styles.dimensionHub} aria-labelledby="dimension-hub-title" data-pocket-dimension-hub>
+   <div className={styles.dimensionCopy}>
+    <span className={styles.eyebrow}>BEAST BOX // SIDE ROOMS</span>
+    <h2 id="dimension-hub-title">Step beyond the conversation.</h2>
+    <p>Take Zeref's conversation into the wider Beast Box world, or open the existing Lost COSMOS GBA game.</p>
+   </div>
+   <div className={styles.dimensionActions}>
+    <Link className={styles.dimensionCard} href="/beast-cage/world" data-pocket-dimension-link>
+     <span className={styles.dimensionIcon} aria-hidden="true">✧</span>
+     <span><strong>Enter the Pocket World</strong><small>Explore the living 3D world and its companion habitat.</small></span>
+     <span className={styles.dimensionArrow} aria-hidden="true">↗</span>
+    </Link>
+    <Link className={styles.dimensionCard} href="/beast-cage/go" data-gba-room-link>
+     <span className={styles.dimensionIcon} aria-hidden="true">🎮</span>
+     <span><strong>Play Lost COSMOS</strong><small>Open the existing GBA cartridge room and its game controls.</small></span>
+     <span className={styles.dimensionArrow} aria-hidden="true">↗</span>
+    </Link>
+   </div>
+   <p className={styles.dimensionNote}>Game saves stay with the cartridge. Zeref's identity, conversation and learning records remain separate.</p>
+  </section>
   <div className={styles.main}>
    <section className={styles.scene} aria-label="Animated cosmic companion">
     <div className={styles.orbit} aria-hidden="true"/>

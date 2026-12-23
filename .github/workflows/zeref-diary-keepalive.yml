@@ -17,11 +17,66 @@ on:
 permissions:
   actions: write
   contents: read
-concurrency:
-  group: zeref-diary-keepalive
-  cancel-in-progress: false
 jobs:
+  gate:
+    # Schedule runs must not enter the concurrency group while a chained
+    # successor is already waiting: with the default single pending slot,
+    # each hourly cron cancelled the dispatched successor (about half of recent
+    # runs cancelled in each chained loop, 2026-12-21 audit). The gate
+    # job runs outside the group and only lets a schedule run proceed when
+    # fewer than two loop jobs are active (one running, one successor).
+    # A waiting run with no loop job listed yet counts as pending, which
+    # covers successors queued by the old workflow-level concurrency.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      proceed: ${{ steps.check.outputs.proceed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          ids=""
+          for attempt in 1 2 3; do
+            if ids=$(gh api "repos/$R/actions/workflows/zeref-diary-keepalive.yml/runs?branch=main&per_page=10" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\") | .id"); then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::could not list zeref-diary-keepalive.yml runs after 3 attempts; failing visibly instead of risking a cancelled successor"
+              exit 1
+            fi
+            sleep 10
+          done
+          active=0
+          for id in $ids; do
+            if ! status=$(gh api "repos/$R/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "keepalive") | .status][0] // "pending"'); then
+              echo "::error::could not read jobs for run $id; failing visibly instead of risking a cancelled successor"
+              exit 1
+            fi
+            echo "other run $id keepalive job status $status"
+            case "$status" in
+              in_progress|queued|waiting|pending|requested) active=$((active + 1)) ;;
+            esac
+          done
+          if [ "$active" -ge 2 ]; then
+            echo "chain healthy: $active active keepalive jobs (running plus successor); this schedule run exits without entering the concurrency group"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "chain needs a successor: $active active keepalive jobs; this schedule run proceeds"
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
   keepalive:
+    needs: gate
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.proceed == 'true') }}
+    concurrency:
+      group: zeref-diary-keepalive
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
@@ -33,22 +88,47 @@ jobs:
           case "$RUN_SECONDS" in ''|*[!0-9]*) RUN_SECONDS=19200;; esac
           [ "$RUN_SECONDS" -gt 19800 ] && RUN_SECONDS=19800
           echo "RUN_SECONDS=$RUN_SECONDS" >> "$GITHUB_ENV"
-          gh workflow run zeref-diary-keepalive.yml -R "${{ github.repository }}" -f run_seconds=19200 || echo "next-run dispatch failed; the hourly cron is the watchdog"
+          queued=0
+          for attempt in 1 2 3; do
+            if gh workflow run zeref-diary-keepalive.yml -R "${{ github.repository }}" -f run_seconds=19200; then
+              queued=1
+              break
+            fi
+            echo "next-run dispatch attempt $attempt failed"
+            sleep 10
+          done
+          if [ "$queued" != 1 ]; then
+            echo "::warning::diary keep-alive next-run dispatch failed after 3 attempts; the hourly schedule gate will become the successor because no successor is waiting"
+            echo "diary keep-alive next-run dispatch failed after 3 attempts; hourly schedule gate is the successor path." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Watch the recorded diary loop and dispatch a tick when it is late
         env:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
         run: |
           end=$(( $(date -u +%s) + RUN_SECONDS ))
+          fails=0
           while [ "$(date -u +%s)" -lt "$end" ]; do
-            last=$(gh run list -R "$R" -w zeref-diary-loop.yml -L 1 --json createdAt -q '.[0].createdAt // ""' 2>/dev/null || echo "")
-            if [ -n "$last" ]; then
+            if last=$(gh run list -R "$R" -w zeref-diary-loop.yml -L 1 --json createdAt -q '.[0].createdAt // ""' 2>/dev/null) && [ -n "$last" ]; then
               age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
               if [ "$age" -gt 2400 ]; then
-                gh workflow run zeref-diary-loop.yml -R "$R" --ref main && echo "keep-alive: last diary run ${age}s ago -> dispatched one tick" || echo "dispatch failed (will retry)"
+                if gh workflow run zeref-diary-loop.yml -R "$R" --ref main; then
+                  echo "keep-alive: last diary run ${age}s ago, dispatched one tick"
+                  fails=0
+                else
+                  fails=$((fails + 1))
+                  echo "::warning::diary tick dispatch failed ($fails/15 consecutive failures)"
+                fi
+              else
+                fails=0
               fi
             else
-              echo "could not read the diary loop's last run (will retry)"
+              fails=$((fails + 1))
+              echo "::warning::could not read the diary loop last run ($fails/15 consecutive failures)"
+            fi
+            if [ "$fails" -ge 15 ]; then
+              echo "::error::diary keep-alive failed 15 checks in a row over about 30 minutes; failing visibly so the queued successor takes over instead of reporting green while dispatching nothing"
+              exit 1
             fi
             sleep 120
           done

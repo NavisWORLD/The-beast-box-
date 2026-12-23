@@ -9,7 +9,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {storageConfig,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig,storagePeerConfig,storageConfigDiagnostics,getBlob,putBlob,deleteBlob} from '../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
 
 const APPROVAL='YES_ISOLATED_CREATE_READ_DELETE';
 const hash=text=>createHash('sha256').update(text).digest('hex');
@@ -19,19 +19,21 @@ function safeError(error){
   azure_code:/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(error?.code||'')?error.code:null};
 }
 
-function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
+function validateConfiguration(cfg,now,expectedContainer='beastbox',allowAccountRootSas=false){
  if(!cfg)return 'STORAGE_CONFIGURATION_INVALID';
  let url;try{url=new URL(cfg.containerUrl);}catch{return 'STORAGE_CONFIGURATION_INVALID';}
  // Precise but credential-free diagnostics: NEVER echo a URL, path, SAS field or account name.
  if(url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash||
    !/^[a-z0-9]{3,24}\.blob\.core\.windows\.net$/.test(url.hostname))return 'AZURE_HTTPS_BLOB_ENDPOINT_REQUIRED';
- if(url.pathname==='/'||!url.pathname)return 'AZURE_CONTAINER_PATH_MISSING';
+ if((url.pathname==='/'||!url.pathname)&&!allowAccountRootSas)return 'AZURE_CONTAINER_PATH_MISSING';
  if(!/^\/[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(url.pathname))return 'AZURE_CONTAINER_PATH_INVALID';
  if(url.pathname!==`/${expectedContainer}`)return 'AZURE_CONTAINER_NAME_MISMATCH';
  if(cfg.mode==='sas'){
   const sas=new URLSearchParams(cfg.sas);
-  if(sas.has('ss')||sas.has('srt'))return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
-  if(sas.get('sr')!=='c'||!sas.get('sig')||['comp','restype','snapshot','versionid'].some(k=>sas.has(k)))return 'CONTAINER_SAS_REQUIRED';
+  const accountScoped=sas.has('ss')||sas.has('srt');
+  if(accountScoped&&!allowAccountRootSas)return 'ACCOUNT_SAS_NOT_CONTAINER_SCOPED';
+  if(!sas.get('sig'))return 'CONTAINER_SAS_REQUIRED';
+  if(!accountScoped&&(sas.get('sr')!=='c'||['comp','restype','snapshot','versionid'].some(k=>sas.has(k))))return 'CONTAINER_SAS_REQUIRED';
   const permission=sas.get('sp')||'';
   if(!permission.includes('r')||!permission.includes('d')||!/[cw]/.test(permission))return 'SAS_READ_CREATE_DELETE_REQUIRED';
   const expiry=Date.parse(sas.get('se')||'');
@@ -46,18 +48,49 @@ function validateConfiguration(cfg,now,expectedContainer='beast-cosmos'){
 
 export async function runBlobVerification({env=process.env,now=new Date()}={}){
  const receipt={schema:'zeref-isolated-blob-verification/v1',status:'BLOCKED',at:now.toISOString(),
-  credentials:{AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
-   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL)},
+  credentials:{
+   AZURE_STORAGE_ACCOUNT_KEY:present(env.AZURE_STORAGE_ACCOUNT_KEY),
+   AZURE_STORAGE_CONNECTION_STRING:present(env.AZURE_STORAGE_CONNECTION_STRING),
+   AZURE_STORAGE_SAS_TOKEN:present(env.AZURE_STORAGE_SAS_TOKEN),
+   AZURE_STORAGE_CONTAINER_SAS_TOKEN:present(env.AZURE_STORAGE_CONTAINER_SAS_TOKEN),
+   AZURE_STORAGE_CONTAINER_SAS_URL:present(env.AZURE_STORAGE_CONTAINER_SAS_URL),
+   BEASTCOSMOS_STORAGE_ACCOUNT_KEY:present(env.BEASTCOSMOS_STORAGE_ACCOUNT_KEY),
+   BEASTCOSMOS_STORAGE_CONNECTION_STRING:present(env.BEASTCOSMOS_STORAGE_CONNECTION_STRING),
+   BEASTCOSMOS_STORAGE_SAS_TOKEN:present(env.BEASTCOSMOS_STORAGE_SAS_TOKEN),
+   BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN:present(env.BEASTCOSMOS_STORAGE_CONTAINER_SAS_TOKEN),
+   BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:present(env.BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL),
+  },
   provider_jobs_submitted:0,model_calls:0,production_objects_touched:0,
   write:{attempted:false,acknowledged:false},readback:{sha256_matches:false},
   cleanup:{attempted:false,confirmed_absent:false}};
- const block=reason=>({...receipt,reason});
+ const peer=String(env.BEASTBOX_BLOB_PROBE_PEER||'azurequantumb0ab').trim();
+ receipt.peer=peer;
+ const diagnostics=()=>{try{return storageConfigDiagnostics(env).invalid||[];}catch{return [];}};
+ const block=reason=>({...receipt,reason,invalid_credentials:diagnostics()});
  if(env.BEASTBOX_BLOB_PROBE_APPROVAL!==APPROVAL)return block('ISOLATED_TEST_APPROVAL_REQUIRED');
  const run=String(env.GITHUB_RUN_ID||''),attempt=String(env.GITHUB_RUN_ATTEMPT||'');
  if(!/^[1-9][0-9]{0,19}$/.test(run)||!/^[1-9][0-9]{0,4}$/.test(attempt))return block('NUMERIC_RUN_ID_REQUIRED');
  if(!Object.values(receipt.credentials).some(Boolean))return block('STORAGE_CREDENTIAL_MISSING');
- const cfg=storageConfig(env),invalid=validateConfiguration(cfg,now,String(env.AZURE_STORAGE_CONTAINER||'beast-cosmos').trim());
+ let cfg;
+ try{
+  if(peer==='azurequantumb0ab')cfg=primaryStorageConfig(env);
+  else if(peer==='beastcosmos')cfg=storagePeerConfig('beastcosmos',env);
+  else return block('STORAGE_PEER_UNSUPPORTED');
+ }
+ catch(error){
+  const code=String(error?.code||'');
+  return block(/^[A-Z0-9_]{1,80}$/.test(code)?code:'STORAGE_CONFIGURATION_INVALID');
+ }
+ const expectedContainer=String(env.AZURE_STORAGE_CONTAINER||'beastbox').trim();
+ const allowAccountRootSas=peer==='beastcosmos'&&cfg.mode==='sas'&&cfg.accountSas===true;
+ const invalid=validateConfiguration(cfg,now,expectedContainer,allowAccountRootSas);
  if(invalid)return block(invalid);
+ // The probe must never fall back from a valid account key to an account-wide
+ // SAS. Keep key fallbacks and only retain SAS fallbacks that independently
+ // satisfy the container scope, permission, expiry and target checks.
+ cfg={...cfg,fallbacks:(cfg.fallbacks||[]).filter(candidate=>
+  candidate.mode==='key'||(candidate.mode==='sas'&&!validateConfiguration(candidate,now,expectedContainer))
+ )};
  receipt.credential_mode=cfg.mode;
  const name=`verification/zeref-cloud/${run}-${attempt}/${randomUUID()}.json`;
  receipt.object_name=name;

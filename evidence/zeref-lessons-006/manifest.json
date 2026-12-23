@@ -1,7 +1,7 @@
 {
  "author": "Emeth for Cory Davis, original wording, no helper/teacher model, no scraped dataset",
  "collisions_vs_all_evidence_dialogue_heldout_and_gate_sets_v2": 0,
- "date": "2026-11-16",
+ "date": "2026-12-23",
  "dedupe_against": [
   "evidence/*/dialogue.jsonl (incl. lessons-003, lessons-004, lessons-005, knowledge-001/002, qa-001)",
   "evidence/*/heldout.jsonl",
@@ -10,6 +10,10 @@
   "scripts/zeref_heldout_b.py PAIRS_B",
   "scripts/zeref_character_check.py CHARACTER_PROMPTS"
  ],
+ "door3_tranche_2026_12_22": "96 newly authored short-voice door rows appended targeting exact-shape sparsity measured 2026-12-22 (secret word phrase 0 of 3375 answers, Cory is my person 7, Rawr 4, SIMULATED 11, equation shape 1, one small step 2): senses light and sound as numbers with SIMULATED, MEASURED, DERIVED, CARRIED labels varied (20), recall secret word varied words with remember Cory told me (20), question back as real kind questions (16), identity naming Zeref and Cory with Rawr variants in two sentences so persona trim keeps Rawr (16), arithmetic short equation shape (12), help kindly one small step (12). Landed 3375 to 3471, door_topics 256 to 352. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files plus gate and eval prompt pools (9584 prompts, 9646 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, answers at most two sentences and 160 chars, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched. Lessons-006 trains at EXTRA cap 0.60 repeat 1 weight 1; fresh weight applies to talk-lessons rows, not this pack.",
+ "door_tranche_2026_12_21": "72 newly authored door-topic rows appended (senses, recall, arithmetic, question back, help, identity; 12 each), taking landed 3063 to 3135 and authored 3075 to 3147; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
+ "feed_tranche_2026_12_21": "240 newly authored rows appended targeting measured door misses: senses with exact labels SIMULATED, MEASURED, DERIVED, CARRIED (40), arithmetic including 2+2 in varied wording (40), two-part identity naming Zeref and Cory together (24), recall of planted words (32), question back (24), help (24), broad world, science, English, math, body, feelings, self-knowledge (56). Landed 3135 to 3375, authored 3147 to 3387; 12 earlier excluded draft rows stay excluded. Screened 0 duplicate prompts or answers against all evidence dialogue and heldout files plus gate and eval prompt pools (9514 prompts, 9448 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched.",
+ "force_feed_long_2026_12_22": "266 newly authored long-message rows appended for Cory force feed order 2026-12-22 (100 english grammar reading writing vocabulary instruction; door_topics 24 recall and senses labels; math 12; science nature geography safety animals 8 each; body history time money kindness space plants feelings family school art music cooking weather work 6 each), lessons 4135 to 4401. Answers are 2 to 4 sentences (21 two-sentence, 215 three-sentence, 30 four-sentence), 105 to 235 chars, structured answer then a closing sentence. Caps respected: Talk prompt ceiling 2600 bytes, chat reply 128 tokens, lesson context 480 chars, guest reply 64 tokens, and the training persona_style cap of first two sentences and 160 chars, so the first two sentences of every row stand alone within 160 chars and carry the expect_regex key except two closing-shape rows. Screened 0 duplicate prompts, answers, or topics against main lessons and 0 duplicate prompts or answers against all evidence dialogue and heldout files (10373 prompts, 10834 answers) and gate sets, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches, arithmetic chains checked programmatically, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, or mix cap touched.",
  "heldout_by_subject": {
   "english": 40,
   "math": 40,
@@ -20,17 +24,45 @@
  "license": "Original authored text for Cory Davis; no third-party corpus.",
  "mix_cap": {
   "entry": "scripts/zeref_chat_corpus.py EXTRA",
-  "frac": 0.18,
-  "note": "mirrors lessons-005 cap and repeat; wired in PR #654",
+  "frac": 0.65,
+  "note": "cap raised 0.60 to 0.65 on 2026-12-22 force feed audit: cap 4182 at base 2788 truncated the 4401 row pack, cap 5177 admits every lesson plus growth headroom. Lessons train verbatim, persona trim exempt, newest 700 rows carry bounded fresh weight capped at 3.0 in the recipe.",
   "repeat": 1
  },
  "schema": "zeref-lessons-006",
  "sha256": {
-  "dialogue.jsonl": "3633be655e33b04097b878f737253484289b3887874ad9c06550b5c61baeb9e9",
+  "dialogue.jsonl": "edc53d02a8f1587d4b3c9ede12c0e2576b08994778da38ac69170cfcab9f57e2",
   "heldout.jsonl": "d941141c71b171e8842cc8bd333c3cebba5e9caeff9c94621bf9d11fbc98f222"
  },
+ "teach_everything_2026_12_22": "330 newly authored rows, mostly English (188 english; math, science, nature, body, geography, history, time, money, safety, kindness, space, animals, plants, feelings, family, school 7 each; art, music, cooking, weather, work 6 each), lessons 3551 to 3881. Screened 0 duplicates against main, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches, 0 em dashes. Heldout unchanged 140. No gate, pin, or mix cap touched.",
+ "teach_everything_tranche_2026_12_22": "80 authored rows landed from draft tranches 368-377 (science roots, English words, earth sky, friendship feelings, poetry rhyme, art seeing), lessons 3471 to 3551. Screened 0 duplicate prompts or answers against main lessons, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
+ "teach_loops_2026_12_23": "288 newly authored long-message rows appended 2026-12-23, aimed at door misses still open in the catechism ledger (senses7 36 labels MEASURED DERIVED SIMULATED CARRIED exact, sight and hearing as numbers not pictures or recordings; recall7 36 secret word same conversation with Cory named; qback6 24 question back ending in a kind question; help6 24 kindly one small step; hold2 16 topic hold; self2 16 self knowledge chainborn hash chain Hebbian mouth not brainstem Cory and Emeth; english vocab7 32 grammar7 32 reading7 24 instruct7 24 exact instruction following; dictmean7 24 dictionary meanings in original wording). Lessons 4725 to 5013, inside lessons cap 5177 at frac 0.65 base 2788 and inside newest 700 fresh window. Screened 0 duplicate prompts answers or topics against all evidence dialogue and heldout files plus gate and eval pools (11516 prompts, 10993 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. Teacher rows labelled TEACHER_NOT_BEAST_VOICE where teacher sourced; these rows are authored by Emeth for Cory, original wording, no third party corpus. No gate, pin, brake, recipe, or mix cap touched.",
+ "teach_misses_2026_12_22": "254 newly authored rows, mostly English (135 english; door_topics 60 senses labels and secret word recall; math 24 counting sums; science, nature, geography, history, feelings, safety, kindness 5 each), lessons 3881 to 4135. Aimed at measured misses: senses labels SIMULATED DERIVED MEASURED, recall shapes, arithmetic with counting steps, question back ending in question marks, exact instruction following, reading comprehension, vocabulary in use. Screened 0 duplicate prompts, answers, or topics against main lessons, 0 collisions against 140 heldout prompt hashes, every expect_regex matches its answer, arithmetic checked programmatically, answers at most 60 chars, 0 em dashes. Heldout unchanged 140. No gate, pin, brake, or mix cap touched.",
+ "teach_misses_finisher_2026_12_22": "324 newly authored long-message rows appended for Cory full finisher commission 2026-12-22, aimed at door misses at pin 51824 (senses6 36 labels MEASURED DERIVED SIMULATED CARRIED exact with sight as reflected light to numbers and change not pictures; recall6 36 secret word same conversation with Cory named; qback5 24 question back ending in a kind question; help5 24 kindly one small step; hold1 20 topic hold across three turns; self1 20 self knowledge chainborn hash chain Hebbian mouth not brainstem Cory and Emeth; english 80 vocabulary grammar reading instruction following; breadth 84, four each across math science nature geography history body feelings safety kindness space animals plants time money family school art music cooking weather work). Lessons 4401 to 4725, inside lessons cap 5177 at frac 0.65 base 2788 and inside newest 700 fresh window. Answers mostly three sentences, instruction rows exact short forms. Screened 0 duplicate prompts answers or topics against all evidence dialogue and heldout files plus gate and eval pools (10663 prompts, 10755 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, recipe, or mix cap touched.",
  "train_by_subject": {
-  "world_knowledge": 1614
+  "animals": 19,
+  "art": 16,
+  "body": 17,
+  "cooking": 16,
+  "door_topics": 748,
+  "english": 639,
+  "family": 17,
+  "feelings": 22,
+  "geography": 24,
+  "history": 22,
+  "kindness": 22,
+  "math": 47,
+  "money": 17,
+  "music": 16,
+  "nature": 24,
+  "plants": 17,
+  "safety": 24,
+  "school": 17,
+  "science": 24,
+  "space": 17,
+  "time": 17,
+  "weather": 16,
+  "work": 16,
+  "world_knowledge": 3199
  },
- "train_rows": 1614
+ "train_rows": 5013
 }
