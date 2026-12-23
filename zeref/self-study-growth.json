@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 11,
-    "ledger_entries": 84,
-    "native_attempts": 39,
-    "teacher_review_pass_rate": 0.051282,
+    "comparable_topic_trajectories": 12,
+    "ledger_entries": 85,
+    "native_attempts": 40,
+    "teacher_review_pass_rate": 0.05,
     "teacher_review_passes": 2,
-    "teacher_reviews": 39
+    "teacher_reviews": 40
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "e580d0dd03381b31",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": 0.0,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wikipedia.org/wiki/Sense",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-20T22:20:14.282050Z",
-      "topic": "sense",
-      "word_count": 12
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "3d54b8eaae97b344",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-22T22:19:23.814684Z",
       "topic": "plum",
       "word_count": 4
+    },
+    {
+      "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
+      "id": "9ee3549d940da982",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.055556,
+      "source_url": "https://en.wiktionary.org/wiki/plum",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-23T02:22:42.938608Z",
+      "topic": "plum",
+      "word_count": 6
     }
   ],
   "ledger_chain_verified": true,
@@ -366,6 +366,17 @@
       "source_term_coverage_delta": -0.2,
       "source_url": "https://en.wiktionary.org/wiki/petal",
       "topic": "petal"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.055556,
+      "source_term_coverage_delta": 0.055556,
+      "source_url": "https://en.wiktionary.org/wiki/plum",
+      "topic": "plum"
     },
     {
       "attempts": 2,
