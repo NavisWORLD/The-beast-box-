@@ -1,27 +1,26 @@
 {
  "disk_free_mb": 82343,
  "last_batch": {
-  "grad_norm": 5.843903541564941,
+  "grad_norm": 5.210002899169922,
   "sources": {
    "game": 4,
    "pretrain": 2,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 1,
+   "zeref-dad-voice-001": 1,
    "zeref-lessons-004": 3,
    "zeref-lessons-006": 5,
-   "zeref-world-001": 2
+   "zeref-qa-001": 3
   },
-  "step": 123
+  "step": 129
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 5.835031986236572, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-dictionary-shelf\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.110549449920654, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 5, \"zeref-reviewed-dialogue\": 1, \"zeref-talk-001\": 1, \"zeref-world-001\": 1}, \"step\": 122}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.843903541564941, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 3, \"zeref-lessons-006\": 5, \"zeref-world-001\": 2}, \"step\": 123}"
+  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 128, \"selection_score\": 3.4039643949270246, \"ema_decay\": 0.98, \"parent_weight\": 0.07532474821329692}",
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 128, \"selection_score\": 3.4124730271101, \"lr\": 3.466262588118237e-05}",
+  "ZEREF_006_BATCH={\"grad_norm\": 5.210002899169922, \"sources\": {\"game\": 4, \"pretrain\": 2, \"zeref-dad-voice-001\": 1, \"zeref-lessons-004\": 3, \"zeref-lessons-006\": 5, \"zeref-qa-001\": 3}, \"step\": 129}"
  ],
- "log_bytes": 44231,
- "mem_available_mb": 10096,
+ "log_bytes": 46410,
+ "mem_available_mb": 10087,
  "run_id": "51247855741",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5059,
- "ts": 1798001872.2977676
+ "ts": 1798001933.9011354
 }
