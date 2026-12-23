@@ -55,8 +55,8 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.65
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
-    assert _cap(0.65) == 5177 and _cap(0.65) > 4725
-    assert _cap(0.04) == 116 and _cap(0.04) > 97
+    assert _cap(0.65) == 5177 and _cap(0.65) > 5013
+    assert _cap(0.04) == 116 and _cap(0.04) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
 
@@ -66,11 +66,11 @@ def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
     rows = [json.loads(line) for line in
             (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
             .read_text().splitlines()]
-    assert len(rows) == 4725
+    assert len(rows) == 5013
     pool = corpus.extra_slice(
         "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
         BASE, corpus.held)
-    assert len(pool) == 4725
+    assert len(pool) == 5013
     by_user = {r["user"]: r["assistant"] for r in pool}
     for row in rows:
         assert by_user[row["user"]] == row["assistant"].strip()
@@ -87,7 +87,7 @@ def test_talk_and_self_study_pool_entry(monkeypatch):
     study = corpus.extra_slice(
         "evidence/zeref-growing-self-study/dialogue.jsonl", 0.02, 1,
         BASE, corpus.held)
-    assert len(talk) == 97
+    assert len(talk) == 103
     assert len(study) == 1
 
 
@@ -142,8 +142,8 @@ def test_pin_preflight_blocks_promotion_race_only():
 def test_stale_counters_recounted_and_ledger_derives():
     shelf = json.loads((ROOT / "evidence/zeref-dictionary-shelf"
                         / "manifest.json").read_text())
-    assert shelf["vocab_gap"]["single_token"] == 833
-    assert shelf["vocab_gap"]["not_single_token"] == 910
+    assert shelf["vocab_gap"]["single_token"] == 849
+    assert shelf["vocab_gap"]["not_single_token"] == 1023
     assert shelf["vocab_gap"]["fragmentation_accepted"] is True
     assert shelf["lifetime_ceiling"] is None
     manifest = json.loads((ROOT / "evidence/zeref-browser-brain-001"

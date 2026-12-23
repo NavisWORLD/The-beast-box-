@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
-  "tranche": 13,
-  "entries": 1743,
+  "tranche": 14,
+  "entries": 1872,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 1743
+    "CC-BY-SA-4.0": 1872
   },
   "by_source": {
-    "wiktionary": 1743
+    "wiktionary": 1872
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,10 +27,10 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 1724,
-    "coverage_percent": 4.4482,
-    "skipped_no_fit_accounted": 328,
-    "remaining_unaccounted": 36705,
+    "landed_in_whole_set": 1853,
+    "coverage_percent": 4.7811,
+    "skipped_no_fit_accounted": 379,
+    "remaining_unaccounted": 36525,
     "shelf_words_outside_whole_set": 19,
     "whole_dictionary_ingested": false,
     "lifetime_ceiling": null
@@ -40,14 +40,14 @@
   "vocab_gap": {
     "pinned_vocab_size": 4096,
     "method": "word with the BPE space prefix (U+0120) is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 1743,
-    "single_token": 833,
-    "not_single_token": 910,
-    "recounted": "2026-12-22 full finisher tranche 13, all 1743 shelf entries against the pinned tokenizer vocab (site/weights/tokenizer.json, 4096 tokens); 32 of 231 new words are single tokens",
+    "shelf_words": 1872,
+    "single_token": 849,
+    "not_single_token": 1023,
+    "recounted": "2026-12-23 tranche 14, all 1872 shelf entries against the pinned tokenizer vocab (site/weights/tokenizer.json, 4096 tokens); 16 of 129 new words are single tokens",
     "fragmentation_accepted": true,
-    "note": "801 shelf words are single tokens and 711 fragment into subword pieces. Paired tokenizer assignment is not safely landable now: grow_vocab adds masked embedding rows and assigns no tokenizer tokens by itself, and reassigning tokenizer ids would break pin embedding alignment and browser parity. Fragmentation is accepted explicitly until a paired tokenizer plus embedding growth round is proven. No claim that the whole dictionary is single-token or fully ingested."
+    "note": "849 shelf words are single tokens and 1023 fragment into subword pieces. Paired tokenizer assignment is not safely landable now: grow_vocab adds masked embedding rows and assigns no tokenizer tokens by itself, and reassigning tokenizer ids would break pin embedding alignment and browser parity. Fragmentation is accepted explicitly until a paired tokenizer plus embedding growth round is proven. No claim that the whole dictionary is single-token or fully ingested."
   },
-  "note": "Tranche 13 added 231 entries on 2026-12-22 under Cory full finisher commission. Audited 320 everyday candidates fetched from Wiktionary through the existing select_wiktionary_sense pipeline unchanged, kept 231 with everyday senses, skipped 89 no-fit rather than taught wrong, heldout meaning words screened by prompt hash. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Tokenizer assignment truth: grow_vocab adds masked embedding rows and assigns no tokenizer tokens, and reassigning tokenizer ids would break pin embedding alignment and browser parity, so fragmentation stays accepted until a paired tokenizer plus embedding growth round is proven with a contract test. Whole dictionary is not ingested yet and the manifest says so.",
+  "note": "Tranche 14 added 129 entries on 2026-12-23 continuing the everyday g to l audit. Audited 180 everyday candidates fetched from Wiktionary through the existing select_wiktionary_sense pipeline unchanged, kept 129 with everyday senses after hand audit, skipped 51 no-fit rather than taught wrong, heldout meaning words screened by prompt hash. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole dictionary is not ingested yet and the manifest says so.",
   "skipped_no_fit_tranche_10": 58,
   "skipped_no_fit_tranche_11": 49,
   "skipped_no_fit_tranche_12": 55,
@@ -58,5 +58,6 @@
     "row_source_license": "Wiktionary CC-BY-SA-4.0, source URL and license on every row",
     "instruct_lane": "unchanged, dictionary admission cap 6 per cycle stays"
   },
-  "skipped_no_fit_tranche_13": 89
+  "skipped_no_fit_tranche_13": 89,
+  "skipped_no_fit_tranche_14": 51
 }
