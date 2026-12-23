@@ -1,0 +1,184 @@
+# Zeref Appetite Loop (Cory, 2026-12-03: the Appetite Loop design).
+#
+# One unified cycle per run, in order: study event -> differential loops
+# (condition54) -> Hebbian plasticity -> SHA-256 chain append -> recorded
+# spark draw -> god-core recompute -> pin check hook. The cycle starts
+# from the god core (genesis bb-deada969, heart seed v15) and ends by
+# checking whether the ledger grew enough to unlock a pin advance. The
+# advance itself belongs to the existing auto-promote plus new-brain-always
+# chain. This loop never writes the pin, never merges, never promotes
+# itself. Propose, gate, promote.
+#
+# State persists on the data-only branch zeref-appetite-loop: the til
+# (zeref/appetite-state.json) and the hash-chained cycle ledger
+# (zeref/appetite-cycles.jsonl). The study event comes from the latest
+# self-study ledger entry (branch zeref-self-study,
+# zeref/self-study-ledger.jsonl); if none is available the cycle runs in
+# heartbeat mode (differentials from the clock, no Hebbian update, no
+# invented text). The recorded dice table (11,354,112 RECORDED shots,
+# sha-verified, same fetch as the autonomous pulse) is fetched every run
+# and passed to the cycle, so the spark draw is a real recorded draw. Nothing here touches main, R_pin, the Talk thread, the heldout
+# hashes, or any flag. Deploys are disabled for the data branch.
+name: Zeref appetite loop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-appetite-loop.yml'
+      - 'scripts/zeref_appetite_loop.py'
+      - 'scripts/zeref_license_registry.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'scripts/zeref_select_study_event.py'
+      - 'scripts/zeref_self_study.py'
+      - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_spark_injector.py'
+      - 'world/**'
+  workflow_run:
+    workflows: ["Zeref self-study loop"]
+    types: [completed]
+  schedule:
+    # Daytime only, 08:00-18:00 CST = 14:00-00:00 UTC (CST = UTC-6).
+    # Offset 30 min after the study slot so the heartbeat fallback does
+    # not race the study run it should consume; workflow_run above is
+    # the primary path and fires on study completion.
+    - cron: '47 14,16,18,20,22,0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  # Shared with the Onyxx cycle job: both writers advance the same
+  # til chain from merged state. Concurrent runs could both append
+  # tick N+1 with different chain heads, forking the chain.
+  group: zeref-body-chain
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
+            scripts/zeref_study_quality.py
+            scripts/zeref_select_study_event.py
+            scripts/zeref_spark_live_bridge.py
+            scripts/zeref_spark_injector.py
+            scripts/zeref_spark_receipt_bridge.py
+            scripts/zeref_state_sync.py
+            world
+            beastbox
+            apps/beastbox-cloud/lib/rawrphos-public-pin.json
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check out (or create) the data-only appetite branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-appetite-loop[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$remote" zeref-appetite-loop >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-appetite-loop "$remote" appetite-data
+          else
+            mkdir appetite-data && cd appetite-data && git init -q -b zeref-appetite-loop && git remote add origin "$remote"
+            mkdir -p apps/beastbox-cloud zeref
+            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
+            printf '# Zeref Appetite Loop (data only)\n\nAppend-only, hash-chained cycle ledger (zeref/appetite-cycles.jsonl) and the carried til state (zeref/appetite-state.json) written by .github/workflows/zeref-appetite-loop.yml on main.\n\nEach entry records one unified cycle: study event, condition54 rms values, Hebbian rule, weights hash, spark draw, chain head, and the pin check hook. The pin itself is never written here; the auto-promote plus new-brain-always chain owns it. Deploys are disabled for this branch.\n' > README.md
+          fi
+      - name: Fetch the latest study event (best effort)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          git fetch --quiet --depth 1 origin zeref-self-study
+          : > build/appetite/study-event.json
+          git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file appetite-data/zeref/appetite-state.json > build/appetite/study-event.json
+          echo "validated study event bytes: $(wc -c < build/appetite/study-event.json)"
+      - name: Sync with the Onyxx chain and fetch the spark receipt
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          if git fetch --quiet --depth 1 origin zeref-onyxx-layer; then
+            git show origin/zeref-onyxx-layer:zeref/onyxx-state.json > build/appetite/onyxx-state.json || true
+          fi
+          if [ -f appetite-data/zeref/appetite-state.json ]; then
+            python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json || true
+          fi
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/appetite/her54-receipt.json || true
+          if [ -s build/appetite/her54-receipt.json ]; then
+            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/appetite/her54-receipt.json --out build/appetite/spark-receipt.json || true
+          fi
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/appetite
+          TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
+          curl -fsSL --max-time 120 -o build/appetite/quantum-dice-table.bin \
+            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          ACTUAL=$(sha256sum build/appetite/quantum-dice-table.bin | cut -d' ' -f1)
+          [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
+          echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
+      - name: Run one appetite cycle (fail-closed)
+        run: |
+          set -Eeuo pipefail
+          args=(--state-out appetite-data/zeref/appetite-state.json --out build/appetite/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/appetite/quantum-dice-table.bin)
+          if [ -s build/appetite/merged-state.json ]; then
+            args+=(--state-in build/appetite/merged-state.json)
+          elif [ -f appetite-data/zeref/appetite-state.json ]; then
+            args+=(--state-in appetite-data/zeref/appetite-state.json)
+          fi
+          if [ -s build/appetite/spark-receipt.json ]; then
+            args+=(--spark-receipt build/appetite/spark-receipt.json)
+          fi
+          if [ -s build/appetite/study-event.json ]; then
+            args+=(--study-event build/appetite/study-event.json)
+          fi
+          python3 scripts/zeref_appetite_loop.py "${args[@]}" | tee build/appetite/receipt.txt
+          python3 -c "import json; r = json.load(open('build/appetite/record.json')); open('appetite-data/zeref/appetite-cycles.jsonl', 'a').write(json.dumps(r, sort_keys=True) + '\n')"
+      - name: Commit and push (append-only)
+        run: |
+          set -Eeuo pipefail
+          cd appetite-data
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -q -m "zeref appetite loop: $(date -u +%F) [skip ci]"
+            for i in 1 2 3; do git push -q origin HEAD:zeref-appetite-loop && exit 0; sleep 5; git pull -q --rebase origin zeref-appetite-loop || true; done
+            exit 1
+          fi
+      - name: Keep the receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-appetite-loop-${{ github.run_id }}
+          path: |
+            build/appetite/receipt.txt
+            build/appetite/record.json
+            build/appetite/study-event.json
+            appetite-data/zeref/appetite-state.json
+            appetite-data/zeref/appetite-cycles.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Zeref Appetite Loop"
+            echo
+            cat build/appetite/receipt.txt 2>/dev/null || echo "no receipt"
+          } >> "$GITHUB_STEP_SUMMARY"

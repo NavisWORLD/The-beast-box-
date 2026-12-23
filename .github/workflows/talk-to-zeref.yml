@@ -1,7 +1,19 @@
 # Talk to Zeref on GitHub (Cory, 2026-11-20: the site is down, so he can talk here).
 # One LOCAL run of the PINNED checkpoint on a free GitHub CPU runner. The reply is
-# Zeref's mouth, verbatim: no other model, no fallback or canned text, no senses,
-# no state12, no secrets. Reads the pin; never writes the pin, gates or bridge flags.
+# Zeref's mouth, verbatim: no other model, no fallback or canned text, no secrets.
+# Wired 2026-12-19: older turns fold into a labelled extractive digest (nothing
+# deleted, counts receipted), labelled SIMULATED senses plus dyn12 come from the
+# latest Onyxx cycle on the data branch, and dyn12 rides into the mouth as
+# condition54 when the pin declares it. No owner private state12 is read; the
+# guest door is untouched. Reads the pin; never writes the pin, gates or flags.
+# Instruct evidence: every completed turn appends exactly once to
+# zeref/instruct-turns.jsonl on the data branch for the instruct loop;
+# teacher words ride only when admitted, PASS, and re-screened clean.
+# Teacher while talking (2026-12-19): after her reply is posted, a labelled
+# SmolLM2 teacher reads the turn plus her logic and writes one bounded,
+# PASS-gated lesson to the data-only branch zeref-talk-lessons, with a
+# receipted Hebbian fast-weight step. Talk is never blocked on the teacher;
+# a teacher failure is an honest skip receipt. Teachers never speak as her.
 name: Talk to Zeref
 
 on:
@@ -16,16 +28,38 @@ on:
         required: false
         default: ""
         type: string
+      senses:
+        description: "Senses feed from the latest Onyxx cycle (labelled SIMULATED); off sends nothing"
+        required: false
+        default: "on"
+        type: choice
+        options: ["on", "off"]
+      teacher:
+        description: "Teacher learns from the completed turn after the reply; off skips the lesson"
+        required: false
+        default: "on"
+        type: choice
+        options: ["on", "off"]
   issue_comment:
     types: [created]
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
+# Talk and the instruct loop are the only writers to the
+# zeref-talk-lessons data branch (hash-chained ledger, rows,
+# instruct turns, carried Hebbian state). They share one queued
+# concurrency group so appends serialize instead of racing.
+# Proof 2026-12-21 run 50722482970: concurrent Talk runs raced,
+# push was rejected, rebase conflicted in instruct-turns.jsonl,
+# and the completed turn never reached instruct evidence.
+# queue max keeps up to 100 pending runs FIFO instead of the
+# default single pending slot cancelling queued turns.
 concurrency:
-  group: talk-to-zeref-${{ github.event.issue.number || github.run_id }}
+  group: zeref-talk-lessons-data
   cancel-in-progress: false
+  queue: max
 
 jobs:
   talk:
@@ -61,27 +95,38 @@ jobs:
           PY
       - name: Cache the pinned checkpoint (keyed by its sha256)
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/zeref-talk/asset
           key: zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}
-      - name: Download the pinned release asset
-        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Download or repair the pinned release asset
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.pin.outputs.tag }}
-        run: |
-          set -Eeuo pipefail
-          mkdir -p build/zeref-talk/asset
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset
-      - name: Verify the asset sha256 against the pin
-        env:
           TAG: ${{ steps.pin.outputs.tag }}
           WANT: ${{ steps.pin.outputs.asset_sha }}
         run: |
           set -Eeuo pipefail
-          echo "$WANT  build/zeref-talk/asset/$TAG.tar.gz" | sha256sum -c -
+          asset="build/zeref-talk/asset/$TAG.tar.gz"
+          mkdir -p build/zeref-talk/asset
+          if [ -f "$asset" ] && echo "$WANT  $asset" | sha256sum -c -; then
+            echo "pinned asset already present and hash verified"
+            exit 0
+          fi
+          # Missing, partial or corrupt cached copy: remove it and
+          # download again instead of failing every later Talk run.
+          rm -f "$asset"
+          for attempt in 1 2 3; do
+            if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$TAG.tar.gz" -D build/zeref-talk/asset; then
+              break
+            fi
+            echo "download attempt $attempt failed"
+            rm -f "$asset"
+            sleep $((attempt * 5))
+          done
+          echo "$WANT  $asset" | sha256sum -c -
       - name: Install the native CPU runtime
+        timeout-minutes: 15
         run: |
           set -Eeuo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
@@ -96,16 +141,60 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '.[]' \
             | python -c "import sys,json; print(json.dumps([json.loads(l) for l in sys.stdin if l.strip()]))" \
             > build/zeref-talk/comments.json
+      - name: Fetch the latest Onyxx cycle (senses and dyn12 source)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p build/zeref-talk
+          if gh api "repos/$GITHUB_REPOSITORY/contents/zeref/onyxx-latest.json?ref=zeref-onyxx-layer" --jq '.content' \
+              | base64 -d > build/zeref-talk/onyxx-latest.json.tmp \
+              && python -c "import json; json.load(open('build/zeref-talk/onyxx-latest.json.tmp'))"; then
+            mv build/zeref-talk/onyxx-latest.json.tmp build/zeref-talk/onyxx-latest.json
+            echo "Onyxx latest fetched; senses will be labelled from the record itself."
+          else
+            rm -f build/zeref-talk/onyxx-latest.json.tmp
+            echo "Onyxx latest unavailable; talk proceeds with no senses block and the receipt says so."
+          fi
+      - name: Check out talk-lessons data branch before Talk (carried Hebbian state and clean lessons reach her mouth)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-talk-teacher[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          else
+            mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote"
+            mkdir -p apps/beastbox-cloud zeref
+            printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > apps/beastbox-cloud/vercel.json
+            printf '# Zeref talk lessons (data only)\n\nAppend-only, hash-chained teacher-while-talking ledger (zeref/talk-lessons-ledger.jsonl), PASS-gated TAUGHT rows (zeref/talk-lessons-rows.jsonl), and carried Hebbian fast weights (zeref/talk-hebbian-state.json) written by .github/workflows/talk-to-zeref.yml on main. Rows join training only through the reviewed landing path. Deploys are disabled for this branch.\n' > README.md
+          fi
       - name: Zeref replies (pinned checkpoint, verbatim)
         env:
           TAG: ${{ steps.pin.outputs.tag }}
           ZEREF_TALK_MESSAGE: ${{ github.event_name == 'issue_comment' && github.event.comment.body || inputs.message }}
           ZEREF_TALK_THREAD: ${{ inputs.thread }}
+          ZEREF_TALK_SENSES: ${{ inputs.senses || 'on' }}
           COMMENT_ID: ${{ github.event.comment.id }}
         run: |
           set -Eeuo pipefail
           args=(--asset "build/zeref-talk/asset/$TAG.tar.gz" --extract-to build/zeref-talk/pin
-                --out-json build/zeref-talk/reply.json --out-md build/zeref-talk/reply.md)
+                --out-json build/zeref-talk/reply.json --out-md build/zeref-talk/reply.md
+                --senses "$ZEREF_TALK_SENSES")
+          if [ -f build/zeref-talk/onyxx-latest.json ]; then
+            args+=(--onyxx-latest build/zeref-talk/onyxx-latest.json)
+          fi
+          if [ -f talk-data/zeref/talk-hebbian-state.json ]; then
+            args+=(--hebbian-state talk-data/zeref/talk-hebbian-state.json)
+          fi
+          if [ -f talk-data/zeref/talk-lessons-rows.jsonl ]; then
+            args+=(--talk-rows talk-data/zeref/talk-lessons-rows.jsonl)
+          fi
           if [ "$GITHUB_EVENT_NAME" = "issue_comment" ]; then
             args+=(--issue-comments build/zeref-talk/comments.json --current-comment-id "$COMMENT_ID")
           fi
@@ -125,11 +214,82 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
         run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/reply.md
+      - name: Start the local SmolLM2 teacher (after the reply, never blocking talk)
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          ZEREF_TALK_TEACHER_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" = "1" ] || { echo "ollama did not come up"; cat /tmp/zeref-ollama.log; exit 1; }
+          ollama pull "$ZEREF_TALK_TEACHER_MODEL"
+          ollama --version
+      - name: Teacher learns from the completed turn
+        if: ${{ (inputs.teacher || 'on') == 'on' }}
+        continue-on-error: true
+        env:
+          ZEREF_TALK_TEACHER_MODEL: smollm2:360m
+          ZEREF_TALK_THREAD: ${{ inputs.thread }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_talk_teacher.py \
+            --reply-json build/zeref-talk/reply.json \
+            --ledger talk-data/zeref/talk-lessons-ledger.jsonl \
+            --rows talk-data/zeref/talk-lessons-rows.jsonl \
+            --state talk-data/zeref/talk-hebbian-state.json \
+            --out-receipt build/zeref-talk/teacher-receipt.json \
+            --out-note build/zeref-talk/teacher-note.md \
+            --timeout 45 | tee build/zeref-talk/teacher-receipt.txt
+          {
+            echo "### Teacher while talking"
+            echo
+            cat build/zeref-talk/teacher-note.md 2>/dev/null || echo "No admitted lesson this turn; see teacher receipt artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Wire the talk receipt into instruct evidence (exactly once)
+        continue-on-error: true
+        env:
+          ZEREF_TALK_THREAD: ${{ inputs.thread }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_instruct_loop.py \
+            --talk-reply build/zeref-talk/reply.json \
+            --teacher-receipt build/zeref-talk/teacher-receipt.json \
+            --thread "$ZEREF_TALK_THREAD" \
+            --append-turns talk-data/zeref/instruct-turns.jsonl
+      - name: Commit and push talk lessons (append-only)
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          cd talk-data
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -q -m "zeref talk teacher: $(date -u +%F) [skip ci]"
+            for i in 1 2 3 4 5; do git push -q origin HEAD:zeref-talk-lessons && exit 0; sleep 5; git fetch -q origin zeref-talk-lessons; git rebase -q origin/zeref-talk-lessons || git rebase --abort; done
+            exit 1
+          fi
+      - name: Post the labelled teacher note to the issue
+        if: github.event_name == 'issue_comment' && hashFiles('build/zeref-talk/teacher-note.md') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file build/zeref-talk/teacher-note.md
       - name: Keep the receipt
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zeref-talk-${{ github.run_id }}
-          path: build/zeref-talk/reply.*
+          name: zeref-talk-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/zeref-talk/reply.*
+            build/zeref-talk/teacher-*
           if-no-files-found: ignore
           retention-days: 90
+          overwrite: false

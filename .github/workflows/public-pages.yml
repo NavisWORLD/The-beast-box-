@@ -48,7 +48,7 @@ jobs:
 
   deploy:
     needs: verify
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cursor/public-beast-box-site-2e73')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cursor/public-beast-box-site-2e73')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

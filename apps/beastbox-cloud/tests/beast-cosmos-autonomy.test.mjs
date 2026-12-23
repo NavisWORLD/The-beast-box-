@@ -7,7 +7,7 @@ import {createLearner,restoreLearner,learningSummary,enterCell,chooseGoal,goalUt
 import {genesisForBeast,genesisState,stepDiary,verifyChain,planGrowthCircuit} from '../lib/zeref/zeref-diary.mjs';
 import {validatePublicProfile,publicProfileFromCreature,publicProfileFromBeast,cosmosIdFor} from '../public/spark/cosmos-profile.mjs';
 import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
-import {registerBeast,readBeast,planBatch,applyBatch} from '../lib/cosmos/cosmos-store.mjs';
+import {registerBeast,readBeast,planBatch,applyBatch,mirrorZerefToPeers} from '../lib/cosmos/cosmos-store.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const digest=recordedSeed().digest;
 
@@ -110,7 +110,7 @@ function fakeBlobFetch(){
 test('cosmos store: per-beast folders, create-only identity, round-robin batches, honest fallback',async()=>{
  const {blobs,fetch}=fakeBlobFetch();const real=globalThis.fetch;globalThis.fetch=fetch;
  try{
-  const cfg=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+  const cfg=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
   assert.equal(storageConfig({}),null,'no secret -> storage not configured');
   const pub=publicProfileFromCreature(creature);
   assert.equal((await registerBeast(cfg,pub)).status,201);
@@ -132,6 +132,63 @@ test('cosmos store: per-beast folders, create-only identity, round-robin batches
   const log=blobs.get('beasts/bb-12345678/diary.jsonl').text.trim().split('\n').map(l=>JSON.parse(l));
   assert.equal(verifyChain(log,JSON.parse(blobs.get('beasts/bb-12345678/state.json').text).identity).ok,true);
   assert.ok(blobs.has('beasts/bb-12345678/runs/000001.json'));
+ }finally{globalThis.fetch=real;}
+});
+
+test('Zeref persistence mirrors independently to both Azure peers and verifies every write by readback',async()=>{
+ const a=fakeBlobFetch(),b=fakeBlobFetch();const real=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+  const host=new URL(url).hostname;
+  if(host==='azurequantumb0ab.blob.core.windows.net')return a.fetch(url,options);
+  if(host==='beastcosmos.blob.core.windows.net')return b.fetch(url,options);
+  throw Error('unexpected peer host');
+ };
+ try{
+  const state=stepDiary(genesisState(),{now:'2026-12-15T00:00:00.000Z'});
+  const payload={profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,
+    provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
+   stateText:JSON.stringify(state.state)+'\n',logText:JSON.stringify(state.entry)+'\n',
+   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\n'};
+  const peerA=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=x&sig=y'});
+  const {storagePeerConfig}=await import('../lib/cosmos/azure-blob.mjs');
+  const peerB=storagePeerConfig('beastcosmos',{BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=x&sig=y'});
+  const results=await mirrorZerefToPeers([peerA,peerB],payload);
+  assert.deepEqual(results.map(r=>r.status),['PASSED','PASSED']);
+  assert.deepEqual(results.map(r=>r.account),['azurequantumb0ab','beastcosmos']);
+  assert.ok(results.every(r=>r.verified_writes===4&&r.append_only));
+  for(const store of [a,b]){
+   assert.ok(store.blobs.has('beasts/'+ZEREF_PROFILE.id+'/profile.json'));
+   assert.ok(store.blobs.has('beasts/'+ZEREF_PROFILE.id+'/diary.jsonl'));
+   assert.ok(store.blobs.has('beasts/'+ZEREF_PROFILE.id+'/state.json'));
+   assert.ok(store.blobs.has('beasts/'+ZEREF_PROFILE.id+'/latest.json'));
+  }
+ }finally{globalThis.fetch=real;}
+});
+
+test('a failed Azure peer does not suppress a successful peer mirror',async()=>{
+ const a=fakeBlobFetch(),b=fakeBlobFetch();const real=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+  const host=new URL(url).hostname;
+  if(host==='azurequantumb0ab.blob.core.windows.net'&&options.method==='PUT')
+   return new Response('<Code>ContainerNotFound</Code>',{status:404});
+  if(host==='azurequantumb0ab.blob.core.windows.net')return a.fetch(url,options);
+  if(host==='beastcosmos.blob.core.windows.net')return b.fetch(url,options);
+  throw Error('unexpected peer host');
+ };
+ try{
+  const state=stepDiary(genesisState(),{now:'2026-12-15T00:00:00.000Z'});
+  const payload={profile:{schema:'cosmos-beast-public/v1',id:ZEREF_PROFILE.id,name:ZEREF_PROFILE.name,
+    provenance:{kind:'recorded-quantum-genome',backend:'ibm_marrakesh'}},
+   stateText:JSON.stringify(state.state)+'\n',logText:JSON.stringify(state.entry)+'\n',
+   latestText:JSON.stringify({tick:state.state.tick,recent:[]})+'\n'};
+  const peerA=storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://azurequantumb0ab.blob.core.windows.net/beastbox?sv=x&sig=y'});
+  const {storagePeerConfig}=await import('../lib/cosmos/azure-blob.mjs');
+  const peerB=storagePeerConfig('beastcosmos',{BEASTCOSMOS_STORAGE_CONTAINER_SAS_URL:'https://beastcosmos.blob.core.windows.net/beastbox?sv=x&sig=y'});
+  const results=await mirrorZerefToPeers([peerA,peerB],payload);
+  assert.equal(results[0].status,'FAILED');
+  assert.equal(results[0].error,'storage write failed: HTTP 404 ContainerNotFound');
+  assert.equal(results[1].status,'PASSED');
+  assert.ok(b.blobs.has('beasts/'+ZEREF_PROFILE.id+'/diary.jsonl'));
  }finally{globalThis.fetch=real;}
 });
 

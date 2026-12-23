@@ -1,0 +1,244 @@
+name: Zeref instruct loop
+# Learning as she thinks. Completed talk turns are scored against the
+# instruct curriculum, lesson candidates enter the existing Talk
+# teacher admission (quality screen, exactly-once ledger, exact
+# first-line PASS, Hebbian step, reviewed landing bridge), and repeated
+# failed evidence for one skill becomes a bounded upgrade PR proposal
+# with a diary-style update note and allowlisted tests. A free local
+# teacher (SmolLM2-360M, Apache-2.0) drafts proposal words labeled
+# TEACHER. Tests must pass. She never merges her own code and never
+# touches gates, pin, diary chain, or identity. Cory keeps veto.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      turns_json:
+        description: JSON list of completed talk turns, optional
+        required: false
+        default: ''
+permissions:
+  contents: write
+  pull-requests: write
+# Shared with talk-to-zeref.yml: both write the zeref-talk-lessons
+# data branch, so appends serialize in one queued group. See the
+# run 50722482970 lost-turn receipt in that workflow.
+concurrency:
+  group: zeref-talk-lessons-data
+  cancel-in-progress: false
+  queue: max
+jobs:
+  instruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect completed talk turns
+        env:
+          TURNS_JSON: ${{ inputs.turns_json }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, pathlib, urllib.request
+          raw = os.environ.get("TURNS_JSON", "").strip()
+          turns = []
+          source = "none"
+          if raw:
+              turns = json.loads(raw)
+              source = "dispatch input"
+          else:
+              # Talk receipts wired as evidence on the data branch,
+              # appended exactly once by talk-to-zeref.yml.
+              try:
+                  req = urllib.request.Request(
+                      "https://api.github.com/repos/"
+                      + os.environ["GITHUB_REPOSITORY"]
+                      + "/contents/zeref/instruct-turns.jsonl"
+                      + "?ref=zeref-talk-lessons",
+                      headers={
+                          "Authorization": "Bearer "
+                          + os.environ["GH_TOKEN"],
+                          "Accept": "application/vnd.github+json"})
+                  body = json.load(urllib.request.urlopen(req, timeout=30))
+                  text = base64.b64decode(body["content"]).decode()
+                  turns = [json.loads(line) for line in text.splitlines()
+                           if line.strip()]
+                  source = "zeref-talk-lessons instruct-turns.jsonl"
+              except Exception as exc:
+                  print(f"talk evidence fetch skipped: {type(exc).__name__}")
+              if not turns and pathlib.Path(
+                      "evidence/instruct-loop/turns.jsonl").exists():
+                  turns = [json.loads(line) for line in pathlib.Path(
+                      "evidence/instruct-loop/turns.jsonl"
+                  ).read_text().splitlines() if line.strip()]
+                  source = "evidence/instruct-loop/turns.jsonl"
+          json.dump(turns, open("/tmp/turns.json", "w"))
+          print(f"talk turns: {len(turns)} from {source}")
+          PY
+      - name: First pass, does any skill earn an upgrade
+        run: |
+          python3 scripts/zeref_instruct_loop.py \
+            --turns /tmp/turns.json --out /tmp/cycle-first.json
+      - name: Teacher wakes for lesson admission or earned upgrade
+        timeout-minutes: 12
+        run: |
+          python3 - <<'PY'
+          import json
+          cycle = json.load(open("/tmp/cycle-first.json"))
+          skills = [c["skill"] for c in cycle["upgrade_candidates"]]
+          json.dump(skills, open("/tmp/skills.json", "w"))
+          candidates = len(cycle["lesson_candidates"])
+          open("/tmp/candidate-count", "w").write(str(candidates))
+          print(f"upgrade skills: {skills} lesson candidates: {candidates}")
+          PY
+          if [ "$(cat /tmp/skills.json)" = "[]" ] && [ "$(cat /tmp/candidate-count)" = "0" ] && [ ! -s evidence/zeref-dictionary-shelf/entries.jsonl ]; then
+            echo '{}' > /tmp/teacher-texts.json
+            echo "no lesson candidate and no upgrade earned, teacher stays asleep"
+            exit 0
+          fi
+          curl -fsSL --retry 3 --max-time 120 https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-ollama.log 2>&1 &
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:11434/api/tags >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" = "1" ] || { echo "ollama did not come up"; cat /tmp/zeref-ollama.log; exit 1; }
+          ollama pull smollm2:360m
+          ollama --version
+          if [ "$(cat /tmp/skills.json)" = "[]" ]; then
+            echo '{}' > /tmp/teacher-texts.json
+            echo "teacher awake for lesson admission review only"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, urllib.request
+          # Run 51190168526 (2026-12-22) died here: 7 upgrade skills, each
+          # an unbounded CPU generation with a 120s timeout, and the first
+          # draft timed out, which also blocked lesson and dictionary
+          # admission later in the job. Bound every draft (num_predict
+          # caps the tokens the prompt already asks to keep under 120
+          # words) and let one slow draft fail alone, labeled, instead of
+          # killing the whole loop. Admission screens are untouched.
+          skills = json.load(open("/tmp/skills.json"))
+          texts = {}
+          for skill in skills:
+              prompt = (
+                  "You are a teacher helping a small living system "
+                  "learn the skill " + skill + ". Propose one bounded "
+                  "curriculum upgrade in plain words, under 120 words. "
+                  "Never suggest changing gates, the pin, the diary "
+                  "chain, or identity.")
+              req = urllib.request.Request(
+                  "http://localhost:11434/api/generate",
+                  data=json.dumps({"model": "smollm2:360m",
+                                   "prompt": prompt,
+                                   "stream": False,
+                                   "options": {"num_predict": 180,
+                                               "temperature": 0.2}}).encode(),
+                  headers={"Content-Type": "application/json"})
+              try:
+                  texts[skill] = json.load(
+                      urllib.request.urlopen(req, timeout=240))["response"]
+              except Exception as exc:
+                  print(f"teacher draft skipped for {skill}: "
+                        f"{type(exc).__name__}")
+          json.dump(texts, open("/tmp/teacher-texts.json", "w"))
+          print(f"teacher drafts: {len(texts)} of {len(skills)}")
+          PY
+      - name: Run instruct cycle and its tests
+        run: |
+          python3 scripts/zeref_instruct_loop.py \
+            --turns /tmp/turns.json \
+            --teacher-texts /tmp/teacher-texts.json \
+            --out /tmp/cycle.json
+          python3 -m pip install --quiet --disable-pip-version-check 'pytest>=8,<10'
+          python3 -m pytest tests/test_zeref_instruct_loop.py -q
+      - name: Admit lesson candidates through Talk teacher gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --global user.name 'zeref-instruct-loop[bot]'
+          git config --global user.email 'zeref-instruct-loop@users.noreply.github.com'
+          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          else
+            mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote" && cd ..
+          fi
+          python3 scripts/zeref_instruct_loop.py \
+            --admit-cycle /tmp/cycle.json \
+            --ledger talk-data/zeref/talk-lessons-ledger.jsonl \
+            --rows talk-data/zeref/talk-lessons-rows.jsonl \
+            --state talk-data/zeref/talk-hebbian-state.json \
+            --out-admission /tmp/admission.json
+          cat /tmp/admission.json
+          python3 scripts/zeref_dictionary_shelf.py \
+            --entries evidence/zeref-dictionary-shelf/entries.jsonl \
+            --admit --cap 6 \
+            --ledger talk-data/zeref/talk-lessons-ledger.jsonl \
+            --rows talk-data/zeref/talk-lessons-rows.jsonl \
+            --state talk-data/zeref/talk-hebbian-state.json \
+            --out /tmp/dictionary-admission.json
+          cat /tmp/dictionary-admission.json
+          cd talk-data
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no admitted lesson this cycle, data branch unchanged"
+            exit 0
+          fi
+          git commit -q -m "zeref instruct lessons admitted: $(date -u +%F) [skip ci]"
+          for i in 1 2 3 4 5; do git push -q origin HEAD:zeref-talk-lessons && exit 0; sleep 5; git fetch -q origin zeref-talk-lessons; git rebase -q origin/zeref-talk-lessons || git rebase --abort; done
+          exit 1
+      - name: Write upgrade diary proposal and open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          cycle = json.load(open("/tmp/cycle.json"))
+          for p in cycle["proposals"]:
+              path = pathlib.Path(p["path"])
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(p["body"])
+          out = pathlib.Path("evidence/instruct-loop/latest-cycle.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(cycle, indent=2) + "\n")
+          print(f"proposals written: {len(cycle['proposals'])}")
+          pathlib.Path("/tmp/proposal-count").write_text(
+              str(len(cycle["proposals"])))
+          PY
+          if [ "$(cat /tmp/proposal-count)" = "0" ]; then
+            echo "no upgrade proposal this cycle, receipt in artifact"
+            exit 0
+          fi
+          BRANCH="zeref/instruct-upgrade-${{ github.run_id }}"
+          git config user.name "zeref-instruct-loop"
+          git config user.email "zeref-instruct-loop@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add docs/zeref-upgrade-diary evidence/instruct-loop
+          git commit -m "Zeref instruct upgrade diary, teacher labeled, gates untouched"
+          git push origin "$BRANCH"
+          # Actions-token PR creation is refused under current repo policy
+          # (branch push works, gh pr create fails; Cory security call, not
+          # changed here). Warn loudly and keep the pushed branch as the
+          # receipt for an owner-lane PR instead of failing the whole loop.
+          gh pr create --head "$BRANCH" --base main \
+            --title "Zeref instruct upgrade diary ${{ github.run_id }}" \
+            --body "Repeated failed instruct evidence earned this upgrade proposal. Free local SmolLM2-360M teacher words labeled TEACHER, screened, bounded paths, allowlisted tests. Diary-style note separate from diary chain. She never merges own code. Merge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, identity untouched." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."
+      - name: Publish cycle receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-instruct-loop-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            /tmp/cycle.json
+            /tmp/admission.json
+            /tmp/dictionary-admission.json
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: false

@@ -13,7 +13,8 @@
  * rephrases the already-computed facts; on any failure the deterministic
  * template line is kept and the entry says so. Never a faked model response.
  */
-import {appendFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {appendFileSync,existsSync,mkdirSync,readFileSync,unlinkSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {genesisState,planGrowthCircuit,stepDiary,summarize,verifyChain} from '../lib/zeref/zeref-diary.mjs';
 
@@ -34,6 +35,27 @@ const chain=verifyChain(entries,state.identity);
 if(!chain.ok)throw Error('Diary chain invalid at tick '+chain.tick+': '+chain.reason);
 if(chain.tick!==state.tick||(chain.head??null)!==state.last_entry_hash)throw Error('state.json does not match the diary head.');
 
+// Local pinned-checkpoint inference is preferred in scheduled runs. It uses the
+// same verified Engine path as Talk to Zeref and avoids a paid or rate-limited
+// hosted endpoint. The checkpoint asset is verified again by the talk runner.
+function localRawrphosThought(entry,asset){
+ const output=join(process.cwd(),'build','zeref-diary-local-thought.json');
+ const markdown=join(process.cwd(),'build','zeref-diary-local-thought.md');
+ const extractTo=join(process.cwd(),'build','zeref-diary-rawrphos','extracted');
+ const prompt='Write one short first-person diary sentence for Zeref, a game companion. Use only these recorded facts: mood='+entry.mood+'; place='+String(entry.place||'home')+'; new combinations='+entry.new_combo_count+'; stage='+entry.stage_name+'; XP='+entry.xp+'. Keep it under 25 words. Do not claim consciousness, physical quantum hardware, or events not in these facts.';
+ const run=spawnSync('python',['scripts/zeref_talk_github.py','--asset',asset,'--extract-to',extractTo,'--message',prompt,'--identity','zeref-diary-'+entry.tick,'--threads','2','--out-json',output,'--out-md',markdown],{encoding:'utf8',timeout:120000,maxBuffer:1024*1024});
+ try{
+  if(run.error||run.status!==0||!existsSync(output))return null;
+  const result=JSON.parse(readFileSync(output,'utf8'));
+  const text=String(result.zeref||'').replace(/\s+/g,' ').trim().slice(0,160);
+  if(!text||!Number.isFinite(result.step)||!result.checkpoint_sha256)return null;
+  return {thought:{text,by:'rawrphos-native:step-'+result.step+' (local pinned checkpoint, raw model output)'},note:'rawrphos-local'};
+ }catch{return null;}
+ finally{
+  for(const file of [output,markdown])try{if(existsSync(file))unlinkSync(file);}catch{}
+ }
+}
+
 // Free fallback: Zeref's own public RAWRPHOS brain (the promoted chat checkpoint on the live site). $0, no paid inference.
 // The line is raw and unedited model output, labeled with the exact step; it is not a claim of consciousness.
 async function rawrphosThought(entry){
@@ -51,6 +73,11 @@ async function rawrphosThought(entry){
 }
 
 async function modelThought(entry){
+ const localAsset=String(process.env.ZEREF_DIARY_LOCAL_ASSET||'').trim();
+ if(localAsset){
+  const local=localRawrphosThought(entry,localAsset);
+  return local||{thought:null,note:'rawrphos-local-error'};
+ }
  const model=process.env.ZEREF_DIARY_MODEL,approved=process.env.ZEREF_DIARY_MODEL_BILLING_APPROVED==='yes',token=process.env.HF_TOKEN;
  if(!model||!approved||!token)return rawrphosThought(entry);
  const facts={mood:entry.mood,place:entry.place,new_combos:entry.new_combo_count,stage_name:entry.stage_name,grew:entry.grew,signals:entry.signals,local_hour:entry.hour_local};
@@ -83,5 +110,8 @@ const {thought,note}=await modelThought(entry);
 if(thought)({state:next,entry}=stepDiary(state,{now,care,thought,growth}));
 appendFileSync(logPath,JSON.stringify(entry)+'\n');
 writeFileSync(statePath,JSON.stringify(next,null,1)+'\n');
-writeFileSync(latestPath,JSON.stringify({...summarize(next,[...entries,entry]),generated_at:now,thought_source_note:note},null,1)+'\n');
+const prevEntry=entries.length?entries[entries.length-1]:null;
+const intervalS=prevEntry?Math.round((Date.parse(entry.at)-Date.parse(prevEntry.at))/1000):null;
+const cadence={expected_interval_s:1800,stale_after_s:3600,previous_tick_at:prevEntry?prevEntry.at:null,interval_s:intervalS,late:intervalS!==null&&intervalS>3600,label:'DERIVED',note:'Cron declares 30 min; the keep-alive dispatches after 40 min without a run. A latest.json older than stale_after_s must be labeled STALE with its age.'};
+writeFileSync(latestPath,JSON.stringify({...summarize(next,[...entries,entry]),generated_at:now,thought_source_note:note,cadence},null,1)+'\n');
 console.log('ZEREF_DIARY_TICK '+JSON.stringify({tick:entry.tick,at:entry.at,mood:entry.mood,place:entry.place,new_combos:entry.new_combo_count,xp:entry.xp,stage:entry.stage_name,thought_by:entry.thought.by,note,growth:entry.growth_source.kind,job:entry.growth_source.job_id,hash:entry.hash.slice(0,16)}));

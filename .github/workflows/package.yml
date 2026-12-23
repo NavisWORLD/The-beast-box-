@@ -2,15 +2,24 @@ name: Build package
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  # Pull request runs cancel superseded pushes. Push runs get a per-sha
+  # group so bot merge churn on main cannot cancel the package verdict.
+  group: ${{ github.event_name == 'pull_request' && format('build-package-pr-{0}', github.event.pull_request.number) || format('build-package-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,9 +27,25 @@ jobs:
           python-version: '3.12'
       - name: Repository security/IP consistency audit
         run: python scripts/security_audit.py
-      - run: python -m pip install --upgrade pip build
+      - run: python -m pip install --upgrade pip build twine
       - run: python -m build
+      - run: python -m twine check dist/*
+      - name: Clean install smoke test
+        run: |
+          python -m venv /tmp/clean-beast
+          /tmp/clean-beast/bin/pip install dist/*.whl
+          mkdir -p /tmp/beast-home && cd /tmp/beast-home
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox --help
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox setup
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime init --data-dir ./my-beast
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime chat "Remember the sunflower code is marigold" --data-dir ./my-beast
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox runtime inspect --data-dir ./my-beast
+          /tmp/clean-beast/bin/beastbox-desktop --help
+          HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox-desktop --smoke --data-dir ./desktop-beast
+          test -x /tmp/clean-beast/bin/beastbox-desktop-gui
+          /tmp/clean-beast/bin/python -c "from beastbox.routing import ROUTING_PATH; assert ROUTING_PATH.exists(), ROUTING_PATH"
       - uses: actions/upload-artifact@v4
         with:
           name: cosmos-beast-box-dist
           path: dist/*
+          if-no-files-found: error

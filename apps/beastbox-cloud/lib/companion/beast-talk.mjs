@@ -13,6 +13,7 @@ import { ownerChatBody, interpretModelResult, RAWRPHOS_PUBLIC_PIN } from "./brai
 import { mintExchangeId, mouthReceipt, ownerTalkReceipt } from "../zeref/lived-exchange.mjs";
 import { fitMessage } from "../library/text.mjs";
 import { MAX_TYPED_CHARS, BRAIN, readBudgetNote } from "../library/limits.mjs";
+import { attachPhysicsToTurn } from "./unified-physics.mjs";
 
 export const TALK_ROUTES = Object.freeze(["guest-rawrphos", "shared-ollama", "local-ollama", "hf-byok", "connected-brain-bay"]);
 export const DEFAULT_ROUTE = "guest-rawrphos";
@@ -235,7 +236,7 @@ export function oneVoiceLabel(payload, step) {
   if (!ov || !g?.drafted || !/^zeref-growing-\d{3,}$/.test(String(g.tag))) return `rawrphos-native · step ${step}`;
   return `Zeref · two minds, one voice: pin ${step} GATED + ${g.tag} NOT GATED · spoken by ${ov.spoken_by === "growing" ? "growing" : "gated"} mind`;
 }
-export async function talkToBeast(input) {
+async function talkToBeastWithProvider(input) {
   const route = TALK_ROUTES.includes(input?.route) ? input.route : DEFAULT_ROUTE;
   const persona = input?.persona || ZEREF;
   const text = clean(input?.text, MAX_MESSAGE);
@@ -364,6 +365,17 @@ export async function talkToBeast(input) {
     }
     return failure(route, error instanceof Error ? error.message : "The model did not answer.");
   }
+}
+
+/**
+ * All successful provider routes pass through the same browser HER54 runtime.
+ * The physics input is the keeper's message, not the provider identity or reply.
+ * Provider failures do not advance the mathematical state.
+ */
+export async function talkToBeast(input) {
+  const result = await talkToBeastWithProvider(input);
+  if (input?.physicsEnabled === false) return result;
+  return attachPhysicsToTurn(result, clean(input?.text, MAX_MESSAGE), input?.physicsRuntime);
 }
 
 /** Per-Beast chat log. The window key stays MAX_LOG for the prompt and the panel.

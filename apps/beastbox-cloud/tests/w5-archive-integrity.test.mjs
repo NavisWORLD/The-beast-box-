@@ -13,7 +13,7 @@ import {writeTalkLog,readTalkLog,readTalkArchive,MAX_LOG} from '../lib/companion
 import {CompanionMemory} from '../lib/companion-local.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const AT='2026-11-09T18:40:00.000Z';
-const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beast-cosmos?sv=x&sig=y'});
+const sasCfg=()=>storageConfig({AZURE_STORAGE_CONTAINER_SAS_URL:'https://acct.blob.core.windows.net/beastbox?sv=x&sig=y'});
 function fakeBlobFetch(opts={}){
  const blobs=new Map();let n=0;
  return {blobs,fetch:async(url,{method,headers,body})=>{

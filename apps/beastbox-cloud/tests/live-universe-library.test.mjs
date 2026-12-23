@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildWorldLive,WORLD_LIVE_LABELS} from '../lib/zeref/world-live.mjs';
 import {assembleBridgeContext,assembleServedPreface,BRIDGE_CONTEXT_CAPS,buildShelfIndex,composeLiveUniverseLines,composeShelfLines,
- loadShelfIndex,matchShelf,parseShelfDialogue} from '../lib/cosmos/live-context.mjs';
+ loadShelfIndex,matchShelf,parseShelfDialogue,SHELF_SOURCES} from '../lib/cosmos/live-context.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const readRepo=p=>readFileSync(new URL('../../../'+p,import.meta.url),'utf8');
 const utf8Bytes=s=>new TextEncoder().encode(s).length;
@@ -195,4 +195,15 @@ test('the stateless door stays untouched by the live layer',()=>{
  assert.match(src,/guest_stateless:true/);
  assert.doesNotMatch(src,/live-context|loadShelfIndex|assembleServedPreface|assembleBridgeContext|guestbook|forever-store/);
  assert.doesNotMatch(src,/hebbian_mode|guest_thread/,'the plain door never sends context and surfaces no persistence receipts');
+});
+
+test('knowledge wiring: freshest lesson shelves reach the library lookup',()=>{
+ const ids=SHELF_SOURCES.map(s=>s.id);
+ for(const id of ['zeref-lessons-006','zeref-knowledge-003','zeref-talk-lessons','zeref-lessons-007','zeref-growing-self-study'])
+  assert.ok(ids.includes(id),id);
+ const rows=parseShelfDialogue(readRepo('evidence/zeref-talk-lessons/dialogue.jsonl'),'zeref-talk-lessons');
+ assert.ok(rows.length>=30,'landed talk lessons parse as shelf rows');
+ const hits=matchShelf(buildShelfIndex(rows),'Who are you, Zeref?');
+ assert.ok(hits.length>=1,'a talk lesson matches its own question');
+ assert.equal(hits[0].shelf,'zeref-talk-lessons');
 });

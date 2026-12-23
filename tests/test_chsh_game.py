@@ -21,7 +21,7 @@ class T(unittest.TestCase):
             (d / "inbox_outcomes.json").write_text(json.dumps({"outcomes": q})); R.party("answer", d, "quantum")
             self.assertEqual(json.loads((d / "answers_quantum.json").read_text())["answers"], q)
     def test_budget(self):
-        self.assertLessEqual(R.QPU_CAP, 30); self.assertEqual(R.RESERVE, 60)
+        self.assertEqual(R.QPU_CAP, 20); self.assertEqual(R.RESERVE, 0)
     def test_publish_verifies_and_appends_once(self):
         import publish as P
         src = Path("apps/beastbox-cloud/public/spark/chsh-game/latest.json")
@@ -31,4 +31,11 @@ class T(unittest.TestCase):
             bad = json.loads(src.read_text()); bad["questions"]["bob"] = "1" + bad["questions"]["bob"][1:] if bad["questions"]["bob"][0] == "0" else "0" + bad["questions"]["bob"][1:]
             (Path(t) / "bad.json").write_text(json.dumps(bad))
             with self.assertRaises(AssertionError): P.publish(Path(t) / "bad.json", Path(t) / "o2")
+    def test_second_same_day_skips_exactly_once(self):
+        import publish as P
+        hist = {"entries": [{"date_utc": "20261220", "job_id": "job-a"}]}
+        self.assertTrue(P.already_recorded(hist, "20261220", "job-b"))
+        self.assertTrue(P.already_recorded(hist, "20261221", "job-a"))
+        self.assertFalse(P.already_recorded(hist, "20261221", "job-b"))
+        self.assertEqual(len(hist["entries"]), 1)
 if __name__ == "__main__": unittest.main()

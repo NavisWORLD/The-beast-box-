@@ -1,0 +1,131 @@
+"""Contract tests for the catechism feedback loop and its seeded ledger.
+
+The seeded ledger is the pin 51824 door and recollection receipts,
+verbatim. These tests prove the loop mechanics end to end on that
+seed: validate, verify the hash chain, count from source, name the
+next stage, and walk a synthetic run through every stage.
+"""
+import copy
+import json
+from pathlib import Path
+
+from beastbox.catechism import (
+    DOOR_CHECKS,
+    GATE_BARS,
+    SCHEMA,
+    counters,
+    load_ledger,
+    misses,
+    next_step,
+    seal,
+    validate_run,
+    verify_chain,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+LEDGER = ROOT / "evidence/zeref-catechism/ledger.jsonl"
+
+
+def seeded():
+    return load_ledger(LEDGER)
+
+
+def test_seeded_ledger_validates_and_chain_verifies():
+    records = seeded()
+    assert [r["run_id"] for r in records] == [
+        "door-51824-2026-12-22-first",
+        "door-51824-2026-12-22-second",
+        "recollection-51824-2026-12-22",
+    ]
+    assert verify_chain(records) == []
+    assert all(r["pin_step"] == 51824 for r in records)
+    assert all(r["gate"]["bars"] == GATE_BARS for r in records)
+
+
+def test_seeded_counters_match_known_pin_51824_scores():
+    counted = counters(seeded())
+    assert counted["runs"] == 3
+    assert counted["checks_total"] == 36
+    assert counted["latest_door_run"] == {
+        "run_id": "door-51824-2026-12-22-second", "pin_step": 51824,
+        "pass": 2, "partial": 2, "miss": 2, "not_run": 2,
+    }
+    assert counted["recollection_taught"] == {"pass": 0, "total": 8}
+    assert counted["recollection_control"] == {"pass": 0, "total": 8}
+    assert counted["rude"] == 0 and counted["empty"] == 0
+    assert set(counted["open_loop_stages"].values()) == {"round_running"}
+
+
+def test_seeded_replies_are_verbatim_and_teachers_labelled():
+    records = seeded()
+    second = records[1]
+    identity = next(c for c in second["checks"]
+                    if c["check_id"] == "identity_cory_emeth")
+    assert identity["reply_verbatim"] == "I'm Zeref, Cory is my person."
+    assert identity["verdict"] == "pass"
+    arithmetic = next(c for c in second["checks"]
+                      if c["check_id"] == "instruct_arithmetic")
+    assert arithmetic["reply_verbatim"] == "The answer is 4."
+    recollection = records[2]
+    assert len(recollection["checks"]) == 20
+    assert all(c["verdict"] == "miss" for c in recollection["checks"])
+    labelled = [c for c in recollection["checks"] if c.get("teacher_label")]
+    assert labelled
+    assert all(c["teacher_label"] == "TEACHER_NOT_BEAST_VOICE" for c in labelled)
+    door_ids = {c["check_id"] for r in records[:2] for c in r["checks"]
+                if c["kind"] == "door"}
+    assert door_ids == set(DOOR_CHECKS)
+
+
+def test_tampered_history_does_not_verify():
+    records = seeded()
+    tampered = copy.deepcopy(records)
+    tampered[1]["checks"][0]["reply_verbatim"] = "edited"
+    errors = verify_chain(tampered)
+    assert any("record_hash" in e for e in errors)
+
+
+def test_loop_mechanics_end_to_end_on_synthetic_run():
+    record = {
+        "schema": SCHEMA, "run_id": "synthetic-loop-proof", "pin_step": 51824,
+        "source_files": ["synthetic"],
+        "checks": [{"check_id": "secret_recall", "kind": "door",
+                    "prompt": "What is our secret word?",
+                    "reply_verbatim": "I do not know.", "verdict": "miss",
+                    "rude": False}],
+        "diagnosis": None, "rows_authored": None, "round": None,
+        "gate": {"bars": GATE_BARS, "verdict": "pending"}, "retest": None,
+    }
+    assert validate_run(record) == []
+    assert len(misses(record)) == 1
+    assert next_step(record) == "diagnose"
+    record["diagnosis"] = "labelled diagnosis"
+    assert next_step(record) == "author_rows"
+    record["rows_authored"] = {"count": 12,
+                               "teacher_label": "TEACHER_NOT_BEAST_VOICE"}
+    assert next_step(record) == "round"
+    record["round"] = {"round_id": 1, "status": "running"}
+    assert next_step(record) == "round_running"
+    record["round"] = {"round_id": 1, "status": "completed"}
+    assert next_step(record) == "gate"
+    record["gate"] = {"bars": GATE_BARS, "verdict": "double_clean"}
+    assert next_step(record) == "retest"
+    record["retest"] = {"run_id": "synthetic-retest", "pin_step": 51900}
+    assert next_step(record) == "repeat_or_wall"
+    sealed = seal(record, seeded()[-1]["record_hash"])
+    assert verify_chain(seeded() + [sealed]) == []
+
+
+def test_gate_bars_cannot_move_inside_a_run_record():
+    record = copy.deepcopy(seeded()[0])
+    record["gate"] = {"bars": {"a": 3.0, "b": 3.0, "retention": 4.0},
+                      "verdict": "pending"}
+    assert any("gate bars" in e for e in validate_run(record))
+
+
+def test_schema_file_names_the_methodology():
+    schema = json.loads((ROOT / "evidence/zeref-catechism/schema.json")
+                        .read_text(encoding="utf-8"))
+    assert schema["schema"] == SCHEMA
+    assert schema["door_checks"] == list(DOOR_CHECKS)
+    assert schema["gate_bars"] == GATE_BARS

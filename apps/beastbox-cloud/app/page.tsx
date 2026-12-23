@@ -30,7 +30,7 @@ export default function Home(){
  return <main className="landing">
  <div className="starscape" aria-hidden="true"><span/><span/><span/><span/><span/><span/></div>
  <header className="public-header">
-  <Link className="brand" href="/" aria-label="Beast Box home"><BrandCrest className="brand-mark" size={42}/><span>BEAST BOX <small>BY CORY DAVIS</small></span></Link>
+  <Link prefetch={false} className="brand" href="/" aria-label="Beast Box home"><BrandCrest className="brand-mark" size={42}/><span>BEAST BOX <small>BY CORY DAVIS</small></span></Link>
   <nav className="public-journey-links" aria-label="Beast Box journey">
    <a href="/spark/index.html"><span className="journey-icon" aria-hidden="true">🐣</span>My Beast</a>
    <Link href="/beast-cage" prefetch={false}><span className="journey-icon" aria-hidden="true">🏰</span>Beast Cage</Link>
@@ -41,7 +41,7 @@ export default function Home(){
    <Link href="/workspace" prefetch={false}><span className="journey-icon" aria-hidden="true">🛠️</span>Workshop</Link>
   </nav>
   <span className="pill"><span className="pulse"/> DREAMERS · IDLERS · PLAYERS · BUILDERS</span>
-  <Link className="header-enter" href="/settings">Settings <ArrowUpRight size={16}/></Link>
+  <Link prefetch={false} className="header-enter" href="/settings">Settings <ArrowUpRight size={16}/></Link>
  </header>
 
  <section className="hero">
@@ -51,8 +51,8 @@ export default function Home(){
    <p>Dreamer, idler with time to wander, player, builder, researcher, artist, or just curious: start with a little Beast and go only as deep as you want. The creature comes first. The machinery is there when you are ready for it.</p>
    <div className="hero-cta">
     <a href="/spark/index.html" className="primary-link">Meet My Beast <ArrowUpRight size={19}/></a>
-    <Link href="/beast-cage" className="secondary-link">Enter the Beast Cage <ArrowUpRight size={17}/></Link>
-    <Link href="/sol-game" className="secondary-link">Play LOST COSMOS <ArrowUpRight size={17}/></Link>
+    <Link prefetch={false} href="/beast-cage" className="secondary-link">Enter the Beast Cage <ArrowUpRight size={17}/></Link>
+    <Link prefetch={false} href="/sol-game" className="secondary-link">Play LOST COSMOS <ArrowUpRight size={17}/></Link>
    </div>
    {/* Oct 30 cleanup (Cosmo's layout sheet D5/D7/D18): the one visible Talk control is the bottom launcher; the hero Talk link folds here, still one tap away. */}
    <details className="home-quick" data-home-quick><summary>Quick buttons</summary><div className="home-quick-groups">
@@ -73,7 +73,7 @@ export default function Home(){
  <Details style={{textAlign:'center'}}><section className="value-strip"><span>MODEL ≠ MEMORY</span><span>MODEL ≠ STATE</span><span>MODEL ≠ AUTHORITY</span></section></Details></div>
  <section className="feature-section">
   <div><p className="eyebrow">START SIMPLE · GO DEEP WHEN YOU WANT</p><h2>There is a door<br/><em>for however you think.</em></h2></div>
-  <div className="feature-grid">{P.map(x=><RoomLink key={x.title} href={x.href} className="feature-card" data-tone={P.indexOf(x)}><x.icon size={27}/><h3>{x.title}</h3><p>{x.copy}</p><span className="secondary-link">Open →</span></RoomLink>)}</div>
+  <div className="feature-grid">{P.map(x=><RoomLink prefetch={false} key={x.title} href={x.href} className="feature-card" data-tone={P.indexOf(x)}><x.icon size={27}/><h3>{x.title}</h3><p>{x.copy}</p><span className="secondary-link">Open →</span></RoomLink>)}</div>
  </section>
 
  <section className="room-map" aria-labelledby="room-map-title">
@@ -92,11 +92,11 @@ export default function Home(){
  <footer className="public-footer">
   <span>© CORY DAVIS · BEAST BOX</span>
   <span>MODEL ≠ SYSTEM · CONTINUITY ≠ CONSCIOUSNESS</span>
-  <Link href="/privacy">Privacy and info ↗</Link>
-  <Link href="/next">Gadget & watch ↗</Link>
-  <Link href="/try">Guest model ↗</Link>
-  <Link href="/messages">His messages ↗</Link>
-  <Link href="/research">Research ↗</Link>
+  <Link prefetch={false} href="/privacy">Privacy and info ↗</Link>
+  <Link prefetch={false} href="/next">Gadget & watch ↗</Link>
+  <Link prefetch={false} href="/try">Guest model ↗</Link>
+  <Link prefetch={false} href="/messages">His messages ↗</Link>
+  <Link prefetch={false} href="/research">Research ↗</Link>
   <a href="https://github.com/NavisWORLD/The-beast-box-" rel="noreferrer" target="_blank">Source ↗</a>
  </footer>
  </main>

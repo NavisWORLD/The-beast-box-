@@ -97,8 +97,26 @@ def run_doctor(
                 "system_id": checkpoint["system_id"],
                 "checkpoint_sha256": checkpoint["sha256"],
             }
-        elif root.exists() and any(root.iterdir()):
-            checks["recovery"] = {"status": "FAILED", "reason": "nonempty directory missing required database"}
+        elif root.exists():
+            # A first-run setup creates these two empty directories before diagnostics.
+            # Treat only that exact empty layout as a cold start. Preserve the existing
+            # corruption warning for files, unknown directories, symlinks, or user data.
+            entries = list(root.iterdir())
+            unexpected = [
+                entry
+                for entry in entries
+                if entry.name not in {"evidence", "proposals"}
+                or not entry.is_dir()
+                or entry.is_symlink()
+                or any(entry.iterdir())
+            ]
+            if unexpected:
+                checks["recovery"] = {
+                    "status": "FAILED",
+                    "reason": "nonempty directory missing required database",
+                }
+            else:
+                checks["recovery"] = {"status": "COLD_START"}
         else:
             checks["recovery"] = {"status": "COLD_START"}
     except (OSError, ValueError, RuntimeError, sqlite3.Error):

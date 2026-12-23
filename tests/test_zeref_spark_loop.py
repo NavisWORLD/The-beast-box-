@@ -323,3 +323,129 @@ def test_old_pointer_behavior_stays_reachable_by_pointing_the_file_at_an_older_s
         assert json.loads((tmp_path / "p.json").read_text())["reseed"]["job"] == s003["job"]
     finally:
         spark.RESEED_FILE = old
+
+
+
+def test_azure_subscription_rejection_opens_circuit_and_uses_local_sim_only(tmp_path):
+    runner = _run_module()
+    data = tmp_path / "clone" / "zeref"
+    data.mkdir(parents=True)
+    calls = []
+
+    def rejected(plan_path, receipt_path):
+        calls.append("submitted")
+        Path(receipt_path).write_text(json.dumps({
+            "ok": False,
+            "target": spark.TARGET,
+            "error": "ResourceExistsError: (SubscriptionDisabled) subscription is read-only",
+        }))
+
+    first = runner.run_tick(data, tmp_path / "p1.json", tmp_path / "r1.json", 1000.0,
+                            qvm_main=rejected)
+    assert first["ok"] is False
+    assert calls == ["submitted"]
+    breaker = json.loads((data / "azure-circuit-breaker.json").read_text())
+    assert breaker["schema"] == runner.CIRCUIT_SCHEMA
+    assert breaker["reason"] == "subscription_or_auth_rejected"
+    assert (data / "local-sim" / "ticks.jsonl").exists()
+
+    def must_not_submit(plan_path, receipt_path):
+        raise AssertionError("Azure must stay paused while the circuit breaker is active")
+
+    second = runner.run_tick(data, tmp_path / "p2.json", tmp_path / "r2.json", 1060.0,
+                             qvm_main=must_not_submit)
+    assert second["circuit_breaker"] == "active"
+    assert second["ok"] is False
+    assert len((data / "local-sim" / "ticks.jsonl").read_text().splitlines()) == 2
+    spark.verify_chain(str(data))
+    spark.verify_local_chain(str(data))
+
+
+def test_azure_circuit_breaker_requires_explicit_retry_and_can_recover(tmp_path):
+    runner = _run_module()
+    data = tmp_path / "clone" / "zeref"
+    data.mkdir(parents=True)
+    (data / "azure-circuit-breaker.json").write_text(json.dumps({
+        "schema": runner.CIRCUIT_SCHEMA,
+        "target": spark.TARGET,
+        "reason": "subscription_or_auth_rejected",
+        "blocked_at_epoch": 1000.0,
+    }))
+    assert runner.read_azure_circuit_breaker(data) is not None
+    runner.clear_azure_circuit_breaker(data)
+    assert runner.read_azure_circuit_breaker(data) is None
+
+    calls = []
+    def accepted(plan_path, receipt_path):
+        calls.append("submitted")
+        Path(receipt_path).write_text(json.dumps({
+            "ok": True,
+            "target": spark.TARGET,
+            "job_id": "free-qvm-test-job",
+            "shots": 256,
+            "counts": COUNTS,
+        }))
+    receipt = runner.run_tick(data, tmp_path / "p.json", tmp_path / "r.json", 1000.0,
+                              qvm_main=accepted)
+    assert receipt["ok"] is True
+    assert calls == ["submitted"]
+    assert runner.read_azure_circuit_breaker(data) is None
+    assert json.loads((data / "latest.json").read_text())["status"] == "ok"
+
+
+def test_transient_azure_failure_does_not_open_subscription_circuit(tmp_path):
+    runner = _run_module()
+    data = tmp_path / "clone" / "zeref"
+    data.mkdir(parents=True)
+    def transient(plan_path, receipt_path):
+        Path(receipt_path).write_text(json.dumps({
+            "ok": False, "target": spark.TARGET, "error": "RuntimeError: temporary timeout"
+        }))
+    runner.run_tick(data, tmp_path / "p.json", tmp_path / "r.json", 1000.0,
+                    qvm_main=transient)
+    assert runner.read_azure_circuit_breaker(data) is None
+
+
+def test_segment_rotation_archives_never_deletes_and_chain_continues(tmp_path, monkeypatch):
+    # 2026-12-19: ticks.jsonl hit 104,856,408 bytes, 1,192 under the GitHub
+    # 100 MiB push limit, and the chain stalled at tick 78798. Rotation must
+    # archive the full segment, keep every tick, and continue the hash chain.
+    monkeypatch.setattr(spark, "SEGMENT_MAX_BYTES", 4096)
+    for i in range(12):
+        tick(tmp_path, 1000.0 + 60 * i)
+    d = tmp_path / "zeref"
+    archives = sorted(d.glob("ticks-??????.jsonl"))
+    assert archives, "expected at least one archived segment"
+    total = 0
+    prev = None
+    for path in archives + [d / "ticks.jsonl"]:
+        assert path.stat().st_size <= 4096 + 2048  # one entry may cross alone
+        for line in path.read_text().splitlines():
+            entry = json.loads(line)
+            assert entry["tick"] == total + 1
+            assert entry["prev_hash"] == prev
+            prev = entry["hash"]
+            total += 1
+    assert total == 12  # nothing deleted, nothing duplicated
+    manifest = json.loads((d / "segments.json").read_text())
+    assert [row["name"] for row in manifest["segments"]] == [p.name for p in archives]
+    assert manifest["segments"][-1]["last_hash"] is not None
+    spark.verify_chain(str(d))  # bounded verify anchored on the archive
+    latest = tick(tmp_path, 1000.0 + 60 * 12)
+    assert latest["tick"] == 13
+    spark.verify_chain(str(d))
+
+
+def test_segment_rotation_tamper_in_active_segment_still_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(spark, "SEGMENT_MAX_BYTES", 2048)
+    for i in range(6):
+        tick(tmp_path, 2000.0 + 60 * i)
+    d = tmp_path / "zeref"
+    assert sorted(d.glob("ticks-??????.jsonl"))
+    lines = (d / "ticks.jsonl").read_text().splitlines()
+    entry = json.loads(lines[-1])
+    entry["status"] = "tampered"
+    lines[-1] = json.dumps(entry)
+    (d / "ticks.jsonl").write_text("\n".join(lines) + "\n")
+    with pytest.raises(SystemExit):
+        spark.verify_chain(str(d))
