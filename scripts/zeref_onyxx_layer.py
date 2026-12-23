@@ -529,6 +529,25 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
             mission.evidence.append(qvm_evidence_id)
         quantum_attachment = "attached_simulated_qvm_receipt"
 
+    # Resparking counters (2026-12-22): RECORDED IBM hardware sources are
+    # counted from the registry and one respark draw per cycle is receipted
+    # by position, labelled RECORDED-derived/SIMULATED-respark. This is
+    # beside the SIMULATED QVM attachment above, never instead of its label.
+    try:
+        from beastbox.quantum_feed import DEFAULT_SEED as _RS
+        from beastbox.quantum_feed import respark as _respark
+        from beastbox.quantum_feed import source_counters as _source_counters
+        quantum_counters = _source_counters()
+        quantum_respark = _respark(_RS, int(cycle_tick or 0), "onyxx")
+        from beastbox.quantum_feed import EternityPsi as _EternityPsi
+        quantum_counters = {**quantum_counters,
+                            "eternity_display": _EternityPsi().counters()}
+    except Exception:
+        quantum_counters = None
+        quantum_respark = None
+    quantum_provenance = {**quantum_provenance,
+                          "recorded_counters": quantum_counters,
+                          "respark": quantum_respark}
     packet = {
         "conditioning_vector": [float(x) for x in state12],
         "conditioning_provenance": {
@@ -561,6 +580,8 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
         "controller_state_sha256": _canonical_hash(asdict(controller)),
         "quantum_attachment": quantum_attachment,
         "quantum_receipt_ref": quantum_provenance.get("receipt_ref"),
+        "quantum_counters": quantum_counters,
+        "quantum_respark": quantum_respark,
     }, persisted
 
 
