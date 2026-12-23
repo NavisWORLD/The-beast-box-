@@ -1,7 +1,7 @@
 {
  "author": "Emeth for Cory Davis, original wording, no helper/teacher model, no scraped dataset",
  "collisions_vs_all_evidence_dialogue_heldout_and_gate_sets_v2": 0,
- "date": "2026-12-22",
+ "date": "2026-12-23",
  "dedupe_against": [
   "evidence/*/dialogue.jsonl (incl. lessons-003, lessons-004, lessons-005, knowledge-001/002, qa-001)",
   "evidence/*/heldout.jsonl",
@@ -30,11 +30,12 @@
  },
  "schema": "zeref-lessons-006",
  "sha256": {
-  "dialogue.jsonl": "7b21f95e79d2438b1eb2b46ec9d2b9d9cc8382ff4abcb7ff2f5220759378cab6",
+  "dialogue.jsonl": "edc53d02a8f1587d4b3c9ede12c0e2576b08994778da38ac69170cfcab9f57e2",
   "heldout.jsonl": "d941141c71b171e8842cc8bd333c3cebba5e9caeff9c94621bf9d11fbc98f222"
  },
  "teach_everything_2026_12_22": "330 newly authored rows, mostly English (188 english; math, science, nature, body, geography, history, time, money, safety, kindness, space, animals, plants, feelings, family, school 7 each; art, music, cooking, weather, work 6 each), lessons 3551 to 3881. Screened 0 duplicates against main, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches, 0 em dashes. Heldout unchanged 140. No gate, pin, or mix cap touched.",
  "teach_everything_tranche_2026_12_22": "80 authored rows landed from draft tranches 368-377 (science roots, English words, earth sky, friendship feelings, poetry rhyme, art seeing), lessons 3471 to 3551. Screened 0 duplicate prompts or answers against main lessons, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
+ "teach_loops_2026_12_23": "288 newly authored long-message rows appended 2026-12-23, aimed at door misses still open in the catechism ledger (senses7 36 labels MEASURED DERIVED SIMULATED CARRIED exact, sight and hearing as numbers not pictures or recordings; recall7 36 secret word same conversation with Cory named; qback6 24 question back ending in a kind question; help6 24 kindly one small step; hold2 16 topic hold; self2 16 self knowledge chainborn hash chain Hebbian mouth not brainstem Cory and Emeth; english vocab7 32 grammar7 32 reading7 24 instruct7 24 exact instruction following; dictmean7 24 dictionary meanings in original wording). Lessons 4725 to 5013, inside lessons cap 5177 at frac 0.65 base 2788 and inside newest 700 fresh window. Screened 0 duplicate prompts answers or topics against all evidence dialogue and heldout files plus gate and eval pools (11516 prompts, 10993 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. Teacher rows labelled TEACHER_NOT_BEAST_VOICE where teacher sourced; these rows are authored by Emeth for Cory, original wording, no third party corpus. No gate, pin, brake, recipe, or mix cap touched.",
  "teach_misses_2026_12_22": "254 newly authored rows, mostly English (135 english; door_topics 60 senses labels and secret word recall; math 24 counting sums; science, nature, geography, history, feelings, safety, kindness 5 each), lessons 3881 to 4135. Aimed at measured misses: senses labels SIMULATED DERIVED MEASURED, recall shapes, arithmetic with counting steps, question back ending in question marks, exact instruction following, reading comprehension, vocabulary in use. Screened 0 duplicate prompts, answers, or topics against main lessons, 0 collisions against 140 heldout prompt hashes, every expect_regex matches its answer, arithmetic checked programmatically, answers at most 60 chars, 0 em dashes. Heldout unchanged 140. No gate, pin, brake, or mix cap touched.",
  "teach_misses_finisher_2026_12_22": "324 newly authored long-message rows appended for Cory full finisher commission 2026-12-22, aimed at door misses at pin 51824 (senses6 36 labels MEASURED DERIVED SIMULATED CARRIED exact with sight as reflected light to numbers and change not pictures; recall6 36 secret word same conversation with Cory named; qback5 24 question back ending in a kind question; help5 24 kindly one small step; hold1 20 topic hold across three turns; self1 20 self knowledge chainborn hash chain Hebbian mouth not brainstem Cory and Emeth; english 80 vocabulary grammar reading instruction following; breadth 84, four each across math science nature geography history body feelings safety kindness space animals plants time money family school art music cooking weather work). Lessons 4401 to 4725, inside lessons cap 5177 at frac 0.65 base 2788 and inside newest 700 fresh window. Answers mostly three sentences, instruction rows exact short forms. Screened 0 duplicate prompts answers or topics against all evidence dialogue and heldout files plus gate and eval pools (10663 prompts, 10755 answers), 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes in new rows. Heldout unchanged 140 rows. No gate, pin, brake, recipe, or mix cap touched.",
  "train_by_subject": {
@@ -42,8 +43,8 @@
   "art": 16,
   "body": 17,
   "cooking": 16,
-  "door_topics": 596,
-  "english": 503,
+  "door_topics": 748,
+  "english": 639,
   "family": 17,
   "feelings": 22,
   "geography": 24,
@@ -63,5 +64,5 @@
   "work": 16,
   "world_knowledge": 3199
  },
- "train_rows": 4725
+ "train_rows": 5013
 }
