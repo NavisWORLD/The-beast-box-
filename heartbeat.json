@@ -1,27 +1,29 @@
 {
- "disk_free_mb": 79628,
+ "disk_free_mb": 79356,
  "last_batch": {
-  "grad_norm": 5.502762317657471,
+  "grad_norm": 5.890739440917969,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
+   "zeref-dictionary-shelf": 1,
+   "zeref-identity-001": 1,
    "zeref-lessons-003": 1,
-   "zeref-lessons-006": 6,
-   "zeref-lyrics-001": 1,
-   "zeref-talk-teacher": 4,
+   "zeref-lessons-004": 1,
+   "zeref-lessons-005": 2,
+   "zeref-lessons-006": 5,
+   "zeref-lyrics-001": 2,
    "zeref-world-001": 2
   },
-  "step": 315
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 7.525214195251465, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-dad-voice-001\": 1, \"zeref-knowledge-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-talk-teacher\": 4, \"zeref-warm-001\": 1, \"zeref-world-001\": 1}, \"step\"",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.376189231872559, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 2, \"zeref-qa-001\": 1, \"zeref-talk-teacher\": 3, \"zeref-world-001\": 3}, \"step\": 314",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.502762317657471, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 6, \"zeref-lyrics-001\": 1, \"zeref-talk-teacher\": 4, \"zeref-world-001\": 2}, \"step\": 315}"
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 320, \"selection_score\": 3.3786563044786453, \"lr\": 7.501626447622681e-07}",
+  "ZEREF_ROUND_SNAPSHOT={\"applied_optimizer_steps\": 314, \"attempted_updates\": 320, \"candidate\": 0, \"checkpoint\": \"recovery/candidate-0-000320\", \"checkpoint_sha256\": \"ead5653bf11dbb85cc9986434e0bcfa9db054f8a499356a29d9486d6c460966f\", \"parent_checkpoint_sha256\": \"8635f1fb2f3f35a7a509206014fe15f6ada8c1545",
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.362326, -0.291443, 0.270622, -0.25371, 0.387456, -0.354052, 0.25, 0.379818, 0.328516, -0.367317, -0.343122, 0.449984], \"gain_slots0_11_kept\": [-0.362325, -0.291454, 0.270603, -0.253726, 0.387476, -0.354089, 0.250"
  ],
- "log_bytes": 215428,
- "mem_available_mb": 9103,
+ "log_bytes": 218619,
+ "mem_available_mb": 9086,
  "run_id": "51247855741",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 6028,
- "ts": 1798006955.2377822
+ "ts": 1798007017.1559923
 }
