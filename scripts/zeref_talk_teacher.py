@@ -518,6 +518,40 @@ def ollama_teacher(prompt: str, model: str = DEFAULT_MODEL,
     return reply
 
 
+HELDOUT_HASHES_PATH = ROOT / "evidence/zeref-self-study/heldout-hashes.json"
+
+
+def heldout_prompt_hashes(path=None) -> set:
+    """Hashed heldout prompt set, fail closed when absent or empty.
+
+    Admission lanes screen with this before any teacher review or
+    Hebbian step. The landing bridge already held these prompts, so
+    admitting them first spent a teacher call and a fast-weight step
+    on rows that could never land or train (7 of 125 admitted rows on
+    the data branch at 2026-12-23, including dictionary friend,
+    astronaut and adventure). Same screen, earlier. Hashes only; no
+    heldout text is read or written here.
+    """
+    target = Path(path) if path else HELDOUT_HASHES_PATH
+    if not target.is_file():
+        raise ValueError("heldout hash screen is missing: " + str(target))
+    hashes = set(json.loads(target.read_text(encoding="utf-8")).get("hashes") or [])
+    if not hashes:
+        raise ValueError("heldout hash screen is empty: " + str(target))
+    return hashes
+
+
+def prompt_is_heldout(prompt, hashes) -> bool:
+    """Normalized prompt hash membership, matching heldout-hashes.json."""
+    normalized = re.sub(
+        r"\s+", " ",
+        "".join(ch if (ch.isalnum() or ch.isspace()) else " "
+                for ch in str(prompt or "").lower())).strip()
+    if not normalized:
+        return True
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest() in hashes
+
+
 def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
     """Corpus admission shape for talk lessons. Anything else never trains."""
     if not isinstance(row, dict):

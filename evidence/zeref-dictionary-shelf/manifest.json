@@ -53,10 +53,12 @@
   "skipped_no_fit_tranche_12": 55,
   "training_pool": {
     "slice": "scripts/zeref_chat_corpus.py dictionary_slice",
-    "frac": 0.05,
-    "window": "rotating seeded shuffle by ZEREF_CHAT_ROTATE_SEED, about 146 rows per round at base 2788",
+    "frac": 0.08,
+    "window": "rotating seeded shuffle by ZEREF_CHAT_ROTATE_SEED, about 242 rows per round at base 2788",
+    "weight": "3.0 bounded in scripts/zeref_training_recipe.py DICTIONARY_WEIGHT, about one expected draw per window row per candidate; was frac 0.05 weight 1, about 146 rows and roughly 20 draws a round",
+    "heldout_screen": "prompt hashes screened against evidence/zeref-self-study/heldout-hashes.json in the slice and at dictionary and instruct admission, before teacher review or Hebbian; 35 shelf words are heldout probe prompts and never enter",
     "row_source_license": "Wiktionary CC-BY-SA-4.0, source URL and license on every row",
-    "instruct_lane": "unchanged, dictionary admission cap 6 per cycle stays"
+    "instruct_lane": "dictionary admission cap 6 per cycle stays; heldout words skipped before admission so cap slots land"
   },
   "skipped_no_fit_tranche_13": 89,
   "skipped_no_fit_tranche_14": 51
