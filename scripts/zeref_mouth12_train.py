@@ -88,7 +88,15 @@ def encode_row(encode, row, limit=None):
 
 
 def pool_entry(example):
+    """Single pool entry builder for Mouth12 and plain lanes alike.
+
+    Preserves fresh_tranche so the newest lessons tranche keeps its
+    bounded weight in the trainer. Dropping it here (and in the plain
+    lane inline dict) left run 106 fresh_tranche_rows at 0.
+    """
     entry = {"input": example["input"], "target": example["target"], "source": example.get("source", "chat")}
+    if example.get("fresh_tranche"):
+        entry["fresh_tranche"] = True
     if example.get("state12") is not None:
         entry["state12"] = example["state12"]
         if example.get("hidden"):

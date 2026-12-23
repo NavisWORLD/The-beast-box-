@@ -224,7 +224,10 @@ def build_teacher_prompt(result: dict, recent_lessons: list[str] | None = None,
         f"Zeref replied (her pinned mouth, verbatim): {zeref[:400]}\n"
         f"Now your three lines. LESSON is one sentence, {LESSON_MIN_WORDS} "
         f"to {LESSON_MAX_WORDS} words, simple warm voice, no em dash, "
-        "no links. Teach the failed door check first."
+        "no links. Teach the failed door check first. LESSON is words "
+        "she learns to say: start with I, or a plain fact. Never start "
+        "with Zeref, and never use she or her about her. Do not reuse "
+        "the example topic or its moon words."
     )
     return {"prompt": prompt, "facts": facts, "door_failures": failed}
 
@@ -708,7 +711,9 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             "TOPIC: the moon at night\n"
             "QUESTION: Does the moon shine at night?\n"
             "LESSON: The moon shines at night and I like its soft light.\n"
-            "That was an example shape, do not copy it. Talk run "
+            "That was an example shape, do not copy it or its moon "
+            "words. LESSON starts with I or a plain fact, never with "
+            "Zeref, and never uses she or her about her. Talk run "
             "50564837931 copied the old identity example and was rejected "
             "example_echo. Now write a different lesson using "
             "only these grounded facts: " +

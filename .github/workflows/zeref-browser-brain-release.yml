@@ -83,15 +83,34 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: build/brain
       - name: Verify every file against the manifest on main (fail closed)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
           echo "extracted artifact tree:"
           find build/brain -type f | sort
           # The artifact was uploaded with multiple paths, so it preserves
           # directory structure: resolve the brain dir from the part00 chunk
-          # instead of assuming a flat layout.
-          BRAIN_DIR="$(dirname "$(find build/brain -name 'zeref-step.onnx.part00' | head -1)")"
-          [ -n "$BRAIN_DIR" ] || { echo "part00 chunk not found in the artifact"; exit 1; }
+          # instead of assuming a flat layout. When the pin has not moved,
+          # the export run exits quietly and its artifact carries only the
+          # manifest (run 51190117429, 2026-12-22: manifest-only artifact,
+          # brain dir resolved to "." because dirname of empty is ".", then
+          # a hard FileNotFoundError on part00). That is not a missing
+          # brain: if the release for the manifest step already exists,
+          # there is nothing new to publish and this run skips cleanly.
+          # If no such release exists, missing chunks stay fail-closed.
+          PART00="$(find build/brain -name 'zeref-step.onnx.part00' | head -1)"
+          if [ -z "$PART00" ]; then
+            STEPS=$(python -c "import json; print(json.load(open('evidence/zeref-browser-brain-001/manifest.json'))['provenance']['training_steps'])")
+            if gh release view "zeref-browser-brain-$STEPS" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              echo "export artifact has no chunks and release zeref-browser-brain-$STEPS already exists; pin unmoved, nothing to release"
+              echo "BRAIN_SKIP=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "part00 chunk not found in the artifact and no release exists for step $STEPS"
+            exit 1
+          fi
+          BRAIN_DIR="$(dirname "$PART00")"
           echo "brain dir: $BRAIN_DIR"
           echo "BRAIN_DIR=$BRAIN_DIR" >> "$GITHUB_ENV"
           python - "$BRAIN_DIR" <<'PY'
@@ -138,6 +157,7 @@ jobs:
           Path("build/brain/verified.txt").write_text(f"step={steps}\ncheckpoint={ckpt}\nonnx={o['sha256']}\n")
           PY
       - name: Publish the brain files as a public release
+        if: env.BRAIN_SKIP != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

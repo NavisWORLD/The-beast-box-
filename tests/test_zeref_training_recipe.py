@@ -7,16 +7,17 @@ from zeref_training_recipe import (CAND_SPECS, GATE_BARS, fresh_share,
 from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
 
 def test_specs_shape_and_first_four_are_gentle():
-    assert all(len(s) == 7 for s in CAND_SPECS)
+    assert all(len(s) == 10 for s in CAND_SPECS)
     assert all(s[0] <= 0.6 for s in CAND_SPECS[:4])
     assert CAND_SPECS[0][3] == 15 and CAND_SPECS[0][4] == 0
-    # Exact grid after proof run 50690530263: proven winner first, then
-    # lower dose, anchor 40, and lower fresh repeat. Bars unchanged.
+    # Absorption grid 2026-12-22: proven winner first unchanged, then
+    # paired EMA 0.90 and paired dose tolerance arms on the same seed
+    # and recipe, then anchor 40 diversity. Bars unchanged.
     assert CAND_SPECS[:4] == [
-        (0.15, 0.10, 20.0, 15, 0, 16, 20.0),
-        (0.10, 0.10, 40.0, 15, 0, 16, 8.0),
-        (0.25, 0.10, 40.0, 14, 0, 16, 20.0),
-        (0.08, 0.10, 20.0, 15, 0, 16, 12.0),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.0, False),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.0, True),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.005, True),
+        (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.0, False),
     ]
 
 def test_fresh_share_math():
@@ -97,13 +98,13 @@ def test_select_candidate_anchored_beats_hot_a_winner():
 
 def test_first_four_candidates_anchored_chat_heavy():
     for spec in CAND_SPECS[:4]:
-        lr_mult, _floor, anchor, chat_pb, pre_pb, _eval, _fresh = spec
+        lr_mult, _floor, anchor, chat_pb, pre_pb, _eval, _fresh = spec[:7]
         assert lr_mult <= 0.35
         assert anchor >= 4.0
         assert chat_pb >= 14 and pre_pb == 0
-    # Anchor 4 to 20 bought retention minus 0.1017 at fixed dose in
-    # proof 50690530263, so two slots now test anchor 40.
-    assert [s[2] for s in CAND_SPECS[:4]] == [20.0, 40.0, 40.0, 20.0]
+    # Anchor 40 diversity stays in slot 3 while slots 1 and 2 run the
+    # paired absorption arms at the proven anchor 20.
+    assert [s[2] for s in CAND_SPECS[:4]] == [20.0, 20.0, 20.0, 40.0]
 
 def test_hebbian_dose_scales_with_candidate():
     assert hebbian_lr(5e-5, 5e-5) == 0.0003

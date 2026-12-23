@@ -35,6 +35,7 @@ REPO = Path(__file__).resolve().parents[1]
 PIN_PATH = REPO / "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
 MANIFEST_PATH = REPO / "evidence" / "zeref-browser-brain-001" / "manifest.json"
 DIALOGUE_REL = Path("evidence/zeref-lessons-006/dialogue.jsonl")
+SELF_STUDY_REL = Path("evidence/zeref-growing-self-study/dialogue.jsonl")
 CLASSIFICATION = "chainborn continuant"
 
 # Exact release-workflow wiring for guard-pin, to apply once PR #1044 merges
@@ -95,7 +96,10 @@ except Exception:  # #1044 unmerged: identical local copies of its rules.
         return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
 
     def count_taught_self_study(root: Path) -> int:
-        rows = count_jsonl_rows(root / DIALOGUE_REL)
+        # Self-study TAUGHT rows live in their own evidence file. Counting
+        # the lessons file for TAUGHT labels always returned 0, which is
+        # why the ledger lagged (2026-12-22 force feed audit).
+        rows = count_jsonl_rows(root / SELF_STUDY_REL)
         return sum(1 for r in rows
                    if isinstance(r, dict) and (r.get("source") == LEDGER_SELF_STUDY_SOURCE
                                                or r.get("label") == "TAUGHT"))

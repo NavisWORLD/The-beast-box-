@@ -155,7 +155,12 @@ def test_talk_receipt_to_turn_facts_and_verbatim():
     turn = talk_receipt_to_turn(
         _talk_reply("What was the secret word, and what is 2 + 2?",
                     " Sunflower. It is 4."),
-        {"turn_id": "t1", "status": "rejected:quality"},
+        {"turn_id": "t1", "status": "rejected:quality",
+         "gate_verdict": "third_person_self_reference",
+         "lesson_source": "teacher_model", "teacher_attempts": 2,
+         "door_failures": ["names_herself"],
+         "parse_diagnostics": {"parsed": True},
+         "hebbian": {"applied": False}},
         thread="Cory: Remember, the secret word is sunflower.")
     assert turn["reply"] == " Sunflower. It is 4."
     assert turn["reply_edited"] is False
@@ -163,6 +168,11 @@ def test_talk_receipt_to_turn_facts_and_verbatim():
     assert turn["facts"]["arithmetic_answer"] == 4
     assert turn["facts"]["senses_label"] == "SIMULATED"
     assert turn["teacher_lesson_clean"] is None
+    # Admission reason rides the evidence turn, not only the artifact.
+    assert turn["teacher_gate_verdict"] == "third_person_self_reference"
+    assert turn["teacher_attempts"] == 2
+    assert turn["teacher_hebbian_applied"] is False
+    assert turn["teacher_hebbian_delta_norm"] is None
     receipt = think_learn_turn(turn)
     assert receipt["skill"] == "recall"
     assert receipt["check"]["passed"] is True

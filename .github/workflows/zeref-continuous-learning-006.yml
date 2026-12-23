@@ -6,6 +6,8 @@ on:
       - 'apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'
       - 'scripts/zeref_continuation_006.py'
       - 'scripts/zeref_chat_corpus.py'
+      - 'scripts/zeref_pin_preflight.py'
+      - 'scripts/zeref_training_recipe.py'
       - 'scripts/zeref_served_shape.py'
       - 'scripts/zeref_resume_parent.py'
       - 'tests/test_zeref_resume_parent.py'
@@ -117,6 +119,15 @@ jobs:
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py
           python -m unittest discover -s tests -p test_zeref_resume_parent.py
           python -m unittest discover -s tests -p test_zeref_served_shape.py
+      - name: Pin preflight (fail if pin lags a promotion in flight)
+        run: |
+          set -Eeuo pipefail
+          # 2026-12-22 race: parent step 51824 dispatched against a pin
+          # file still at 51504. Fail fast while promotion is in flight
+          # instead of training against a lagging gate bar.
+          gh api "repos/${{ github.repository }}/releases?per_page=100" > /tmp/releases.json
+          gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100&sort=updated&direction=desc" > /tmp/pulls.json
+          python3 scripts/zeref_pin_preflight.py apps/beastbox-cloud/lib/rawrphos-public-pin.json /tmp/releases.json /tmp/pulls.json
       - name: Resume ONLY the canonical SHA-pinned Zeref 006 model and AdamW state
         run: |
           set -Eeuo pipefail

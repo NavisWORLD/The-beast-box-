@@ -70,6 +70,9 @@ def test_prompt_reads_her_logic_and_state():
     assert "SIMULATED" in prompt
     assert "2 + 2 = 4" in prompt
     assert "self-knowledge first" in prompt
+    # Scaffold shape targets the third-person screen root, screen intact.
+    assert "start with I" in prompt
+    assert "never use she or her about her" in prompt
 
 
 def test_admitted_lesson_row_hebbian_and_note():
@@ -139,7 +142,7 @@ def test_ledger_append_hash_chain(tmp_path):
 
 def test_corpus_extra_capped_and_validated_only():
     corpus = (ROOT / "scripts" / "zeref_chat_corpus.py").read_text()
-    assert '("evidence/zeref-talk-lessons/dialogue.jsonl",0.03,1)' in corpus
+    assert '("evidence/zeref-talk-lessons/dialogue.jsonl",0.04,1)' in corpus
     assert "validate_talk_lesson_row" in corpus
 
 
