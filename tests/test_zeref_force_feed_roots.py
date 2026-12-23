@@ -144,8 +144,15 @@ def test_stale_counters_recounted_and_ledger_derives():
     manifest = json.loads((ROOT / "evidence/zeref-browser-brain-001"
                            / "manifest.json").read_text())
     ledger = manifest["ledger_accounting"]
-    assert ledger["S_taught_lessons"] == 4401
-    assert ledger["S_taught_self_study"] == 1
+    # The export stamps the LIVE ledger into the manifest, so the taught
+    # count derives from the lessons manifest (train_rows) and only grows;
+    # hardcoding it breaks every export after lessons land. 4401 is the
+    # force-feed floor this test was written to prove was reached.
+    lessons_now = json.loads((ROOT / "evidence/zeref-lessons-006"
+                              / "manifest.json").read_text())
+    assert ledger["S_taught_lessons"] == lessons_now["train_rows"]
+    assert ledger["S_taught_lessons"] >= 4401
+    assert ledger["S_taught_self_study"] >= 1
     pin = json.loads((ROOT / "apps/beastbox-cloud/lib"
                       / "rawrphos-public-pin.json").read_text())
     assert "promotion time" in pin["promotion"][
