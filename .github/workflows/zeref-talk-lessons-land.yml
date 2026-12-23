@@ -62,7 +62,7 @@ jobs:
               return hashlib.sha256(normalize(s).encode("utf-8")).hexdigest()
 
           heldout = set(json.load(open("/tmp/heldout-hashes.json"))["hashes"])
-          on_main, main_lines, seen_texts = set(), set(), []
+          on_main, main_lines, seen_texts, main_hashes = set(), set(), [], set()
           for line in open("/tmp/dialogue-main.jsonl"):
               line = line.strip()
               if not line:
@@ -76,6 +76,9 @@ jobs:
                   on_main.add(prompt_hash(row.get("user", "")))
               if row.get("assistant"):
                   seen_texts.append(str(row["assistant"]))
+              lesson_hash = (row.get("provenance") or {}).get("lesson_hash")
+              if lesson_hash:
+                  main_hashes.add(lesson_hash)
 
           clean, held = [], []
           skipped = {"invalid": 0, "already_on_main": 0}
@@ -88,11 +91,15 @@ jobs:
               if not line:
                   continue
               row = json.loads(line)
+              # Already-landed check first: seeding seen_texts with main
+              # assistants made every landed row count invalid as a
+              # duplicate, hiding the true stranded count in receipts.
+              lesson_hash = (row.get("provenance") or {}).get("lesson_hash")
+              if line in main_lines or (lesson_hash and lesson_hash in main_hashes):
+                  skipped["already_on_main"] += 1
+                  continue
               if not validate_talk_lesson_row(row, seen_texts):
                   skipped["invalid"] += 1
-                  continue
-              if line in main_lines:
-                  skipped["already_on_main"] += 1
                   continue
               prompt = row.get("user", "")
               if not normalize(prompt) or prompt_hash(prompt) in heldout \
@@ -101,6 +108,7 @@ jobs:
               else:
                   clean.append(row)
                   seen_texts.append(str(row.get("assistant") or ""))
+                  on_main.add(prompt_hash(prompt))
 
           with open("/tmp/clean.jsonl", "w") as f:
               for row in clean:
