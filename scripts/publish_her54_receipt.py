@@ -174,9 +174,11 @@ def build_receipt(measurement: dict, checks: dict, *, generated_at: str,
         "phase1_physics_unchanged": True,
         "phase1_test_frozen": True,
         "governance": (
-            "Pin 50,864 live. This Actions artifact does not publish "
-            "the Pages live receipt and carries no spark_live_step; "
-            "the box-local refresh owns the live receipt."),
+            "Pin governed separately by rawrphos-public-pin.json on "
+            "Beast Box main; no pin step is hard-coded here. This "
+            "Actions artifact does not publish the Pages live receipt "
+            "and carries no spark_live_step; the box-local refresh "
+            "owns the live receipt."),
     }
 
 
