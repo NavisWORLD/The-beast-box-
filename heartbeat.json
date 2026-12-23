@@ -1,30 +1,29 @@
 {
- "disk_free_mb": 76369,
+ "disk_free_mb": 76098,
  "last_batch": {
-  "grad_norm": 6.645849227905273,
+  "grad_norm": 5.890739440917969,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
-   "zeref-identity-001": 2,
-   "zeref-knowledge-002": 1,
+   "zeref-dictionary-shelf": 1,
+   "zeref-identity-001": 1,
    "zeref-lessons-003": 1,
+   "zeref-lessons-004": 1,
    "zeref-lessons-005": 2,
-   "zeref-lessons-006": 4,
-   "zeref-lessons-007": 1,
-   "zeref-talk-teacher": 2,
-   "zeref-world-001": 1
+   "zeref-lessons-006": 5,
+   "zeref-lyrics-001": 2,
+   "zeref-world-001": 2
   },
-  "step": 319
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 6.934205055236816, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 4, \"game\": 1, \"zeref-identity-001\": 2, \"zeref-lessons-004\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 4, \"zeref-qa-001\": 1, \"zeref-world-001\": 2}, \"step\": 317}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.656497478485107, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 2, \"game\": 1, \"zeref-funny-001\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 6, \"zeref-lyrics-001\": 1, \"zeref-warm-001\": 1, \"zeref-world-001\": 2}, \"step\": 318}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.645849227905273, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-identity-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 2, \"zeref-lessons-006\": 4, \"zeref-lessons-007\": 1, \"zeref-talk-teacher\": 2, \"zeref-world-001\": 1}, \"ste"
+  "ZEREF_12D_MOUTH={\"enabled\": true, \"gain_floor\": 0.25, \"gain_slots0_11_after_floor\": [-0.362326, -0.291443, 0.270622, -0.25371, 0.387456, -0.354052, 0.25, 0.379818, 0.328516, -0.367317, -0.343122, 0.449984], \"gain_slots0_11_kept\": [-0.362322, -0.291477, 0.270558, -0.253769, 0.387526, -0.354188, 0.250",
+  "ZEREF_006_CANDIDATE={\"anchor_mult\": 20.0, \"best_in_cycle\": {\"best_in_cycle_min_selection_score\": 3.3592830404639242, \"best_in_cycle_selection_score\": 3.3592830404639242, \"best_in_cycle_snapshot_kind\": \"ema\", \"best_in_cycle_step\": 16, \"dose_tolerance\": 0.0, \"effective_dose\": 13.035167697837053, \"ema_",
+  "ZEREF_006_BEST_IN_CYCLE={\"best_in_cycle\": {\"best_in_cycle_min_selection_score\": 3.3592830404639242, \"best_in_cycle_selection_score\": 3.3592830404639242, \"best_in_cycle_snapshot_kind\": \"ema\", \"best_in_cycle_step\": 16, \"dose_tolerance\": 0.0, \"effective_dose\": 13.035167697837053, \"ema_decay\": 0.9, \"par"
  ],
- "log_bytes": 330774,
- "mem_available_mb": 9892,
+ "log_bytes": 334696,
+ "mem_available_mb": 14883,
  "run_id": "51247855741",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5125,
- "ts": 1798010041.3797498
+ "trainer_rss_mb": null,
+ "ts": 1798010068.2228599
 }
