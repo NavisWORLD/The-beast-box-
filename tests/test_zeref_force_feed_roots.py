@@ -237,5 +237,34 @@ def test_fresh_tranche_guard_fails_closed_when_marker_lost():
     assert "fresh_tranche_guard(chat_pool,20.0)" in trainer
     assert "fresh_tranche_guard(chat_pool,fresh_weight)" in trainer
     corpus_src = (ROOT / "scripts/zeref_chat_corpus.py").read_text()
-    assert "fresh_tranche_guard(rows,20.0)" in corpus_src
+    assert "fresh_tranche_guard(rows,20.0,exact=True)" in corpus_src
     assert '"fresh_tranche":fresh_tranche' in corpus_src
+
+
+def test_fresh_tranche_exact_guard_and_cap_preservation(monkeypatch):
+    # Partial tranche at corpus build is a silent fresh dose cut:
+    # exact guard refuses it, the trainer zero guard still passes
+    # a post-encode pool that dropped a long row whole.
+    partial = ([{"source": "zeref-lessons-006"} for _ in range(300)]
+               + [{"source": "zeref-lessons-006",
+                   "fresh_tranche": True} for _ in range(699)])
+    assert fresh_tranche_guard(partial, 20.0)["fresh_tranche_rows"] == 699
+    with pytest.raises(ValueError, match="fresh_tranche incomplete"):
+        fresh_tranche_guard(partial, 20.0, exact=True)
+    full = partial + [{"source": "zeref-lessons-006",
+                       "fresh_tranche": True}]
+    assert fresh_tranche_guard(
+        full, 20.0, exact=True)["fresh_tranche_rows"] == 700
+    # Cap pressure: base 1000 caps lessons at 1857 of 5013, and
+    # the shuffle must keep all 700 fresh rows, in file order.
+    monkeypatch.chdir(ROOT)
+    pool = corpus.extra_slice(
+        "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
+        1000, corpus.held)
+    assert len(pool) == int(1000 * 0.65 / 0.35)
+    fresh = [r for r in pool if r.get("fresh_tranche")]
+    assert len(fresh) == 700
+    rows = [json.loads(line) for line in
+            (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
+            .read_text().splitlines()]
+    assert [r["user"] for r in fresh] == [r["user"] for r in rows[-700:]]
