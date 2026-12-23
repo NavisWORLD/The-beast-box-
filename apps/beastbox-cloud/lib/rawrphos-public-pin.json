@@ -28,7 +28,8 @@
    "S_taught_lessons": 4725,
    "S_taught_self_study": 0,
    "R_pin": 52144
-  }
+  },
+  "ledger_accounting_note": "Counts at promotion time, cycle 106. Live taught counts derive from evidence files through scripts/zeref_ledger_guard.py sync-manifest into evidence/zeref-browser-brain-001/manifest.json. Pin ledger lagging live lessons is promotion history, not a live counter."
  },
  "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays.",
  "gate_v2": {
