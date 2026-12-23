@@ -55,7 +55,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.65
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
-    assert _cap(0.65) == 5177 and _cap(0.65) > 5013
+    assert _cap(0.65) == 5177 and _cap(0.65) > 5133
     assert _cap(0.04) == 116 and _cap(0.04) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
@@ -66,11 +66,11 @@ def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
     rows = [json.loads(line) for line in
             (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
             .read_text().splitlines()]
-    assert len(rows) == 5013
+    assert len(rows) == 5133
     pool = corpus.extra_slice(
         "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
         BASE, corpus.held)
-    assert len(pool) == 5013
+    assert len(pool) == 5133
     by_user = {r["user"]: r["assistant"] for r in pool}
     for row in rows:
         assert by_user[row["user"]] == row["assistant"].strip()
@@ -98,7 +98,14 @@ def test_dictionary_slice_rotates_with_source_and_license(
     first = corpus.dictionary_slice(BASE, corpus.held)
     monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "round-b")
     second = corpus.dictionary_slice(BASE, corpus.held)
-    assert len(first) == 146 and len(second) == 146
+    # Exposure fix 2026-12-23: frac 0.08, cap 242 at base 2788, and
+    # heldout probe prompts screened out of the slice entirely.
+    assert corpus.DICTIONARY_FRAC == 0.08
+    assert len(first) == 242 and len(second) == 242
+    from zeref_talk_teacher import heldout_prompt_hashes, prompt_is_heldout
+    heldout = heldout_prompt_hashes()
+    assert not any(prompt_is_heldout(r["user"], heldout) for r in first)
+    assert row_fresh_weight(first[0], 20.0) == 3.0
     assert {r["user"] for r in first} != {r["user"] for r in second}
     for row in first:
         assert row["source"] == "zeref-dictionary-shelf"

@@ -272,7 +272,8 @@ def select_candidates(entries: list, seen_counts: dict,
 def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                                 existing_rows=None, hebbian_state=None,
                                 hebbian_fn=None, seen_counts=None,
-                                cap: int = DEFAULT_LESSON_CAP) -> dict:
+                                cap: int = DEFAULT_LESSON_CAP,
+                                heldout_hashes=None) -> dict:
     """Admit bounded definition lessons through the Talk teacher gate.
 
     Same rails as Talk and instruct lessons: quality screen, exactly-once
@@ -282,9 +283,13 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
     """
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from zeref_talk_teacher import (
-        canonical, hebbian_fast_step, lesson_quality_ok, lesson_text_hash,
-        ollama_teacher, review_with_format_retry, teacher_review_passed,
-        teacher_review_verdict, validate_talk_lesson_row)
+        canonical, hebbian_fast_step, heldout_prompt_hashes,
+        lesson_quality_ok, lesson_text_hash, ollama_teacher,
+        prompt_is_heldout, review_with_format_retry,
+        teacher_review_passed, teacher_review_verdict,
+        validate_talk_lesson_row)
+    if heldout_hashes is None:
+        heldout_hashes = heldout_prompt_hashes()
 
     call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
     ledger = list(ledger_entries or [])
@@ -355,6 +360,13 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                 or quality_failures >= 2):
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
+            continue
+        if prompt_is_heldout(lesson["question"], heldout_hashes):
+            # Heldout probe word: the landing bridge would hold this
+            # row forever. Skip before teacher review and Hebbian so
+            # the cap slot goes to a word that can actually land.
+            duplicates.append({**base, "status": "skipped:heldout",
+                               "gate_verdict": "heldout prompt hash"})
             continue
         attempts += 1
         ok, reason = lesson_quality_ok(
@@ -455,7 +467,7 @@ def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
                       "exact_first_line_pass": True,
                       "exactly_once": True,
                       "heartbeat_is_learning": False,
-                      "corpus_cap": "talk-lessons EXTRA 0.03 repeat 1"}}
+                      "corpus_cap": "talk-lessons EXTRA 0.04 repeat 1"}}
 
 
 # Semantic-fit deferral. Wiktionary sense order is etymology and

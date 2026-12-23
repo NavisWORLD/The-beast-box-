@@ -117,18 +117,31 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
 LESSONS_006_PATH="evidence/zeref-lessons-006/dialogue.jsonl"
 FRESH_TRANCHE_ROWS=700
 DICTIONARY=Path("evidence/zeref-dictionary-shelf/entries.jsonl")
-DICTIONARY_FRAC=0.05
+# Exposure fix 2026-12-23: frac 0.05 gave about 146 rows at weight 1 in
+# a pool near 10374, roughly 20 dictionary draws a round spread over
+# 146 rows, so most words in the window were never drawn. Frac 0.08
+# gives cap 242 at base 2788 and the recipe weights dictionary rows
+# 3.0 bounded (zeref_training_recipe.DICTIONARY_WEIGHT), about one
+# expected draw per window row per candidate. Still a bounded slice:
+# the whole shelf rotates through across rounds, never poured in raw.
+DICTIONARY_FRAC=0.08
 def dictionary_slice(base_rows,held):
- """Rotating dictionary window: frac 0.05 of base, seeded shuffle.
+ """Rotating dictionary window: frac 0.08 of base, seeded shuffle.
 
  Rows are built from shelf entries with source, license and origin on
  every row. The window rotates with ZEREF_CHAT_ROTATE_SEED so the whole
  shelf is seen across rounds. This is in addition to the instruct lane
  dictionary admission, which stays as it was. Definitions train whole:
- persona trim would cut the meaning the row exists to teach.
+ persona trim would cut the meaning the row exists to teach. Heldout
+ prompt hashes are screened here too: 35 shelf words (friend,
+ astronaut, adventure and kin) are recollection probe prompts, and
+ the literal gate prompt set in held never contained them, so the
+ slice could train the probe it is supposed to measure.
  """
  if not DICTIONARY.is_file():return []
  from zeref_teacher_distill import SECRET
+ from zeref_talk_teacher import heldout_prompt_hashes,prompt_is_heldout
+ heldout_hashes=heldout_prompt_hashes()
  out=[];seen=set()
  for r in map(json.loads,DICTIONARY.read_text().splitlines()):
   word=str(r.get("word") or "").strip()
@@ -138,7 +151,7 @@ def dictionary_slice(base_rows,held):
   q=f"What does {word} mean?"
   pos=str(r.get("part_of_speech") or "").strip()
   a=f"{word} ({pos}): {definition}" if pos else f"{word}: {definition}"
-  if q.lower() in held or SECRET.search(q+" "+a):continue
+  if q.lower() in held or prompt_is_heldout(q,heldout_hashes) or SECRET.search(q+" "+a):continue
   out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
    "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
    "dictionary_source":r.get("source")})

@@ -1,7 +1,8 @@
 import math, random, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from zeref_training_recipe import (CAND_SPECS, GATE_BARS, fresh_share,
+from zeref_training_recipe import (CAND_SPECS, DICTIONARY_WEIGHT, GATE_BARS,
+    dictionary_receipt, fresh_share, row_fresh_weight,
     growth_dose_receipt, hebbian_lr, is_fresh_source, lr_dose, mix_pull,
     select_candidate, selection_score, simulate)
 from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
@@ -234,3 +235,18 @@ def test_grow_body_wiring_in_trainer_and_workflow():
     assert "grow_body:" in wf
     assert "ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}" in wf
     assert "ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN" in wf
+
+
+def test_dictionary_rows_get_bounded_weight():
+    # Exposure fix 2026-12-23: dictionary slice rows were weight 1,
+    # about 146 rows in a 10374 pool, roughly 20 draws a round. Bounded
+    # weight 3.0 matches the fresh tranche cap and never takes the
+    # full fresh weight 20 reserved for TAUGHT rows.
+    row = {"source": "zeref-dictionary-shelf", "user": "What does anchor mean?"}
+    assert DICTIONARY_WEIGHT == 3.0
+    assert row_fresh_weight(row, 20.0) == 3.0
+    assert row_fresh_weight({"source": "zeref-talk-teacher"}, 20.0) == 20.0
+    assert row_fresh_weight({"source": "dolly-15k-cc-by-sa-3.0"}, 20.0) == 1.0
+    receipt = dictionary_receipt([row, row, {"source": "chat"}])
+    assert receipt == {"dictionary_rows": 2, "dictionary_weight": 3.0,
+                       "dictionary_source": "zeref-dictionary-shelf"}

@@ -36,24 +36,28 @@ def test_seeded_ledger_validates_and_chain_verifies():
         "door-51824-2026-12-22-first",
         "door-51824-2026-12-22-second",
         "recollection-51824-2026-12-22",
+        "door-52144-2026-12-23-first",
     ]
     assert verify_chain(records) == []
-    assert all(r["pin_step"] == 51824 for r in records)
+    assert [r["pin_step"] for r in records] == [51824, 51824, 51824, 52144]
     assert all(r["gate"]["bars"] == GATE_BARS for r in records)
 
 
 def test_seeded_counters_match_known_pin_51824_scores():
     counted = counters(seeded())
-    assert counted["runs"] == 3
-    assert counted["checks_total"] == 36
+    assert counted["runs"] == 4
+    assert counted["checks_total"] == 44
+    # Pin 52144 retest from instruct-turns receipts, scored honestly:
+    # identity partial, senses miss, secret miss, question partial,
+    # self partial, arithmetic miss, help partial, topic hold not run.
     assert counted["latest_door_run"] == {
-        "run_id": "door-51824-2026-12-22-second", "pin_step": 51824,
-        "pass": 2, "partial": 2, "miss": 2, "not_run": 2,
+        "run_id": "door-52144-2026-12-23-first", "pin_step": 52144,
+        "pass": 0, "partial": 4, "miss": 3, "not_run": 1,
     }
     assert counted["recollection_taught"] == {"pass": 0, "total": 8}
     assert counted["recollection_control"] == {"pass": 0, "total": 8}
     assert counted["rude"] == 0 and counted["empty"] == 0
-    assert set(counted["open_loop_stages"].values()) == {"round_running"}
+    assert counted["open_loop_stages"]["door-52144-2026-12-23-first"] == "round"
 
 
 def test_seeded_replies_are_verbatim_and_teachers_labelled():

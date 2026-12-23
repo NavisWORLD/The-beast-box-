@@ -148,9 +148,35 @@ def is_fresh_row(row):
         return False
     return bool(row.get("fresh_tranche")) or is_fresh_source(row.get("source"))
 
+# Dictionary exposure fix 2026-12-23: shelf rows entered the pool at
+# weight 1, about 146 rows among 10374, so a round drew roughly 20
+# dictionary rows total and most window words were never seen. Bounded
+# weight 3.0, the same cap as the fresh tranche, with the wider slice
+# in zeref_chat_corpus (frac 0.08, cap 242 at base 2788) gives about
+# one expected draw per window row per candidate. The source string
+# survives encode and pool_entry, so the weight reaches the trainer.
+# Gate bars unchanged; the gate still decides every promotion.
+DICTIONARY_SOURCE = "zeref-dictionary-shelf"
+DICTIONARY_WEIGHT = 3.0
+
+
+def is_dictionary_row(row):
+    return isinstance(row, dict) and row.get("source") == DICTIONARY_SOURCE
+
+
+def dictionary_receipt(rows):
+    """Count dictionary rows in a pool and the weight they get."""
+    count = sum(1 for row in rows or [] if is_dictionary_row(row))
+    return {"dictionary_rows": count,
+            "dictionary_weight": DICTIONARY_WEIGHT if count else None,
+            "dictionary_source": DICTIONARY_SOURCE}
+
+
 def row_fresh_weight(row, fresh_weight):
     if isinstance(row, dict) and row.get("fresh_tranche"):
         return min(float(fresh_weight), FRESH_TRANCHE_WEIGHT_CAP)
+    if is_dictionary_row(row):
+        return DICTIONARY_WEIGHT
     if is_fresh_row(row):
         return float(fresh_weight)
     return 1.0
