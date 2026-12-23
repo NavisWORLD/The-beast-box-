@@ -155,6 +155,91 @@ def row_fresh_weight(row, fresh_weight):
         return float(fresh_weight)
     return 1.0
 
+FRESH_TRANCHE_ROWS = 700
+
+def fresh_tranche_receipt(rows, fresh_weight=20.0):
+    """Count lessons and fresh tranche rows and the weight they get."""
+    lessons = 0
+    fresh = 0
+    weights = set()
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        if "lessons-006" in str(row.get("source") or ""):
+            lessons += 1
+        if row.get("fresh_tranche"):
+            fresh += 1
+            weights.add(row_fresh_weight(row, fresh_weight))
+    return {
+        "lessons_006_rows": lessons,
+        "fresh_tranche_rows": fresh,
+        "fresh_tranche_weight": (min(weights) if weights else None),
+        "fresh_tranche_weight_cap": FRESH_TRANCHE_WEIGHT_CAP,
+        "recipe_fresh_weight": float(fresh_weight),
+    }
+
+def fresh_tranche_guard(rows, fresh_weight=20.0,
+                        tranche_rows=FRESH_TRANCHE_ROWS):
+    """Fail closed when the tranche marker was dropped in transit.
+
+    Run 106 trained with fresh_tranche_rows 0 while 700 newest
+    lessons rows sat in the mix: encode and pool entry builders
+    dropped the marker, so weight 3 never reached the trainer.
+    A pool with at least a full tranche of lessons and zero fresh
+    rows is that break, never a valid mix, so refuse to train.
+    Pools with fewer lessons (fixtures, small mixes) pass.
+    """
+    receipt = fresh_tranche_receipt(rows, fresh_weight)
+    if receipt["lessons_006_rows"] >= tranche_rows \
+            and receipt["fresh_tranche_rows"] == 0:
+        raise ValueError(
+            "fresh_tranche marker lost: %d lessons-006 rows in pool "
+            "but 0 fresh_tranche rows; refusing to train at weight 1"
+            % receipt["lessons_006_rows"])
+    return receipt
+
+def pairing_receipt(seed, logs, paired_seed=False):
+    """Optimizer and RNG pairing receipt for one candidate.
+
+    Paired arms claim one identical raw trajectory from one seed.
+    That claim is checkable only when attempted updates, applied
+    optimizer steps, spike-skipped steps, optimizer group shape
+    and every RNG stream seed ride in the candidate receipt.
+    Applied must equal attempted minus skipped; anything else
+    means the pairing story and the optimizer disagree.
+    """
+    attempted = applied = None
+    skipped_steps = []
+    group_lrs = group_params = None
+    for entry in logs or []:
+        if not isinstance(entry, dict):
+            continue
+        if "attempted_updates" in entry:
+            attempted = entry["attempted_updates"]
+            applied = entry.get("applied_optimizer_steps")
+            group_lrs = entry.get("optimizer_group_lrs")
+            group_params = entry.get("optimizer_group_params")
+        if "skipped_batches" in entry:
+            skipped_steps = [s.get("step") for s in
+                             entry["skipped_batches"] or []
+                             if isinstance(s, dict)]
+    consistent = None
+    if attempted is not None and applied is not None:
+        consistent = bool(applied == attempted - len(skipped_steps))
+    return {
+        "seed": seed,
+        "paired_seed": bool(paired_seed),
+        "data_rng_seed": seed,
+        "conditioning_rng_seed": seed ^ 0xC054,
+        "mouth12_rng_seed": seed ^ 0x12D0,
+        "attempted_updates": attempted,
+        "applied_optimizer_steps": applied,
+        "skipped_batch_steps": skipped_steps,
+        "optimizer_group_lrs": group_lrs,
+        "optimizer_group_params": group_params,
+        "applied_equals_attempted_minus_skipped": consistent,
+    }
+
 def kept_dose_receipt(parent_steps, pin_steps, kept_step, attempted=320):
     """Kept dose beside the pin step counter, for the run report.
 
@@ -256,16 +341,21 @@ def effective_dose(step, decay, snapshot_kind="ema"):
 
 
 def snapshot_replaces_kept(score, step, best_score, best_step,
-                           min_score, dose_tolerance):
+                           min_score, dose_tolerance,
+                           chat_a_bar=None):
     """In-cycle snapshot choice for one candidate.
 
     Strict minimum always replaces. With a dose tolerance, a later
     snapshot also replaces the kept snapshot while its composite is
     within the tolerance of the best composite seen so far (the
     anchor is the true minimum, so replacements cannot chain upward)
-    and at or under the unchanged chat A bar. Step 0 never reaches
+    and at or under the chat A bar. The caller passes the actual
+    bar measured this run (pin re-scored, with tolerance); the
+    GATE_BARS constant is only the fallback for unmeasured calls
+    and goes stale as the pin improves. Step 0 never reaches
     here; it is diagnostic only.
     """
+    bar = GATE_BARS["chat_a"] if chat_a_bar is None else float(chat_a_bar)
     if best_score is None:
         return True
     if score < best_score and score <= min_score:
@@ -274,7 +364,7 @@ def snapshot_replaces_kept(score, step, best_score, best_step,
         return score < best_score
     return (step > best_step
             and score <= min_score + float(dose_tolerance)
-            and score <= GATE_BARS["chat_a"])
+            and score <= bar)
 
 
 def _record_score(rec):
@@ -298,14 +388,34 @@ def _record_dose(rec):
     return effective_dose(step, decay, kind)
 
 
-def _gate_clean(rec, score):
+def _bars(bars):
+    """Actual selection bars, falling back to the stale constants.
+
+    bars is {"chat_a": ..., "retention": ...} measured this run
+    from the re-scored pin. GATE_BARS froze at an older pin, so
+    dose preference judged gate-clean against headroom that may
+    no longer exist. Gate bars themselves never change here;
+    selection just stops reading the stale copy.
+    """
+    bars = bars or {}
+    chat_a = bars.get("chat_a")
+    retention = bars.get("retention")
+    return {
+        "chat_a": GATE_BARS["chat_a"] if chat_a is None else float(chat_a),
+        "retention": (GATE_BARS["retention"] if retention is None
+                      else float(retention)),
+    }
+
+
+def _gate_clean(rec, score, bars=None):
+    bars = _bars(bars)
     retention = rec.get("retention_nll")
-    return (score <= GATE_BARS["chat_a"]
+    return (score <= bars["chat_a"]
             and retention is not None
-            and float(retention) <= GATE_BARS["retention"])
+            and float(retention) <= bars["retention"])
 
 
-def challenger_replaces(incumbent, challenger):
+def challenger_replaces(incumbent, challenger, bars=None):
     """Pairwise candidate selection, folded in index order.
 
     A challenger better by more than DOSE_TOLERANCE always wins.
@@ -320,13 +430,13 @@ def challenger_replaces(incumbent, challenger):
     if chal_score < inc_score - DOSE_TOLERANCE:
         return True
     if (chal_score <= inc_score + DOSE_TOLERANCE
-            and _gate_clean(incumbent, inc_score)
-            and _gate_clean(challenger, chal_score)
+            and _gate_clean(incumbent, inc_score, bars)
+            and _gate_clean(challenger, chal_score, bars)
             and _record_dose(challenger) > _record_dose(incumbent)):
         return True
     return chal_score < inc_score and not (
-        _gate_clean(incumbent, inc_score)
-        and _gate_clean(challenger, chal_score)
+        _gate_clean(incumbent, inc_score, bars)
+        and _gate_clean(challenger, chal_score, bars)
         and _record_dose(incumbent) > _record_dose(challenger))
 
 
@@ -343,7 +453,7 @@ def selection_score(chat_a_nll, retention_nll,
     bar = GATE_BARS["retention"] if retention_bar is None else retention_bar
     return float(chat_a_nll) + max(0.0, float(retention_nll) - float(bar))
 
-def select_candidate(records):
+def select_candidate(records, bars=None):
     """Fold challenger_replaces in index order.
 
     This is the same pairwise rule the split round applies as each
@@ -354,7 +464,7 @@ def select_candidate(records):
     ordered = sorted(records, key=lambda r: int(r.get("index", 0)))
     best = ordered[0]
     for rec in ordered[1:]:
-        if challenger_replaces(best, rec):
+        if challenger_replaces(best, rec, bars):
             best = rec
     return best
 
