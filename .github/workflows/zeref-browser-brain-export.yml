@@ -16,9 +16,12 @@
 #
 # What it does, in order, failing closed at every step (a failure anywhere
 # opens nothing and leaves main untouched):
-#   1. Read the pin from main and the landed manifest. If the pin has not
-#      moved past the landed manifest, exit quietly: nothing new to export.
-#      (A rollback to a lower step also exits quietly here; a human can
+#   1. Read the pin from main and the landed manifest. If the pin step
+#      and checkpoint both match the landed manifest, exit quietly:
+#      nothing new to export. A same-step checkpoint change exports
+#      too; comparing only the step would serve the old checkpoint
+#      under the new pin. (A rollback to a lower step with a
+#      different checkpoint also exports; a human can
 #      dispatch manually if a rollback ever needs exporting.)
 #   2. Download the pinned release tarball and verify its sha256 against the
 #      pin's release_asset_sha256. Extract accepted-checkpoint/.
@@ -96,7 +99,10 @@ jobs:
               conditioning.get("path") != "cond54_direct" or
               conditioning.get("dimensions") != 54
           )
+          checkpoint_mismatch = (
+              pin["checkpoint_sha256"] != man["provenance"]["checkpoint_sha256"])
           needed = (pin["training_steps"] > man["provenance"]["training_steps"]
+                    or checkpoint_mismatch
                     or browser_conditioning_missing)
           if needed:
               import subprocess
@@ -111,6 +117,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"export_needed={'true' if needed else 'false'}\n")
               f.write(f"pin_step={pin['training_steps']}\n")
+          print("checkpoint mismatch:", checkpoint_mismatch)
           print("browser condition54 export missing:", browser_conditioning_missing)
           print("export needed:", needed)
           PY
