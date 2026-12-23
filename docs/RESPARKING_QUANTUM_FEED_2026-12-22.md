@@ -115,3 +115,36 @@ respark vectors in the bank. Gate contract unchanged.
   resparked and never promoted.
 - New live QPU arms need Cory explicit review. None fired here; CHSH
   daily shape unchanged.
+
+## Respark combo and eternity module (parent tests, same day)
+
+Parent feed test, ibm_marrakesh dbp2818ou4as73cstj5g p=0.844042, 54D
+N=sin(PN+alpha b), 5000 ticks: none still 5000 div 0; one_channel_raw
+still 32 div 0.0145; all_same_raw still 16 div 0.0603 mean +0.0605;
+all_indep_raw still 0 div 0.0912 mean +0.0613; all_indep_centered
+2(x-p) still 0 div 0.081 mean +0.0002; phase_u div 0.065;
+derivative_only div 0.1137 highest, mean 0; centered+phase div 0.0325
+weak. Alpha centered: 0.03 div 0.0244, 0.1 div 0.081, 0.2 div 0.1593,
+0.4 div 0.298, maxabs 0.6108, no saturation in 54D. Adaptive homeostatic
+dose div 0.1703, mean about 0.
+
+Combo wired: independent respark per channel (not broadcast), centering
+2(x-p), derivative/change channel, slow bias root separate, adaptive
+alpha capped 0.4 in 54D and 0.1 scalar, phase secondary at 0.02 weight.
+Linear clip, not tanh: tanh reintroduced bias (measured state mean
++0.54 in our first cut; linear combo mean +0.0025 over 200 ticks x 54).
+Counters: still_steps, diversity, saturation, mean on every eternity
+snapshot; resparks drawn, source jobs and positions on respark counters.
+
+Eternity module: Psi[12][42] default (504 resident, growable shape),
+parent test shape 12x9=108 resident. Parent numbers: T=10000 div 0.3024
+maxabs 0.8993 mean +0.0325 chain 1208e4231e8b09b1, checkpoints 10,
+dropped 0; T=50000 div 0.2955 maxabs 0.8924 mean +0.0341 chain
+1e06ef757ccfd9ac, checkpoints 50; recompute identical. Our in-repo
+coupling differs, so our numbers differ and are reported as ours:
+12x9, T=1000, diversity 0.120, mean +0.051, maxabs 0.270, still 0,
+saturation 0, checkpoints 1, dropped 0, recompute identical. Hash-chained
+checkpoints every 1000 ticks. Onyxx displays eternity counters beside
+the recorded counters. Honest bound: bounded-resident folded state,
+unbounded total by recompute; not a literal infinite tensor, not zero
+latency, not a new measurement.
