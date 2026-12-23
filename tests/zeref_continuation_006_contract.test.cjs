@@ -107,7 +107,9 @@ test('2026-10-17 Alien Injection 001: capped filtered TALK-006 slice in the chat
 test('fix 003: same chat yardstick as the public pin, character check, warm slice',()=>{
  const t=read('scripts/zeref_continuation_006.py'),mix=read('scripts/zeref_chat_corpus.py'),c=read('scripts/zeref_character_check.py');
  assert.ok(t.includes('original_chat=pair_nll(bar_model,chat_t)'),'pin re-measured with the public-pin formula');
- assert.ok(t.includes('ce=lambda m:selection_score(pair_nll(m,chat_t),nll(m,retention))'),'best-in-cycle on A plus retention excess, B never selects');
+ assert.ok(t.includes('ce=lambda m:selection_score(pair_nll(m,chat_t),nll(m,retention),retention_bar_actual)'),'best-in-cycle on A plus retention excess over actual bar, B never selects');
+ assert.ok(t.includes('fresh_tranche_guard(chat_pool,20.0)'),'fresh tranche guard fails closed before training');
+ assert.ok(t.includes('chat_pool.append(M12.pool_entry(example))'),'one pool builder both lanes preserves fresh_tranche');
  assert.ok(t.includes('chat_bar=max(.01,original_chat)'),'no hidden margin');
  assert.ok(t.includes('"character_no_rude_or_unsafe_regression"'));
  assert.ok(c.includes('candidate["rude_or_unsafe"]<=parent["rude_or_unsafe"]'));
