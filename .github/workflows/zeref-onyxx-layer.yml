@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
       - 'scripts/zeref_onyxx_layer.py'
+      - 'beastbox/spark_signal.py'
+      - 'beastbox/spark_feed.py'
+      - 'beastbox/quantum_feed.py'
       - 'scripts/zeref_appetite_loop.py'
       - 'scripts/zeref_license_registry.py'
       - 'scripts/zeref_select_study_event.py'
@@ -37,6 +40,10 @@ on:
       - 'tests/test_zeref_onyxx_publish.py'
       - 'tests/test_heartbeat_sensorium.py'
       - 'tests/test_zeref_onyxx_layer.py'
+      - 'beastbox/spark_signal.py'
+      - 'beastbox/spark_feed.py'
+      - 'beastbox/quantum_feed.py'
+      - 'tests/test_spark_signal.py'
       - 'scripts/zeref_select_study_event.py'
       - 'scripts/zeref_self_study.py'
       - 'tests/test_zeref_study_event_selector.py'
@@ -72,7 +79,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -160,6 +167,16 @@ jobs:
           ACTUAL=$(sha256sum build/onyxx/quantum-dice-table.bin | cut -d' ' -f1)
           [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
           echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
+      - name: Fetch the latest Rigetti SIMULATED spark ticks (best effort)
+        continue-on-error: true
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/onyxx
+          : > build/onyxx/spark-ticks.jsonl
+          if git fetch --quiet --depth 1 origin zeref-spark; then
+            git show origin/zeref-spark:zeref/ticks.jsonl | tail -n 600 > build/onyxx/spark-ticks.jsonl || true
+          fi
+          echo "spark tick bytes: $(wc -c < build/onyxx/spark-ticks.jsonl) (SIMULATED, rigetti.sim.qvm)"
       - name: Run one Onyxx cycle and publish its ledger pointers
         id: cycle
         run: |
@@ -181,6 +198,7 @@ jobs:
           if [ -f onyxx-data/zeref/sensor-inbox.json ]; then args+=(--onyxx-sensors onyxx-data/zeref/sensor-inbox.json); fi
           if [ -s build/onyxx/study-event.json ]; then args+=(--study-event build/onyxx/study-event.json); fi
           if [ -s build/onyxx/qvm-receipt.json ]; then args+=(--qvm-receipt build/onyxx/qvm-receipt.json); fi
+          if [ -s build/onyxx/spark-ticks.jsonl ]; then args+=(--spark-ticks build/onyxx/spark-ticks.jsonl); fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
           publish_result=$(python3 scripts/zeref_onyxx_publish.py --record build/onyxx/record.json --data-dir onyxx-data/zeref)
           echo "$publish_result"
@@ -255,6 +273,14 @@ jobs:
               raise SystemExit("remote metadata and manifest record counts differ")
           if (meta.get("cadence") or {}).get("stale_after_s") != 900:
               raise SystemExit("remote metadata cadence receipt missing")
+          spark_signal = latest.get("spark_signal")
+          if not isinstance(spark_signal, dict) or len(spark_signal.get("vector36") or []) != 36:
+              raise SystemExit("remote latest spark_signal block missing or malformed")
+          if (meta.get("spark_signal") or {}).get("vector36") != spark_signal.get("vector36"):
+              raise SystemExit("remote metadata spark_signal does not match latest")
+          if spark_signal.get("applied") is True and not any(spark_signal["vector36"]):
+              raise SystemExit("spark_signal applied true with all-zero vector36")
+          print(f"SPARK_SIGNAL applied={spark_signal.get('applied')} presence={spark_signal.get('presence')} norm={spark_signal.get('norm')} saturation={spark_signal.get('saturation_fraction')} tick={spark_signal.get('tick')} age_s={spark_signal.get('tick_age_seconds')}")
           print(f"ONYXX_REMOTE_READBACK_PASS tick={local['tick']} chain_seq={local['chain_seq']} record_hash={ledger['record_hash']}")
           PY
       - name: Keep the receipt
