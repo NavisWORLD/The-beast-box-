@@ -24,7 +24,13 @@ def test_public_router_routes_only_the_simulated_spark(tmp_path):
     r = LiveRouter(tmp_path / "r.jsonl", scope="public", fetch=lambda: latest(now), clock=lambda: now)
     out = r.route_turn("t1")
     assert out["summary"]["tally"]["simulated"] > 0 and out["summary"]["inputs"].keys() == {"quantum_rigetti"}
-    assert len(out["condition54"]) == 54 and not any(out["condition54"][18:])  # no private or world slot is live
+    assert len(out["condition54"]) == 54
+    # Slots 18-53 carry the spark signal (state/derivative SIMULATED,
+    # respark RECORDED-derived), never a private or world band.
+    assert any(out["condition54"][18:54])
+    assert out["summary"]["spark_signal"]["applied"] is True
+    assert out["summary"]["spark_signal"]["blocks"]["state"]["source"] == "SIMULATED"
+    assert out["summary"]["spark_signal"]["blocks"]["respark"]["source"] == "RECORDED-derived"
     assert out["summary"]["spark"]["state"] == "ok" and "SIMULATED" in out["summary"]["label"]
 
 
@@ -133,7 +139,7 @@ def test_guest_gets_routing_summary_but_no_condition_for_a_model_without_cond54(
 
 def test_guest_is_conditioned_only_when_the_model_declares_cond54(monkeypatch, tmp_path):
     code, out, sent = _guest(monkeypatch, tmp_path, cond54=True)
-    assert code == 200 and len(sent["body"]["condition54"]) == 54 and not any(sent["body"]["condition54"][18:])
+    assert code == 200 and len(sent["body"]["condition54"]) == 54 and any(sent["body"]["condition54"][18:54])
     assert out["routing"]["condition54_used"] is True
     assert "guest_identity" not in (tmp_path / "routing-receipts-guest.jsonl").read_text()
 
