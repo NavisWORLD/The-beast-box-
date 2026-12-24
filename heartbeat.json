@@ -1,28 +1,30 @@
 {
  "disk_free_mb": 74611,
  "last_batch": {
-  "grad_norm": 5.128857135772705,
+  "grad_norm": 7.3059983253479,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 2,
-   "zeref-identity-001": 1,
+   "zeref-knowledge-002": 1,
    "zeref-lessons-003": 1,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-005": 1,
-   "zeref-lessons-006": 6,
-   "zeref-talk-teacher": 1,
-   "zeref-world-001": 2
+   "zeref-lessons-006": 3,
+   "zeref-lessons-007": 1,
+   "zeref-music-features-002": 1,
+   "zeref-qa-001": 2,
+   "zeref-talk-teacher": 3,
+   "zeref-world-001": 1
   },
-  "step": 204
+  "step": 209
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 4.69582986831665, \"sources\": {\"game\": 2, \"zeref-dictionary-shelf\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 6, \"zeref-talk-teacher\": 2, \"zeref-world-001\": 2}, \"step\": 202}",
-  "ZEREF_006_BATCH={\"grad_norm\": 6.153963565826416, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 2, \"zeref-lessons-004\": 2, \"zeref-lessons-006\": 6, \"zeref-music-features-002\": 1, \"zeref-talk-teacher\": 2, \"zeref-warm-002\": 1, \"zeref-world-001\": 1}, \"step\": 203}",
-  "ZEREF_006_BATCH={\"grad_norm\": 5.128857135772705, \"sources\": {\"game\": 2, \"zeref-identity-001\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 2, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 6, \"zeref-talk-teacher\": 1, \"zeref-world-001\": 2}, \"step\": 204}"
+  "ZEREF_006_INCYCLE_EMA_SELECTION={\"step\": 208, \"applied_steps\": 205, \"selection_score\": 3.373347209393978, \"ema_decay\": 0.98, \"parent_weight\": 0.015898110709919634}",
+  "ZEREF_006_INCYCLE_SELECTION={\"step\": 208, \"selection_score\": 3.3737849667668343, \"lr\": 4.3706300418942425e-06}",
+  "ZEREF_006_BATCH={\"grad_norm\": 7.3059983253479, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 3, \"zeref-lessons-007\": 1, \"zeref-music-features-002\": 1, \"zeref-qa-001\": 2, \"zeref-talk-teacher\": 3, \"zeref-world-001\": 1}, \"step"
  ],
- "log_bytes": 506589,
- "mem_available_mb": 8986,
+ "log_bytes": 508405,
+ "mem_available_mb": 8997,
  "run_id": "51525723398",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 5806,
- "ts": 1798107026.826033
+ "trainer_rss_mb": 5807,
+ "ts": 1798107088.4955075
 }
