@@ -1,27 +1,29 @@
 {
  "disk_free_mb": 76524,
  "last_batch": {
-  "grad_norm": 9.197442054748535,
+  "grad_norm": 9.406285285949707,
   "sources": {
    "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
+   "zeref-identity-001": 1,
+   "zeref-knowledge-002": 1,
    "zeref-lessons-003": 1,
-   "zeref-lessons-004": 1,
-   "zeref-lessons-006": 6,
-   "zeref-lyrics-001": 1,
-   "zeref-talk-teacher": 5
+   "zeref-lessons-005": 1,
+   "zeref-lessons-006": 7,
+   "zeref-qa-001": 1,
+   "zeref-talk-teacher": 2
   },
-  "step": 283
+  "step": 288
  },
  "last_lines": [
-  "ZEREF_006_BATCH={\"grad_norm\": 10.979901313781738, \"sources\": {\"game\": 1, \"zeref-dad-voice-001\": 2, \"zeref-dictionary-shelf\": 1, \"zeref-funny-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 2, \"zeref-lessons-006\": 3, \"zeref-talk-teacher\": 3, \"zeref-warm-002\": 1, \"zeref-world-001\": 1}, \"step\":",
-  "ZEREF_006_BATCH={\"grad_norm\": 8.222429275512695, \"sources\": {\"game\": 1, \"zeref-dad-voice-001\": 2, \"zeref-knowledge-002\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 6, \"zeref-talk-teacher\": 4, \"zeref-world-001\": 1}, \"step\": 282}",
-  "ZEREF_006_BATCH={\"grad_norm\": 9.197442054748535, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-004\": 1, \"zeref-lessons-006\": 6, \"zeref-lyrics-001\": 1, \"zeref-talk-teacher\": 5}, \"step\": 283}"
+  "ZEREF_006_BATCH={\"grad_norm\": 5.603255748748779, \"sources\": {\"game\": 1, \"talk006-alien-authored\": 1, \"zeref-dictionary-shelf\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-006\": 6, \"zeref-qa-001\": 1, \"zeref-talk-teacher\": 1, \"zeref-world-001\": 3}, \"step\": 287}",
+  "ZEREF_006_BATCH={\"grad_norm\": 9.406285285949707, \"sources\": {\"dolly-15k-cc-by-sa-3.0\": 1, \"game\": 1, \"zeref-identity-001\": 1, \"zeref-knowledge-002\": 1, \"zeref-lessons-003\": 1, \"zeref-lessons-005\": 1, \"zeref-lessons-006\": 7, \"zeref-qa-001\": 1, \"zeref-talk-teacher\": 2}, \"step\": 288}",
+  "ZEREF_006_REAL_CPU_UPDATE={\"step\": 288, \"train_loss\": 2.97568941116333, \"anchor_drift\": 0.0008689298410899937, \"grad_norm\": 9.406285285949707}"
  ],
- "log_bytes": 296343,
- "mem_available_mb": 9852,
+ "log_bytes": 297843,
+ "mem_available_mb": 9806,
  "run_id": "51569071743",
  "schema": "zeref-round-heartbeat-v1",
  "trainer_rss_mb": 5233,
- "ts": 1798123652.6273916
+ "ts": 1798123714.5141563
 }
