@@ -103,7 +103,7 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-lessons-003/dialogue.jsonl",0.27,1),  # 2026-10-24 all-subjects lessons (authored, held-out slice in heldout.jsonl is never loaded)
  ("evidence/zeref-lessons-004/dialogue.jsonl",0.35,1),
  ("evidence/zeref-lessons-005/dialogue.jsonl",0.18,1),  # 2026-10-25 grade 3-6 English/math/world lessons (authored; heldout.jsonl never loaded; deduped vs Gate v2 sets A and B)
- ("evidence/zeref-lessons-006/dialogue.jsonl",0.65,1),
+ ("evidence/zeref-lessons-006/dialogue.jsonl",0.70,1),
  ("evidence/zeref-lessons-007/dialogue.jsonl",0.05,1),
  ("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,1),
  ("evidence/zeref-talk-lessons/dialogue.jsonl",0.04,1),
@@ -114,6 +114,17 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
 # every lesson plus growth headroom enters. Talk cap 0.03 gave cap 86,
 # below the 85 landed rows plus growth, so frac 0.04 gives cap 116.
 # Dictionary shelf joins as its own rotating EXTRA style slice below.
+# Cap audit 2026-12-23 (Cory order, fix and continue): the lessons cap is
+# a bounded resident window, not a deleting or lifetime ceiling. The
+# archive file is append-only, the newest 700 fresh rows always enter,
+# and older rows rotate by the per-cycle seed. But frac 0.65 cap 5177
+# against 5173 landed rows left 4 rows of headroom, so any new teaching
+# tranche would push older lessons out of the resident window and dilute
+# exposure at a fixed 320 attempt dose. Frac 0.70 gives cap 6505 at base
+# 2788: the whole 5269 row pack enters with 1236 rows of headroom, still
+# a bounded share of the mix. Gate bars, heldout, screens unchanged. The
+# contract test now fails when headroom drops under one fresh tranche
+# (700 rows), so the next squeeze is caught early, not at 4 rows.
 LESSONS_006_PATH="evidence/zeref-lessons-006/dialogue.jsonl"
 FRESH_TRANCHE_ROWS=700
 DICTIONARY=Path("evidence/zeref-dictionary-shelf/entries.jsonl")
