@@ -3,31 +3,31 @@
  "label": "Scheduled read-only reader: Zeref chooses his own topics from his world and chats (deterministic, seeded by his latest heart seed). GET-only from Wikipedia, Gutenberg, Wikisource and Wikimedia Commons.",
  "picks": [
   {
-   "license": "Public domain (USA)",
-   "reason": "he wondered about it himself: \"Inseientity,) is or two kinds are and way to gather evidence, and keep it safe.\" (his own curiosity, growing mind)",
-   "title": "Frankenstein",
-   "topic": "kinds",
-   "url": "https://www.gutenberg.org/cache/epub/84/pg84.txt"
+   "license": "CC BY-SA 4.0",
+   "reason": "the word 'stone' came up 4x in his recent chats (questions count double)",
+   "title": "Rock (geology)",
+   "topic": "stone",
+   "url": "https://en.wikipedia.org/w/index.php?title=Rock%20%28geology%29&oldid=1386544188"
   },
   {
    "license": "CC BY-SA 4.0",
-   "reason": "the word 'stone' came up 4x in his recent chats (questions count double)",
-   "title": "Stone",
-   "topic": "stone",
-   "url": "https://en.wikisource.org/w/index.php?title=Stone&oldid=15051136"
+   "reason": "the word 'person' came up 4x in his recent chats (questions count double)",
+   "title": "A Counterfeit\u2014a Plated Person\u2014",
+   "topic": "person",
+   "url": "https://en.wikisource.org/w/index.php?title=A%20Counterfeit%E2%80%94a%20Plated%20Person%E2%80%94&oldid=13808499"
   },
   {
    "license": "Public domain (USA)",
-   "reason": "the word 'lost' came up 16x in his recent chats (questions count double)",
-   "title": "Pride and Prejudice",
-   "topic": "lost",
-   "url": "https://www.gutenberg.org/cache/epub/1342/pg1342.txt"
-  },
-  {
-   "license": "Public domain (USA)",
-   "reason": "the word 'drawing' came up 4x in his recent chats (questions count double)",
+   "reason": "the word 'kindness' came up 4x in his recent chats (questions count double)",
    "title": "Moby Dick",
-   "topic": "drawing",
+   "topic": "kindness",
+   "url": "https://www.gutenberg.org/cache/epub/2701/pg2701.txt"
+  },
+  {
+   "license": "Public domain (USA)",
+   "reason": "the word 'brighter' came up 4x in his recent chats (questions count double)",
+   "title": "Moby Dick",
+   "topic": "brighter",
    "url": "https://www.gutenberg.org/cache/epub/2701/pg2701.txt"
   }
  ],
@@ -37,6 +37,12 @@
    "skip_reason": "no_on_topic_passage_found_on_any_shelf",
    "title": null,
    "topic": "inseientity"
+  },
+  {
+   "kept_for_lessons": false,
+   "skip_reason": "duplicate_passage_already_kept",
+   "title": "Frankenstein",
+   "topic": "kinds"
   },
   {
    "kept_for_lessons": false,
@@ -52,14 +58,26 @@
   },
   {
    "kept_for_lessons": false,
-   "skip_reason": "keep_filter_rejected",
-   "title": "Universe",
+   "skip_reason": "no_on_topic_passage_found_on_any_shelf",
+   "title": null,
    "topic": "cosmos"
+  },
+  {
+   "kept_for_lessons": false,
+   "skip_reason": "duplicate_passage_already_kept",
+   "title": "Pride and Prejudice",
+   "topic": "lost"
+  },
+  {
+   "kept_for_lessons": false,
+   "skip_reason": "duplicate_passage_already_kept",
+   "title": "Moby Dick",
+   "topic": "drawing"
   }
  ],
  "schema": "zeref-chooses-latest/v1",
  "wonder": {
-  "at_utc": "2026-12-24T02:13:01+00:00",
+  "at_utc": "2026-12-24T06:45:13+00:00",
   "label": "her own curiosity (raw growing-mind output, unedited)",
   "lane": "github_actions_local_growing",
   "speaker": "zeref-growing",
