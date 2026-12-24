@@ -673,13 +673,55 @@ def initial_state() -> dict:
     return state
 
 
+def spark_signal_block(spark_ticks=None, spark_now=None) -> dict:
+    """Published spark signal for cond54 slots 18-53, additive.
+
+    spark_ticks is a list of recorded Rigetti SIMULATED tick rows or a
+    path to a ticks JSONL file. The vector comes from the one shared
+    producer (beastbox.spark_signal) that training and guest serving
+    use, so the published vector Talk consumes is the same transform
+    the model trained on. Absent, stale, or unreadable ticks publish
+    exact zeros with applied False and a labeled sidecar, never a fake
+    measured zero and never a broken cycle.
+    """
+    try:
+        from beastbox.spark_signal import absent_signal, spark_signal
+        ticks = spark_ticks
+        if isinstance(ticks, (str, Path)):
+            from beastbox.spark_feed import load_ticks
+            ticks = load_ticks(str(ticks), 600)
+        if not ticks:
+            result = absent_signal("ABSENT", "no spark ticks supplied to the layer")
+        else:
+            result = spark_signal(list(ticks), now=spark_now)
+    except Exception as exc:
+        from beastbox.spark_signal import absent_signal
+        result = absent_signal(
+            "INVALID", f"spark ticks unreadable: {type(exc).__name__}")
+    sidecar = result["sidecar"]
+    return {"vector36": result["vector36"],
+            "slots": sidecar["slots"],
+            "applied": sidecar["applied"],
+            "presence": sidecar["presence"],
+            "norm": sidecar["norm"],
+            "saturation_fraction": sidecar["saturation_fraction"],
+            "tick": sidecar["tick"],
+            "tick_age_seconds": sidecar["age_seconds"],
+            "mask36": sidecar["mask36"],
+            "blocks": sidecar["blocks"],
+            "label": sidecar["label"],
+            "transform": sidecar["transform"],
+            "schema": sidecar["schema"]}
+
+
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
                     sensors_path=None, qvm_receipt=None,
                     spark_receipt=None, game_events=None,
                     game_age_s=None,
-                    base_temperature: float = 0.7) -> tuple[dict, dict]:
+                    base_temperature: float = 0.7,
+                    spark_ticks=None, spark_now=None) -> tuple[dict, dict]:
     """Run one onyxx cycle. Returns (cycle_record, new_state).
 
     The backbone is one Appetite Loop cycle, run with validated browser
@@ -914,6 +956,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "cns": cns,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
+        "spark_signal": spark_signal_block(spark_ticks, spark_now),
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,
@@ -966,6 +1009,10 @@ def main(argv=None) -> int:
     parser.add_argument("--spark-receipt",
                         help="HER54 receipt or normalized spark receipt "
                              "JSON (production spark step attestation)")
+    parser.add_argument("--spark-ticks",
+                        help="recorded Rigetti SIMULATED spark ticks JSONL "
+                             "(tail) for the published spark_signal block; "
+                             "absent means labeled zeros, cycle proceeds")
     parser.add_argument("--out", required=True, help="cycle record JSON")
     args = parser.parse_args(argv)
 
@@ -980,11 +1027,14 @@ def main(argv=None) -> int:
             spark_arg = True
         else:
             spark_arg = None
+        import time as _time
         record, new_state = run_onyxx_cycle(
             state, study_event=event, dice_table=args.dice_table, pin=pin,
             spark_live=spark_arg, injector_path=args.injector_receipts,
             sensors_path=args.onyxx_sensors, qvm_receipt=qvm_receipt,
-            spark_receipt=args.spark_receipt)
+            spark_receipt=args.spark_receipt,
+            spark_ticks=args.spark_ticks,
+            spark_now=_time.time() if args.spark_ticks else None)
     except Exception as exc:  # fail-closed: write nothing
         print("onyxx cycle failed: %r" % (exc,), file=sys.stderr)
         return 2
