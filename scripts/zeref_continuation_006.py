@@ -281,6 +281,29 @@ def cond54_bank():
  from beastbox.spark_feed import load_ticks,tick_condition54
  ticks=load_ticks(COND54_TICKS,int(os.environ.get("ZEREF_COND54_MAX_TICKS","600")))
  rows=[tick_condition54(t) for t in ticks]
+ # Spark signal wire: slots 18-53 were exact zeros in every bank row, so
+ # cond_in columns 18-53 never received gradient. Fill them from the one
+ # shared producer (beastbox.spark_signal), causally up to each row's own
+ # tick: state 18-29 and derivative 30-41 SIMULATED, respark 42-53
+ # RECORDED-derived. Slots 7 and 12-17 are untouched, drop stays 0.5,
+ # gate scoring stays unconditioned, heldout is untouched.
+ _spark_series=[];_spark_info={"label":"spark state/derivative SIMULATED; respark RECORDED-derived","rows":0}
+ try:
+  from beastbox.spark_signal import apply_to_cond54 as _apply_spark,spark_signal_series as _spark_fn
+  _spark_series=_spark_fn(ticks)
+  _last=_spark_series[-1]["sidecar"] if _spark_series else None
+  _spark_info={"label":"spark state/derivative SIMULATED (rigetti.sim.qvm, not QPU); respark RECORDED-derived",
+   "slots":"18-53","transform":_last["transform"] if _last else None,
+   "last_norm":_last["norm"] if _last else None,
+   "last_saturation_fraction":_last["saturation_fraction"] if _last else None,
+   "last_presence":_last["presence"] if _last else "ABSENT"}
+ except Exception as _e:
+  _spark_series=[];_spark_info={"label":"spark state/derivative SIMULATED; respark RECORDED-derived","error":type(_e).__name__}
+ def _with_spark(vec,i):
+  if i<len(_spark_series) and _spark_series[i]["sidecar"]["applied"]:
+   from beastbox.spark_signal import apply_to_cond54 as _apply_spark
+   return _apply_spark(vec,_spark_series[i]),1
+  return vec,0
  # 2026-12-22 resparking wire: RECORDED IBM hardware measurements enter the
  # cond54 quantum band beside the Rigetti SIMULATED ticks. One respark
  # vector after every 8 ticks, positions 0.. in order, each labelled
@@ -298,15 +321,17 @@ def cond54_bank():
    "first_draw":_respark_rows[0]["draw"] if _respark_rows else None}
  except Exception as _e:
   _respark_rows=[];_respark_info={"label":"RECORDED-derived/SIMULATED-respark","error":type(_e).__name__}
- _bank=[]
+ _bank=[];_spark_signal_rows=0
  for _i,_r in enumerate(rows):
-  _bank.append(_r["cond54"])
+  _vec,_dosed=_with_spark(_r["cond54"],_i);_bank.append(_vec);_spark_signal_rows+=_dosed
   if (_i+1)%_stride==0 and _respark_rows:
-   _bank.append(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"])
+   _vec,_dosed=_with_spark(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"],_i)
+   _bank.append(_vec);_spark_signal_rows+=_dosed
+ _spark_info["rows"]=_spark_signal_rows
  _COND_BANK.extend(_bank)
- COND_INFO.update({"respark":_respark_info,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
+ COND_INFO.update({"respark":_respark_info,"spark_signal":_spark_info,"spark_signal_rows":_spark_signal_rows,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
-  "label":"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; other bands masked 0.0",
+  "label":"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark signal (state/derivative SIMULATED, respark RECORDED-derived)",
   "pairing":("by deterministic sha256 content key of each row's token ids (opt-in ZEREF_COND54_PAIR=content; content-keyed, not semantic)" if COND54_PAIR=="content"
    else "by training-step time, not by meaning (no owner sensor feed in training yet)")})
  print("ZEREF_COND54_BANK="+json.dumps(COND_INFO,sort_keys=True),flush=True)
