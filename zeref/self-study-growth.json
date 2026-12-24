@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 14,
-    "ledger_entries": 93,
-    "native_attempts": 48,
-    "teacher_review_pass_rate": 0.041667,
+    "comparable_topic_trajectories": 15,
+    "ledger_entries": 94,
+    "native_attempts": 49,
+    "teacher_review_pass_rate": 0.040816,
     "teacher_review_passes": 2,
-    "teacher_reviews": 48
+    "teacher_reviews": 49
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "140a838f459dd0ac",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wiktionary.org/wiki/access",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-21T20:20:30.347460Z",
-      "topic": "access",
-      "word_count": 4
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "9d922c172ef4d181",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-24T14:19:50.205036Z",
       "topic": "spain",
       "word_count": 11
+    },
+    {
+      "checkpoint_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
+      "id": "3a2ec6c3cd25f567",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://simple.wikipedia.org/wiki/Spain",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-24T16:19:26.712762Z",
+      "topic": "spain",
+      "word_count": 7
     }
   ],
   "ledger_chain_verified": true,
@@ -410,6 +410,17 @@
       "source_term_coverage_delta": -0.142857,
       "source_url": "https://en.wiktionary.org/wiki/remember",
       "topic": "remember"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://simple.wikipedia.org/wiki/Spain",
+      "topic": "spain"
     },
     {
       "attempts": 3,
