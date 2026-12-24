@@ -24,15 +24,16 @@
  "license": "Original authored text for Cory Davis; no third-party corpus.",
  "mix_cap": {
   "entry": "scripts/zeref_chat_corpus.py EXTRA",
-  "frac": 0.65,
-  "note": "cap raised 0.60 to 0.65 on 2026-12-22 force feed audit: cap 4182 at base 2788 truncated the 4401 row pack, cap 5177 admits every lesson plus growth headroom. Lessons train verbatim, persona trim exempt, newest 700 rows carry bounded fresh weight capped at 3.0 in the recipe.",
+  "frac": 0.7,
+  "note": "cap audit 2026-12-23 Cory fix and continue order: frac 0.65 cap 5177 at base 2788 left 4 rows of headroom against 5173 landed lessons, so new teaching would rotate older lessons out of the bounded resident window. The cap is a resident window, not a deleting or lifetime ceiling: archive append-only, newest 700 fresh rows always enter at bounded weight 3.0, older rows rotate by per-cycle seed. Frac 0.70 gives cap 6505, whole 5269 row pack enters with 1236 rows headroom. Gate bars, heldout 140, screens unchanged.",
   "repeat": 1
  },
  "schema": "zeref-lessons-006",
  "sha256": {
-  "dialogue.jsonl": "a38df7b8fe43592cc884c3e58acdcf70d8ffd1a3558e9aad27a8c6850018a13f",
+  "dialogue.jsonl": "5f1d0baa55c841440fadc033a2bcdc16949344b0a092c32988dd150f87d5bdfc",
   "heldout.jsonl": "d941141c71b171e8842cc8bd333c3cebba5e9caeff9c94621bf9d11fbc98f222"
  },
+ "teach_door10_2026_12_23": "96 newly authored rows appended 2026-12-23 aimed at door misses still open at pin 52784 cycle 108 (senses and recall miss, identity and self partial): senses10 24 labels MEASURED DERIVED SIMULATED CARRIED six each, sight and hearing as numbers not pictures or recordings; recall10 24 secret word same conversation with Cory named; identity10 16 naming Zeref and Cory clean; self10 16 coherent self, chain memory, bounded growth, teacher behind glass, Zeref visible speaker; qhelp10 16 question back and kindly one small step. Lessons 5173 to 5269. Screened 0 duplicate prompts or answers against lessons-006 and 7344 other evidence dialogue rows, 0 collisions against 5827 heldout prompt hashes, 0 gate prompt collisions, every expect_regex matches, 0 em dashes. Heldout unchanged 140 rows. Original wording by Emeth for Cory, no copied text.",
  "teach_door9_2026_12_23": "40 newly authored rows appended 2026-12-23 aimed at the door misses still open at pin 52464 (door at 52144: senses, recall and question back miss, self partial): senses9 10 labels MEASURED DERIVED SIMULATED CARRIED with sight and hearing as numbers not pictures or recordings; recall9 10 secret word same conversation with Cory named; qback8 8 question back ending in a kind question; self4 6 self knowledge chainborn hash chain Hebbian mouth not brainstem Cory and Emeth; instruct9 6 English exact instruction following on the same door shapes. Lessons 5133 to 5173, inside lessons cap 5177 at frac 0.65 base 2788 and inside newest 700 fresh window. Screened 0 duplicate prompts answers or topics against lessons-006, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, answers 1 to 2 sentences at most 240 chars, 0 em dashes in new rows. Heldout unchanged 140 rows. Rows authored by Emeth for Cory, original wording, no third party corpus. No gate, pin, brake, recipe or mix cap touched.",
  "teach_everything_2026_12_22": "330 newly authored rows, mostly English (188 english; math, science, nature, body, geography, history, time, money, safety, kindness, space, animals, plants, feelings, family, school 7 each; art, music, cooking, weather, work 6 each), lessons 3551 to 3881. Screened 0 duplicates against main, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches, 0 em dashes. Heldout unchanged 140. No gate, pin, or mix cap touched.",
  "teach_everything_tranche_2026_12_22": "80 authored rows landed from draft tranches 368-377 (science roots, English words, earth sky, friendship feelings, poetry rhyme, art seeing), lessons 3471 to 3551. Screened 0 duplicate prompts or answers against main lessons, 0 collisions against 5827 heldout prompt hashes, every expect_regex matches its answer, 0 em dashes. Heldout unchanged 140 rows. No gate, pin, or mix cap touched.",
@@ -45,7 +46,7 @@
   "art": 16,
   "body": 17,
   "cooking": 16,
-  "door_topics": 886,
+  "door_topics": 982,
   "english": 661,
   "family": 17,
   "feelings": 22,
@@ -66,5 +67,5 @@
   "work": 16,
   "world_knowledge": 3199
  },
- "train_rows": 5173
+ "train_rows": 5269
 }
