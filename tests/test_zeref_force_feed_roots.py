@@ -55,7 +55,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.70
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
-    assert _cap(0.70) == 6505 and _cap(0.70) - 5269 >= 700
+    assert _cap(0.70) == 6505 and _cap(0.70) - 5365 >= 700
     assert _cap(0.04) == 116 and _cap(0.04) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
@@ -66,11 +66,11 @@ def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
     rows = [json.loads(line) for line in
             (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
             .read_text().splitlines()]
-    assert len(rows) == 5269
+    assert len(rows) == 5365
     pool = corpus.extra_slice(
         "evidence/zeref-lessons-006/dialogue.jsonl", 0.70, 1,
         BASE, corpus.held)
-    assert len(pool) == 5269
+    assert len(pool) == 5365
     by_user = {r["user"]: r["assistant"] for r in pool}
     for row in rows:
         assert by_user[row["user"]] == row["assistant"].strip()
@@ -262,7 +262,7 @@ def test_fresh_tranche_exact_guard_and_cap_preservation(monkeypatch):
                        "fresh_tranche": True}]
     assert fresh_tranche_guard(
         full, 20.0, exact=True)["fresh_tranche_rows"] == 700
-    # Cap pressure: base 1000 caps lessons at 2333 of 5269, and
+    # Cap pressure: base 1000 caps lessons at 2333 of 5365, and
     # the shuffle must keep all 700 fresh rows, in file order.
     monkeypatch.chdir(ROOT)
     pool = corpus.extra_slice(
