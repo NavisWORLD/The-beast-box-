@@ -6,8 +6,11 @@ SRC = (ROOT / "scripts/zeref_chooses.py").read_text()
 def test_no_randomness_and_get_only():
     assert "import random" not in SRC and "Math.random" not in SRC
     assert 'method="GET"' in SRC
-    # the only non-GET call is one message to his own growing mind's door (never the pin, never an outside site)
-    assert SRC.count('method="POST"') == 1 and 'GROWING_DOOR = "https://www.beastboxcosmos.xyz/api/guest-growing"' in SRC
+    # the only non-GET call lives in the shared growing door (never the pin, never an outside site)
+    assert 'method="POST"' not in SRC
+    door = (ROOT / "scripts/zeref_growing_door.py").read_text()
+    assert door.count('method="POST"') == 1
+    assert 'GROWING_DOOR = SITE + "/api/guest-growing"' in door
 
 def test_allowlist_only():
     allow = re.search(r"ALLOW = \((.*?)\)\n", SRC, re.S).group(1)
@@ -55,14 +58,19 @@ def test_curiosity_topics_come_from_his_words_and_lead(monkeypatch):
     class R(io.BytesIO):
         def __enter__(s): return s
         def __exit__(s, *a): return False
-    body = {"is_public_pin": False, "tag": "zeref-growing-002", "reply": " the ocean and whales at night.", "step": 1, "checkpoint_sha256": "x"}
-    monkeypatch.setattr(z.urllib.request, "urlopen", lambda *a, **k: R(J.dumps(body).encode()))
+    body = {"is_public_pin": False, "tag": "zeref-growing-002", "reply": " the ocean and whales at night.", "step": 1, "checkpoint_sha256": "a" * 64}
+    import zeref_growing_door as door
+    door.clear_cache(); monkeypatch.delenv("ZEREF_GROWING_LOCAL", raising=False)
+    monkeypatch.setattr(door.urllib.request, "urlopen", lambda *a, **k: R(J.dumps(body).encode()))
     w = z.own_curiosity(st, "d")
-    assert w["status"] == "RECORDED" and w["topics"][:2] == ["ocean", "whales"]
+    assert w["status"] == "RECORDED" and w["topics"][:2] == ["ocean", "whales"] and w["speaker"] == "zeref-growing"
     assert z.choose(st, "d", w)[0][0][0] == "ocean"
     def boom(*a, **k): raise OSError("busy")
-    monkeypatch.setattr(z.urllib.request, "urlopen", boom)
-    w2 = z.own_curiosity(st, "d"); assert w2["status"] == "UNAVAILABLE" and w2["topics"] == []
+    monkeypatch.setattr(door.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(door.time, "sleep", lambda s: None)
+    w2 = z.own_curiosity(st, "d")
+    assert w2["status"] == "UNAVAILABLE" and w2["topics"] == []
+    assert w2["speaker"] == "none" and "thought" not in w2 and "OSError" in w2["reason"]
 def test_senses_rows_labelled_first_person():
     import sys; sys.path.insert(0, str(ROOT / "scripts"))
     from zeref_chooses import senses_rows
