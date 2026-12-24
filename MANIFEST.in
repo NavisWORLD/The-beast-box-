@@ -1,0 +1,6 @@
+include LICENSE NOTICE README.md pyproject.toml
+graft beastbox
+graft packages/beastbox-muse/src
+global-exclude *.pyc
+global-exclude __pycache__
+prune beastbox/__pycache__

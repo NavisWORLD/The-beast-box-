@@ -15,6 +15,8 @@ from rawrphos.inference.engine import Engine
 from rawrphos.training.checkpoint import (load_checkpoint,save_checkpoint,
                                             parameter_hash,rng_state,hash_file)
 from train_rawrphos_from_observed_native_play import prompt as _native_prompt,tokens,collate,nll,valid
+from zeref_training_recipe import (CAND_SPECS,challenger_replaces,effective_dose,ema_parent_weight,fresh_tranche_guard,growth_dose_receipt,hebbian_lr,is_fresh_row,is_fresh_source,kept_dose_receipt,pairing_receipt,row_fresh_weight,
+ recipe_receipt,select_candidate,selection_score,simulate,snapshot_replaces_kept)
 GAME_MODE_TAG="[mode: game]\n"
 def prompt(row):
  # Explicit mode tag: game rows are never confused with "user:/assistant:" chat.
@@ -207,10 +209,27 @@ def rigetti_order_seed(cycle,fresh_digest=None,run_id=None):
  # Next heart-connected spark (real IBM tagged by Cory's MEASURED, quality-gated fingertip packet): present only after that evidence is merged.
  hs9=Path(__file__).resolve().parents[1]/"evidence/zeref-bio-spark-001/heart-seed-v9.json"
  if hs9.exists():mix["heart_seed_v9_sha256"]=json.loads(hs9.read_text()).get("heart_seed_sha256")
+ # 2026-12-22 resparking wire: heart seeds v10-v15 (RECORDED IBM hardware,
+ # v15 ibm_marrakesh job dbp2818ou4as73cstj5g) finally reach batch order.
+ # They sat archived while the seed mixed only up to v9. Order only; the
+ # respark draw at this cycle is receipted, labelled
+ # RECORDED-derived/SIMULATED-respark, never a new hardware measurement.
+ for _v in (10,11,12,13,14,15):
+  _hs=Path(__file__).resolve().parents[1]/f"evidence/zeref-heart-seed-v{_v}/heart-seed-v{_v}.json"
+  if _hs.exists():mix[f"heart_seed_v{_v}_sha256"]=json.loads(_hs.read_text()).get("heart_seed_sha256")
+ _respark=None
+ try:
+  import sys as _sys;_sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+  from beastbox.quantum_feed import DEFAULT_SEED as _RS,respark as _rsp
+  _respark=_rsp(_RS,int(cycle),"training-batch-order")
+  mix["respark_hash"]=_respark["hash"]
+ except Exception:
+  _respark=None
  h=sha(json.dumps(mix,sort_keys=True).encode())
  return int(h[:15],16),{"rigetti_sim_job_id":job["job_id"],"counts":job["counts"],
    "order_seed_sha256":h,"source_class":d.get("source_class"),"label":"SIMULATED",
-   "seed_mix":sorted(mix),"backend":"rigetti.sim.qvm (SIMULATED, not QPU)"}
+   "seed_mix":sorted(mix),"backend":"rigetti.sim.qvm (SIMULATED, not QPU)",
+   "respark":_respark}
 # 2026-10-22 (007): optional in-context Hebbian fast weights, trained end-to-end.
 # Upgrading copies every approved tensor exactly and adds zero-output hebbian.* params.
 HEBBIAN=os.environ.get("ZEREF_HEBBIAN","1")=="1"
@@ -237,6 +256,24 @@ def cond54_pick(bank,row,pos):
  return bank[cond54_key(row)%len(bank)] if COND54_PAIR=="content" else bank[pos%len(bank)]
 COND_INFO={}
 _COND_BANK=[]
+def pad_cond_rows(model,rows):
+ """Pad routed 54-vectors to the grown state width with zeros.
+
+ The spark bank and mouth12 rows are 54 wide (12 + body 42). After
+ grow_body the model state_width is 12 + body_dim (62 at body 50)
+ and forward refuses a 54-wide condition54: growth run 50905436732
+ failed every candidate on exactly that, after both rollback proofs
+ passed. New body slots have no measured source yet, so their
+ conditioning input is 0.0 (DERIVED zero, never invented signal);
+ cond_gain and cond_in new slices start zero at growth, so padding
+ is function preserving. Longer rows raise, never truncate signal.
+ """
+ width=model.state_width;out=[]
+ for r in rows:
+  r=list(r)
+  if len(r)>width:raise ValueError(f"condition row {len(r)} wider than state_width {width}")
+  out.append(r+[0.0]*(width-len(r)))
+ return out
 def cond54_bank():
  """Routed 54-vectors, one per recorded spark tick (oldest to newest). Empty = no conditioning this round."""
  if _COND_BANK or not (COND54 and COND54_TICKS):return _COND_BANK
@@ -244,10 +281,32 @@ def cond54_bank():
  from beastbox.spark_feed import load_ticks,tick_condition54
  ticks=load_ticks(COND54_TICKS,int(os.environ.get("ZEREF_COND54_MAX_TICKS","600")))
  rows=[tick_condition54(t) for t in ticks]
- _COND_BANK.extend(r["cond54"] for r in rows)
- COND_INFO.update({"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
+ # 2026-12-22 resparking wire: RECORDED IBM hardware measurements enter the
+ # cond54 quantum band beside the Rigetti SIMULATED ticks. One respark
+ # vector after every 8 ticks, positions 0.. in order, each labelled
+ # RECORDED-derived/SIMULATED-respark with source job ID. Same 54 shape,
+ # same masked-zero contract, gate scoring stays unconditioned.
+ _respark_rows=[];_stride=8
+ try:
+  from beastbox.quantum_feed import DEFAULT_SEED as _RS,ResparkCounter as _RC,respark_bank as _rb
+  _stride=max(1,min(8,len(rows))) if rows else 8
+  _respark_rows=_rb(_RS,len(rows)//_stride,"cond54") if rows else []
+  _counter=_RC()
+  for _r in _respark_rows:_counter.record(_r["draw"])
+  _respark_info={"label":"RECORDED-derived/SIMULATED-respark","seed":_RS,
+   "stride_ticks":_stride,"counters":_counter.snapshot(),
+   "first_draw":_respark_rows[0]["draw"] if _respark_rows else None}
+ except Exception as _e:
+  _respark_rows=[];_respark_info={"label":"RECORDED-derived/SIMULATED-respark","error":type(_e).__name__}
+ _bank=[]
+ for _i,_r in enumerate(rows):
+  _bank.append(_r["cond54"])
+  if (_i+1)%_stride==0 and _respark_rows:
+   _bank.append(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"])
+ _COND_BANK.extend(_bank)
+ COND_INFO.update({"respark":_respark_info,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
-  "label":"Rigetti SIMULATED spark ticks (bb-deada969); other bands masked 0.0",
+  "label":"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; other bands masked 0.0",
   "pairing":("by deterministic sha256 content key of each row's token ids (opt-in ZEREF_COND54_PAIR=content; content-keyed, not semantic)" if COND54_PAIR=="content"
    else "by training-step time, not by meaning (no owner sensor feed in training yet)")})
  print("ZEREF_COND54_BANK="+json.dumps(COND_INFO,sort_keys=True),flush=True)
@@ -262,15 +321,16 @@ def cond54_ab(model,rows):
   with torch.inference_mode():
    for i,r in enumerate(rows):
     x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]])
-    c=None if pick is None else torch.tensor([pick(i)],dtype=torch.float32)
+    c=None if pick is None else torch.tensor(pad_cond_rows(model,[pick(i)]),dtype=torch.float32)
     tot+=float(model(x,targets=y,**({} if c is None else {"condition54":c}))["loss"])
   return tot/len(rows)
  M=len(bank)
  res["unconditioned"]=run(None);res["zeros"]=run(lambda i:[0.]*54)
+ res["state_width"]=model.state_width;res["padded_new_body_slots"]=max(0,model.state_width-54)
  res["real_ticks"]=run(lambda i:bank[i%M]);res["mismatched_ticks"]=run(lambda i:bank[(i*7+M//2+1)%M])
  # report-only (additive): the content-keyed pairing vs its own shuffled control (key shifted by a fixed odd offset)
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
- res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks; report-only; gate scoring unconditioned"
+ res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks + RECORDED-derived/SIMULATED-respark vectors; report-only; gate scoring unconditioned";res["respark"]=COND_INFO.get("respark")
  res["gain_abs_sum"]=float(model.cond_gain.detach().abs().sum());res["gain_nonzero_slots"]=int((model.cond_gain.detach().abs()>1e-9).sum())
  model.train();return res
 EMA_DECAY=float(os.environ.get("ZEREF_006_EMA_DECAY","0.98"))  # 008 steadier training (0 = off)
@@ -314,12 +374,28 @@ def length_groups(lens,max_tokens=None):
  if flat!=list(range(n)):raise AssertionError("length grouping lost or duplicated a row")
  return groups
 GROW_LAYERS=int(os.environ.get("ZEREF_GROW_LAYERS","0"))  # set by scripts/zeref_growth_trigger.py on plateau
+# 2026-12-20 width/vocab growth (growth lattice wired into RawrphosLM):
+# function-preserving FFN width and vocab expansion, default 0 = exact old
+# training. Expanded tensors carry the approved parent slice, so they stay
+# in the anchored base group at base dose (dose parity, 2026-12-20 lane C:
+# the fresh group gave them the unanchored Hebbian dose, 6x candidate LR).
+# Same gate bars decide; a hash-verified rollback receipt proves growth.
+GROW_WIDTH=int(os.environ.get("ZEREF_GROW_WIDTH","0"))
+GROW_VOCAB=int(os.environ.get("ZEREF_GROW_VOCAB","0"))
+# 2026-12-21 growable42 wiring: Trinity body slots past 42, same pattern.
+# Default 0 = exact old training. Body tensors already live in the
+# Hebbian group (state_init42, transition, cond_gain, cond_in), so dose
+# parity for body growth means they KEEP that group and dose; growth
+# never moves a parent tensor to a hotter or colder group.
+GROW_BODY=int(os.environ.get("ZEREF_GROW_BODY","0"))
 # 009 unbounded growth: the only limits are physical. Time budget is detected at runtime; when hit,
 # training stops early, the best-so-far still faces the SAME gate, and the grown weights are saved
 # as a work-in-progress (WIP) resume point for the next round (never a pin, never a gate input).
 TIME_BUDGET_S=float(os.environ.get("ZEREF_006_TIME_BUDGET_S","0"))  # 0 = no budget
 WIP_IN=os.environ.get("ZEREF_GROWTH_WIP_IN","");WIP_OUT=os.environ.get("ZEREF_GROWTH_WIP_OUT","build/zeref-006/growth-wip.pt")
 LIMITS_HIT=[]
+GROWTH_ROLLBACK_RECEIPTS=[]
+GROWTH_DOSE_RECEIPTS=[]
 HEBBIAN_LR=float(os.environ.get("ZEREF_HEBBIAN_LR","0.0003"))  # new params start from zero; base LR unchanged
 # Gear LR (Cory, 2026-11-12): the 12D/54D "gear" scalars that live in the base group (each block's
 # state-attention gate/sigma and the dyn12/Trinity k, g12/gamma) get their own optimizer group at
@@ -366,7 +442,12 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
    for p,i in zip(l,g["params"]):
     if p is None:return None
     s_=st.get(i)
-    if s_ is not None and "exp_avg" in s_ and tuple(s_["exp_avg"].shape)!=tuple(p.shape):return None
+    if s_ is not None and "exp_avg" in s_ and tuple(s_["exp_avg"].shape)!=tuple(p.shape):
+     # Expanded tensor: parent moments are its old slice. Pad-able shapes
+     # map with zero moments on the new slice (dose parity incl. Adam
+     # state); anything else still refuses this layout.
+     old=tuple(s_["exp_avg"].shape)
+     if len(old)!=len(p.shape) or any(o>n for o,n in zip(old,p.shape)):return None
     m[id(p)]=i  # duplicates: torch keys state by the LAST index, so last wins (same as save)
   return m
  how,m=None,None
@@ -379,7 +460,13 @@ def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
   ids=[];mapped=0
   for p in params:
    ids.append(idx)
-   if m is not None and id(p) in m and m[id(p)] in st:new_state[idx]=st[m[id(p)]];mapped+=1
+   if m is not None and m.get(id(p)) is not None and m[id(p)] in st:
+    entry=dict(st[m[id(p)]])
+    for key in ("exp_avg","exp_avg_sq"):
+     t=entry.get(key)
+     if t is not None and tuple(t.shape)!=tuple(p.shape):
+      padded=torch.zeros_like(p);padded[tuple(slice(0,d) for d in t.shape)]=t;entry[key]=padded
+    new_state[idx]=entry;mapped+=1
    idx+=1
   new_groups.append({**hyper,"params":ids})
   log["groups"].append({"group":gi,"params":len(params),"state_mapped":mapped,"fresh":len(params)-mapped,
@@ -439,7 +526,7 @@ def grouped_backward(model,batch,y,m,game_n,cond):
   if not bool(torch.isfinite(part)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
   part.backward();total+=float(part.detach())
  return torch.tensor(total)
-def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None):
+def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0,ema_decay=None,dose_tolerance=0.0,selection_chat_a_bar=None):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
  from collections import defaultdict
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
@@ -464,19 +551,78 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    "gain_slots0_11_after_floor":M12.floor_gain(model,M12.gain_floor()),"tally":{}})
   print("ZEREF_12D_MOUTH_INIT="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
  base=model.base_parameters();hebb=model.hebbian_parameters();parent_model=model
+ depth_fresh=set();depth_fresh_names=[];expanded_names=[];body_names=[]
  if GROW_LAYERS:
   # 008 repeatable growth: function-preserving depth expansion (identical logits at growth).
   # New block params join the fresh-moment group (no anchor to their zero init); parent order kept.
   from rawrphos.architecture.model import grow_depth
-  model,fresh=grow_depth(model,GROW_LAYERS)
+  model,depth_fresh=grow_depth(model,GROW_LAYERS)
+  depth_fresh_names=[n for n,p_ in model.named_parameters() if id(p_) in depth_fresh]
   hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
-  hebb+=[p for p in model.parameters() if id(p) in fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
+  hebb+=[p for p in model.parameters() if id(p) in depth_fresh and id(p) not in _h]  # no duplicates (Trinity params of new blocks are in both)
   hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
+ if GROW_WIDTH or GROW_VOCAB or GROW_BODY:
+  from rawrphos.architecture.model import grow_body,grow_vocab,grow_width
+  if GROW_WIDTH:
+   model,_fw=grow_width(model,GROW_WIDTH)
+   print("ZEREF_GROW_WIDTH="+json.dumps({"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"parameters":model.parameter_count()}),flush=True)
+  if GROW_VOCAB:
+   model,_fv=grow_vocab(model,GROW_VOCAB)
+   print("ZEREF_GROW_VOCAB="+json.dumps({"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"parameters":model.parameter_count()}),flush=True)
+  if GROW_BODY:
+   model,_fb=grow_body(model,GROW_BODY)
+   print("ZEREF_GROW_BODY="+json.dumps({"add_slots":GROW_BODY,"body_dim":model.config.body_dim,"parameters":model.parameter_count()}),flush=True)
+  # Dose parity: expanded tensors contain the approved parent slice, so
+  # they stay in the anchored base group at candidate LR. Only wholly
+  # new depth blocks join the fresh Hebbian-dose group.
+  # Names, not parameter ids: each grow call rebuilds the model, so ids
+  # from the width step are stale after the vocab step.
+  expanded_names=sorted(n for n,_p in model.named_parameters()
+   if ((GROW_WIDTH and (".ffn.0." in n or n.endswith(".ffn.2.weight")))
+   or (GROW_VOCAB and n=="token.weight")) and n not in depth_fresh_names)
+  # Body-expanded tensors keep their pre-growth group (Hebbian dose).
+  body_names=sorted(n for n,_p in model.named_parameters()
+   if GROW_BODY and (n.startswith("state_init42.") or n in ("cond_gain","cond_in.weight")
+   or any(mark in n for mark in (".transition.g42",".transition.drive.",
+   ".transition.C.",".transition.m42_12.",".transition.m12_42.")))
+   and n not in depth_fresh_names)
+  _named=dict(model.named_parameters())
+  hebb=model.hebbian_parameters();_h={id(p) for p in hebb}
+  hebb+=[_named[n] for n in depth_fresh_names if id(_named[n]) not in _h]
+  hid={id(p) for p in hebb};base=[p for p in model.parameters() if id(p) not in hid]
+  assert {id(_named[n]) for n in expanded_names}<={id(p) for p in base}
+  assert not {id(_named[n]) for n in expanded_names}&hid
+  assert {id(_named[n]) for n in body_names}<=hid
+  assert not {id(_named[n]) for n in body_names}&{id(p) for p in base}
+ if GROW_LAYERS or GROW_WIDTH or GROW_VOCAB or GROW_BODY:
+  # Rollback receipt, before any WIP resume or training step: rolling
+  # the grown model back must reproduce the approved parent hash and
+  # logits exactly, or the round fails closed here.
+  from rawrphos.architecture.model import growth_rollback_receipt
+  _receipt=growth_rollback_receipt(parent_model,model,torch.tensor([[0,1,2,3]]))
+  if expanded_names or body_names:
+   # End to end: one parity-dose training step on a copy, then rollback
+   # to parent exact hash and logits, manifest v2 from grown shapes.
+   # Raises (fail-closed) on any mismatch, before WIP or training.
+   from zeref_growth_rollback import prove_growth_rollback
+   _eff_lr=LR if lr is None else lr
+   _receipt["train_step_rollback"]=prove_growth_rollback(parent_model,model,candidate_lr=_eff_lr,base_lr=LR,hebbian_lr_value=HEBBIAN_LR,anchor_mult=anchor_mult,anchor_coeff=ANCHOR,expanded_names=expanded_names,hebbian_expanded_names=body_names)
+  _receipt["timing"]="pre_wip_pre_training";GROWTH_ROLLBACK_RECEIPTS.append(_receipt)
+  print("ZEREF_GROWTH_ROLLBACK_RECEIPT="+json.dumps(_receipt,sort_keys=True),flush=True)
+  if not _receipt["hash_verified"] or not _receipt["function_preserving"]:
+   raise RuntimeError("growth rollback proof failed, refusing to train the grown model")
+ # Anchor reference is the grown approved parent, captured BEFORE any WIP
+ # resume overwrites the weights. Proof run 50645949095 resumed a 315-step
+ # WIP in every variant and then cloned the anchor from the WIP, so the
+ # anchor pulled toward drifted unfinished weights, not the parent its
+ # comment promised. WIP still supplies the starting weights; only the
+ # anchor reference is fixed.
+ anchor=[p.detach().clone() for p in base]  # L2 anchor on the approved parent's weights only
  if WIP_IN and os.path.isfile(WIP_IN):
   # 009: continue a grown-but-unfinished round (saved when a physical limit was hit). Only if it
   # descends from THIS approved parent and matches the grown shape; otherwise ignored.
   w=torch.load(WIP_IN,map_location="cpu",weights_only=False)
-  if w.get("parent_checkpoint_sha256")==parent["metadata"]["checkpoint_sha256"] and w.get("n_layers")==model.config.n_layers:
+  if w.get("parent_checkpoint_sha256")==parent["metadata"]["checkpoint_sha256"] and w.get("n_layers")==model.config.n_layers and w.get("ffn_hidden",0)==model.config.ffn_hidden and w.get("vocab_size",model.config.vocab_size)==model.config.vocab_size and w.get("body_dim",parent_model.config.body_dim)==model.config.body_dim:
    model.load_state_dict(w["model"]);print("ZEREF_GROWTH_WIP_RESUMED="+json.dumps({"n_layers":w["n_layers"],"steps_done":w.get("steps_done")}),flush=True)
   else:print("ZEREF_GROWTH_WIP_IGNORED (different parent or shape)",flush=True)
  model.grad_checkpointing=GRAD_CKPT;model.grad_checkpointing_every=GRAD_CKPT_EVERY
@@ -487,7 +633,6 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   "parameters":model.parameter_count(),"layers":model.config.n_layers,"model_max_seq_len":model.config.max_seq_len,
   "planned_batch_attempts":UPDATES,"batch":BATCH,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
   "pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"torch_threads":torch.get_num_threads()}),flush=True)
- anchor=[p.detach().clone() for p in base]  # L2 anchor on the approved parent's weights only
  gid=set()
  if GEAR_LR_MULT>0:
   bid={id(p) for p in base}
@@ -496,7 +641,14 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  groups_now=[base_opt]+([hebb] if hebb else [])+([gears] if gears else [])
  groups=[{"params":g_} for g_ in groups_now]
  lr=LR if lr is None else lr;min_frac=LR_MIN_FRACTION if min_frac is None else min_frac
- group_lrs=[lr]+([HEBBIAN_LR] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])
+ group_lrs=[lr]+([hebbian_lr(lr,LR,HEBBIAN_LR)] if hebb else [])+([lr*GEAR_LR_MULT] if gears else [])  # Hebbian dose scales with candidate dose, capped at HEBBIAN_LR
+ if expanded_names or body_names:
+  _named=dict(model.named_parameters())
+  _dose=growth_dose_receipt(lr,LR,HEBBIAN_LR,anchor_mult=anchor_mult,expanded_tensors=len(expanded_names),expanded_scalars=sum(_named[n].numel() for n in expanded_names))
+  _dose.update({"candidate":recovery_candidate,"expanded_names":expanded_names,
+   "grow_width":GROW_WIDTH,"grow_vocab":GROW_VOCAB,"grow_body":GROW_BODY,"body_dim":model.config.body_dim,"body_expanded_names":body_names,"body_group":"hebbian_kept"})
+  GROWTH_DOSE_RECEIPTS.append(_dose)
+  print("ZEREF_GROWTH_DOSE="+json.dumps(_dose,sort_keys=True),flush=True)
  if gears:print("ZEREF_GEAR_LR="+json.dumps({"mult":GEAR_LR_MULT,"lr":lr*GEAR_LR_MULT,"params":len(gears),
   "scalars":sum(p.numel() for p in gears),"anchored":True}),flush=True)
  opt=torch.optim.AdamW(groups,lr=lr,weight_decay=.01)
@@ -512,13 +664,35 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  g=torch.Generator().manual_seed(seed)
  gc=torch.Generator().manual_seed(seed^0xC054)  # separate stream: data order (g) is unchanged by conditioning
  gm=torch.Generator().manual_seed(seed^0x12D0)  # 12D text-dropout stream (flag on only); g and gc unchanged
- logs=[];best=None;gnorms=[];SKIPPED.clear()
- ema={k:v.detach().clone() for k,v in model.state_dict().items()} if EMA_DECAY>0 else None  # 008 running average
- data_summary={"chat_rows":len(chat_pool),"chat_mix_sha256":hash_file(CHAT_MIX) if CHAT_MIX.is_file() else None,
+ logs=[];best=None;min_score=None;gnorms=[];SKIPPED.clear()
+ # Absorption fix 2026-12-22: EMA decay is per candidate from the recipe
+ # grid (candidate 1 paired at 0.90 against proven 0.98). The control
+ # variant passes no decay and keeps the env default exactly as before.
+ decay=EMA_DECAY if ema_decay is None else float(ema_decay)
+ ema={k:v.detach().clone() for k,v in model.state_dict().items()} if decay>0 else None  # 008 running average
+ data_summary={"chat_rows":len(chat_pool),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"chat_mix_sha256":hash_file(CHAT_MIX) if CHAT_MIX.is_file() else None,
   "pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":hash_file(PRETRAIN) if PRETRAIN.is_file() else None,
   "batch":BATCH,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
   "pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"game_pool_rows":len(pool)}
+ chat_pb=CHAT_PER_BATCH if chat_per_batch is None else chat_per_batch
+ pre_pb=PRETRAIN_PER_BATCH if pretrain_per_batch is None else pretrain_per_batch
+ eval_ev=EVAL_EVERY if eval_every is None else eval_every
+ chat_weights=None
+ if chat_pool and fresh_weight!=1.0:
+  # Bounded fresh: newest lessons tranche capped in the recipe module,
+  # TAUGHT rows keep full fresh weight, everything else weight 1.
+  chat_weights=torch.tensor([row_fresh_weight(r,fresh_weight) for r in chat_pool],dtype=torch.float)
+ fresh_receipt=fresh_tranche_guard(chat_pool,fresh_weight)  # fail closed: marker dropped in transit (run 106) never trains at weight 1
+ print("ZEREF_006_RECIPE="+json.dumps({"chat_per_batch":chat_pb,"pretrain_per_batch":pre_pb,"eval_every":eval_ev,"fresh_weight":fresh_weight,"ema_decay":decay,"dose_tolerance":dose_tolerance,"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":fresh_receipt["fresh_tranche_rows"],"fresh_tranche_weight":fresh_receipt["fresh_tranche_weight"],"lessons_006_rows":fresh_receipt["lessons_006_rows"],"selection_chat_a_bar":selection_chat_a_bar,"chat_rows":len(chat_pool)}),flush=True)
  t0=time.perf_counter();applied=0;attempted=0
+ if chat_eval:
+  # Step 0 eval (2026-12-22 kept dose diagnosis): parent selection
+  # score before any update. Diagnostic only and never selectable,
+  # so a round cannot keep the parent and call it learning. It tells
+  # us whether step 16 EMA is learning or mostly parent averaging.
+  c0=chat_eval(model)
+  logs.append({"step0_selection_score":c0})
+  print("ZEREF_006_STEP0_EVAL="+json.dumps({"step":0,"selection_score":c0,"selectable":False}),flush=True)
  for n in range(UPDATES):
   if recovery_candidate is not None and n%EVAL_EVERY==0:
    from zeref_round_recovery import save_snapshot
@@ -526,8 +700,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":n}),flush=True)  # 2026-11-18: a bookkeeping save must never kill a round
   if TIME_BUDGET_S and time.perf_counter()-t0>TIME_BUDGET_S:
    LIMITS_HIT.append({"limit":"time","at_step":n,"budget_s":TIME_BUDGET_S})
-   try:torch.save({"model":{k:v.detach().clone() for k,v in model.state_dict().items()},"n_layers":model.config.n_layers,
-    "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"steps_done":n},WIP_OUT)
+   try:torch.save({"model":{k:v.detach().clone() for k,v in model.state_dict().items()},"n_layers":model.config.n_layers,"ffn_hidden":model.config.ffn_hidden,"vocab_size":model.config.vocab_size,
+    "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"body_dim":model.config.body_dim,"steps_done":n},WIP_OUT)
    except Exception as exc:print("ZEREF_GROWTH_WIP_SAVE_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":n}),flush=True)  # 2026-11-18: the WIP save is bookkeeping; the best-so-far still faces the gate
    print("ZEREF_GROWTH_LIMIT_HIT="+json.dumps(LIMITS_HIT[-1]),flush=True);break
   attempted=n+1
@@ -541,13 +715,18 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    idx.append(by[c][int(torch.randint(len(by[c]),(1,),generator=g))])
   game_n=len(idx)
   if chat_pool:
-   idx=idx[:BATCH-CHAT_PER_BATCH];game_n=len(idx)
+   idx=idx[:BATCH-chat_pb];game_n=len(idx)
   batch=[pool[i][1] for i in idx];src["game"]+=len(idx)
   if chat_pool:
-   cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(CHAT_PER_BATCH)];batch+=cb
+   if chat_weights is not None:
+    picks=torch.multinomial(chat_weights,chat_pb,replacement=True,generator=g)
+    cb=[chat_pool[int(i)] for i in picks]
+   else:
+    cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(chat_pb)]
+   batch+=cb
    for r in cb:src[r.get("source","chat")]+=1
-  if PRETRAIN_POOL and PRETRAIN_PER_BATCH>0:
-   batch+=[PRETRAIN_POOL[int(torch.randint(len(PRETRAIN_POOL),(1,),generator=g))] for _ in range(PRETRAIN_PER_BATCH)];src["pretrain"]+=PRETRAIN_PER_BATCH
+  if PRETRAIN_POOL and pre_pb>0:
+   batch+=[PRETRAIN_POOL[int(torch.randint(len(PRETRAIN_POOL),(1,),generator=g))] for _ in range(pre_pb)];src["pretrain"]+=pre_pb
   m12_on=MOUTH12 and model.config.cond54
   if m12_on:batch=M12.apply_dropout(batch,gm,M12.text_drop(),MOUTH12_INFO.setdefault("tally",{}))
   x,y,m=collate(batch)
@@ -555,9 +734,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if model.config.cond54 and _COND_BANK:
    rowsc=[[0.]*54 if float(torch.rand(1,generator=gc))<COND54_DROP else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
    if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])  # state rows: their own recorded state12
-   cond=torch.tensor(rowsc,dtype=torch.float32)
+   cond=torch.tensor(pad_cond_rows(model,rowsc),dtype=torch.float32)
   elif m12_on and any(r.get("state12") is not None for r in batch):
-   cond=torch.tensor(M12.condition_rows(batch,lambda j:[0.]*54),dtype=torch.float32)
+   cond=torch.tensor(pad_cond_rows(model,M12.condition_rows(batch,lambda j:[0.]*54)),dtype=torch.float32)
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]
@@ -568,17 +747,18 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     pos=(y[k]!=-100).nonzero().flatten()
     dec.append((k,int(pos[DECISION_INDEX]),int(y[k,pos[DECISION_INDEX]])))
    logits=out["logits"]
-   dec_loss=torch.nn.functional.cross_entropy(torch.stack([logits[k,j] for k,j,_ in dec]),
-      torch.tensor([t for _,_,t in dec]))
-   loss=loss+DECISION_WEIGHT*dec_loss
+   if dec:  # chat-only batches (chat_per_batch == BATCH) have no game rows
+    dec_loss=torch.nn.functional.cross_entropy(torch.stack([logits[k,j] for k,j,_ in dec]),
+       torch.tensor([t for _,_,t in dec]))
+    loss=loss+DECISION_WEIGHT*dec_loss
    drift=sum(((p-a)**2).sum() for p,a in zip(base,anchor))
-   total=loss+ANCHOR*drift
+   total=loss+ANCHOR*anchor_mult*drift
    if not bool(torch.isfinite(total)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
    total.backward()
   else:  # length-grouped micro-batches of the SAME rows; same objective, gradients summed
    loss=grouped_backward(model,batch,y,m,game_n,cond)
    drift=sum(((p-a)**2).sum() for p,a in zip(base,anchor))
-   dpart=ANCHOR*drift
+   dpart=ANCHOR*anchor_mult*drift
    if not bool(torch.isfinite(dpart)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
    dpart.backward()
   grad=torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True)
@@ -596,20 +776,37 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if ema is not None:
    with torch.no_grad():
     for k,v in model.state_dict().items():
-     if v.dtype.is_floating_point:ema[k].mul_(EMA_DECAY).add_(v.detach(),alpha=1-EMA_DECAY)
+     if v.dtype.is_floating_point:ema[k].mul_(decay).add_(v.detach(),alpha=1-decay)
      else:ema[k].copy_(v)
   if (n+1)%16==0:
    row={"step":n+1,"train_loss":float(loss.detach()),"anchor_drift":float(drift.detach()),"grad_norm":float(grad)}
    logs.append(row);print("ZEREF_006_REAL_CPU_UPDATE="+json.dumps(row),flush=True)
-  if chat_eval and (n+1)%EVAL_EVERY==0:
+  if chat_eval and (n+1)%eval_ev==0:
+   # Snapshot choice lives in the recipe module: strict minimum, plus
+   # the bounded dose tolerance for the paired absorption candidate.
+   # The anchor is the true minimum seen, so kept score can never
+   # drift more than the tolerance above it. Kind is recorded so the
+   # effective dose receipt knows raw from EMA parent averaging.
+   def consider(score,kind,clone):
+    nonlocal best,min_score
+    # Dose is applied optimizer steps, not attempts: a spike-skipped
+    # batch never updates the weights or the EMA, so parent weight
+    # and effective dose computed from the attempt number overstate
+    # absorption whenever a skip lands before the kept snapshot.
+    # Applied 0 is the parent itself and is never selectable, the
+    # same rule as the step 0 diagnostic.
+    if applied<=0:return
+    if min_score is None or score<min_score:min_score=score
+    if snapshot_replaces_kept(score,applied,best[0] if best else None,best[4] if best else 0,min_score,dose_tolerance,selection_chat_a_bar):
+     best=(score,n+1,clone(),kind,applied)
    c=chat_eval(model)
-   if best is None or c<best[0]:best=(c,n+1,{k:v.detach().clone() for k,v in model.state_dict().items()})
+   consider(c,"raw",lambda:{k:v.detach().clone() for k,v in model.state_dict().items()})
    if ema is not None:  # 008: also score the running-average weights; same selection rule
     live={k:v.detach().clone() for k,v in model.state_dict().items()};model.load_state_dict(ema);ce=chat_eval(model)
-    print("ZEREF_006_INCYCLE_EMA_CHAT="+json.dumps({"step":n+1,"chat_nll":ce}),flush=True)
-    if ce<best[0]:best=(ce,n+1,{k:v.clone() for k,v in ema.items()})
+    print("ZEREF_006_INCYCLE_EMA_SELECTION="+json.dumps({"step":n+1,"applied_steps":applied,"selection_score":ce,"ema_decay":decay,"parent_weight":ema_parent_weight(decay,applied)}),flush=True)
+    consider(ce,"ema",lambda:{k:v.clone() for k,v in ema.items()})
     model.load_state_dict(live)
-   print("ZEREF_006_INCYCLE_CHAT="+json.dumps({"step":n+1,"chat_nll":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
+   print("ZEREF_006_INCYCLE_SELECTION="+json.dumps({"step":n+1,"selection_score":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
  if recovery_candidate is not None:
   from zeref_round_recovery import save_snapshot
   # Save raw latest weights before the existing best-on-A selection restores an earlier state.
@@ -617,9 +814,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if not path.exists():
    try:save_snapshot(ROOT,model,tokenizer,parent["metadata"],opt,g,candidate=recovery_candidate,attempted=attempted,applied=applied,data_summary=data_summary)
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":attempted,"final":True}),flush=True)  # 2026-11-18: bookkeeping save, never fatal
- logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"elapsed_s":round(time.perf_counter()-t0,3)})
+ logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"optimizer_group_lrs":group_lrs,"optimizer_group_params":[len(g["params"]) for g in opt.param_groups],"elapsed_s":round(time.perf_counter()-t0,3)})
  if best is not None:
-  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_chat_nll":best[0]})
+  model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_applied_steps":best[4],"best_in_cycle_skipped_before_kept":best[1]-best[4],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[4]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[4],decay,best[3])})
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
@@ -681,11 +878,16 @@ def parent_proof():
 # gate-accepted training parent and differs only in a seed derived from the RECORDED order seed (no Math.random) and in lr / lr floor.
 # 2026-11-09: that parent is the newest approved cycle, not a re-growth of the frozen public pin.
 # The gate bar is the pin when ZEREF_006_PIN_DIR is set, re-scored here with pair_nll. The pin file is not a weight source.
-# Selection uses set A only (the in-cycle selection set, lowest NLL); fresh set B is never used to pick.
+# Selection uses the composite score: set A plus retention excess over the unchanged
+# retention bar, measured in-cycle. Fresh set B is never used to pick.
 # ONLY the selected candidate goes to the Gate v2 below (A within 0.5% of the re-scored pin; B within the
 # same 0.5% since the 2026-11-01 noise-tolerance fix, and B is still never used to select).
 # Spec = (lr multiplier, lr floor fraction). Index 0 is the previous single recipe (x1.0, floor 0.1).
-CAND_SPECS=[(1.0,.1),(.6,.1),(1.6,.3),(1.0,.5),(2.0,.5),(.8,.4)]
+# 2026-12-19 weights-grow fix: run 50448794607 all 4 candidates regressed chat A vs pin
+# (3.445-3.482 vs bar 3.368) and retention 4.135 to 5.061; best was the LOWEST lr (3e-5).
+# The old grid only explored lr at or above 0.6x base with one fixed anchor. Specs are now
+# (lr_mult, lr_floor, anchor_mult) and explore below base lr plus stronger L2 anchor, so a
+# candidate can stay close enough to the parent language to pass the unchanged gate.
 N_CANDIDATES=max(1,min(len(CAND_SPECS),int(os.environ.get("ZEREF_006_CANDIDATES","1"))))
 CAND_BUDGET_S=float(os.environ.get("ZEREF_006_CANDIDATE_BUDGET_S","0"))  # 0 = no extra cap; else stop starting new candidates after this
 # 2026-11-18 clock fix (split round). One slow variant must never kill a round again, so the workflow runs
@@ -708,7 +910,7 @@ def _merge_mouth12(infos):
  carried the LAST variant's info. Same here: the last step (in index order) that recorded one."""
  last=[i for i in infos if i]
  return dict(last[-1]) if last else {}
-def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed):
+def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention,selection_bars_actual=None):
  """Train ONE candidate in its own process/step and fold it into the persisted best-in-cycle."""
  CYCLE_DIR.mkdir(parents=True,exist_ok=True)
  clock_p=CYCLE_DIR/"clock.json"
@@ -723,19 +925,19 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
  if skip:
   print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps(skip),flush=True)
   save_json(CYCLE_DIR/f"candidate-{ci}.json",{"skipped":skip});return
- mult,floor=CAND_SPECS[ci]
- cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
+ mult,floor,amult,chat_pb,pre_pb,eval_ev,fresh_w,ema_d,dose_tol,paired=CAND_SPECS[ci];cseed=order_seed if ci==0 or paired else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
  t_c=time.perf_counter()
- m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci)
- a_c=pair_nll(m_c,chat_t)
- rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+ print("ZEREF_006_RECIPE_SIM="+json.dumps({"index":ci,"recipe":recipe_receipt(CAND_SPECS[ci]),"estimate":simulate(CAND_SPECS[ci],base_lr=LR)}),flush=True)
+ m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w,ema_decay=ema_d,dose_tolerance=dose_tol,selection_chat_a_bar=(selection_bars_actual or {}).get("chat_a"))
+ a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c,(selection_bars_actual or {}).get("retention"))
+ _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"attempted_updates":next((x.get("attempted_updates") for x in l_c if "attempted_updates" in x),None),"applied_optimizer_steps":next((x.get("applied_optimizer_steps") for x in l_c if "attempted_updates" in x),None),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]})
  best_p=CYCLE_DIR/"best.json"
  best=json.loads(best_p.read_text()) if best_p.is_file() else None
- if best is None or a_c<best["chat_a_nll"]:  # same rule as the single process: strictly lower set-A NLL wins, ties keep the earlier
+ if best is None or challenger_replaces(best,rec,selection_bars_actual):  # pairwise recipe rule against actual bars; strict minimum, bounded dose preference when gate-clean
   from dataclasses import asdict
   names={id(p):k for k,p in m_c.named_parameters()}
   tmp=CYCLE_DIR/"best-state.pt.tmp"
@@ -744,10 +946,10 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
    "data_rng":g_c.get_state(),"logs":l_c,"skipped":list(SKIPPED),"opt_resume":OPT_RESUME[-1] if OPT_RESUME else None,
    "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"index":ci},tmp)
   tmp.replace(CYCLE_DIR/"best-state.pt")  # atomic: a killed step never leaves a half-written best
-  best={"index":ci,"chat_a_nll":a_c,"parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}
+  best={"index":ci,"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"selection_bars":selection_bars_actual,"effective_dose":rec["effective_dose"],"kept_step":rec["kept_step"],"ema_decay":ema_d,"best_in_cycle":rec["best_in_cycle"],"recipe":rec["recipe"],"parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}
   save_json(best_p,best)
  print("ZEREF_006_BEST_IN_CYCLE="+json.dumps(best,sort_keys=True),flush=True)
-def split_final_state(parent):
+def split_final_state(parent,selection_bars_actual=None):
  """Load the persisted cycle: control result, every finished candidate receipt (index order), best-in-cycle."""
  from rawrphos.architecture.model import RawrphosConfig,RawrphosLM
  cp=CYCLE_DIR/"control.json"
@@ -766,7 +968,7 @@ def split_final_state(parent):
  st=torch.load(CYCLE_DIR/"best-state.pt",map_location="cpu",weights_only=False)
  best=json.loads((CYCLE_DIR/"best.json").read_text())
  if st["parent_checkpoint_sha256"]!=parent["metadata"]["checkpoint_sha256"] or st["index"]!=best["index"]:raise ValueError("best-in-cycle state mismatch")
- if best["chat_a_nll"]!=min(c["chat_a_nll"] for c in cands):raise ValueError("best-in-cycle is not the lowest set-A candidate")
+ if best.get("index")!=select_candidate(cands,selection_bars_actual)["index"]:raise ValueError("best-in-cycle disagrees with the pairwise selection rule over candidate receipts")
  model=RawrphosLM(RawrphosConfig(**st["config"]));model.load_state_dict(st["model"]);model.train()
  named=dict(model.named_parameters())
  opt=torch.optim.AdamW([{"params":[named[k] for k in g]} for g in st["optimizer_group_param_names"]],lr=LR,weight_decay=.01)
@@ -775,7 +977,7 @@ def split_final_state(parent):
  MOUTH12_INFO.clear();MOUTH12_INFO.update(_merge_mouth12(infos))
  print("ZEREF_006_SPLIT_ROUND="+json.dumps({"control":"finished" if cstate else "missing","candidates_finished":[c["index"] for c in cands],
   "best_in_cycle":best},sort_keys=True),flush=True)
- return control,cands,(best["chat_a_nll"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
+ return control,cands,(best["selection_score"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
 def main(recovery=False):
  global UPDATES
  now=time.perf_counter()
@@ -801,10 +1003,16 @@ def main(recovery=False):
  gate_bar_sha=parent["metadata"].get("checkpoint_sha256")
  pin_ck=None
  pin_dir=Path(os.environ["ZEREF_006_PIN_DIR"]) if os.environ.get("ZEREF_006_PIN_DIR") else None
- # Split round (2026-11-18 clock fix): the control/candidate steps only train; the gate bars are measured
- # once, in the final scoring step (ZEREF_006_PHASE=final) or in the legacy single process (all).
+ # Split round (2026-11-18 clock fix): control/candidate steps train in
+ # their own steps and the gate verdict is measured in the final step.
+ # Selection bars are measured in every phase from the re-scored pin:
+ # snapshot and candidate selection used stale GATE_BARS constants
+ # frozen at an older pin, so dose preference judged gate-clean
+ # against headroom that may no longer exist. One pin scoring pass
+ # per step is small beside 320 training attempts and their evals.
+ # Gate bars and gate verdicts are unchanged.
  SCORING=PHASE in ("all","final")
- if SCORING and pin_dir is not None and (pin_dir/"model.safetensors").is_file():
+ if pin_dir is not None and (pin_dir/"model.safetensors").is_file():
   pin_meta=json.loads((pin_dir/"metadata.json").read_text())
   gate_bar="public_pin"
   gate_bar_sha=pin_meta.get("checkpoint_sha256")
@@ -818,7 +1026,7 @@ def main(recovery=False):
  retention=[tokens(tokenizer,"User: Say hello.\nAssistant: ","Hello."),
             tokens(tokenizer,"User: What is two plus two?\nAssistant: ","Four.")]
  original_held=nll(bar_model,held_t) if SCORING else None
- original_ret=nll(bar_model,retention) if SCORING else None
+ original_ret=nll(bar_model,retention)  # every phase: actual retention selection bar
  parent_out=exact_model_replies(bar_path,heldout) if SCORING else None
  baseline=counts(parent_out) if SCORING else None
  replay,replay_digests=replay_rows(source_digest)
@@ -832,10 +1040,11 @@ def main(recovery=False):
    if r.get("mode")!="chat":continue
    example=M12.encode_row(tokenizer.encode,r) if MOUTH12 else encode_chat_row(tokenizer.encode,r)
    if example is None:continue
-   chat_pool.append(M12.pool_entry(example) if MOUTH12 else {"input":example["input"],"target":example["target"],"source":example.get("source","chat")})
+   chat_pool.append(M12.pool_entry(example))  # one builder both lanes: preserves fresh_tranche (plain inline dict dropped it)
    if r.get("served_shape") is True:served_probe_rows.append(r)
  else:
   served_probe_rows=[]
+ print("ZEREF_006_FRESH_TRANCHE="+json.dumps(fresh_tranche_guard(chat_pool,20.0),sort_keys=True),flush=True)  # fail closed before any training if the marker was dropped
  PRETRAIN_POOL.clear();pretrain_digest=None
  if PRETRAIN.is_file():
   raw_pre=PRETRAIN.read_bytes();pretrain_digest=sha(raw_pre)
@@ -848,7 +1057,7 @@ def main(recovery=False):
  for q,a in CHAT_PAIRS:
   front=tokenizer.encode(f"user: {q}\nassistant:",add_bos=True);tail=tokenizer.encode(" "+a,add_eos=True)
   chat_t.append({"input":(front+tail)[:-1],"target":[-100]*(len(front)-1)+tail})
- original_chat=pair_nll(bar_model,chat_t) if SCORING else None  # pin re-measured on the same held chat set, same formula as the public pin
+ original_chat=pair_nll(bar_model,chat_t)  # pin re-measured every phase on the same held chat set, same formula as the public pin
  # 2026-10-22 fairness fix: second FRESH held-out set B (never trained on, never used for
  # best-in-cycle selection). The pin is re-scored on B every run, so B's bar cannot ratchet.
  from zeref_heldout_b import PAIRS_B
@@ -879,11 +1088,11 @@ def main(recovery=False):
  # Fix 002: ABSOLUTE bar. bar_model is the public pin when ZEREF_006_PIN_DIR is set,
  # so a candidate must not be worse than the pin on the held chat pairs
  # (no 5% compounding allowance, no 14000 floor ratchet).
- chat_bar=max(.01,original_chat) if SCORING else None
+ chat_bar=max(.01,original_chat)
  # Set A is also the best-in-cycle selection set, so a strict "below the pin" bar there turns
  # seed noise (~0.03) into a ratchet. A gets a 0.5% tolerance; the honest check is set B (strict).
  CHAT_A_TOLERANCE=0.005
- chat_bar_a=chat_bar*(1+CHAT_A_TOLERANCE) if SCORING else None
+ chat_bar_a=chat_bar*(1+CHAT_A_TOLERANCE)
  # 2026-11-01 Emeth fix (owner: "lighten the guard rails", the call delegated to Emeth): set B was
  # the only comparison with ZERO tolerance, while the note above already documents seed noise ~0.03.
  # Every cycle-55 candidate failed B by 0.010 to 0.023, inside that band, so B was measuring noise,
@@ -894,7 +1103,10 @@ def main(recovery=False):
  chat_bar_b=max(.01,original_chat_b)*(1+CHAT_B_TOLERANCE) if SCORING else None
  # On/off comparison: identical recipe, only the batch-order seed differs.
  # The Rigetti-ordered model is ALWAYS the candidate (no cherry-picking).
- ce=lambda m:pair_nll(m,chat_t)  # best-in-cycle picked on the SAME yardstick as the gate
+ retention_bar_actual=max(.01,original_ret*1.10)  # same retention bar the gate applies below, measured this run
+ selection_bars_actual={"chat_a":chat_bar_a,"retention":retention_bar_actual}
+ print("ZEREF_006_SELECTION_BARS="+json.dumps({**selection_bars_actual,"source":gate_bar,"pin_chat_a":original_chat,"pin_retention":original_ret},sort_keys=True),flush=True)
+ ce=lambda m:selection_score(pair_nll(m,chat_t),nll(m,retention),retention_bar_actual)  # snapshot picked on A plus retention excess over the actual bar; B never selects
  from zeref_round_recovery import save_snapshot,load_snapshot
  recovery_progress=None
  if recovery:
@@ -911,14 +1123,14 @@ def main(recovery=False):
   opt.load_state_dict(recovered["state"]["optimizer"])
   torch_generator=torch.Generator();torch_generator.set_state(recovered["state"]["data_rng"])
   logs=[recovery_progress];sel_i=recovery_progress["candidate"] or 0
-  mult,floor=CAND_SPECS[sel_i];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor}
+  mult,floor,amult=CAND_SPECS[sel_i][:3];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[sel_i])}
   cands=[];control={"unavailable_in_recovery":True,"not_fabricated":True}
   print("ZEREF_ROUND_RECOVERY="+json.dumps(recovery_progress,sort_keys=True),flush=True)
  else:
   if PHASE in ("all","control"):
    # Before the report-only control starts, preserve an honest zero-candidate-update baseline.
    save_snapshot(ROOT,model,tokenizer,parent["metadata"],None,None,candidate=None,attempted=0,applied=0,state=parent["state"])
-   ctrl,_,_,_=train_variant(PARENT,tokenizer,pool,control_seed,chat_pool,ce)
+   ctrl,_,_,_=train_variant(PARENT,tokenizer,pool,control_seed,chat_pool,ce,selection_chat_a_bar=chat_bar_a)
    ctrl_dir=ROOT/"control-off";meta_c={"schema":"control-not-a-candidate","production_promoted":False,"training_steps":1}
    save_checkpoint(ctrl_dir,ctrl,tokenizer,meta_c,{})
    control_out=exact_model_replies(ctrl_dir,heldout)
@@ -931,29 +1143,28 @@ def main(recovery=False):
     save_json(CYCLE_DIR/"clock.json",{"candidates_t0_unix":time.time(),"source":"control step finished"})
     print("ZEREF_006_CONTROL="+json.dumps(control,sort_keys=True),flush=True);return
   if PHASE=="candidate":
-   split_candidate_step(int(os.environ["ZEREF_006_PHASE_CANDIDATE"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed);return
-  if PHASE=="final":control,cands,best_c=split_final_state(parent)
+   split_candidate_step(int(os.environ["ZEREF_006_PHASE_CANDIDATE"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention,selection_bars_actual);return
+  if PHASE=="final":control,cands,best_c=split_final_state(parent,selection_bars_actual)
   else:
-   cands=[];best_c=None;c_t0=time.perf_counter()
+   cands=[];best_c=None;best_rec=None;c_t0=time.perf_counter()
   for ci in (range(N_CANDIDATES) if PHASE=="all" else ()):
    if ci>0 and CAND_BUDGET_S and time.perf_counter()-c_t0>CAND_BUDGET_S:
     print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps({"index":ci,"reason":"candidate time budget","budget_s":CAND_BUDGET_S}),flush=True);break
-   mult,floor=CAND_SPECS[ci]
-   cseed=order_seed if ci==0 else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
+   mult,floor,amult,chat_pb,pre_pb,eval_ev,fresh_w,ema_d,dose_tol,paired=CAND_SPECS[ci];cseed=order_seed if ci==0 or paired else int(sha(f"{order_seed}:cand:{ci}".encode())[:12],16)%(2**62)
    t_c=time.perf_counter()
-   m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci)
-   a_c=pair_nll(m_c,chat_t)
-   rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"chat_a_nll":a_c,"best_in_cycle":next((x for x in l_c if "best_in_cycle_step" in x),None),
+   m_c,o_c,g_c,l_c=train_variant(PARENT,tokenizer,pool,cseed,chat_pool,ce,lr=LR*mult,min_frac=floor,recovery_candidate=ci,anchor_mult=amult,chat_per_batch=chat_pb,pretrain_per_batch=pre_pb,eval_every=eval_ev,fresh_weight=fresh_w,ema_decay=ema_d,dose_tolerance=dose_tol,selection_chat_a_bar=selection_bars_actual["chat_a"])
+   a_c=pair_nll(m_c,chat_t);ret_c=nll(m_c,retention);score_c=selection_score(a_c,ret_c,selection_bars_actual["retention"])
+   _best_c=next((x for x in l_c if "best_in_cycle_step" in x),None);rec={"index":ci,"seed":cseed,"lr":LR*mult,"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[ci]),"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"ema_decay":ema_d,"dose_tolerance":dose_tol,"paired_seed":paired,"step0_selection_score":next((x.get("step0_selection_score") for x in l_c if "step0_selection_score" in x),None),"kept_step":(_best_c or {}).get("best_in_cycle_step"),"effective_dose":(_best_c or {}).get("effective_dose",0.0),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"attempted_updates":next((x.get("attempted_updates") for x in l_c if "attempted_updates" in x),None),"applied_optimizer_steps":next((x.get("applied_optimizer_steps") for x in l_c if "attempted_updates" in x),None),"pairing":pairing_receipt(cseed,l_c,paired),"selection_bars":selection_bars_actual,"best_in_cycle":_best_c,
     "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
    cands.append(rec);print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
-   if best_c is None or a_c<best_c[0]:
-    best_c=(a_c,ci,m_c,o_c,g_c,l_c,list(SKIPPED),OPT_RESUME[-1] if OPT_RESUME else None)
+   if best_c is None or challenger_replaces(best_rec,rec,selection_bars_actual):
+    best_rec=rec;best_c=(score_c,ci,m_c,o_c,g_c,l_c,list(SKIPPED),OPT_RESUME[-1] if OPT_RESUME else None)
    del m_c,o_c
   _,sel_i,model,opt,torch_generator,logs,_sk,_ol=best_c
   SKIPPED[:]=_sk
   if _ol is not None:OPT_RESUME.append(_ol)
   SEL=next(c for c in cands if c["index"]==sel_i);SEL_LR=SEL["lr"]  # == cands[sel_i] in the single process
-  print("ZEREF_006_CANDIDATE_SELECTED="+json.dumps({"index":sel_i,"chat_a_nll":SEL["chat_a_nll"],"of":len(cands),"rule":"lowest set A NLL; set B never used to select; unchanged Gate v2 applies to the selected candidate only"}),flush=True)
+  print("ZEREF_006_CANDIDATE_SELECTED="+json.dumps({"index":sel_i,"chat_a_nll":SEL["chat_a_nll"],"of":len(cands),"rule":"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only"}),flush=True)
  if not recovery and parameter_hash(model)==before_hash:raise AssertionError("Zeref weights never changed")
  new_held=nll(model,held_t)
  new_ret=nll(model,retention)
@@ -966,20 +1177,43 @@ def main(recovery=False):
  if recovery:kept_at=recovery_progress["applied_optimizer_steps"]
  else:kept_at=((SEL.get("best_in_cycle") or {}).get("best_in_cycle_step")) or UPDATES
  _pk=parent["metadata"].get("kept_training_steps_total")
- STEP_ACCOUNTING={"training_steps_counter":"attempted updates per round (lineage contract, unchanged)",
-  "attempted_this_round":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,
+ # Actual attempted and applied counts for the selected candidate,
+ # from its own logs. Planned updates (UPDATES) is not either count
+ # when a spike skip or a time budget break lands: reporting the
+ # plan as real optimizer steps claimed steps that never happened.
+ _sel_log=next((x for x in logs if isinstance(x,dict) and "attempted_updates" in x),{})
+ if recovery:
+  _attempted_actual=recovery_progress["attempted_updates"];_applied_actual=recovery_progress["applied_optimizer_steps"];_kept_applied=kept_at
+ else:
+  _attempted_actual=_sel_log.get("attempted_updates",UPDATES);_applied_actual=_sel_log.get("applied_optimizer_steps",_attempted_actual)
+  _kept_applied=((SEL.get("best_in_cycle") or {}).get("best_in_cycle_applied_steps"))
+  if _kept_applied is None:_kept_applied=kept_at
+ _pin_steps=None
+ try:
+  _pin_file=Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json")
+  if _pin_file.is_file():_pin_steps=json.loads(_pin_file.read_text()).get("training_steps")
+ except Exception:_pin_steps=None
+ STEP_ACCOUNTING={"training_steps_counter":"planned updates per round (lineage contract, unchanged); attempted and applied below are the measured counts",
+  "kept_dose":kept_dose_receipt(parent["metadata"]["training_steps"],_pin_steps,kept_at,_attempted_actual,applied=_applied_actual,kept_applied=_kept_applied),
+  "planned_updates_this_round":UPDATES,
+  "attempted_this_round":_attempted_actual,
+  "applied_this_round":_applied_actual,
+  "skipped_this_round":_attempted_actual-_applied_actual,
   "selected_snapshot_attempt":kept_at,
-  "attempts_discarded_after_snapshot":(UPDATES-kept_at) if not recovery else 0,
-  "kept_training_steps_total":(int(_pk) if type(_pk) is int else 0)+int(kept_at),
+  "selected_snapshot_applied_steps":_kept_applied,
+  "attempts_discarded_after_snapshot":(_attempted_actual-kept_at) if not recovery else 0,
+  "kept_training_steps_total":(int(_pk) if type(_pk) is int else 0)+int(_kept_applied),
   "kept_counting_since_cycle":parent["metadata"].get("kept_counting_since_cycle") or (cycle+1),
-  "note":"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches"}
+  "note":"selected_snapshot_attempt counts attempts up to the kept snapshot, including any spike-skipped batches; selected_snapshot_applied_steps and kept_training_steps_total count only optimizer steps that actually ran"}
  print("ZEREF_006_STEP_ACCOUNTING="+json.dumps(STEP_ACCOUNTING,sort_keys=True),flush=True)
  meta={"schema":"rawrphos-zeref-resumable-native-006",
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],
   "canonical_lineage_root_sha256":CANONICAL_APPROVED_ROOT,
   "approved_cycle_count":cycle+1,
   "training_steps":parent["metadata"]["training_steps"]+(recovery_progress["applied_optimizer_steps"] if recovery else UPDATES),
-  "cycle_optimizer_updates":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,
+  "cycle_optimizer_updates":_applied_actual,
+  "cycle_attempted_updates":_attempted_actual,
+  "cycle_planned_updates":UPDATES,
   # Honest step accounting (Cory, 2026-11-12): training_steps above stays the attempt counter the
   # lineage contract (expected_steps) and the pin rely on; these record what the kept weights saw.
   "step_accounting":STEP_ACCOUNTING,
@@ -997,8 +1231,17 @@ def main(recovery=False):
   "growth_recipe":"sqrt_balanced+replay+l2_anchor+rigetti_sim_order+chat_mix",
   "selected_candidate":sel_i,"candidates_trained":len(cands),
   "growth_limits_hit":LIMITS_HIT,
-  "capacity_growth_lineage":list(parent["metadata"].get("capacity_growth_lineage",[]))+([{"from_layers":parent["model"].config.n_layers,
-   "to_layers":parent["model"].config.n_layers+GROW_LAYERS,"method":"grow_depth_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_LAYERS else [])}
+  "growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS,
+  "growth_dose_receipts":GROWTH_DOSE_RECEIPTS,
+  "capacity_growth_lineage":list(parent["metadata"].get("capacity_growth_lineage",[]))
+   +([{"from_layers":parent["model"].config.n_layers,
+   "to_layers":parent["model"].config.n_layers+GROW_LAYERS,"method":"grow_depth_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_LAYERS else [])
+   +([{"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"method":"grow_width_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_WIDTH else [])
+   +([{"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"method":"grow_vocab_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_VOCAB else [])
+   +([{"add_slots":GROW_BODY,"body_dim":model.config.body_dim,"method":"grow_body_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_BODY else []),
+  "growth_manifest_v2":__import__("zeref_growth_lattice").manifest_v2_from_shapes(
+   {k:list(v.shape) for k,v in model.state_dict().items()},model.config.to_dict(),
+   parent_sha256=parent["metadata"]["checkpoint_sha256"])}
  saved=save_checkpoint(temp,model,tokenizer,meta,
   {"optimizer":opt.state_dict(),"rng":rng_state(),"data_rng":torch_generator.get_state()})
  load_checkpoint(temp,expected_checkpoint_sha256=saved["checkpoint_sha256"],load_training_state=True)
@@ -1061,7 +1304,7 @@ def main(recovery=False):
   "candidate_training_steps":saved["training_steps"],
   "step_accounting":STEP_ACCOUNTING,
   "approved_cycle_number_if_accepted":cycle+1,
-  "real_cpu_optimizer_steps_this_run":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,"new_ibm_qpu_jobs":0,
+  "real_cpu_optimizer_steps_this_run":_applied_actual,"attempted_updates_this_run":_attempted_actual,"planned_updates_this_run":UPDATES,"new_ibm_qpu_jobs":0,
   "heldout_before_nll":original_held,"heldout_after_nll":new_held,
   "retention_before_nll":original_ret,"retention_after_nll":new_ret,
   "parent_heldout":baseline,"candidate_heldout":trial,
@@ -1069,8 +1312,8 @@ def main(recovery=False):
   "candidate_literal_heldout_replies":trial_out,
   "parent_literal_heldout_replies":parent_out,
   "gate":guard,"accepted_as_next_training_parent":accepted,
-  "candidates":cands,"selected_candidate":sel_i,"candidate_selection_rule":"lowest set-A NLL (in-cycle selection set). Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR,"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
-    "replay_datasets":replay_digests,"replay_rows":len(replay),"chat_mix_sha256":chat_digest,"chat_rows":len(chat_pool),"pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":pretrain_digest,"pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"hebbian":bool(model.config.hebbian),"state_mode":model.config.state_mode,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
+  "candidates":cands,"selected_candidate":sel_i,"selection_bars_actual":selection_bars_actual,"candidate_selection_rule":"composite set-A NLL plus retention excess over the actual retention bar measured this run from the re-scored pin (gate bars unchanged, stale constants no longer select), measured in-cycle, folded pairwise in index order: a challenger better by more than 0.005 always wins, within 0.005 the higher effective dose wins only when both are gate-clean on the composite and retention bar, otherwise strict minimum. Fresh set B never used to select. Only the selected candidate is gated; Gate v2 with the 2026-11-01 set-B noise tolerance.","recipe":{"lr":SEL_LR,"lr_min_fraction":SEL["lr_min_fraction"],"batch":BATCH,"anchor_l2":ANCHOR*SEL.get("anchor_mult",1.0),"decision_token_weight":DECISION_WEIGHT,"sampling":"sqrt_action_balanced",
+    "replay_datasets":replay_digests,"replay_rows":len(replay),"chat_mix_sha256":chat_digest,"chat_rows":len(chat_pool),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":pretrain_digest,"pretrain_per_batch":SEL["recipe"]["pretrain_per_batch"] if PRETRAIN_POOL else 0,"hebbian":bool(model.config.hebbian),"hebbian_lr":hebbian_lr(SEL_LR,LR,HEBBIAN_LR),"gear_lr":SEL_LR*GEAR_LR_MULT if GEAR_LR_MULT>0 else 0,"fresh_weight":SEL["recipe"]["fresh_weight"],"anchor_reference":"grown_approved_parent_pre_wip","state_mode":model.config.state_mode,"chat_per_batch":SEL["recipe"]["chat_per_batch"] if chat_pool else 0,
     "chat_before_nll":original_chat,"chat_after_nll":new_chat,"chat_gate_bar":chat_bar,"chat_gate_bar_with_tolerance":chat_bar_a,"chat_a_tolerance":CHAT_A_TOLERANCE,"gate_bar":gate_bar,"gate_bar_checkpoint_sha256":gate_bar_sha,
     "chat_b_before_nll":original_chat_b,"chat_b_after_nll":new_chat_b,"chat_b_tolerance":CHAT_B_TOLERANCE,"chat_gate_bar_b_with_tolerance":chat_bar_b,"chat_b_rule":"fresh set B (scripts/zeref_heldout_b.py), never trained or selected on; candidate must not be worse than the pin beyond the 0.5% seed-noise tolerance (2026-11-01)",
     "chat_gate_public14k_ref_nll":public_ref_chat,"chat_metric":"fix-003 per-pair mean (same as rawrphos_chat_eval.ref_nll), no margin","character_check":{k:character[k] for k in("warmth_delta","no_rude_or_unsafe_regression")},"chat_gate_rule":"fix-002: not worse than the public-pin parent (absolute); promotion additionally requires rawrphos_chat_eval not worse than 14000 AND ref_nll below the current pin","lr_schedule":"cosine to %d%% of lr"%round(SEL["lr_min_fraction"]*100),"loss_weighting":LOSS_WEIGHTING,"best_in_cycle":True,"fresh_train_rows":len(train)},
@@ -1085,7 +1328,7 @@ def main(recovery=False):
   "native_game_progress_demonstrated":False,
   "teacher_is_scripted_not_human":True,
   "candidate_action_diversity_not_navigation_progress":True,
-  "growth_limits_hit":LIMITS_HIT,"skipped_batches":list(SKIPPED),"training_logs":logs,"elapsed_seconds":round(time.perf_counter()-now,3)}
+  "growth_limits_hit":LIMITS_HIT,"growth_rollback_receipts":GROWTH_ROLLBACK_RECEIPTS,"growth_dose_receipts":GROWTH_DOSE_RECEIPTS,"skipped_batches":list(SKIPPED),"training_logs":logs,"elapsed_seconds":round(time.perf_counter()-now,3)}
  if recovery:
   # Recovery never needs private training text; retain verified counts/hashes instead.
   source_summary=recovery_progress.get("training_data_summary") or {}
@@ -1119,7 +1362,7 @@ def main(recovery=False):
     "candidate_sha256":saved["checkpoint_sha256"],"reuse_last_accepted_parent":True})
  print("ZEREF_006_OBSERVATION_DIAGNOSTICS="+json.dumps(report["native_observation_diagnostics"]),flush=True)
  print("ZEREF_006_NEXT_PARENT="+json.dumps({"accepted":accepted,
-       "optimizer_steps_completed":recovery_progress["applied_optimizer_steps"] if recovery else UPDATES,"checkpoint_preserved":accepted and not recovery}),flush=True)
+       "optimizer_steps_completed":_applied_actual,"attempted_updates":_attempted_actual,"checkpoint_preserved":accepted and not recovery}),flush=True)
 if __name__=="__main__":
  import sys
  try:main(recovery="--score-recovery" in sys.argv)

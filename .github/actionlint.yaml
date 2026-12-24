@@ -1,0 +1,8 @@
+# actionlint 1.7.12 does not know the concurrency queue key that
+# GitHub Actions accepts (queue: max). Ignore only that one
+# syntax-check false positive, only in the instruct loop workflow,
+# so changed-file linting can gate real workflow errors there.
+paths:
+  .github/workflows/zeref-instruct-loop.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'

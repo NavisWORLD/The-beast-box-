@@ -5,6 +5,8 @@ Differences: tied embeddings, explicit configuration, stable masked softmax,
 prefix-correct KV/state caching, safe controls, no automatic weight adaptation.
 """
 from dataclasses import asdict, dataclass
+import hashlib
+import json
 import math
 
 import torch
@@ -41,6 +43,14 @@ class RawrphosConfig:
     # at ~1e-7 nats/token. cond54_direct adds a ZERO-initialised linear path from condition54
     # into the token stream (identical logits at upgrade). Off = exact old model.
     cond54_direct: bool = False
+    # 2026-12-20 additive: explicit FFN hidden width for function-preserving
+    # width growth. 0 = derived phi width, exact old model and config bytes.
+    ffn_hidden: int = 0
+    # 2026-12-21 additive: Trinity body width for function-preserving body
+    # growth past the starting 42 slots. 42 = exact old model, shapes and
+    # config bytes. No ceiling: grow_body raises it on candidate copies
+    # only, the pin checkpoint is never widened in place.
+    body_dim: int = 42
 
     def __post_init__(self):
         if type(self.hebbian) is not bool or type(self.hebbian_dim) is not int or self.hebbian_dim<1:
@@ -56,6 +66,9 @@ class RawrphosConfig:
         if type(self.cond54) is not bool or (self.cond54 and self.state_mode!='tri'): raise ValueError('cond54 needs state_mode tri')
         if type(self.cond54_direct) is not bool or (self.cond54_direct and not self.cond54): raise ValueError('cond54_direct needs cond54')
         if self.state_dim != 12: raise ValueError('this architecture implements dyn12 only')
+        if type(self.ffn_hidden) is not int or self.ffn_hidden<0: raise ValueError('invalid ffn_hidden')
+        if type(self.body_dim) is not int or self.body_dim<42: raise ValueError('body_dim starts at 42 and only grows')
+        if self.body_dim!=42 and self.state_mode!='tri': raise ValueError('body_dim growth needs state_mode tri')
         if self.attention_mode not in {'dyn12','standard','zero_gate','frozen_state','shuffled_state'}:
             raise ValueError('unsupported attention mode')
         if not 0 < self.gate_init < 1 or not math.isfinite(self.sigma_init) or self.sigma_init <= 0:
@@ -70,6 +83,8 @@ class RawrphosConfig:
         if self.state_mode=='dyn12': d.pop('state_mode')
         if not self.cond54: d.pop('cond54')  # byte-identical config.json for non-conditioned checkpoints
         if not self.cond54_direct: d.pop('cond54_direct')  # byte-identical config.json without the direct path
+        if not self.ffn_hidden: d.pop('ffn_hidden')  # byte-identical config.json at derived width
+        if self.body_dim==42: d.pop('body_dim')  # byte-identical config.json at the starting body
         return d
     @classmethod
     def from_dict(cls, value): return cls(**value)
@@ -102,19 +117,22 @@ class Dyn12(nn.Module):
 
 class Trinity(nn.Module):
     """Faithful port of the original kit's Trinity (cosmos_state_ladder.py:393-434):
-    12D and 42D as one coupled system; state is x54=concat(x12,x42).
-        dx12/dt = k*Omega - g12*x12 + 0.1*M(42->12) x42
-        dx42/dt = tanh(drive(h))*(1+tanh(M(12->42)x12))*(1+lam*Omega) - g42*x42 + 0.1*C(x42)
+    12D core and body as one coupled system; state is concat(x12,xbody).
+    The body starts at 42 slots (x54 total, exact old shapes and math) and
+    grows past 42 only through grow_body on a candidate copy.
+        dx12/dt = k*Omega - g12*x12 + 0.1*M(body->12) xbody
+        dxbody/dt = tanh(drive(h))*(1+tanh(M(12->body)x12))*(1+lam*Omega)
+                    - g42*xbody + 0.1*C(xbody)
     Only change: dt comes from config.state_dt (the kit hardcodes 0.1, served default 0.1)."""
-    def __init__(self,d_model,dt):
-        super().__init__(); self.dt=dt
+    def __init__(self,d_model,dt,body_dim=42):
+        super().__init__(); self.dt=dt; self.body_dim=body_dim
         self.k=nn.Parameter(torch.linspace(.05,.20,12))
         self.g12=nn.Parameter(torch.linspace(.02,.10,12))
-        self.g42=nn.Parameter(torch.full((42,),.05))
-        self.drive=nn.Linear(d_model,42)
-        self.C=nn.Linear(42,42,bias=False)
-        self.m42_12=nn.Linear(42,12,bias=False)
-        self.m12_42=nn.Linear(12,42,bias=False)
+        self.g42=nn.Parameter(torch.full((body_dim,),.05))
+        self.drive=nn.Linear(d_model,body_dim)
+        self.C=nn.Linear(body_dim,body_dim,bias=False)
+        self.m42_12=nn.Linear(body_dim,12,bias=False)
+        self.m12_42=nn.Linear(12,body_dim,bias=False)
         self.lam=nn.Parameter(torch.tensor(.5))
     def forward(self,state,h,omega):
         x12,x42=state[...,:12],state[...,12:]; om=omega[...,None]
@@ -153,7 +171,11 @@ class StateAttention(nn.Module):
         if mode in {'standard','zero_gate'}:
             mixed=standard; g=g*0
         else:
-            qs,ks=state.float(),keys.float()
+            # Distance precision follows state precision: float32 serving
+            # is bitwise the old path, float64 proof runs stay float64 so
+            # function preserving growth can be checked within 1e-12.
+            prec=torch.float64 if state.dtype==torch.float64 else torch.float32
+            qs,ks=state.to(prec),keys.to(prec)
             if mode=='shuffled_state':
                 if not bool(mask.all()): raise ValueError('shuffled-state control requires unpadded input')
                 # Each query independently rotates only its own causal prefix.
@@ -208,9 +230,9 @@ class Block(nn.Module):
     def __init__(self,c,final=False):
         super().__init__(); self.n1=RMSNorm(c.d_model); self.n2=RMSNorm(c.d_model)
         self.attn=StateAttention(c)
-        hidden=int(c.d_model*((1+5**.5)/2))
+        hidden=c.ffn_hidden or int(c.d_model*((1+5**.5)/2))
         self.ffn=nn.Sequential(nn.Linear(c.d_model,hidden),nn.GELU(),nn.Linear(hidden,c.d_model))
-        self.transition=None if final else (Trinity(c.d_model,c.state_dt) if c.state_mode=='tri' else Dyn12(c.state_dt))
+        self.transition=None if final else (Trinity(c.d_model,c.state_dt,c.body_dim) if c.state_mode=='tri' else Dyn12(c.state_dt))
     def forward(self,x,state,mask,past=None,return_attention=False):
         h=self.n1(x); y,omega,cache,tel=self.attn(h,state,mask,past,return_attention)
         x=x+y
@@ -244,11 +266,11 @@ class RawrphosLM(nn.Module):
         if config.hebbian:
             self.hebbian=HebbianFastWeights(config); self.hebbian.reset_out()
         if config.state_mode=='tri':
-            self.state_init42=nn.Linear(config.d_model,42)
+            self.state_init42=nn.Linear(config.d_model,config.body_dim)
         if config.cond54:
-            self.cond_gain=nn.Parameter(torch.zeros(54))  # registered last: older optimizer indices unchanged
+            self.cond_gain=nn.Parameter(torch.zeros(12+config.body_dim))  # registered last: older optimizer indices unchanged
         if config.cond54_direct:
-            self.cond_in=nn.Linear(54,config.d_model,bias=False)  # registered after cond_gain: older indices unchanged
+            self.cond_in=nn.Linear(12+config.body_dim,config.d_model,bias=False)  # registered after cond_gain: older indices unchanged
             nn.init.zeros_(self.cond_in.weight)  # zero output at upgrade: identical logits
     @staticmethod
     def _init(m):
@@ -256,7 +278,7 @@ class RawrphosLM(nn.Module):
             nn.init.normal_(m.weight,std=.02)
             if getattr(m,'bias',None) is not None: nn.init.zeros_(m.bias)
     @property
-    def state_width(self): return 54 if self.config.state_mode=='tri' else 12
+    def state_width(self): return 12+self.config.body_dim if self.config.state_mode=='tri' else 12
     def parameter_count(self): return sum(p.numel() for p in self.parameters())
     def hebbian_parameters(self):
         out=list(self.hebbian.parameters()) if self.config.hebbian else []
@@ -300,12 +322,12 @@ class RawrphosLM(nn.Module):
             if control_vector.shape!=(b,12) or not bool(torch.isfinite(control_vector).all()) or bool((control_vector.abs()>1).any()):
                 raise ValueError('external state must be finite [batch,12] in [-1,1]')
             # tri: the 12 control scalars drive x12 only; x42 gets zero external input.
-            if c.state_mode=='tri': control_vector=torch.cat([control_vector,control_vector.new_zeros(b,42)],-1)
+            if c.state_mode=='tri': control_vector=torch.cat([control_vector,control_vector.new_zeros(b,c.body_dim)],-1)
             state=torch.tanh(state_logits+control_vector.to(state)[:,None,:])
         if condition54 is not None:
             if not c.cond54: raise ValueError('this model does not declare cond54')
-            if condition54.shape!=(b,54) or not bool(torch.isfinite(condition54).all()) or bool((condition54.abs()>1).any()):
-                raise ValueError('condition54 must be finite [batch,54] in [-1,1]')
+            if condition54.shape!=(b,self.state_width) or not bool(torch.isfinite(condition54).all()) or bool((condition54.abs()>1).any()):
+                raise ValueError(f'condition54 must be finite [batch,{self.state_width}] in [-1,1]')
             # routed slots (masked slots are exactly 0.0 upstream) scaled by the learned per-slot gain
             ext=control_vector.to(state)[:,None,:] if control_vector is not None else 0.
             state=torch.tanh(state_logits+ext+(self.cond_gain.to(state)*condition54.to(state))[:,None,:])
@@ -411,3 +433,280 @@ def grow_depth(model,add=2):
     fresh={id(p) for name,p in new.named_parameters()
            if name.startswith(f'blocks.{n-1}.transition.') or any(name.startswith(f'blocks.{i}.') for i in range(n,n+add))}
     return new,fresh
+
+
+def _ffn_hidden(config):
+    return config.ffn_hidden or int(config.d_model*((1+5**.5)/2))
+
+def grow_width(model,add_hidden=32):
+    """Function-preserving FFN width growth. New hidden units have
+    deterministic small-random input rows, zero bias and zero output
+    columns, so logits are IDENTICAL at growth time (zero output columns
+    gate them) while gradient into those columns is nonzero. Zero input
+    rows plus zero output columns is a saddle with exactly zero gradient
+    on both sides, so new units could never wake. Existing tensors keep
+    their values in the old slice, and rollback slices the new rows off.
+    Returns (grown_model, expanded_parameter_ids). The expanded FFN
+    tensors still carry the approved parent slice, so trainers keep them
+    in the anchored base optimizer group at base dose, never in the
+    unanchored Hebbian-dose group."""
+    if type(add_hidden) is not int or add_hidden<1: raise ValueError('grow_width adds >=1 hidden units (no size cap)')
+    c=model.config; old=_ffn_hidden(c); new_hidden=old+add_hidden
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),ffn_hidden=new_hidden)))
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'growth may only expand parameters ({k})')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k.endswith('.ffn.0.weight') and tgt[k].shape==(new_hidden,c.d_model):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+            layer=int(k.split('.')[1])
+            gen=torch.Generator().manual_seed(20261220+layer*7919+old*104729+add_hidden)
+            tgt[k][old:]=torch.randn(add_hidden,c.d_model,generator=gen,dtype=v.dtype)*.02
+        elif k.endswith('.ffn.0.bias') and tgt[k].shape==(new_hidden,):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+        elif k.endswith('.ffn.2.weight') and tgt[k].shape==(c.d_model,new_hidden):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:old]=v
+        else:
+            raise ValueError(f'unexpected width growth shape ({k})')
+    new.load_state_dict(tgt)
+    fresh={id(p) for name,p in new.named_parameters() if '.ffn.0.' in name or '.ffn.2.weight' in name}
+    return new,fresh
+
+def grow_vocab(model,add=64):
+    """Function-preserving vocab growth. New embedding rows are zero, so
+    every old-token logit is IDENTICAL at growth time and new-token logits
+    are exactly 0 until training moves them; the tokenizer vocab cap in
+    Engine generation keeps untrained rows out of served sampling.
+    Returns (grown_model, expanded_parameter_ids). The token tensor
+    still carries every approved parent row, so trainers keep it in the
+    anchored base optimizer group at base dose, never in the unanchored
+    Hebbian-dose group."""
+    if type(add) is not int or add<1: raise ValueError('grow_vocab adds >=1 rows (no size cap)')
+    c=model.config
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),vocab_size=c.vocab_size+add)))
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'growth may only expand parameters ({k})')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k=='token.weight' and tgt[k].shape==(c.vocab_size+add,c.d_model):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:c.vocab_size]=v
+        else:
+            raise ValueError(f'unexpected vocab growth shape ({k})')
+    new.load_state_dict(tgt)
+    fresh={id(p) for name,p in new.named_parameters() if name=='token.weight'}
+    return new,fresh
+
+def body_slot_sources(parent_body_dim,grown_body_dim):
+    """Per-slot source record for body slots added by growth.
+
+    New slots are DERIVED from existing state only: zero state slice, no
+    invented measured data. MEASURED is reserved for fresh real device
+    input routed through condition54, never for a growth slot.
+    """
+    return [{'body_slot':i,'state_slot':12+i,'source':'DERIVED',
+             'init':'zero state slice, deterministic small output columns',
+             'measured':False}
+            for i in range(parent_body_dim,grown_body_dim)]
+
+def grow_body(model,add=8):
+    """Function-preserving Trinity body growth past the starting 42 slots.
+
+    Candidate copies only: the parent (pin) model is never mutated or
+    widened in place, and checkpoint loading stays strict, so a grown
+    candidate earns promotion through the same gate or is rolled back.
+    Every parent tensor keeps its exact values in the old slice. New
+    body slots start at exactly zero state: state_init42 and drive new
+    rows are zero, C and m12_42 new rows are zero, cond_gain and
+    cond_in new slices are zero, and g42 new entries copy the parent
+    decay 0.05. Logits are therefore IDENTICAL at growth time (the new
+    state dims are 0 at every position, so attention distances and the
+    12D core dynamics do not move). The two output column blocks that
+    read the new slots, m42_12 new columns and C old rows new columns,
+    get deterministic small values instead of zeros: zero state times
+    zero output columns is a saddle with exactly zero gradient on both
+    sides, the same trap grow_width documents, so purely zero slices
+    could never wake. Small output columns keep outputs identical
+    (they multiply zero state) while gradient into drive and
+    state_init42 new rows is nonzero from the first training step.
+    New slot source is DERIVED, never MEASURED. No size cap.
+    Returns (grown_model, expanded_parameter_ids). Expanded tensors
+    keep the parameter group they already had before growth, so dose
+    parity holds: growth never moves a tensor to a hotter group.
+    """
+    if type(add) is not int or add<1: raise ValueError('grow_body adds >=1 body slots (no size cap)')
+    c=model.config
+    if c.state_mode!='tri': raise ValueError('grow_body needs a tri model (upgrade_to_trinity first)')
+    old=c.body_dim; new_body=old+add
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(c),body_dim=new_body)))
+    ref=next(model.parameters()); new=new.to(device=ref.device,dtype=ref.dtype)
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'growth may only expand parameters ({k})')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k in ('state_init42.weight',) or k.endswith(('.transition.drive.weight','.transition.m12_42.weight')):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+        elif k in ('state_init42.bias',) or k.endswith(('.transition.drive.bias','.transition.g42')):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old]=v
+            if k.endswith('.transition.g42'): tgt[k][old:]=0.05
+        elif k.endswith('.transition.C.weight'):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:old,:old]=v
+            layer=int(k.split('.')[1])
+            gen=torch.Generator().manual_seed(20261221+layer*7919+old*104729+add)
+            tgt[k][:old,old:]=torch.randn(old,add,generator=gen,dtype=v.dtype)*.02
+        elif k.endswith('.transition.m42_12.weight'):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:old]=v
+            layer=int(k.split('.')[1])
+            gen=torch.Generator().manual_seed(20261221+500000+layer*7919+old*104729+add)
+            tgt[k][:,old:]=torch.randn(12,add,generator=gen,dtype=v.dtype)*.02
+        elif k=='cond_gain':
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:12+old]=v
+        elif k=='cond_in.weight':
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:12+old]=v
+        else:
+            raise ValueError(f'unexpected body growth shape ({k})')
+    new.load_state_dict(tgt)
+    fresh={id(p) for name,p in new.named_parameters()
+           if name.startswith('state_init42.') or name in ('cond_gain','cond_in.weight')
+           or any(mark in name for mark in ('.transition.g42','.transition.drive.',
+                                            '.transition.C.','.transition.m42_12.',
+                                            '.transition.m12_42.'))}
+    return new,fresh
+
+def checkpoint_sha256(model):
+    """Deterministic hash of config plus every state tensor byte.
+
+    Sorted names, dtype and shape ride in the hash, so a rollback that
+    changes any parent tensor, shape or config field changes the digest.
+    """
+    h=hashlib.sha256()
+    h.update(json.dumps(model.config.to_dict(),sort_keys=True,
+                        separators=(',',':')).encode('utf-8'))
+    for name,tensor in sorted(model.state_dict().items()):
+        t=tensor.detach().cpu().contiguous()
+        h.update(name.encode('utf-8')); h.update(str(t.dtype).encode('utf-8'))
+        h.update(json.dumps(list(t.shape)).encode('utf-8'))
+        h.update(t.numpy().tobytes())
+    return h.hexdigest()
+
+def rollback_growth(grown,parent_config):
+    """Slice a grown model back to the parent shape, exactly.
+
+    Inverse of grow_depth, grow_width, grow_vocab and grow_body at
+    growth time: added blocks drop, the FFN hidden slice, token rows
+    and body slices slice back, and every parent tensor returns byte
+    for byte. Anything that is not a pure depth, width, vocab or body
+    expansion of the parent config is refused, so a rollback can never
+    silently reshape other weights.
+    """
+    g=grown.config; p=parent_config
+    if g.n_layers<p.n_layers or g.vocab_size<p.vocab_size or _ffn_hidden(g)<_ffn_hidden(p) \
+            or g.body_dim<p.body_dim:
+        raise ValueError('rollback target is larger than the grown model')
+    grown_cfg=dict(asdict(g),n_layers=p.n_layers,vocab_size=p.vocab_size,
+                   ffn_hidden=p.ffn_hidden,body_dim=p.body_dim)
+    if grown_cfg!=asdict(p):
+        raise ValueError('rollback may only undo depth, width, vocab and body growth')
+    rolled=RawrphosLM(RawrphosConfig.from_dict(asdict(p)))
+    ref=next(grown.parameters()); rolled=rolled.to(device=ref.device,dtype=ref.dtype)
+    sd=grown.state_dict(); tgt=rolled.state_dict()
+    for k in sd:
+        if k in tgt: continue
+        added_block=any(k.startswith(f'blocks.{i}.') for i in range(p.n_layers,g.n_layers))
+        added_transition=k.startswith(f'blocks.{p.n_layers-1}.transition.')
+        if not (added_block or added_transition):
+            raise ValueError(f'rollback cannot drop unexpected tensor ({k})')
+    old_hidden=_ffn_hidden(p)
+    for k,v in tgt.items():
+        if k not in sd: raise ValueError(f'rollback source is missing tensor ({k})')
+        src=sd[k]
+        if src.shape==v.shape:
+            tgt[k]=src.clone()
+        elif k=='token.weight' and src.shape[1:]==v.shape[1:]:
+            tgt[k]=src[:p.vocab_size].clone()
+        elif k.endswith('.ffn.0.weight') and src.shape[1:]==v.shape[1:]:
+            tgt[k]=src[:old_hidden].clone()
+        elif k.endswith('.ffn.0.bias'):
+            tgt[k]=src[:old_hidden].clone()
+        elif k.endswith('.ffn.2.weight') and src.shape[:1]==v.shape[:1]:
+            tgt[k]=src[:,:old_hidden].clone()
+        elif (k=='state_init42.weight' or k.endswith(('.transition.drive.weight',
+                '.transition.m12_42.weight'))) and src.shape[1:]==v.shape[1:]:
+            tgt[k]=src[:p.body_dim].clone()
+        elif k in ('state_init42.bias',) or k.endswith(('.transition.drive.bias',
+                '.transition.g42')):
+            tgt[k]=src[:p.body_dim].clone()
+        elif k.endswith('.transition.C.weight'):
+            tgt[k]=src[:p.body_dim,:p.body_dim].clone()
+        elif k.endswith('.transition.m42_12.weight') and src.shape[:1]==v.shape[:1]:
+            tgt[k]=src[:,:p.body_dim].clone()
+        elif k=='cond_gain':
+            tgt[k]=src[:12+p.body_dim].clone()
+        elif k=='cond_in.weight' and src.shape[:1]==v.shape[:1]:
+            tgt[k]=src[:,:12+p.body_dim].clone()
+        else:
+            raise ValueError(f'unexpected rollback shape ({k})')
+    rolled.load_state_dict(tgt)
+    return rolled
+
+# Default proof tolerance, same value as GROWTH_LOGIT_TOLERANCE in
+# scripts/zeref_growth_rollback.py. Zero-init growth is function
+# preserving in exact arithmetic; float32 reduction order changes with
+# shape, so real-scale diffs measure 5.245208740234375e-06 here
+# (run 50900712461, probe [[0,1,2,3]]) and 7.62939453125e-06 in the
+# train-step proof (run 50896553717). The old 1e-6 default marked the
+# grown model not function preserving and killed every candidate
+# before training. Hash rollback stays exact; gate bars unchanged.
+GROWTH_LOGIT_TOLERANCE=5e-5
+
+def growth_rollback_receipt(parent,grown,input_ids=None,tol=GROWTH_LOGIT_TOLERANCE):
+    """Hash-verified, function-preserving proof for one growth step.
+
+    Rolls the grown model back to the parent config and checks the
+    rolled checkpoint hash equals the parent hash exactly. When probe
+    input is given, parent, grown (old vocab slice) and rolled logits
+    must also agree. The receipt is data only; callers fail closed on
+    a false hash_verified or function_preserving before training.
+    """
+    rolled=rollback_growth(grown,parent.config)
+    parent_sha=checkpoint_sha256(parent)
+    rolled_sha=checkpoint_sha256(rolled)
+    receipt={
+        'schema':'zeref-growth-rollback-receipt/v1',
+        'parent_checkpoint_sha256':parent_sha,
+        'grown_checkpoint_sha256':checkpoint_sha256(grown),
+        'rolled_back_checkpoint_sha256':rolled_sha,
+        'hash_verified':rolled_sha==parent_sha,
+        'parent_parameters':parent.parameter_count(),
+        'grown_parameters':grown.parameter_count(),
+        'rolled_back_parameters':rolled.parameter_count(),
+        'parent_config':parent.config.to_dict(),
+        'grown_config':grown.config.to_dict(),
+        'parent_body_dim':parent.config.body_dim,
+        'grown_body_dim':grown.config.body_dim,
+        'max_body_dim':None,
+        'lifetime_ceiling':None,
+        'new_body_slot_sources':body_slot_sources(
+            parent.config.body_dim,grown.config.body_dim),
+        'function_preserving':None,
+        'max_abs_logit_diff':None,
+        'logit_tolerance':tol,
+    }
+    if input_ids is not None:
+        was_training=(parent.training,grown.training,rolled.training)
+        parent.eval(); grown.eval(); rolled.eval()
+        try:
+            with torch.no_grad():
+                parent_logits=parent(input_ids)['logits']
+                grown_logits=grown(input_ids)['logits'][...,:parent.config.vocab_size]
+                rolled_logits=rolled(input_ids)['logits']
+        finally:
+            parent.train(was_training[0]); grown.train(was_training[1])
+            rolled.train(was_training[2])
+        diff=max(float((parent_logits-grown_logits).abs().max()),
+                 float((parent_logits-rolled_logits).abs().max()))
+        receipt['max_abs_logit_diff']=diff
+        receipt['function_preserving']=diff<=tol
+    return receipt

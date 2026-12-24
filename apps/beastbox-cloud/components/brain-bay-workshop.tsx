@@ -22,8 +22,8 @@ export default function BrainBayWorkshop(){
   <UniverseRoomNav current="/brain-bay"/>
   <section className={styles.intro}>
    <p className={styles.eyebrow}><Cable size={14} aria-hidden="true"/> THE BRAIN WORKSHOP</p>
-   <h1>Swap the brain.<br/><em>Keep the Beast.</em></h1>
-   <p>One creature. One story. Pick the model that gives your Beast its voice, see exactly which one is connected, and talk to it right here.</p>
+   <h1>Explore the cosmos.<br/><em>Keep your Beast.</em></h1>
+   <p>One creature. One story. Choose a voice for your Beast, see the connection status, and keep the conversation right here. Switching a brain should never send you away or erase your place.</p>
   </section>
   <div className={styles.workshop}>
    <section className={styles.creatureCard} aria-label="Your canonical Beast">
@@ -39,8 +39,8 @@ export default function BrainBayWorkshop(){
     </div>
    </section>
    <div className={styles.talkColumn}>
-    <div className={styles.sectionLabel}><span>CHOOSE A BRAIN · TALK</span><BrainCircuit size={21} aria-hidden="true"/></div>
-    <BeastTalkPanel title={beast?`Talk to ${name}`:undefined}/>
+    <div className={styles.sectionLabel}><span>YOUR BRAIN · LIVE CONVERSATION</span><BrainCircuit size={21} aria-hidden="true"/></div>
+    <div className={styles.inlineTalk} data-brain-bay-inline-chat="true"><BeastTalkPanel surface="panel" compact inline title={beast?`Talk to ${name}`:undefined}/></div>
    </div>
   </div>
   <footer className={styles.footer}><p>Your Beast&apos;s story stays in this browser. A model only receives the message you send, framed by your Beast&apos;s name and personality.</p><Link prefetch={false} href="/beast-cage/talk">Full Talk to Beast room <ArrowUpRight size={14} aria-hidden="true"/></Link><Link prefetch={false} href="/workspace#brain-bay">Open the owner Workshop <ArrowUpRight size={14} aria-hidden="true"/></Link><Link prefetch={false} href="/research">Read the Research Lab receipts <ArrowUpRight size={14} aria-hidden="true"/></Link></footer>

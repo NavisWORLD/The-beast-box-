@@ -81,6 +81,13 @@ class CNS:
             "spark_present": bool(spark),
             "spark_dim": len(spark),
             "provenance": packet.get("quantum_provenance", {}),
+            # Honest drive accounting (2026-12-19 verification): when a
+            # conditioning_vector is present it is the dyn12 drive and
+            # the quantum spark is recorded, not applied. Claiming the
+            # spark fed dyn12 in that path would be false. Without
+            # conditioning, spark plus audio is the drive.
+            "drive_applied": bool(spark) and conditioning is None,
+            "drive_class": drive_class,
         }
         self.emeth = {
             "capsule_hash_present": bool(mission_state.provenance.get("capsule_hash")),
@@ -98,7 +105,21 @@ class CNS:
                 "sha256": sha256_obj(conditioning),
                 "provenance": packet.get("conditioning_provenance", {}),
             }
-        self.surgeon = {"healthy": True, "faults": []}
+        # Surgeon checks what it can actually see this tick instead of
+        # reporting healthy unconditionally: dyn12 shape, finiteness,
+        # and the unit bound the drive contract promises.
+        faults = []
+        if len(mission_state.dyn12) != 12:
+            faults.append("dyn12_length")
+        if any(not math.isfinite(float(v)) for v in mission_state.dyn12):
+            faults.append("dyn12_nonfinite")
+        elif any(abs(float(v)) > 1.0 for v in mission_state.dyn12):
+            faults.append("dyn12_out_of_unit_bound")
+        self.surgeon = {
+            "healthy": not faults,
+            "faults": faults,
+            "checked": ["dyn12_length", "dyn12_finite", "dyn12_unit_bound"],
+        }
         return {
             "quantum": self.quantum,
             "dark_matter": dict(self.dark_matter),

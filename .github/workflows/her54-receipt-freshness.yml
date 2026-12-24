@@ -1,0 +1,33 @@
+name: HER54 receipt freshness watchdog
+
+# The live HER54 receipt is published by a box-local refresh loop.
+# This watchdog is the independent alarm: it reads the published
+# receipt from the Pages repo and fails when it goes stale, stops
+# passing phase2, or its Spark step stops advancing. It never writes
+# a receipt. A red run means the page receipt is STALE, honestly.
+
+on:
+  schedule:
+    - cron: "37 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: her54-receipt-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check published HER54 receipt freshness
+        run: python scripts/her54_receipt_freshness.py --max-age-s 5400

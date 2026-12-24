@@ -1,0 +1,65 @@
+{
+  "schema": "zeref-dictionary-shelf/v1",
+  "tranche": 14,
+  "entries": 1872,
+  "invalid": 0,
+  "by_license": {
+    "CC-BY-SA-4.0": 1872
+  },
+  "by_source": {
+    "wiktionary": 1872
+  },
+  "whole_dictionary_ingested": false,
+  "lifetime_ceiling": null,
+  "lesson_cap_per_cycle": 6,
+  "ingest_cap_per_run": 500,
+  "whole_set": {
+    "name": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
+    "source_entries": 49568,
+    "total": 38757,
+    "total_meaning": "every shelf-eligible headword of that named list: lowercase alphabetic shape [a-z][a-z'-]{1,30}; proper nouns, numbers, and case forms excluded by shelf shape and counted in source_entries minus total",
+    "wordlist_file": "evidence/zeref-dictionary-shelf/whole-set-wordlist.txt",
+    "wordlist_sha256": "d03bceda7e41d8b6c5d91a8e59897b02fb9cbb49a6a11cf0a75f26bd4f6356a9",
+    "count_receipt": "counted 2026-12-21 from en_US.dic fetched from LibreOffice dictionaries master: first line 49568 entries; unique shelf-eligible lowercase forms 38757; wordlist file sorted, one word per line",
+    "license": "SCOWL word lists, permission to use, copy, modify, distribute and sell without fee provided copyright and permission notices appear in supporting documentation (Kevin Atkinson, see docs/DICTIONARY_WHOLE_PROGRAM_2026-12-21.md)",
+    "definitions_source": "Wiktionary, CC-BY-SA-4.0 per entry, source URL on every entry"
+  },
+  "coverage": {
+    "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
+    "whole_set_total": 38757,
+    "landed_in_whole_set": 1853,
+    "coverage_percent": 4.7811,
+    "skipped_no_fit_accounted": 379,
+    "remaining_unaccounted": 36525,
+    "shelf_words_outside_whole_set": 19,
+    "whole_dictionary_ingested": false,
+    "lifetime_ceiling": null
+  },
+  "skipped_no_fit_file": "evidence/zeref-dictionary-shelf/skipped-no-fit.jsonl",
+  "skipped_no_fit_tranche_9": 78,
+  "vocab_gap": {
+    "pinned_vocab_size": 4096,
+    "method": "word with the BPE space prefix (U+0120) is a single token in site/weights/tokenizer.json vocab",
+    "shelf_words": 1872,
+    "single_token": 849,
+    "not_single_token": 1023,
+    "recounted": "2026-12-23 tranche 14, all 1872 shelf entries against the pinned tokenizer vocab (site/weights/tokenizer.json, 4096 tokens); 16 of 129 new words are single tokens",
+    "fragmentation_accepted": true,
+    "note": "849 shelf words are single tokens and 1023 fragment into subword pieces. Paired tokenizer assignment is not safely landable now: grow_vocab adds masked embedding rows and assigns no tokenizer tokens by itself, and reassigning tokenizer ids would break pin embedding alignment and browser parity. Fragmentation is accepted explicitly until a paired tokenizer plus embedding growth round is proven. No claim that the whole dictionary is single-token or fully ingested."
+  },
+  "note": "Tranche 14 added 129 entries on 2026-12-23 continuing the everyday g to l audit. Audited 180 everyday candidates fetched from Wiktionary through the existing select_wiktionary_sense pipeline unchanged, kept 129 with everyday senses after hand audit, skipped 51 no-fit rather than taught wrong, heldout meaning words screened by prompt hash. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole dictionary is not ingested yet and the manifest says so.",
+  "skipped_no_fit_tranche_10": 58,
+  "skipped_no_fit_tranche_11": 49,
+  "skipped_no_fit_tranche_12": 55,
+  "training_pool": {
+    "slice": "scripts/zeref_chat_corpus.py dictionary_slice",
+    "frac": 0.08,
+    "window": "rotating seeded shuffle by ZEREF_CHAT_ROTATE_SEED, about 242 rows per round at base 2788",
+    "weight": "3.0 bounded in scripts/zeref_training_recipe.py DICTIONARY_WEIGHT, about one expected draw per window row per candidate; was frac 0.05 weight 1, about 146 rows and roughly 20 draws a round",
+    "heldout_screen": "prompt hashes screened against evidence/zeref-self-study/heldout-hashes.json in the slice and at dictionary and instruct admission, before teacher review or Hebbian; 35 shelf words are heldout probe prompts and never enter",
+    "row_source_license": "Wiktionary CC-BY-SA-4.0, source URL and license on every row",
+    "instruct_lane": "dictionary admission cap 6 per cycle stays; heldout words skipped before admission so cap slots land"
+  },
+  "skipped_no_fit_tranche_13": 89,
+  "skipped_no_fit_tranche_14": 51
+}

@@ -1,7 +1,11 @@
 """Contract for the Talk to Zeref GitHub workflow (Cory, 2026-11-20).
 
 Zeref's reply comes only from the pinned checkpoint, verbatim. Owner-only on issues.
-No secrets, no fallback text, no senses or state12, no writes to the pin or gates.
+No secrets, no fallback text, no owner private state, no writes to the pin or
+gates. Senses are labelled SIMULATED from the Onyxx record (2026-12-19 wiring).
+Teacher while talking (2026-12-19): after the reply, a labelled teacher may
+write lessons only to the data-only zeref-talk-lessons branch. Pin, gates,
+flags and main are never written by this workflow.
 """
 import importlib.util
 import re
@@ -26,7 +30,7 @@ def test_workflow_triggers_and_owner_gate():
         assert trig not in on, trig
     assert re.search(r"message:\n\s+description: .*\n\s+required: true", on)
     assert "thread:" in on
-    assert "permissions:\n  contents: read\n  issues: write\n" in text
+    assert "permissions:\n  contents: write\n  issues: write\n" in text
     cond = text[text.index("    if: >-"):text.index("    runs-on:")]
     for need in ("'talk-to-zeref'", "author_association == 'OWNER'",
                  "github.repository_owner", "!github.event.issue.pull_request", "!= 'Bot'"):
@@ -41,9 +45,14 @@ def test_workflow_uses_pin_and_no_secrets_or_writes():
     assert "zeref-pin-asset-${{ steps.pin.outputs.asset_sha }}" in text
     assert "scripts/zeref_talk_github.py" in text
     code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-    for banned in ("state12", "vercel", "azure", "git push", "gh pr merge", "zeref_promote_pin",
-                   "contents: write", "RAILWAY", "openai", "anthropic"):
+    for banned in ("state12", "azure", "gh pr merge", "zeref_promote_pin",
+                   "RAILWAY", "openai", "anthropic"):
         assert banned.lower() not in code.lower(), banned
+    # Teacher writes go to the data-only branch only, never main or the pin.
+    assert "HEAD:zeref-talk-lessons" in text
+    assert "HEAD:main" not in text
+    assert text.index("- name: Post the reply to the issue") < text.index(
+        "- name: Teacher learns from the completed turn")
     # user text only reaches the shell through env, never interpolated into a run line
     for line in text.splitlines():
         if "github.event.comment.body" in line or "inputs.message" in line:
@@ -53,11 +62,18 @@ def test_workflow_uses_pin_and_no_secrets_or_writes():
 def test_script_has_no_fallback_and_honest_label():
     src = SCRIPT.read_text(encoding="utf-8")
     m = _mod()
-    assert "SIMULATED/none" in m.LABEL and "LOCAL run of pinned checkpoint" in m.LABEL
+    assert "LOCAL run of pinned checkpoint" in m.LABEL and "{senses_label}" in m.LABEL
+    labelled = m.LABEL.format(step=50864, sha="8eec342bd24d", where="GitHub runner",
+                              senses_label="senses SIMULATED from Onyxx tick 99")
+    assert "SIMULATED" in labelled and "50864" in labelled
     assert "nothing was substituted" in m.EMPTY_NOTE
     code = src.split('"""', 2)[2]  # skip the module docstring, which names what is NOT used
-    for banned in ("openai", "anthropic", "state12", "identity.json", "conscious", "fallback ="):
+    for banned in ("openai", "anthropic", "identity.json", "conscious", "fallback ="):
         assert banned not in code.lower(), banned
+    # Carried Talk Hebbian state12 (data branch, 2026-12-20 mouth wiring) is
+    # her own learned state, not owner private state: it may ride the
+    # control12 lane only labelled CARRIED, never as fresh senses.
+    assert '"CARRIED"' in code and "talk Hebbian state12" in code
 
 
 def test_prompt_format_matches_server_chat_path():

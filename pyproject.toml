@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools==78.1.0", "wheel==0.45.1"]
+requires = ["setuptools==78.1.0", "wheel==0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.7.1"
 description = "Local-first COSMOS/CST runtime: memory, state control, model adapters, provenance. IBM Quantum is optional and not required."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "NavisWORLD"}]
 keywords = ["ai", "local-llm", "memory", "provenance", "cst", "cosmos", "runtime"]
 classifiers = [
@@ -16,7 +17,6 @@ classifiers = [
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: OS Independent",
 ]
 dependencies = []
@@ -25,7 +25,7 @@ dependencies = []
 azure = ["qdk[azure]", "azure-identity>=1.17"]
 quantum = ["qiskit>=2.5.0", "qiskit-ibm-runtime>=0.47.0"]
 huggingface = ["huggingface-hub>=0.27"]
-ml = ["torch>=2.2", "numpy>=2.0"]
+ml = ["torch>=2.2", "numpy>=2.0", "safetensors>=0.4.5", "tokenizers>=0.20,<1.0"]
 local-llm = ["llama-cpp-python>=0.3.9"]
 secure = ["cryptography>=44.0.0"]
 muse = ["bleak>=0.22.3"]
@@ -47,12 +47,16 @@ zeref = "beastbox.cypher.easy_ollama:main"
 beast-arms = "beastbox.arms.cli:main"
 beastbox-muse = "beastbox_muse.cli:main"
 
+[project.gui-scripts]
+beastbox-desktop-gui = "beastbox.desktop:main"
+
 [tool.setuptools]
 include-package-data = false
 
 [tool.setuptools.package-data]
-beastbox = ["ui_theme.css", "cosmic_layout.css"]
-beastbox_muse = ["muse_browser.js"]
+beastbox = ["ui_theme.css", "cosmic_layout.css", "routing.json"]
+"beastbox.companion_local" = ["README.md", "examples/*", "requirements-train.txt"]
+beastbox_muse = ["muse_browser.js", "fixtures/*.json"]
 
 [tool.setuptools.packages.find]
 where = [".", "packages/beastbox-muse/src"]

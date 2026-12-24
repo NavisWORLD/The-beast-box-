@@ -49,9 +49,19 @@ def asset_url(tag: str) -> str:
 
 
 def fetch_bytes(url: str, timeout: int = 120) -> bytes:
+    """Fetch a pinned release asset, retrying transient network failures only."""
     request = urllib.request.Request(url, headers={"User-Agent": "beastbox-zeref-promote-pin"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt == 2:
+                break
+            time.sleep(2 ** attempt)
+    raise PromotePinError("promoted release asset download failed after 3 attempts") from last_error
 
 
 def fetch_health(url: str = BRIDGE_HEALTH_URL) -> dict:
@@ -108,7 +118,9 @@ def open_checkpoint(tar_bytes: bytes, dest: Path) -> tuple[int, str]:
     meta_path = checkpoint / "metadata.json"
     if model.is_symlink() or meta_path.is_symlink() or not model.is_file() or not meta_path.is_file():
         raise PromotePinError("promoted checkpoint sha256 mismatch")
-    if meta_path.stat().st_size > 65536:
+    # Metadata carries the full capacity-growth lineage and passed 64 KiB at
+    # cycle 104 (97093 bytes). Keep a bounded cap, sized for lineage growth.
+    if meta_path.stat().st_size > 1048576:
         raise PromotePinError("promoted checkpoint metadata mismatch")
     model_sha = hashlib.sha256(model.read_bytes()).hexdigest()
     try:

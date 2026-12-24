@@ -94,7 +94,7 @@ const origin=process.argv[2]||'http://127.0.0.1:3000',owner='u_'+'1'.repeat(32);
      .find(node=>node.textContent==='Conversation & observation settings').getBoundingClientRect();
     return rows.every(node=>node.getBoundingClientRect().bottom<=rect.bottom+1)&&rect.bottom<=summary.top+1;
    })).toBe(true);
-   const composer=dialog.locator('form');
+   const composer=dialog.locator('[data-companion-chat-form]');
    await expect.poll(()=>composer.evaluate(node=>{const r=node.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;})).toBe(true);
   }
   await page.setViewportSize({width:390,height:844});

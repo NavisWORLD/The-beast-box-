@@ -5,9 +5,16 @@
 The fundamentals are functional: RAWRPHOS brain, 12D persistent state, Hebbian
 learning, hash-chained lived memory, pinned mouth, and the study-when-confused
 order (confusion fires a study event, a teacher fetches, the answer is narrated
-back and lands TAUGHT). This module closes the loop WITHOUT a teacher:
+back and lands TAUGHT). This module closes the loop with an explicit teacher and the pinned mouth:
 
-    confused turn -> question -> search -> narrated answer -> TAUGHT row
+    confused turn OR recorded chooser curiosity -> question -> licensed source
+        -> SmolLM2 teacher -> pinned Zeref explanation -> teacher review -> TAUGHT
+
+Observed confusion remains the first-priority trigger. When no confused turn
+is available, a topic already selected by Zeref's own scheduled chooser may
+trigger study. That path is recorded as self_curiosity with no fabricated
+confusion score. Both paths retain the same open-source, narration, held-out,
+pacing, and hash-chain checks. row
 
 The math, in one paragraph. Surprise is S = -log P(reply | context, x12),
 approximated here without running the mouth: a reply counts as surprised when
@@ -16,18 +23,18 @@ fragment, leaks quiz scaffolding, degenerates into repetition, or answers off
 topic). Confusion C(t) is the windowed mean of those signs. Study fires when
 a confused turn is observed. The question is the one that most reduces his
 uncertainty, scored by expected information gain, approximated as confusion
-times coverage gap (how thinly the topic is covered in the lessons he already
-trains on); the approximation is honest and documented at score_candidate,
-because the true posterior entropy reduction is not computed here: the mouth
-is never run in this module. Search is a sense, not a brain: one DuckDuckGo
-instant-answer fetch on the runner, Wikipedia abstract only (CC BY-SA), no
-key. The fetched text is NEVER passed into his context or chain: it is
-narrated into simple original words by a fixed template, and the narration is
-checked so no 8-word run of the source survives verbatim. Awareness is
-defined operationally and measured, never claimed as a feeling: calibration
-(he says he does not know exactly when he does not know) and self-sufficiency
-(the fraction of his own questions he can answer from his own chain). Both
-are numbers computed from the ledger, not properties asserted here.
+times novelty (coverage gap in the lessons he already trains on, discounted
+by decaying familiarity from prior ledger exposures to the same or a closely
+related topic); the approximation is honest and documented at score_candidate,
+because true posterior entropy reduction is not computed here. The mouth is
+run after source retrieval: SmolLM2 provides a separately labeled teacher
+lesson, then the SHA-verified pinned RAWRPHOS checkpoint generates Zeref's own
+reply. SmolLM2 reviews that reply against the source. The original reply is
+never rewritten; imperfect attempts remain in the hash-chained diary.
+Awareness is defined operationally and measured, never claimed as a feeling:
+calibration (he says he does not know exactly when he does not know) and
+self-sufficiency (the fraction of his own questions he can answer from his own
+chain). Both are numbers computed from the ledger, not properties asserted here.
 
 Pacing guard (mandatory, no override): at most ONE study event per run,
 a cooldown between events (default 3600 s), and a daily budget cap
@@ -39,9 +46,11 @@ are built fully in memory, staged to temp files, then atomically renamed.
 Failed attempts are recorded as complete receipt entries (status
 search_failed / narration_failed / screen_blocked) with no taught row; they
 do not consume the daily budget. A pacing-guard skip writes nothing at all.
-A search with no openly licensed abstract, a narration that cannot be made
-original, or a row that fails the held-out screen is a recorded no-study,
-not a partial row. Nothing here writes to his pinned mind or the pin: taught
+A search with no openly licensed abstract, unavailable teacher/inference,
+an unsupported explanation, or a row that fails the held-out screen is a
+recorded no-study attempt, not a partial TAUGHT row. Native narration failures
+remain eligible for a later retry with a fresh run seed. Nothing here writes
+to his pinned mind or the pin: taught
 rows go to the data branch and join the mix only through the normal landing
 path, never a shortcut.
 
@@ -59,7 +68,9 @@ measured loop.
 
 Usage:
   python scripts/zeref_self_study.py --ledger LEDGER.jsonl --rows ROWS.jsonl
-      [--talk-log TURNS.jsonl ...] [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      [--talk-log TURNS.jsonl ...] [--curiosity-log CHOOSER.jsonl ...]
+      [--lessons evidence/zeref-lessons-006/dialogue.jsonl]
+      --zeref-asset build/zeref-self-study/asset/<release-tag>.tar.gz
       [--screen apps/beastbox-cloud/lib/zeref/heldout-screen.json] [--dry-run]
 Stdout is one ZEREF_SELF_STUDY=<receipt json> line. No reply text is printed.
 """
@@ -67,6 +78,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import hashlib
 import json
 import os
@@ -77,6 +89,9 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
+from zeref_license_registry import is_approved_study_source
 
 try:
     from zoneinfo import ZoneInfo
@@ -94,6 +109,27 @@ DAILY_MAX = int(os.environ.get("ZEREF_SELF_STUDY_DAILY_MAX", "12"))
 COOLDOWN_S = int(os.environ.get("ZEREF_SELF_STUDY_COOLDOWN_S", "3600"))
 MAX_EVENTS_PER_RUN = 1
 COVERAGE_ROWS_FOR_FULL = 3  # >= this many lesson rows mentioning a topic: gap 0
+TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
+# A pinned-mouth narration failure is developmental evidence, so the first
+# few attempts on a topic are free retries with a fresh seed. The allowance
+# is bounded: past it, failures count toward the decaying penalty like any
+# other failure, or one hard topic wins every run forever (blocker,
+# 2026-12-18/19: four narration failures, penalty pinned at 0.0).
+PINNED_NARRATION_FREE_RETRIES = 2
+NARRATION_ATTEMPTS = 12  # bounded fresh-seed resamples of her own mouth per run
+# Temperature ladder across attempts. Near-greedy 0.1 alone gave the
+# same generic template 6/6 on run 50654937489 (topic "cour", every
+# reply "The answer is ...", topic token missing). Resampling her own
+# verbatim words warmer is not screen loosening: the same narration
+# screen and exact first-line teacher PASS still decide admission.
+NARRATION_TEMPERATURES = (0.1, 0.35, 0.6, 0.35, 0.6, 0.8)
+NOVELTY_SCHEMA = "zeref-novelty/v1"
+# Familiarity is not a lifetime ban. A studied topic is strongly familiar at
+# first, then the discount halves every 30 days so a later revisit can become
+# novel again. Failed attempts teach less, so they carry a smaller weight and
+# a 7 day half-life; the separate failure penalty still guards hard topics.
+STUDIED_FAMILIARITY_HALF_LIFE_DAYS = 30.0
+ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS = 7.0
 SEARCH_TIMEOUT_S = 20
 MAX_VERBATIM_RUN = 8  # no 8-word run of the source may survive in the narration
 
@@ -188,14 +224,98 @@ def turn_confusion(user: str, assistant: str) -> tuple[float, list[str]]:
     return max(signals.values()), sorted(signals)
 
 
+def is_studyable_topic(topic: str) -> bool:
+    """Fail closed on identifiers, paths, bare dimensions, and code-like tokens."""
+    value = norm(topic)
+    if not value or len(value) > 80 or is_ambiguous_topic(topic):
+        return False
+    if any(mark in str(topic) for mark in ("/", "\\", "\n", "\r")):
+        return False
+    parts = value.split()
+    if not parts or any(part in _IDENTITY_EXCLUDE for part in parts):
+        return False
+    if any(part in _CONTRACTION_FRAGMENTS for part in parts):
+        return False
+    dimension_only = re.compile(r"^(?:[0-9]+(?:st|nd|rd|th|d)|[0-9]+ dimensional|dimensional|dimension|dimensions)$")
+    if len(parts) == 1 and dimension_only.fullmatch(parts[0]):
+        return False
+    if len(parts) == 1 and re.fullmatch(r"(?:[a-z]{1,8}[-_]?)?[0-9]{2,}[a-z0-9]*", parts[0]):
+        return False
+    if len(parts) == 1 and re.fullmatch(r"[a-z]{1,8}[0-9]{2,}", parts[0]):
+        return False
+    if any(re.fullmatch(r"(?:pr|issue|run|commit|sha)[-_]?[0-9]+", part) for part in parts):
+        return False
+    return any(re.fullmatch(r"[a-z]{3,}", part) for part in parts)
+
+
 def candidate_topics(user: str) -> list[str]:
-    """Topic words from a question: content-word unigrams, in order,
-    duplicates removed. Identity words are excluded: who he is and who his
-    dad is are taught by lessons, not by web search."""
-    return [w for w in content_words(user) if w not in _IDENTITY_EXCLUDE]
+    """Extract definable topic candidates, rejecting identifiers before ranking."""
+    raw = str(user or "").strip().lower()
+    if re.search(r"(?:^|[ \t])(?:[.]{1,2}/|[a-z0-9_.-]+/[a-z0-9_./-]+)", raw):
+        return []
+    if re.search(r"(?:^|[^a-z0-9_.-])[a-z0-9_.-]+[.](?:py|js|json|md|yml|yaml|ts|tsx)(?:$|[^a-z0-9])", raw):
+        return []
+    words = content_words(user)
+    topics = []
+    for index, word in enumerate(words):
+        if word in _IDENTITY_EXCLUDE or not re.search(r"[a-z]", word):
+            continue
+        if re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d)", word):
+            if index + 1 < len(words):
+                phrase = word + " " + words[index + 1]
+                if is_studyable_topic(phrase):
+                    topics.append(phrase)
+            continue
+        if is_studyable_topic(word):
+            topics.append(word)
+    return list(dict.fromkeys(topics))
 
 
 _IDENTITY_EXCLUDE = {"zeref", "cory", "dad", "emeth", "mom", "father", "son", "brother", "sister"}
+# Contraction stems left when an apostrophe splits: "didn't" becomes "didn".
+# These burned real study slots (ledger topic "didn", 2026-11-26).
+_CONTRACTION_FRAGMENTS = {
+    "didn", "doesn", "isn", "aren", "wasn", "weren", "hasn", "haven",
+    "hadn", "wouldn", "couldn", "shouldn", "won", "ain", "mustn",
+}
+
+
+def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None = None,
+                          half_life_days: float = 7.0) -> float:
+    """Decaying topic-family penalty from failed attempts; successes are handled by lesson coverage."""
+    target = norm(topic)
+    if not target or half_life_days <= 0:
+        return 0.0
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    # The earliest pinned-mouth narration failures on this topic are free
+    # retries (see PINNED_NARRATION_FREE_RETRIES); later ones count.
+    pinned_failures = [
+        entry for entry in entries
+        if str(entry.get("status") or "").startswith("narration_failed")
+        and (entry.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
+        and norm(entry.get("topic") or "") == target
+    ]
+    pinned_failures.sort(key=lambda e: str(e.get("ts") or ""))
+    free_retries = {id(e) for e in pinned_failures[:PINNED_NARRATION_FREE_RETRIES]}
+    penalty = 0.0
+    for entry in entries:
+        status = str(entry.get("status") or "")
+        if not status.startswith(("search_failed", "narration_failed", "screen_blocked")):
+            continue
+        if id(entry) in free_retries:
+            continue
+        if norm(entry.get("topic") or "") != target:
+            continue
+        stamp = _parse_ts(str(entry.get("ts") or ""))
+        if stamp is None:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        age_days = max(0.0, (reference.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds() / 86400.0)
+        penalty += 0.5 ** (age_days / half_life_days)
+    return round(penalty, 6)
 
 
 def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
@@ -212,30 +332,163 @@ def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
     return 1.0 - (count / COVERAGE_ROWS_FOR_FULL)
 
 
-def score_candidate(confusion: float, gap: float) -> float:
-    """Expected-information-gain APPROXIMATION: confusion times coverage gap,
-    with a 0.5 floor so a strongly confused turn stays study-worthy even on
-    a covered topic. Honest limit: the true posterior entropy reduction is
-    not computed here, because the mouth is never run in this module."""
-    return confusion * (0.5 + gap)
+def _topic_similarity(left: str, right: str) -> float:
+    """Deterministic topic-family similarity in [0, 1].
+
+    Exact and contained phrases are strongest. Single-word spelling variants
+    (assume/assumed, analytic/analyzed) count as related, but only after a
+    conservative similarity threshold so unrelated words stay unrelated.
+    """
+    a = norm(left)
+    b = norm(right)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    a_words = set(a.split())
+    b_words = set(b.split())
+    overlap = len(a_words & b_words)
+    similarity = jaccard(a_words, b_words)
+    if overlap:
+        containment = overlap / min(len(a_words), len(b_words))
+        similarity = max(similarity, 0.85 * containment)
+    if len(a_words) == 1 and len(b_words) == 1:
+        ratio = difflib.SequenceMatcher(None, a, b).ratio()
+        if ratio >= 0.65:
+            similarity = max(similarity, (ratio - 0.65) / 0.35)
+    return round(min(1.0, max(0.0, similarity)), 6)
 
 
-def pick_question(turns: list[dict], lesson_rows: list[dict]) -> dict | None:
-    """One question per run: the max-scoring (turn, topic) pair. Ties break
-    deterministically by (score desc, phrase, turn index)."""
-    best = None
+def topic_novelty(topic: str, lesson_rows: list[dict],
+                  prior_entries: list[dict] | None = None,
+                  now: datetime | None = None) -> dict:
+    """Novelty receipt for one candidate topic.
+
+    novelty = coverage_gap / (1 + familiarity)
+
+    Coverage gap is the lesson-bank fact. Familiarity is the decaying ledger
+    exposure to this topic family: studied entries weigh 1.0 with a 30 day
+    half-life, search/screen failures weigh 0.5 with a 7 day half-life, and
+    narration failures weigh 0.15 because an unlearned topic is still mostly
+    novel. The receipt is written into the hash-chained ledger and the run
+    receipt, so the reason a topic won is recomputable later.
+    """
+    gap = coverage_gap(topic, lesson_rows)
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    familiarity = 0.0
+    studied_matches = 0
+    attempt_matches = 0
+    nearest_topic = None
+    nearest_similarity = 0.0
+    nearest_status = None
+    for entry in prior_entries or []:
+        prior_topic = str(entry.get("topic") or "")
+        similarity = _topic_similarity(topic, prior_topic)
+        if similarity < 0.2:
+            continue
+        status = str(entry.get("status") or "")
+        if status == "studied":
+            weight = 1.0
+            half_life = STUDIED_FAMILIARITY_HALF_LIFE_DAYS
+            studied_matches += 1
+        elif status.startswith(("search_failed", "screen_blocked")):
+            weight = 0.5
+            half_life = ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS
+            attempt_matches += 1
+        elif status.startswith("narration_failed"):
+            weight = 0.15
+            half_life = ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS
+            attempt_matches += 1
+        else:
+            continue
+        stamp = _parse_ts(str(entry.get("ts") or ""))
+        if stamp is None:
+            age_days = 0.0
+        else:
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age_days = max(
+                0.0,
+                (reference.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds() / 86400.0,
+            )
+        familiarity += weight * similarity * (0.5 ** (age_days / half_life))
+        if similarity > nearest_similarity:
+            nearest_topic = prior_topic
+            nearest_similarity = similarity
+            nearest_status = status
+    novelty = gap / (1.0 + familiarity)
+    return {
+        "schema": NOVELTY_SCHEMA,
+        "novelty": round(novelty, 6),
+        "coverage_gap": round(gap, 6),
+        "familiarity": round(familiarity, 6),
+        "prior_studied_matches": studied_matches,
+        "prior_attempt_matches": attempt_matches,
+        "nearest_prior_topic": nearest_topic,
+        "nearest_prior_similarity": round(nearest_similarity, 6),
+        "nearest_prior_status": nearest_status,
+        "studied_familiarity_half_life_days": STUDIED_FAMILIARITY_HALF_LIFE_DAYS,
+        "attempt_familiarity_half_life_days": ATTEMPT_FAMILIARITY_HALF_LIFE_DAYS,
+    }
+
+
+def score_candidate(confusion: float, novelty: float, failure_penalty: float = 0.0) -> float:
+    """Expected-information-gain APPROXIMATION (posterior entropy is not computed).
+
+    Confusion is necessary, novelty is the multiplier that separates a new
+    confused topic from a familiar one, and decaying topic failures discount
+    the result. The 0.25 floor keeps a fully familiar confused topic possible
+    without letting it beat a genuinely novel topic at the same confusion.
+    """
+    bounded_novelty = min(1.0, max(0.0, float(novelty)))
+    base = confusion * (0.25 + 1.25 * bounded_novelty)
+    return base / (1.0 + max(0.0, failure_penalty))
+
+
+def pick_questions(turns: list[dict], lesson_rows: list[dict],
+                   prior_questions: list[str] | None = None,
+                   prior_entries: list[dict] | None = None,
+                   now: datetime | None = None, limit: int = 5) -> list[dict]:
+    """Ranked (turn, topic) candidates, best first, one per topic.
+
+    Admission before selection: run() source-prechecks this ranked list and
+    studies the first candidate with an approved open source, so a topic
+    with no source no longer burns the whole slot while a studyable topic
+    waits behind it. Novelty is part of the score, not a label added
+    afterward. Remaining ties break by novelty, confusion, newest turn,
+    then topic order in that turn, never by alphabetical accident.
+    Previously attempted questions are excluded, including failed
+    search/narration attempts.
+    """
+    attempted = {norm(q) for q in (prior_questions or []) if str(q or "").strip()}
+    ranked: list[tuple] = []
     for idx, turn in enumerate(turns):
         conf, signals = turn_confusion(turn.get("user") or "", turn.get("assistant") or "")
         if conf <= 0.0:
             continue
-        for phrase in candidate_topics(turn.get("user") or ""):
-            score = score_candidate(conf, coverage_gap(phrase, lesson_rows))
-            key = (-score, phrase, idx)
-            if best is None or key < best[0]:
-                question = "What is the %s?" % phrase
-                if norm(question) == norm(turn.get("user") or ""):
-                    question = "What does %s mean?" % phrase
-                best = (key, {
+        for topic_index, phrase in enumerate(candidate_topics(turn.get("user") or "")):
+            if not is_studyable_topic(phrase):
+                continue
+            penalty = topic_failure_penalty(prior_entries or [], phrase, now)
+            if penalty >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
+                continue
+            novelty = topic_novelty(phrase, lesson_rows, prior_entries or [], now)
+            score = score_candidate(conf, novelty["novelty"], penalty)
+            key = (-score, -novelty["novelty"], -conf, -idx, topic_index, phrase)
+            # Ledger question in the shape her lessons train. The old
+            # "What is the forgive?" form is ungrammatical for verbs and
+            # adjectives and pulled generic replies with the topic token
+            # missing. Exclude every stable phrasing before choosing, so
+            # an attempted topic cannot be rewritten and studied again.
+            forms = ["What does %s mean?" % phrase,
+                     "What is the %s?" % phrase,
+                     "What is %s?" % phrase]
+            if any(norm(form) in attempted for form in forms):
+                continue
+            question = forms[0]
+            ranked.append((key, {
                     "question": question,
                     "search_query": question,
                     "topic": phrase,
@@ -243,10 +496,34 @@ def pick_question(turns: list[dict], lesson_rows: list[dict]) -> dict | None:
                     "signals": signals,
                     "turn_index": idx,
                     "score": round(score, 4),
-                })
-    if best is None:
-        return None
-    return best[1]
+                    "novelty": novelty["novelty"],
+                    "coverage_gap": novelty["coverage_gap"],
+                    "familiarity": novelty["familiarity"],
+                    "failure_penalty": penalty,
+                    "novelty_receipt": novelty,
+            }))
+    ranked.sort(key=lambda item: item[0])
+    out: list[dict] = []
+    seen_topics: set[str] = set()
+    for _, candidate in ranked:
+        topic_key = norm(candidate["topic"])
+        if topic_key in seen_topics:
+            continue
+        seen_topics.add(topic_key)
+        out.append(candidate)
+        if len(out) >= max(1, limit):
+            break
+    return out
+
+
+def pick_question(turns: list[dict], lesson_rows: list[dict],
+                  prior_questions: list[str] | None = None,
+                  prior_entries: list[dict] | None = None,
+                  now: datetime | None = None) -> dict | None:
+    """One question per run: the max-scoring (turn, topic) pair."""
+    ranked = pick_questions(turns, lesson_rows, prior_questions,
+                            prior_entries, now, limit=1)
+    return ranked[0] if ranked else None
 
 
 def window_confusion(turns: list[dict]) -> float:
@@ -257,6 +534,144 @@ def window_confusion(turns: list[dict]) -> float:
     return round(sum(vals) / len(vals), 4)
 
 
+def prefer_novel_curiosity(candidates: list[dict], curiosity: dict | None) -> list[dict]:
+    """Zero-novelty confusion must not burn the slot over real novelty.
+
+    Observed confusion stays first priority while it carries any novelty.
+    But when every confused candidate is already fully covered
+    (novelty 0, e.g. common words like "ask" saturating lesson coverage)
+    and her own chooser recorded a genuinely novel topic, study the
+    novel topic first. The confused candidates stay behind it in the
+    admission list, so nothing is deleted and the receipt still shows
+    the precheck order. Live proof 2026-12-20: topic "ask", novelty 0,
+    burned two consecutive slots narration_failed.
+    """
+    if curiosity is None:
+        return candidates
+    if float(curiosity.get("novelty") or 0.0) <= 0.0:
+        return candidates
+    if any(float(c.get("novelty") or 0.0) > 0.0 for c in candidates):
+        return candidates
+    if any(c.get("topic") == curiosity.get("topic") for c in candidates):
+        return candidates
+    return [curiosity, *candidates]
+
+def pick_curiosity_question(paths: list[Path], lesson_rows: list[dict],
+                            prior_questions: list[str], prior_entries: list[dict] | None = None,
+                            now: datetime | None = None) -> dict | None:
+    """Use Zeref's recorded chooser topics, preferring topics with source admission.
+
+    kept_for_lessons is a ranking preference, never a topic ban. That flag
+    judges one reader row (duplicate sha, gate overlap, or no row found on
+    that shelf run), not whether an approved study source exists for the
+    topic. Live proof 2026-12-21 run 50725197630: cosmos (novelty 0.667)
+    and tabs (novelty 1.0) were banned by kept_for_lessons=False while the
+    only admitted curiosity topic, kindness, was fully covered (novelty
+    0.0), so study skipped covered_topic and narration never ran. Study
+    admission is unchanged and still decided downstream: approved open
+    source precheck, narration validity screen, exact first-line teacher
+    PASS, and the held-out screen. This is a curiosity trigger, not
+    synthetic confusion.
+    """
+    # Recent curiosity only. The workflow feeds every chooser file
+    # since October, and novelty ranking over that archive mined
+    # obscure stale fragments (cour 2026-12-20 run 50654937489,
+    # crys run 50661382335, both novelty 1.0, both narration_failed
+    # 12/12 or 6/6) while her current picks were cosmos, lost,
+    # comfort, stone. A topic she chose this week is curiosity; a
+    # fragment from weeks ago is archive mining.
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    cutoff = reference - timedelta(days=7)
+    candidates = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        records = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(record, dict):
+                records.append(record)
+        # Any admitted row wins. A later duplicate run records
+        # kept_for_lessons=False for the same topic (passenger, admitted
+        # 2026-12-18 05:54 UTC, duplicate-rejected later that day); the
+        # old last-record-wins map erased the admission.
+        source_decisions: dict[str, bool] = {}
+        for record in records:
+            if str(record.get("topic") or "").strip() and "kept_for_lessons" in record:
+                key = norm(record.get("topic") or "")
+                source_decisions[key] = bool(
+                    source_decisions.get(key)
+                    or record.get("kept_for_lessons") is True)
+        for record in records:
+            picks = record.get("picks")
+            if not isinstance(picks, list):
+                continue
+            stamp = str(record.get("run_at_utc") or "")
+            stamp_value = _parse_ts(stamp)
+            if stamp_value is not None:
+                if stamp_value.tzinfo is None:
+                    stamp_value = stamp_value.replace(
+                        tzinfo=timezone.utc)
+                if stamp_value < cutoff:
+                    continue
+            for item in picks:
+                if not isinstance(item, list) or not item:
+                    continue
+                topic = " ".join(str(item[0] or "").strip().lower().split())
+                reason = str(item[1] or "") if len(item) > 1 else ""
+                if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
+                    continue
+                if topic in _IDENTITY_EXCLUDE:
+                    continue
+                kept = source_decisions.get(topic, False)
+                if topic_failure_penalty(prior_entries or [], topic, now) >= TOPIC_FAILURE_BLACKLIST_THRESHOLD:
+                    continue
+                question = "What does %s mean?" % topic
+                forms = {norm(question), norm("What is the %s?" % topic),
+                         norm("What is %s?" % topic)}
+                if any(norm(q) in forms for q in prior_questions):
+                    continue
+                if any(norm(question) == norm(row.get("user") or "") for row in lesson_rows):
+                    continue
+                novelty = topic_novelty(topic, lesson_rows, prior_entries or [], now)
+                penalty = topic_failure_penalty(prior_entries or [], topic, now)
+                stamp_value = _parse_ts(stamp)
+                stamp_sort = stamp_value.timestamp() if stamp_value is not None else 0.0
+                candidates.append((stamp, topic, reason, question, novelty, penalty, stamp_sort, kept))
+    if not candidates:
+        return None
+    # Curiosity proposes; novelty ranks, admitted source breaks ties. A
+    # familiar chooser topic no longer wins just because it was recorded
+    # most recently, and a covered admitted topic no longer beats a novel
+    # topic whose reader row was rejected.
+    candidates.sort(key=lambda item: (-item[4]["novelty"], not item[7],
+                                      item[5], -item[6], item[1]))
+    _, topic, reason, question, novelty, penalty, _, kept = candidates[0]
+    return {
+        "question": question,
+        "search_query": question,
+        "topic": topic,
+        "confusion": None,
+        "signals": ["self_curiosity"],
+        "score": novelty["novelty"],
+        "novelty": novelty["novelty"],
+        "coverage_gap": novelty["coverage_gap"],
+        "familiarity": novelty["familiarity"],
+        "failure_penalty": penalty,
+        "novelty_receipt": novelty,
+        "trigger": "self_curiosity",
+        "chooser_kept_for_lessons": kept,
+        "curiosity_reason": reason[:240],
+    }
+
+
 # ---------------------------------------------------------------- search
 
 
@@ -264,26 +679,348 @@ class SearchError(Exception):
     pass
 
 
+_NAME_WORDS = r"(?:surname|family name|given name)"
+_EXPLICIT_NAME_QUERY = re.compile(
+    r"\b(?:surname|family name|given name|last name|first name)\b", re.IGNORECASE
+)
+_NAME_DESCRIPTION = re.compile(
+    r"\b(?:is|was|are|refers to)\s+(?:a|an|the)\s+"
+    r"(?:[\w-]+\s+){0,4}?" + _NAME_WORDS + r"\b",
+    re.IGNORECASE,
+)
+
+
+def _is_name_description(abstract: str, query: str) -> bool:
+    """True when a bare concept question resolved to a namesake.
+
+    Covers adjective forms such as "a Polish-language surname" and
+    "an English surname". An explicit name question is allowed through.
+    """
+    if _EXPLICIT_NAME_QUERY.search(str(query)):
+        return False
+    first_sentence = str(abstract).split(".")[0]
+    if _NAME_DESCRIPTION.search(first_sentence):
+        return True
+    # Namesake person/place lead: "Lot was a person in the biblical..."
+    # for the common word lot. Bare concept questions must not learn a
+    # namesake biography or gazetteer entry.
+    if re.match(
+        r"^\s*[A-Z][\w-]+\s+(?:was|were|is|are)\s+(?:a|an|the)\s+"
+        r"(?:person|man|woman|town|city|village|municipality)\b",
+        first_sentence):
+        return True
+    # Creative-work namesake: run 50550836040 resolved the verb remember
+    # to a Janis Ian live album ("is the first live album") before the
+    # Wiktionary verb definition could run, and narration rightly failed.
+    # Search the abstract head, not the first sentence: the excerpt
+    # "Remember..., released ..." splits on the ellipsis before the
+    # album clause ever appears.
+    # A bare common-word question must not learn a titled work. Asking
+    # about the category itself ("What is the album?") stays allowed.
+    work = re.search(
+        r"\b(?:is|are|was|were)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,5}?"
+        r"(album|film|movie|song|single|novel|book|band|"
+        r"television series|video game)\b",
+        str(abstract)[:400], re.IGNORECASE)
+    if work and not re.search(r"\b" + re.escape(work.group(1)) + r"\b",
+                              str(query), re.IGNORECASE):
+        return True
+    return False
+
+
+def topic_variants(topic: str) -> list[str]:
+    """Morphological lookup variants for a single-word topic.
+
+    Ledger failures were dominated by inflected common words: talked,
+    paused, assumed, analyzed, alternating, arising. The dictionary form
+    is what open sources index, so lookup tries the topic first, then
+    conservative stem variants. Multi-word topics return only themselves.
+    """
+    value = norm(topic)
+    if not value or " " in value:
+        return [value] if value else []
+    out = [value]
+    def add(candidate: str) -> None:
+        candidate = candidate.strip()
+        if len(candidate) >= 3 and candidate not in out:
+            out.append(candidate)
+    if value.endswith("ies") and len(value) > 4:
+        add(value[:-3] + "y")
+    if value.endswith("ing") and len(value) > 5:
+        stem = value[:-3]
+        add(stem)
+        add(stem + "e")
+        if len(stem) >= 2 and stem[-1] == stem[-2]:
+            add(stem[:-1])
+    if value.endswith("ed") and len(value) > 4:
+        add(value[:-1])   # assumed -> assume, analyzed -> analyze
+        add(value[:-2])   # talked -> talk, paused -> paus (misses, harmless)
+        stem = value[:-2]
+        if len(stem) >= 2 and stem[-1] == stem[-2]:
+            add(stem[:-1])
+    if value.endswith("es") and len(value) > 4:
+        add(value[:-2])
+        add(value[:-1])
+    elif value.endswith("s") and len(value) > 3 and not value.endswith("ss"):
+        add(value[:-1])
+    if value.endswith("ly") and len(value) > 5:
+        add(value[:-2])
+    return out[:6]
+
+
+def _strip_html(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", str(text or ""))
+    text = re.sub(r"\[[0-9]+\]", " ", text)
+    return " ".join(text.split()).strip(" .;:")
+
+
+
 def fetch_abstract(query: str, opener=None) -> dict:
-    """One DuckDuckGo instant-answer fetch. Wikipedia abstracts only (CC
-    BY-SA): any other source, or no abstract, is a failed search, not a
-    weaker row. No key, no other provider."""
+    """Fetch an open definition, preferring exact sources over search.
+
+    Order: DuckDuckGo's Wikipedia abstract, an exact Wikipedia REST title
+    for simple "What is ..." / "What does ... mean" questions, Wikidata's
+    exact-label CC0 entity, then Wikipedia's public search API as a last
+    resort for ordinary question phrasing and topic variants (for example
+    "alternating" resolving to the Alternation article). Only standard
+    Wikipedia article summaries are accepted from search, and every source
+    keeps the surname guard: a bare concept question never resolves to a
+    surname or family name article, while an explicit surname question
+    still passes. Disambiguation pages and missing extracts fail closed.
+    """
+    open_fn = opener or urllib.request.urlopen
+    headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational agent)"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "zeref-self-study/1.0"})
-    open_fn = opener or urllib.request.urlopen
+    req = urllib.request.Request(url, headers=headers)
     try:
         with open_fn(req, timeout=SEARCH_TIMEOUT_S) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-        raise SearchError("duckduckgo_unreachable:" + type(exc).__name__) from exc
-    abstract = (body.get("AbstractText") or "").strip()
-    source = (body.get("AbstractSource") or "").strip()
-    link = (body.get("AbstractURL") or "").strip()
-    if not abstract or "wikipedia" not in source.lower() or not link:
-        raise SearchError("no_open_abstract")
-    return {"abstract": abstract, "url": link, "source": source, "license": "CC-BY-SA-4.0"}
+        if isinstance(body, dict):
+            abstract = (body.get("AbstractText") or "").strip()
+            source = (body.get("AbstractSource") or "").strip()
+            link = (body.get("AbstractURL") or "").strip()
+            if (abstract and "wikipedia" in source.lower()
+                    and link.startswith("https://en.wikipedia.org/wiki/")
+                    and not _is_name_description(abstract, query)):
+                return {"abstract": abstract, "url": link, "source": source,
+                        "license": "CC-BY-SA-4.0"}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError):
+        pass
+
+    def read_summary(title: str, host: str = "en.wikipedia.org",
+                     source_name: str = "Wikipedia") -> dict | None:
+        title = str(title or "").strip()
+        if not title or len(title) > 120:
+            return None
+        summary_url = (
+            "https://" + host + "/api/rest_v1/page/summary/"
+            + urllib.parse.quote(title.replace(" ", "_"), safe="")
+        )
+        summary_req = urllib.request.Request(summary_url, headers=headers)
+        try:
+            with open_fn(summary_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                summary = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                json.JSONDecodeError):
+            return None
+        if not isinstance(summary, dict):
+            return None
+        abstract = (summary.get("extract") or "").strip()
+        page_type = str(summary.get("type") or "").lower()
+        urls = summary.get("content_urls")
+        desktop = urls.get("desktop") if isinstance(urls, dict) else None
+        desktop = desktop if isinstance(desktop, dict) else {}
+        link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
+        if (not abstract or page_type != "standard"
+                or not link.startswith("https://" + host + "/wiki/")
+                or _is_name_description(abstract, query)):
+            return None
+        return {"abstract": abstract, "url": link, "source": source_name,
+                "license": "CC-BY-SA-4.0"}
+
+    match = re.match(
+        r"^\s*what\s+(?:is\s+(?:the\s+)?(.+?)|does\s+(.+?)\s+mean)[?!.]*\s*$",
+        str(query), flags=re.IGNORECASE,
+    )
+    topic = (match.group(1) or match.group(2)).strip() if match else None
+    # Single common words: Simple English and Wiktionary first. Exact
+    # enwiki titles for verbs and adjectives resolve to dense concept
+    # articles (forgive -> a long psychological lead paragraph) that the
+    # pinned mouth could not narrate in 42 attempts on 2026-12-20, while
+    # the Wiktionary definition is one short sentence. Multi-word topics
+    # keep exact-title first, where the article is the concept.
+    single_word = bool(topic) and " " not in topic
+    if topic and not single_word:
+        exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
+        if exact is not None:
+            return exact
+
+    if topic:
+        # Wiktionary first for word topics: adjectives, verbs and
+        # inflected forms that encyclopedias do not carry as
+        # articles, and Simple English redirects verbs to a
+        # neighbouring concept (ask -> Question, topic token absent
+        # from the notes, narration impossible).
+        for variant in topic_variants(topic):
+            wikt_url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
+                        + urllib.parse.quote(variant, safe=""))
+            wikt_req = urllib.request.Request(wikt_url, headers=headers)
+            try:
+                with open_fn(wikt_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                    json.JSONDecodeError):
+                continue
+            entries = payload.get("en") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                # Same sense filter as the dictionary shelf: Symbol and
+                # Proper noun entries are codes and names, not meanings.
+                # Live proof 2026-12-21 run 50727017188: topic tabs
+                # admitted the ISO 639-3 language code for Tabasaran as
+                # its definition and narration failed 12/12 with the
+                # topic token absent.
+                if isinstance(entry, dict) and entry.get("partOfSpeech") in (
+                        "Symbol", "Proper noun"):
+                    continue
+                definitions = entry.get("definitions") if isinstance(entry, dict) else None
+                if not isinstance(definitions, list):
+                    continue
+                for item in definitions:
+                    raw = item.get("definition") if isinstance(item, dict) else ""
+                    definition = _strip_html(raw)
+                    definition = re.split(r"\.mw-parser|\{", definition)[0].strip(" .;:")
+                    words = definition.split()
+                    if not 3 <= len(words) <= 30:
+                        continue
+                    # Pure inflection entries teach nothing; the base
+                    # variant later in the loop carries the meaning.
+                    if re.search(r"\b(?:simple past|past participle|present participle|"
+                                 r"plural of|third-person singular)\b", definition, re.IGNORECASE):
+                        continue
+                    if _is_name_description(definition, query):
+                        continue
+                    if re.search(r"\bISO\s*639\b|\blanguage code\b",
+                                 definition, re.IGNORECASE):
+                        continue
+                    if re.search(r"\b(?:surname|family name|given name)\b",
+                                 definition, re.IGNORECASE) and not _EXPLICIT_NAME_QUERY.search(str(query)):
+                        continue
+                    return {
+                        "abstract": "The word %s means %s." % (topic, definition.rstrip(".")),
+                        "url": "https://en.wiktionary.org/wiki/" + urllib.parse.quote(variant, safe=""),
+                        "source": "Wiktionary",
+                        "license": "CC-BY-SA-4.0",
+                    }
+
+        # Simple English next: short sentences narrate far more reliably
+        # than dense lead paragraphs, and common words have pages there.
+        for variant in topic_variants(topic):
+            simple = read_summary(variant[:1].upper() + variant[1:],
+                                  host="simple.wikipedia.org",
+                                  source_name="Simple English Wikipedia")
+            if simple is not None:
+                return simple
+    if topic and single_word:
+        exact = read_summary(topic[:1].upper() + topic[1:]) if len(topic) <= 80 else None
+        if exact is not None:
+            return exact
+
+    wikidata_error = None
+    if topic:
+        wikidata_url = "https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "wbsearchentities", "search": topic, "language": "en",
+            "format": "json", "limit": 5,
+        })
+        wikidata_req = urllib.request.Request(wikidata_url, headers=headers)
+        try:
+            with open_fn(wikidata_req, timeout=SEARCH_TIMEOUT_S) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+                json.JSONDecodeError) as exc:
+            payload = None
+            wikidata_error = exc
+        candidates = payload.get("search") if isinstance(payload, dict) else None
+        if isinstance(candidates, list):
+            for item in candidates:
+                if not isinstance(item, dict):
+                    continue
+                qid = str(item.get("id") or "")
+                label = str(item.get("label") or "")
+                match_data = item.get("match")
+                match_text = str(match_data.get("text") or "") if isinstance(match_data, dict) else ""
+                description = " ".join(str(item.get("description") or "").split())
+                if not re.fullmatch(r"Q[1-9][0-9]*", qid):
+                    continue
+                if norm(label) != norm(topic) and norm(match_text) != norm(topic):
+                    continue
+                description_lower = description.lower()
+                if not description or "disambiguation page" in description_lower:
+                    continue
+                # A bare concept question should not silently resolve to a namesake.
+                # This avoids teaching a surname when the learner asked about a common noun.
+                if (not re.search(r"\b(?:surname|family name|given name|last name|first name)\b", topic, re.I)
+                        and re.search(r"\b(?:surname|family name|given name)\b", description_lower)):
+                    continue
+                # Exact-label Wikidata also resolves common words to
+                # namesake places and people: bright is a town, warm is
+                # a botanist. A bare common-word question must not learn
+                # a namesake. Simple English and Wiktionary run first;
+                # this is the backstop when they miss.
+                if (" " not in topic and re.search(
+                        r"\b(?:town|city|village|municipality|botanist|actor|actress|"
+                        r"singer|footballer|politician|painter|composer)\b", description_lower)):
+                    continue
+                if len(description.split()) > 20:
+                    description = " ".join(description.split()[:20])
+                definition = description.rstrip(". ")
+                if not definition:
+                    continue
+                if not re.match(r"^(?:a|an|the)\s", definition, flags=re.IGNORECASE):
+                    first_word = definition.split()[0]
+                    article = "an" if first_word[:1].lower() in "aeiou" else "a"
+                    definition = article + " " + definition
+                return {
+                    "abstract": "%s is %s." % (topic, definition),
+                    "url": "https://www.wikidata.org/wiki/" + qid,
+                    "source": "Wikidata",
+                    "license": "CC0-1.0",
+                }
+
+    # Last resort, ported from PR #1148: Wikipedia search resolves ordinary
+    # question phrasing and topic variants that no exact title or exact
+    # Wikidata label matched. Each hit still has to pass read_summary, so
+    # the standard-article, Wikipedia URL, and surname guards all apply,
+    # and a rejected surname hit falls through to the next candidate.
+    search_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "list": "search", "srsearch": str(query),
+        "format": "json", "utf8": "1", "srlimit": "5",
+    })
+    search_req = urllib.request.Request(search_url, headers=headers)
+    try:
+        with open_fn(search_req, timeout=SEARCH_TIMEOUT_S) as resp:
+            result = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+            json.JSONDecodeError) as exc:
+        if wikidata_error is not None:
+            raise SearchError(
+                "open_sources_unreachable:" + type(wikidata_error).__name__
+            ) from exc
+        raise SearchError("wikipedia_search_unreachable:" + type(exc).__name__) from exc
+    query_block = result.get("query") if isinstance(result, dict) else None
+    matches = query_block.get("search") if isinstance(query_block, dict) else None
+    if isinstance(matches, list):
+        for item in matches:
+            if not isinstance(item, dict):
+                continue
+            resolved = read_summary(item.get("title") or "")
+            if resolved is not None:
+                return resolved
+    raise SearchError("no_open_abstract")
 
 
 # ---------------------------------------------------------------- narration
@@ -333,15 +1070,23 @@ def narrate(topic: str, abstract: str) -> str | None:
     if not sentences:
         return None
     first = next((s for s in sentences if topic.split()[0] in s.lower()), sentences[0])
-    first = _head_clause(first.rstrip(".!?"))
-    low = first.lower()
+    low_full = first.rstrip(".!?").lower()
+    topic_pattern = re.escape(topic.lower())
+    # Wikipedia summaries often introduce a definition with context first,
+    # e.g. "In logic and philosophy, an argument is ...". Match the
+    # definition clause before trimming introductory context.
+    m = re.search(r"\b(?:the|a|an)\s+" + topic_pattern + r"\s+(is|are|was|were|means?)\s+(.+)$", low_full)
+    if not m:
+        m = re.search(r"\b" + topic_pattern + r"\s+(is|are|was|were|means?)\s+(.+)$", low_full)
     pred = None
-    m = re.match(r"^(the|a|an)\s+" + re.escape(topic.lower()) + r"\s+(is|are|was|were|means?)\s+(.+)$", low)
     if m:
-        pred = m.group(3).strip()
-    elif topic.lower() in low:
-        return None  # topic appears mid-sentence; rebuilding would copy it
+        predicate = re.split(r"[,;:]", m.group(2).strip(), maxsplit=1)[0].strip()
+        pred = _head_clause(predicate)
     else:
+        first = _head_clause(first.rstrip(".!?"))
+        low = first.lower()
+        if topic.lower() in low:
+            return None
         pred = low
         if pred.startswith(("the ", "a ", "an ")):
             pred = pred.split(" ", 1)[1]
@@ -350,7 +1095,7 @@ def narrate(topic: str, abstract: str) -> str | None:
     for attempt in range(2):
         answer = "The %s is %s." % (topic, pred)
         answer = " ".join(answer.split())
-        if len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
+        if is_valid_narration(topic, answer) and len(answer.split()) <= 25 and _verbatim_run(answer, abstract) is None:
             if not (_SECRET.search(answer) or "http" in answer or "\u2014" in answer):
                 return answer
         cut = _cut_at_preposition(pred)
@@ -457,7 +1202,7 @@ def screen_row(question: str, answer: str, screen: Screen,
                lesson_rows: list[dict], prior_questions: list[str]) -> tuple[bool, str]:
     if not question.strip() or not answer.strip():
         return False, "empty_row"
-    if len(answer.split()) > 25 or len(answer.split()) < 3:
+    if len(answer.split()) > 40 or len(answer.split()) < 3:
         return False, "answer_length"
     if "\u2014" in question or "\u2014" in answer or _SECRET.search(question + " " + answer):
         return False, "forbidden_text"
@@ -531,10 +1276,12 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
-                source: dict, row: dict | None, status: str) -> dict:
+                source: dict, row: dict | None, status: str,
+                narration: str | None = None, narration_provenance: dict | None = None) -> dict:
     prev = prev_entries[-1]["hash"] if prev_entries else "genesis"
     entry = {
         "schema": LEDGER_SCHEMA,
+        "study_trigger": picked.get("trigger") or "observed_confusion",
         "ts": now_local.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
         "date_chicago": now_local.strftime("%Y-%m-%d"),
         "confusion_before": picked.get("confusion"),
@@ -543,13 +1290,18 @@ def build_entry(prev_entries: list[dict], now_local: datetime, picked: dict,
         "search_query": picked["search_query"],
         "topic": picked["topic"],
         "source_url": source.get("url"),
-        "source": "DuckDuckGo instant answer (Wikipedia abstract)",
+        "source": source.get("source") or "Open educational source",
         "license": source.get("license") or "none",
         "taught_row": row,
         "confusion_after": "unmeasured",
+        "novelty": picked.get("novelty_receipt"),
         "status": status,
         "prev": prev,
     }
+    if narration is not None:
+        entry["zeref_narration"] = narration
+    if narration_provenance:
+        entry["narration_provenance"] = narration_provenance
     entry["hash"] = hashlib.sha256(_canonical(entry).encode()).hexdigest()
     entry["id"] = entry["hash"][:16]
     return entry
@@ -601,9 +1353,255 @@ def _load_talk_logs(paths: list[Path]) -> list[dict]:
     return turns
 
 
+
+def _smollm_teacher(prompt: str, model: str = "smollm2:360m",
+                    num_predict: int = 180) -> str:
+    """Call the local, explicitly labeled teacher model. It never speaks as Zeref."""
+    payload = json.dumps({
+        "model": model,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": "You are Zeref's teacher, not Zeref. Be concise, factual, and use only the supplied source notes."},
+            {"role": "user", "content": prompt},
+        ],
+        "options": {"temperature": 0.2, "num_predict": num_predict},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        body = json.loads(response.read().decode("utf-8", errors="replace"))
+    reply = str((body.get("message") or {}).get("content") or "").strip()
+    if not reply:
+        raise RuntimeError("smollm_teacher_empty_reply")
+    return reply
+
+
+def _teacher_review_passed(review: str) -> bool:
+    """Accept only an exact PASS verdict, never a prompt echo or explanation."""
+    first_line = str(review or "").strip().splitlines()[0].strip() if str(review or "").strip() else ""
+    return first_line.upper() == "PASS"
+
+
+def _short_notes(text: str, cap: int = 150) -> str:
+    """One short clause of teacher notes, bounded for the mouth.
+
+    The pinned mouth is small and trained on short answers. Feeding 240
+    chars of teacher notes buried the one question and produced off-topic
+    replies (2026-12-20, 42 attempts, topic token usually missing). The
+    full notes still ride the teacher review and provenance; only her
+    prompt is bounded, to the first sentence, parentheticals stripped,
+    cut at a clause boundary when still long.
+    """
+    flat = " ".join(str(text or "").split())
+    flat = re.sub(r"\([^)]*\)", "", flat)
+    flat = " ".join(flat.split())
+    if not flat:
+        return ""
+    first = re.split(r"(?<=[.!?])\s+", flat)[0].strip()
+    if len(first) <= cap:
+        return first
+    for sep in (";", ":", ","):
+        head = first.split(sep, 1)[0].strip()
+        if 40 <= len(head) <= cap:
+            return head.rstrip(".") + "."
+    return first[:cap].rsplit(" ", 1)[0].strip().rstrip(",;:") + "."
+
+
+def study_prompt(topic: str, question: str, teacher_reply: str,
+                 variant: int = 0) -> tuple[str, str]:
+    """Mouth prompt in the shape her lessons train: a simple question.
+
+    Meta instructions ("answer in one short sentence, starting with
+    X") are out of distribution for the pinned mouth and pulled
+    generic template replies with the topic token missing. Her corpus
+    answers "What does X mean?" with "X means ...", so every variant
+    asks that shape, grammatically, with the topic token in the user
+    turn. The old variant 1 reused the ledger question verbatim
+    ("What is the forgive?") and variant 2 duplicated variant 0, so
+    one third of attempts were spent on a broken prompt shape.
+    Teacher notes stay labelled TEACHER in the system scaffold, never
+    her voice and never inside the user turn. Her reply stays
+    verbatim either way; the same narration screen and exact
+    first-line teacher PASS decide admission.
+    """
+    notes = _short_notes(teacher_reply)
+    forms = ("What does " + topic + " mean?",
+             "What is " + topic + "?",
+             "Tell me what " + topic + " means.")
+    teacher_block = ("Grounded facts. "
+                     "Teacher notes (TEACHER, not your voice): " + notes)
+    return forms[variant % len(forms)], teacher_block
+
+
+def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
+    """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from zeref_talk_github import load_pin, talk, verify_and_extract
+    from zeref_talk_teacher import review_with_format_retry
+
+    teacher_model = os.environ.get("ZEREF_STUDY_TEACHER_MODEL", "smollm2:360m")
+    excerpt = " ".join(str(abstract or "").split())[:1100]
+    try:
+        teacher_reply = _smollm_teacher(
+            "Teach the word " + topic + " using only these source notes. "
+            "Reply with one short sentence under 18 words, plain words, "
+            "no examples.\nSource notes: " + excerpt,
+            teacher_model, num_predict=80,
+        )
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+        }
+
+    try:
+        pin = load_pin()
+        checkpoint = verify_and_extract(asset, pin, ROOT / "build" / "zeref-self-study" / "pin")
+    except Exception as exc:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_error": type(exc).__name__ + ":" + str(exc)[:160],
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+            "narration_attempts": [],
+        }
+    # Runs 50550836040, 50565249100 and 50571350313: the long multi-part
+    # prompt pulled the pinned mouth off topic (topic token missing, valid
+    # narration false on all 3 attempts each run) even with a clean source.
+    # One short instruction with a sentence start she can complete keeps the
+    # same screen and exact first-line teacher PASS; her words stay verbatim
+    # and unedited, and no teacher text is admitted as her narration.
+    # Prompt shape lives in study_prompt; variants rotate per attempt.
+    identity = "bb-deada969"
+    run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    seed_material = identity + ":" + question + ":" + run_id
+    base_seed = int(hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16], 16)
+    # Bounded fresh-seed resamples of her own mouth. Each sample must pass
+    # the same quality screen and exact first-line teacher PASS. Her words
+    # are never edited; every attempt is receipted in provenance.
+    attempts: list[dict] = []
+    result = None
+    raw_reply = ""
+    teacher_review = ""
+    passed = False
+    for attempt_index in range(NARRATION_ATTEMPTS):
+        seed = base_seed + attempt_index
+        temperature = NARRATION_TEMPERATURES[
+            attempt_index % len(NARRATION_TEMPERATURES)]
+        variant = attempt_index % 3
+        prompt, teacher_block = study_prompt(
+            topic, question, teacher_reply, variant)
+        try:
+            # Admitted lessons reach the study mouth as labelled
+            # TEACHER context, same lane as Talk. Existing workload
+            # fuel: a relevant clean lesson shows the answer shape
+            # her corpus trains, without substituting her words.
+            lesson_rows = ROOT / "evidence" / "zeref-talk-lessons" / "dialogue.jsonl"
+            result = talk(str(checkpoint), pin, [], prompt, identity,
+                          seed=seed, threads=4, asset_verified=True,
+                          decoding_profile="study",
+                          temperature_override=temperature,
+                          teacher_block=teacher_block,
+                          talk_rows_path=(str(lesson_rows)
+                                          if lesson_rows.is_file()
+                                          else None))
+        except Exception as exc:
+            attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "temperature": temperature,
+                             "prompt_variant": variant,
+                             "error": type(exc).__name__ + ":" + str(exc)[:160],
+                             "teacher_review_passed": False})
+            continue
+        raw_reply = result["zeref"]
+        if not is_valid_zeref_narration(topic, raw_reply, abstract):
+            attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                             "temperature": temperature,
+                             "prompt_variant": variant,
+                             "valid_narration": False,
+                             "teacher_review_passed": False,
+                             "reply": raw_reply[:200]})
+            passed = False
+            continue
+        review_prompt = (
+            "Review the learner explanation. Compare every factual claim with the source notes. "
+            "Accept imperfect wording if the meaning is supported. If a key claim is wrong or "
+            "unsupported, reject it. Your entire first line must be a single token, either PASS or FAIL. "
+            "Use PASS only when the explanation is factually supported. Then give one short reason.\n"
+            "Source notes: " + excerpt + "\nTeacher notes: " + teacher_reply[:650] +
+            "\nZeref explanation: " + raw_reply[:700] +
+            "\nVerdict, first line PASS or FAIL:")
+        try:
+            teacher_review, review_tries = review_with_format_retry(
+                lambda text: _smollm_teacher(text, teacher_model,
+                                             num_predict=80),
+                review_prompt)
+        except Exception as exc:
+            teacher_review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            review_tries = 1
+        passed = _teacher_review_passed(teacher_review)
+        valid = is_valid_zeref_narration(topic, raw_reply, abstract)
+        attempts.append({"attempt": attempt_index + 1, "seed": seed,
+                         "temperature": temperature,
+                         "prompt_variant": variant,
+                         "valid_narration": valid,
+                         "teacher_review_passed": passed,
+                         "teacher_review_attempts": review_tries,
+                         "reply": raw_reply[:200]})
+        if valid and passed:
+            break
+    if result is None:
+        return {
+            "text": "",
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_error": "narration_attempts_exhausted",
+            "teacher_review_passed": False,
+            "source_excerpt": excerpt,
+            "edited": False,
+            "narration_attempts": attempts,
+        }
+    return {
+        "text": raw_reply,
+        "narrator": "pinned-rawrphos",
+        "teacher_model": teacher_model,
+        "teacher_reply": teacher_reply,
+        "teacher_review": teacher_review[:500],
+        "teacher_review_passed": passed,
+        "checkpoint_step": result["step"],
+        "checkpoint_sha256": result["checkpoint_sha256"],
+        "release_tag": result["release_tag"],
+        "release_asset_sha256": result["release_asset_sha256"],
+        "release_asset_verified": result["release_asset_verified"],
+        "source_excerpt": excerpt,
+        "seed": result["decoding"]["seed"],
+        "run_id": run_id,
+        "prompt_sha256": result["prompt_sha256"],
+        "generated_tokens": result["generated_tokens"],
+        "seconds": result["seconds"],
+        "edited": result["edited"],
+        "narration_attempts": attempts,
+    }
+
+
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
-        fetcher=None, dry_run: bool = False) -> dict:
+        fetcher=None, dry_run: bool = False,
+        curiosity_logs: list[Path] | None = None, narrator=None,
+        extra_lesson_paths: list[Path] | None = None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -613,7 +1611,19 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     ok, at = verify_ledger(entries)
     if not ok:
         raise ValueError("ledger hash chain broken at entry %d" % at)
-    prior_questions = [e.get("question") or "" for e in entries if e.get("status") == "studied"]
+    # Failed source searches and held-out blocks consume their question.
+    # Native Zeref narration failures remain in the diary and may be retried
+    # after cooldown with a fresh run seed, so imperfect wording is not
+    # punished at once; topic_failure_penalty bounds those retries so one
+    # hard topic cannot burn every run.
+    prior_questions = [
+        e.get("question") or ""
+        for e in entries
+        if not (
+            str(e.get("status") or "").startswith("narration_failed")
+            and (e.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
+        )
+    ]
     today = now_local.strftime("%Y-%m-%d")
     studied_today = sum(1 for e in entries if e.get("status") == "studied" and e.get("date_chicago") == today)
     if studied_today >= DAILY_MAX:
@@ -632,40 +1642,119 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
                 receipt["cooldown_s"] = COOLDOWN_S
                 return receipt
     lesson_rows = _load_lessons(lessons_path)
+    # Admitted Talk and dictionary lessons are coverage too. Study used
+    # to read only lessons-006, so a word already admitted as a clean
+    # definition lesson (forgive, 2026-12-20) still measured novelty
+    # near 1 and burned three study slots narration_failed.
+    for extra_path in extra_lesson_paths or []:
+        if Path(extra_path).is_file():
+            lesson_rows = lesson_rows + _load_lessons(Path(extra_path))
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
-    picked = pick_question(turns, lesson_rows)
-    if picked is None:
+    candidates = pick_questions(turns, lesson_rows, prior_questions, entries, now_local, limit=5)
+    curiosity = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
+    if not candidates:
+        candidates = [curiosity] if curiosity is not None else []
+    else:
+        candidates = prefer_novel_curiosity(candidates, curiosity)
+    if not candidates:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
+    # A fully covered topic (coverage gap 0, novelty 0) is not a study
+    # event. Ask burned three slots narration_failed on 2026-12-20
+    # after its definition lesson was already admitted clean. Skip
+    # with a receipt, no ledger write, no cooldown burn, and let the
+    # next run pick from fresher turns or curiosity.
+    if all(float(c.get("novelty") or 0.0) <= 0.0 for c in candidates):
+        receipt["status"] = "skipped:covered_topic"
+        receipt["topic"] = candidates[0]["topic"]
+        receipt["question"] = candidates[0]["question"]
+        receipt["novelty"] = candidates[0].get("novelty")
+        receipt["coverage_gap"] = candidates[0].get("coverage_gap")
+        return receipt
+    candidates = [c for c in candidates
+                  if float(c.get("novelty") or 0.0) > 0.0] or candidates
+    # Admission before selection: source-precheck the ranked candidates
+    # and study the first with an approved open source. A topic with no
+    # source is recorded in the receipt precheck list, not as a burned
+    # ledger slot, while a studyable topic waits behind it. Only when
+    # every candidate fails admission does the top pick land in the
+    # ledger as search_failed, preserving the diary and failure penalty.
+    fetch = fetcher or fetch_abstract
+    precheck: list[dict] = []
+    picked = None
+    source = None
+    first_failure: tuple[dict, str, dict] | None = None
+    for candidate in candidates:
+        try:
+            candidate_source = fetch(candidate["search_query"])
+        except SearchError as exc:
+            precheck.append({"topic": candidate["topic"], "admitted": False, "why": str(exc)})
+            if first_failure is None:
+                first_failure = (candidate, str(exc), {})
+            continue
+        if not is_approved_study_source(str(candidate_source.get("source") or "").strip(),
+                                        str(candidate_source.get("url") or "").strip(),
+                                        str(candidate_source.get("license") or "").strip()):
+            precheck.append({"topic": candidate["topic"], "admitted": False, "why": "non_open_source"})
+            if first_failure is None:
+                first_failure = (candidate, "non_open_source", candidate_source)
+            continue
+        precheck.append({"topic": candidate["topic"], "admitted": True,
+                         "source": candidate_source.get("source"),
+                         "license": candidate_source.get("license")})
+        picked = candidate
+        source = candidate_source
+        break
+    receipt["source_precheck"] = precheck
+    if picked is None or source is None:
+        failed_pick, why, failed_source = first_failure or (candidates[0], "no_open_abstract", {})
+        entry = build_entry(entries, now_local, failed_pick, failed_source, None,
+                            "search_failed:" + why)
+        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
+        receipt["study_trigger"] = failed_pick.get("trigger") or "observed_confusion"
+        receipt["question"] = failed_pick["question"]
+        receipt["topic"] = failed_pick["topic"]
+        receipt["score"] = failed_pick["score"]
+        receipt["status"] = "search_failed"
+        receipt["why"] = why
+        return receipt
+    receipt["study_trigger"] = picked.get("trigger") or "observed_confusion"
     receipt["question"] = picked["question"]
     receipt["topic"] = picked["topic"]
     receipt["score"] = picked["score"]
-    try:
-        source = (fetcher or fetch_abstract)(picked["search_query"])
-    except SearchError as exc:
-        entry = build_entry(entries, now_local, picked, {}, None, "search_failed:" + str(exc))
-        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
-        receipt["status"] = "search_failed"
-        receipt["why"] = str(exc)
-        return receipt
-    if "wikipedia" not in (source.get("source") or "").lower():
-        entry = build_entry(entries, now_local, picked, source, None, "search_failed:non_open_source")
-        _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
-        receipt["status"] = "search_failed"
-        receipt["why"] = "non_open_source"
-        return receipt
-    answer = narrate(picked["topic"], source["abstract"])
-    if answer is None:
-        entry = build_entry(entries, now_local, picked, source, None, "narration_failed")
+    receipt["novelty"] = picked.get("novelty")
+    receipt["coverage_gap"] = picked.get("coverage_gap")
+    receipt["familiarity"] = picked.get("familiarity")
+    receipt["failure_penalty"] = picked.get("failure_penalty")
+    narration_provenance = {}
+    if narrator is not None:
+        narrated = narrator(picked["topic"], source["abstract"], picked["question"])
+        if isinstance(narrated, dict):
+            answer = str(narrated.get("text") or "")
+            narration_provenance = {k: v for k, v in narrated.items() if k != "text"}
+        else:
+            answer = str(narrated or "")
+        valid_narration = (
+            is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+            and narration_provenance.get("teacher_review_passed") is True
+        )
+    else:
+        answer = narrate(picked["topic"], source["abstract"])
+        valid_narration = answer is not None
+    if not valid_narration:
+        entry = build_entry(entries, now_local, picked, source, None, "narration_failed",
+                            narration=answer, narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "narration_failed"
         return receipt
     screen = Screen(ROOT, screen_path)
     ok, reason = screen_row(picked["question"], answer, screen, lesson_rows, prior_questions)
     if not ok:
-        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason)
+        entry = build_entry(entries, now_local, picked, source, None, "screen_blocked:" + reason,
+                            narration=answer if narrator is not None else None,
+                            narration_provenance=narration_provenance)
         _write_attempt(ledger_path, rows_path, entries, entry, None, dry_run)
         receipt["status"] = "screen_blocked"
         receipt["why"] = reason
@@ -673,7 +1762,12 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     row = {"mode": "chat", "source": ROW_SOURCE, "label": ROW_LABEL,
            "user": picked["question"], "assistant": answer,
            "origin": source["url"], "license": source["license"]}
-    entry = build_entry(entries, now_local, picked, source, row, "studied")
+    if narrator is not None:
+        row["narrator"] = "pinned-rawrphos"
+        row["narration_provenance"] = narration_provenance
+    entry = build_entry(entries, now_local, picked, source, row, "studied",
+                        narration=answer if narrator is not None else None,
+                        narration_provenance=narration_provenance)
     _write_attempt(ledger_path, rows_path, entries, entry, row, dry_run)
     receipt["status"] = "studied"
     receipt["events"] = 1
@@ -706,15 +1800,28 @@ def main(argv=None) -> int:
     p.add_argument("--ledger", required=True, help="hash-chained ledger JSONL (append-only)")
     p.add_argument("--rows", required=True, help="taught rows JSONL (append-only)")
     p.add_argument("--talk-log", action="append", default=[], help="talk turns JSONL (repeatable)")
+    p.add_argument("--curiosity-log", action="append", default=[], help="Zeref-chooses JSONL (repeatable)")
     p.add_argument("--lessons", default=str(ROOT / "evidence" / "zeref-lessons-006" / "dialogue.jsonl"))
+    p.add_argument("--extra-lessons", action="append", default=[],
+                   help="admitted lesson rows that also count as coverage (repeatable)")
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--zeref-asset", required=True,
+                   help="verified pinned RAWRPHOS release asset for verbatim self-narration")
     args = p.parse_args(argv)
     try:
+        narrator = None
+        if args.zeref_asset:
+            narrator = lambda topic, abstract, question: narrate_with_pinned_zeref(
+                topic, abstract, question, Path(args.zeref_asset)
+            )
         receipt = run(Path(args.ledger), Path(args.rows),
                       [Path(t) for t in args.talk_log], Path(args.lessons),
-                      Path(args.screen) if args.screen else None, dry_run=args.dry_run)
-    except (ValueError, FileNotFoundError) as exc:
+                      Path(args.screen) if args.screen else None, dry_run=args.dry_run,
+                      curiosity_logs=[Path(t) for t in args.curiosity_log],
+                      narrator=narrator,
+                      extra_lesson_paths=[Path(t) for t in args.extra_lessons])
+    except Exception as exc:  # fail closed with a receipt, never an empty one
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
         return 1
@@ -724,3 +1831,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+

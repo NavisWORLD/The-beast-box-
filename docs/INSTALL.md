@@ -1,5 +1,7 @@
 # Installation
 
+For a standalone application install with pipx or pip, see the [one-command installation guide](ONE_COMMAND_INSTALL.md). The guide includes the safe first-run `beastbox setup` command and local model options.
+
 ## Supported baseline
 
 - Python **3.10+**

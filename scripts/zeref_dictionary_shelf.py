@@ -1,0 +1,915 @@
+#!/usr/bin/env python3
+"""The dictionary shelf: whole English dictionary as a reference, bounded
+lessons as learning (Cory, 2026-12-20: "give zeref the whole English
+dictionary ... we gotta give information").
+
+Separation, same as every layer: the shelf is a licensed reference she
+can retrieve from and measure novelty coverage against. It is not
+training data poured in raw. Definition lessons leave the shelf at a
+bounded rate (a small cap per cycle) and flow through the same rails as
+every other lesson: deterministic quality screen, exactly-once ledger,
+teacher review with exact first-line PASS, one Hebbian fast-weight step,
+reviewed landing bridge, and the capped corpus EXTRA slice, so dictionary
+volume cannot drown chat register or retention.
+
+Knowledge-bank law: source and license ride every entry. Wiktionary
+entries are CC-BY-SA-4.0 with the entry URL. Public-domain wordlists
+(for example Webster 1913 via Project Gutenberg) are PUBLIC-DOMAIN.
+Teacher words are labeled TEACHER_NOT_BEAST_VOICE, never Beast voice.
+Heartbeat is never learning and never a dictionary lesson.
+
+Whole-dictionary path: ingest_wordlist() takes any wordlist file (the
+full English wordlist when Cory drops one in, or a Wiktionary title
+dump), fetches definitions at a bounded rate per run, appends exactly
+once by word and part of speech, and receipts counts. The shelf grows
+tranche by tranche with no lifetime ceiling. Counts in the manifest
+say exactly how much is on the shelf; nothing claims the whole
+dictionary is ingested until the counts say so.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+SCHEMA = "zeref-dictionary-shelf/v1"
+TEACHER_MODEL = "smollm2:360m"
+TEACHER_LICENSE = "Apache-2.0"
+ENTRY_LICENSES = {"CC-BY-SA-4.0", "CC-BY-SA-3.0", "PUBLIC-DOMAIN"}
+# Rate limits, not lifetime ceilings (Cory, 2026-12-21: train on the
+# whole dictionary, meanings embedded bounded for recollection).
+# Ingest cap raised 100 to 500 per run and lesson cap raised 2 to 6
+# per instruct cycle inside the standing teach-everything delegation;
+# screens, exact PASS, exactly-once ledger, and gate bars unchanged.
+# The corpus EXTRA slice still bounds training share, so admission
+# rate cannot drown chat register or retention.
+DEFAULT_LESSON_CAP = 6
+DEFAULT_INGEST_CAP = 500
+# Whole set: SCOWL 2020.12.07 en_US size 60, as shipped in the
+# LibreOffice hunspell en_US.dic (49,568 dictionary entries). Whole
+# means every shelf-eligible headword of that named list: lowercase
+# alphabetic shape, 38,757 words, counted in
+# evidence/zeref-dictionary-shelf/whole-set-wordlist.txt. Proper
+# nouns, numbers, and case forms are excluded by shelf shape and
+# counted separately in the manifest. This is not all English ever;
+# beyond the whole set the shelf keeps growing with no ceiling.
+WHOLE_SET_NAME = "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)"
+WHOLE_SET_TOTAL = 38757
+WHOLE_SET_SOURCE_ENTRIES = 49568
+_SECRET_RE = re.compile(
+    r"(api[_-]?key|secret|token|password|bearer)\s*[:=]\s*\S+",
+    re.IGNORECASE)
+
+
+def validate_entry(entry: dict) -> bool:
+    """One shelf entry: word, definition, source, license per entry."""
+    if not isinstance(entry, dict):
+        return False
+    word = str(entry.get("word") or "")
+    definition = str(entry.get("definition") or "")
+    source_url = str(entry.get("source_url") or "")
+    if not re.fullmatch(r"[a-z][a-z'-]{1,30}", word):
+        return False
+    if not 3 <= len(definition.split()) <= 30 or len(definition) > 220:
+        return False
+    if "\u2014" in definition or _SECRET_RE.search(definition):
+        return False
+    example = entry.get("example")
+    if example is not None:
+        if not isinstance(example, str) or len(example) > 220:
+            return False
+        if "\u2014" in example or _SECRET_RE.search(example):
+            return False
+    related = entry.get("related_words")
+    if related is not None:
+        if not isinstance(related, list) or len(related) > 12:
+            return False
+        if any(not isinstance(w, str)
+               or not re.fullmatch(r"[a-z][a-z'-]{1,30}", w)
+               for w in related):
+            return False
+    if entry.get("license") not in ENTRY_LICENSES:
+        return False
+    if entry.get("source") == "wiktionary":
+        return source_url.startswith("https://en.wiktionary.org/wiki/")
+    if entry.get("source") == "public-domain-wordlist":
+        return source_url.startswith("https://")
+    return False
+
+
+def shelf_counts(entries: list) -> dict:
+    """Honest counts: what is on the shelf, by source and license."""
+    valid = [e for e in entries if validate_entry(e)]
+    by_license, by_source = {}, {}
+    for entry in valid:
+        by_license[entry["license"]] = by_license.get(entry["license"], 0) + 1
+        by_source[entry["source"]] = by_source.get(entry["source"], 0) + 1
+    return {"schema": SCHEMA, "entries": len(valid),
+            "invalid": len(entries) - len(valid),
+            "by_license": by_license, "by_source": by_source,
+            "whole_dictionary_ingested": False,
+            "lifetime_ceiling": None}
+
+
+def whole_set_coverage(entries: list, whole_words: list,
+                       skipped_no_fit: list | None = None) -> dict:
+    """Coverage counter against the named whole set, receipt shaped.
+
+    Landed means a valid shelf entry whose word is in the whole set.
+    Skipped no-fit words are accounted, never silently dropped, and
+    whole_dictionary_ingested stays False until landed plus accounted
+    skips cover the whole set. Shelf words outside the set are extra
+    growth beyond whole, counted, not hidden.
+    """
+    whole = set(whole_words)
+    landed = {e["word"] for e in entries
+              if validate_entry(e) and e["word"] in whole}
+    outside = {e["word"] for e in entries
+               if validate_entry(e) and e["word"] not in whole}
+    skipped = {str(w) for w in (skipped_no_fit or [])} & whole
+    skipped -= landed
+    total = len(whole)
+    return {
+        "whole_set": WHOLE_SET_NAME,
+        "whole_set_total": total,
+        "landed_in_whole_set": len(landed),
+        "coverage_percent": round(100.0 * len(landed) / total, 4)
+        if total else 0.0,
+        "skipped_no_fit_accounted": len(skipped),
+        "remaining_unaccounted": total - len(landed) - len(skipped),
+        "shelf_words_outside_whole_set": len(outside),
+        "whole_dictionary_ingested": bool(
+            total and len(landed) + len(skipped) >= total),
+        "lifetime_ceiling": None,
+    }
+
+
+def coverage_gap(word: str, seen_counts: dict) -> float:
+    """Novelty coverage for one word: unseen is 1, saturated tends to 0."""
+    seen = float(seen_counts.get(word) or 0)
+    return 1.0 / (1.0 + seen)
+
+
+def novelty(word: str, seen_counts: dict) -> float:
+    """Same novelty law as study and Talk: gap / (1 + familiarity)."""
+    seen = float(seen_counts.get(word) or 0)
+    return coverage_gap(word, seen_counts) / (1.0 + seen)
+
+
+def _lesson_definition(definition: str) -> str:
+    """Short lesson form of a shelf definition, meaning preserved.
+
+    Long definitions (warm 21 words, friend 24, question 24) made the
+    teacher review echo instead of judging, and parentheticals and
+    second sentences added claims to check. The lesson keeps the first
+    sentence, strips parentheticals, and when still long keeps the
+    first clause if that clause alone carries at least six words. The
+    full definition stays on the shelf and in the review prompt, so
+    the exact first-line PASS still judges against the source.
+    """
+    text = " ".join(str(definition or "").split())
+    text = re.sub(r"\([^)]*\)", "", text)
+    text = " ".join(text.split()).strip().rstrip(".")
+    text = re.sub(r"\s+([,;:])", r"\1", text)
+    first_sentence = re.split(r"(?<=[.!?])\s+", text)[0].strip().rstrip(".")
+    if len(first_sentence.split()) >= 4:
+        text = first_sentence
+    if len(text.split()) > 16:
+        # Cumulative clause cut: keep whole clauses until the lesson
+        # carries a complete short meaning, never a dangling fragment.
+        parts = re.split(r"([;:,])", text)
+        clauses = []
+        for i in range(0, len(parts) - 1, 2):
+            clauses.append(parts[i].strip())
+        clauses.append(parts[-1].strip())
+        kept = ""
+        for clause in clauses:
+            if not clause:
+                continue
+            candidate = (kept + ", " + clause) if kept else clause
+            if kept and len(candidate.split()) > 16:
+                break
+            kept = candidate
+            if len(kept.split()) >= 8:
+                break
+        if 5 <= len(kept.split()) < len(text.split()):
+            text = kept
+    if len(text.split()) > 16:
+        # A long definition with no clause punctuation can still carry a
+        # complete first meaning before a trailing relative clause, for
+        # example foot: the locomotion structure, then a second clause
+        # about where it sits. Keep the first meaning only; the full
+        # definition stays on the shelf for the teacher PASS review.
+        head = re.split(r"\s+and\s+(?:that|which)\s+", text)[0].strip()
+        if 6 <= len(head.split()) <= 16:
+            text = head
+    text = re.sub(r"\s+([.!?])$", r"\1", text)
+    text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
+    return text
+
+
+_RELATED_STOP = {
+    "the", "a", "an", "of", "to", "or", "and", "in", "on", "for",
+    "with", "by", "that", "is", "are", "as", "at", "from", "it",
+    "its", "be", "being", "used", "use", "one", "any", "other",
+    "than", "into", "such", "which", "who", "when", "where",
+}
+
+
+def related_words(entry: dict, limit: int = 6) -> list:
+    """Related words: entry list if present, else definition content.
+
+    Deterministic derivation from the licensed definition text, so
+    the bounded lesson row carries word, meaning, example sentence
+    when the source gives a clean one, and related words, without a
+    raw dictionary dump into training.
+    """
+    listed = entry.get("related_words")
+    if listed:
+        return list(listed)[:limit]
+    out = []
+    for token in re.findall(r"[a-z]+", entry["definition"].lower()):
+        if (len(token) > 2 and token not in _RELATED_STOP
+                and token != entry["word"] and token not in out):
+            out.append(token)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def lesson_candidate(entry: dict) -> dict:
+    """One bounded definition lesson in Talk teacher lesson shape."""
+    word = entry["word"]
+    definition = _lesson_definition(entry["definition"])
+    first = definition[0].lower() + definition[1:] if definition else ""
+    lesson = f"{word.capitalize()} means {first}."
+    return {"topic": f"meaning of {word}",
+            "question": f"What does {word} mean?",
+            "lesson": lesson,
+            "word": word,
+            "meaning": entry["definition"],
+            "example": entry.get("example"),
+            "related_words": related_words(entry),
+            "fingerprint": hashlib.sha256(
+                f"dictionary:{word}:{entry.get('part_of_speech') or ''}"
+                .encode("utf-8")).hexdigest()[:16]}
+
+
+def select_candidates(entries: list, seen_counts: dict,
+                      cap: int = DEFAULT_LESSON_CAP) -> list:
+    """Highest-novelty definition lessons, bounded rate per cycle."""
+    ranked = sorted(
+        (e for e in entries if validate_entry(e)),
+        key=lambda e: (-novelty(e["word"], seen_counts), e["word"]))
+    return [lesson_candidate(e) | {"entry": e} for e in ranked[:cap]]
+
+
+def admit_dictionary_candidates(entries, teacher=None, ledger_entries=None,
+                                existing_rows=None, hebbian_state=None,
+                                hebbian_fn=None, seen_counts=None,
+                                cap: int = DEFAULT_LESSON_CAP,
+                                heldout_hashes=None) -> dict:
+    """Admit bounded definition lessons through the Talk teacher gate.
+
+    Same rails as Talk and instruct lessons: quality screen, exactly-once
+    by fingerprint, lesson hash, and lesson text hash, exact first-line
+    PASS, Hebbian step with nonzero delta, TEACHER_NOT_BEAST_VOICE row
+    carrying the dictionary source and license per entry.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from zeref_talk_teacher import (
+        canonical, hebbian_fast_step, heldout_prompt_hashes,
+        lesson_quality_ok, lesson_text_hash, ollama_teacher,
+        prompt_is_heldout, review_with_format_retry,
+        teacher_review_passed, teacher_review_verdict,
+        validate_talk_lesson_row)
+    if heldout_hashes is None:
+        heldout_hashes = heldout_prompt_hashes()
+
+    call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
+    ledger = list(ledger_entries or [])
+    rows = list(existing_rows or [])
+    if seen_counts is None:
+        # Novelty must see admitted lessons. The admit path used to pass
+        # no seen counts, so every word measured novelty 1 forever and
+        # ranking was alphabetical accident, not gap/(1+familiarity).
+        seen_counts = {}
+        for row in rows:
+            word = str((row.get("provenance") or {}).get("word") or "")
+            if not word and str(row.get("topic") or "").startswith(
+                    "meaning of "):
+                word = str(row["topic"])[len("meaning of "):].strip()
+            if word:
+                seen_counts[word] = seen_counts.get(word, 0) + 1
+    clean_texts = [str(r.get("assistant") or "") for r in rows
+                   if validate_talk_lesson_row(r)]
+    state = dict(hebbian_state or {})
+    admitted, rejected, duplicates = [], [], []
+    # Rank the whole shelf, skip already-admitted words, and stop after
+    # cap admissions. A quality or review rejection does not block the
+    # shelf forever; the next novel word gets its bounded chance.
+    attempts = 0
+    for candidate in select_candidates(entries, seen_counts or {},
+                                       cap=len(entries) or 1):
+        if len(admitted) >= cap or attempts >= cap * 4:
+            break
+        entry = candidate["entry"]
+        lesson = {k: candidate[k] for k in ("topic", "question", "lesson")}
+        fingerprint = candidate["fingerprint"]
+        lesson_hash = hashlib.sha256(
+            canonical(lesson).encode("utf-8")).hexdigest()
+        text_hash = lesson_text_hash(lesson["lesson"])
+        base = {"skill": "dictionary", "word": entry["word"],
+                "fingerprint": fingerprint, "lesson_hash": lesson_hash,
+                "reply_edited": False, "heartbeat_is_learning": False}
+        # A format failure (echo, no verdict) is not a FAIL. It gets
+        # bounded retries across cycles before it tombstones, so one
+        # echo cannot burn a word, and a word the teacher can never
+        # judge still unblocks the shelf after two format cycles.
+        format_failures = sum(
+            1 for e in ledger
+            if e.get("turn_id") == "dictionary-review-format:" + fingerprint)
+        # A quality rejection is a lesson-shape fact, not a teacher FAIL
+        # verdict. It retries after shape fixes, bounded at two cycles
+        # so a word the screen can never admit still unblocks the shelf.
+        quality_failures = sum(
+            1 for e in ledger
+            if e.get("turn_id") == "dictionary-quality:" + fingerprint)
+        # Exactly-once admission rests on admitted entries (missing
+        # status is legacy admitted shape). Pre-format-retry
+        # "dictionary-rejected:" tombstones are ignored: live tranche
+        # 1 ended 4 admitted, 20 rejected, and every rejection on
+        # record was a teacher echo with no verdict, not a FAIL.
+        # Those words get one honest retry under the format-retry
+        # gate. New real FAIL tombstones use the v2 prefix and block.
+        admitted_block = any(
+            e.get("status") in (None, "admitted") and (
+                e.get("turn_id") == "dictionary:" + fingerprint
+                or e.get("lesson_hash") == lesson_hash
+                or e.get("lesson_text_hash") == text_hash)
+            for e in ledger)
+        tombstone_block = any(
+            e.get("turn_id") == "dictionary-rejected-v2:" + fingerprint
+            for e in ledger)
+        if (admitted_block or tombstone_block or format_failures >= 2
+                or quality_failures >= 2):
+            duplicates.append({**base, "status": "skipped:duplicate",
+                               "gate_verdict": "already admitted exactly once"})
+            continue
+        if prompt_is_heldout(lesson["question"], heldout_hashes):
+            # Heldout probe word: the landing bridge would hold this
+            # row forever. Skip before teacher review and Hebbian so
+            # the cap slot goes to a word that can actually land.
+            duplicates.append({**base, "status": "skipped:heldout",
+                               "gate_verdict": "heldout prompt hash"})
+            continue
+        attempts += 1
+        ok, reason = lesson_quality_ok(
+            lesson, lesson["question"], facts={},
+            existing_lesson_texts=clean_texts)
+        if not ok:
+            rejected.append({**base, "status": "rejected:quality",
+                             "gate_verdict": reason, "lesson": lesson})
+            continue
+        review_prompt = (
+            "Review this dictionary lesson for Zeref. Source definition "
+            "from " + entry["source"] + " (" + entry["license"] + "): " +
+            entry["definition"] + " Reject if the lesson changes the "
+            "meaning, invents claims, or is rude. Your entire first line "
+            "must be a single token, either PASS or FAIL. Then one short "
+            "reason.\nTopic: " + lesson["topic"] +
+            "\nQuestion: " + lesson["question"] +
+            "\nLesson: " + lesson["lesson"] +
+            "\nVerdict, first line PASS or FAIL:")
+        try:
+            review, review_tries = review_with_format_retry(
+                call, review_prompt)
+        except Exception as exc:
+            review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            review_tries = 1
+        if not teacher_review_passed(review):
+            verdict = teacher_review_verdict(review)
+            rejected.append({
+                **base,
+                "status": ("rejected:review" if verdict == "FAIL"
+                           else "rejected:review_format"),
+                "gate_verdict": "FAIL", "lesson": lesson,
+                "teacher_review": str(review)[:500],
+                "teacher_review_attempts": review_tries})
+            continue
+        row = {
+            "mode": "chat", "source": "zeref-talk-teacher",
+            "label": "TAUGHT", "topic": lesson["topic"],
+            "user": lesson["question"], "assistant": lesson["lesson"],
+            "license": entry["license"],
+            "origin": "dictionary-turn:" + fingerprint,
+            "provenance": {
+                "label": "TEACHER_NOT_BEAST_VOICE",
+                "teacher_model": TEACHER_MODEL,
+                "teacher_license": TEACHER_LICENSE,
+                "teacher_review_passed": True,
+                "source_lane": "zeref-dictionary-shelf",
+                "skill": "dictionary", "word": entry["word"],
+                "fingerprint": fingerprint,
+                "lesson_hash": lesson_hash,
+                "lesson_text_hash": text_hash,
+                "dictionary_source": entry["source"],
+                "dictionary_source_url": entry["source_url"],
+                "dictionary_license": entry["license"],
+                "dictionary_example": entry.get("example"),
+                "dictionary_related_words": related_words(entry),
+            },
+        }
+        if not validate_talk_lesson_row(row, clean_texts):
+            rejected.append({**base, "status": "rejected:row_shape",
+                             "gate_verdict": "validate_talk_lesson_row"})
+            continue
+        step = int(state.get("step") or 0) + 1
+        try:
+            stepped = (hebbian_fn or hebbian_fast_step)(
+                state, None, lesson["lesson"], step)
+            hebbian = stepped["receipt"]
+            state = stepped["state"]
+            state["last_lesson_hash"] = lesson_hash
+        except Exception as exc:
+            rejected.append({**base, "status": "rejected:hebbian",
+                             "gate_verdict": type(exc).__name__})
+            continue
+        if not hebbian.get("applied") or not (
+                hebbian.get("weight_delta_norm") or 0) > 0:
+            rejected.append({**base, "status": "rejected:hebbian_zero",
+                             "gate_verdict": "delta not nonzero"})
+            continue
+        admitted.append({**base, "status": "admitted",
+                         "gate_verdict": "PASS",
+                         "teacher_review": str(review)[:500],
+                         "teacher_review_attempts": review_tries,
+                         "lesson": lesson, "row": row, "hebbian": hebbian,
+                         "turn_id": "dictionary:" + fingerprint,
+                         "teacher_model": TEACHER_MODEL,
+                         "door_failures": ["dictionary"],
+                         "pin_step": None})
+        ledger.append({"turn_id": "dictionary:" + fingerprint,
+                       "lesson_hash": lesson_hash,
+                       "lesson_text_hash": text_hash})
+        clean_texts.append(lesson["lesson"])
+    return {"schema": "zeref-dictionary-admission/v1",
+            "admitted": admitted, "rejected": rejected,
+            "duplicates": duplicates,
+            "hebbian_state": state if admitted else None,
+            "cap": cap,
+            "rails": {"teacher_label": "TEACHER_NOT_BEAST_VOICE",
+                      "exact_first_line_pass": True,
+                      "exactly_once": True,
+                      "heartbeat_is_learning": False,
+                      "corpus_cap": "talk-lessons EXTRA 0.04 repeat 1"}}
+
+
+# Semantic-fit deferral. Wiktionary sense order is etymology and
+# editorial history, not everyday commonness: train opens with the
+# trailing dress portion, shampoo with the traditional massage, and
+# scissors with a cutting tool whose definition is too long for the
+# shelf shape, so first-valid-sense used to fall through to the
+# dogfighting maneuver. A wrong first sense teaches a wrong meaning
+# with a PASS on top, so senses are scored, wrong senses are deferred
+# with a reason, and a word whose everyday sense cannot be found is
+# skipped instead of taught wrong.
+#
+# Curated everyday-sense markers for known wrong-first polysemes:
+# the chosen sense must contain every marker group (any word in a
+# group counts). If no sense matches, the word is skipped.
+PREFERRED_SENSE_MARKERS = {
+    "scissors": (("tool",), ("cutting", "cut")),
+    "train": (("vehicle",), ("passenger", "passengers")),
+    "shampoo": (("washing", "wash"), ("hair",)),
+    "bank": (("money",),),
+    "bat": (("mammal", "flying"),),
+    "spring": (("season",),),
+    "letter": (("alphabet",),),
+    "watch": (("timepiece",),),
+    "ring": (("circle", "circular"),),
+    "park": (("land",), ("recreation", "preservation", "public")),
+    "kind": (("benevolent", "friendly", "warm-hearted"),),
+    "right": (("correct", "just", "true"),),
+    "alarm": (("warning", "warn"),),
+    "boots": (("footwear", "heavy shoe"),),
+    "coach": (("trainer", "instructor"),),
+    "cracker": (("baked",),),
+    "creek": (("stream",),),
+    "dawn": (("twilight", "sunrise"),),
+    "doctor": (("physician",),),
+    "dusk": (("twilight", "sunset", "sun has set"),),
+    "elevator": (("platform", "cab"), ("floor", "floors")),
+    "emerald": (("gemstone", "gemstones"),),
+    "ferry": (("boat", "ship"), ("people",)),
+    "boot": (("shoe", "footwear"),),
+    # Lane 6 tranche 9 hand audit, 2026-12-21: first sense was not
+    # the everyday sense for each of these (telescope as a light
+    # support, truck as a wheel, turkey as a guinea fowl, mail as a
+    # bag, hotel as a town house, office as a ceremony, team as
+    # draught animals, club as a weapon, film as a thin layer, cell
+    # as a hermit dwelling). Marker or skip, never teach wrong.
+    "telescope": (("instrument",), ("distant", "stars", "magnif")),
+    "truck": (("vehicle",), ("goods", "cargo", "carrying")),
+    "turkey": (("bird",), ("north america", "large")),
+    "uniform": (("clothing", "clothes", "garment", "outfit"),),
+    "mail": (("letters", "letter", "post"),),
+    "hotel": (("lodging", "accommodation", "travelers", "travellers"),),
+    "office": (("building", "room", "place"), ("work", "business")),
+    "list": (("series", "items", "names"), ("written", "record")),
+    "team": (("group",), ("together", "sport", "game", "work")),
+    "party": (("celebration", "gathering", "social"),),
+    "club": (("group", "organization", "association"),),
+    "film": (("movie", "motion picture", "cinema"),),
+    "cell": (("smallest", "unit"), ("living", "organism", "life")),
+    "date": (("day",), ("month", "year", "calendar")),
+    "current": (("present", "now", "happening"),),
+    "media": (("communication", "news", "broadcast"),),
+    "art": (("creative", "expression", "painting", "beauty"),),
+    "address": (("place", "location"), ("building", "home", "mail")),
+    "area": (("region", "place", "part"),),
+    "section": (("part", "division"),),
+    "photo": (("photograph", "picture"),),
+    "company": (("business", "commercial"),),
+    "account": (("bank", "money", "record"),),
+    "room": (("part of a building", "space in a building",
+              "chamber"),),
+    "model": (("representation", "example", "copy"),),
+    "industry": (("business", "manufacturing", "production"),),
+    "plan": (("intention", "proposal", "method", "scheme"),),
+    "staff": (("employees", "workers", "people who work"),),
+    "equipment": (("tools", "items", "supplies", "devices"),),
+    "issue": (("problem", "topic", "subject"),),
+    "building": (("structure", "house", "edifice"),),
+    "court": (("law", "legal", "judge"),),
+    "interest": (("curiosity", "attention", "wanting to know"),),
+    "term": (("word", "phrase", "expression"),),
+    "track": (("path", "course", "railway", "rails"),),
+    "style": (("way", "manner", "fashion"),),
+    "bill": (("money", "payment", "charge", "invoice"),),
+    "adult": (("person", "human"), ("grown", "mature", "full-grown")),
+    "mark": (("sign", "symbol", "spot"),),
+    "cover": (("put over", "place over", "protect"),),
+    "whole": (("entire", "complete", "all of"),),
+    "brand": (("name", "product", "company"),),
+    "entry": (("act of entering", "way in", "entrance", "item"),),
+    "album": (("collection",), ("music", "songs", "photographs")),
+    "bar": (("place",), ("drinks", "alcohol", "serving")),
+    "screen": (("display", "surface"), ("images", "television",
+                                        "computer")),
+    "printer": (("machine", "device"), ("print",)),
+    "menu": (("list",), ("food", "dishes", "restaurant")),
+    "jewelry": (("ornaments", "decorative", "worn"),),
+    "clothing": (("garments", "clothes", "worn"),),
+    "fine": (("good", "satisfactory", "acceptable"),),
+    "leave": (("go away", "depart", "go out"),),
+    "huge": (("very large", "enormous", "immense"),),
+    "zip": (("fastener", "zipper", "close"),),
+    "world": (("earth", "planet"),),
+    "walnut": (("nut", "seed"),),
+    "tractor": (("vehicle",), ("farm", "pulling", "agricultural")),
+}
+# Niche, technical, or secondary senses that are never the everyday
+# meaning she needs first. Deferred with this reason, never chosen
+# while any other sense survives, and a word left with only these
+# is skipped.
+NICHE_SENSE_MARKERS = (
+    "dogfighting", "maneuver in", "manoeuvre in", "body massage",
+    "trailing portion", "back portion of a dress",
+    "elongated or trailing", "method of skating",
+    "exercise in which the legs", "iso 639", "language code",
+    "champagne", "slang", "vulgar", "obsolete", "archaic",
+    "figuratively", "in chess", "in poker", "in cricket",
+    "in baseball", "in golf", "in tennis", "in computing",
+    "in mathematics", "in physics", "in chemistry", "in law",
+    "in medicine", "in astronomy", "in geology",
+)
+_FORM_OF_MARKERS = (
+    "alternative letter-case", "alternative form of", "iso 639",
+    "mw-parser", "simple past", "past participle",
+    "present participle", "plural of", "third-person singular",
+    "obsolete form of", "archaic form of",
+    "alternative spelling of", "misspelling of", "rare form of",
+    "inflection of",
+)
+
+
+def _clip_definition(text: str) -> str:
+    """Shelf-shape form of a sense definition, meaning preserved.
+
+    A long first sense (scissors: the cutting tool, 33 words) used
+    to fail validate_entry and fall through to a later wrong sense.
+    Keep the first sentence, then the first clause that still
+    carries a complete meaning, so the everyday sense survives in
+    shelf shape instead of being discarded for length.
+    """
+    text = html.unescape(str(text or ""))
+    text = " ".join(text.split()).strip()
+    text = text.split(".mw-parser-output")[0].strip()
+    text = re.sub(r"\([^)]*\)", "", text)
+    text = " ".join(text.split()).strip()
+    text = re.sub(r"\s+([,;:])", r"\1", text)
+    # Subdefinition lists concatenated after the head definition are
+    # examples of the sense, not the sense itself.
+    first = re.split(r"(?<=[.!?])\s+", text)[0].strip()
+    if len(first.split()) >= 3:
+        text = first
+    head = text.split(";")[0].strip()
+    if len(head.split()) >= 4:
+        text = head
+    # Trailing participial detail is not the sense itself; cutting
+    # there keeps a complete meaning instead of a clause fragment
+    # (beetle: "...characterized by a pair of hard" taught nothing).
+    for marker in (", characterized by", ", consisting of",
+                   " characterized by"):
+        if marker in text:
+            head = text.split(marker)[0].strip()
+            if len(head.split()) >= 5:
+                text = head
+            break
+    if len(text.split()) > 30 or len(text) > 220:
+        kept = ""
+        for clause in re.split(r"[,;:]", text):
+            clause = clause.strip()
+            if not clause:
+                continue
+            candidate = (kept + ", " + clause) if kept else clause
+            if kept and (len(candidate.split()) > 30
+                         or len(candidate) > 220):
+                break
+            kept = candidate
+            if len(kept.split()) >= 6:
+                break
+        if 3 <= len(kept.split()) <= 30 and len(kept) <= 220:
+            text = kept
+    text = re.sub(r"\s+([.!?])$", r"\1", text)
+    text = re.sub(r"\s+(?:and|or|with|of|to|the|a|an)$", "", text)
+    if text and not text.endswith("."):
+        text += "."
+    return text
+
+
+def select_wiktionary_sense(word: str, payload: dict) -> dict:
+    """Choose the everyday sense, deferring wrong senses with reasons.
+
+    Returns {"entry": entry or None, "deferred": [{definition,
+    reason}, ...]}. Entry is None when no sense is fit to teach:
+    the word is skipped, never taught with a wrong meaning.
+    """
+    deferred = []
+    candidates = []
+    for sense in payload.get("en") or []:
+        if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
+            for item in sense.get("definitions") or []:
+                raw = re.sub(r"<[^>]+>", "",
+                             item.get("definition") or "")
+                raw = " ".join(raw.split()).strip()
+                if raw:
+                    deferred.append({
+                        "definition": raw[:220],
+                        "reason": "symbol_or_proper_noun_sense"})
+            continue
+        for item in sense.get("definitions") or []:
+            raw = re.sub(r"<[^>]+>", "", item.get("definition") or "")
+            raw = html.unescape(raw)
+            raw = " ".join(raw.split()).strip()
+            raw = raw.split(".mw-parser-output")[0].strip()
+            if not raw:
+                continue
+            lowered = raw.lower()
+            if any(marker in lowered for marker in _FORM_OF_MARKERS):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "form_of_sense"})
+                continue
+            if re.search(r"\b(she|her|hers)\b", lowered):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "fails_lesson_quality_screen"})
+                continue
+            if raw.count("(") != raw.count(")"):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "unbalanced_parentheses"})
+                continue
+            text = _clip_definition(raw)
+            entry = {"word": word,
+                     "part_of_speech": sense.get("partOfSpeech") or "",
+                     "definition": text,
+                     "source": "wiktionary",
+                     "source_url": "https://en.wiktionary.org/wiki/" + word,
+                     "license": "CC-BY-SA-4.0"}
+            # Example sentence from the same licensed sense, only
+            # when clean enough for her voice shape: short, contains
+            # the word, no third-person self reference screen trip.
+            for raw_example in item.get("examples") or []:
+                example = re.sub(r"<[^>]+>", "", str(raw_example))
+                example = " ".join(html.unescape(example).split())
+                if (word in example.lower()
+                        and 3 <= len(example.split()) <= 16
+                        and len(example) <= 160
+                        and not re.search(r"\b(she|her|hers)\b",
+                                          example.lower())
+                        and "\u2014" not in example):
+                    entry["example"] = example
+                    break
+            if not validate_entry(entry):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "no_shelf_shape_definition"})
+                continue
+            candidates.append(entry)
+    if not candidates:
+        return {"entry": None, "deferred": deferred}
+    markers = PREFERRED_SENSE_MARKERS.get(word)
+    if markers:
+        for entry in candidates:
+            lowered = entry["definition"].lower()
+            if all(any(m in lowered for m in group)
+                   for group in markers):
+                for other in candidates:
+                    if other is not entry:
+                        deferred.append({
+                            "definition": other["definition"],
+                            "reason": "not_the_everyday_sense"})
+                return {"entry": entry, "deferred": deferred}
+        for entry in candidates:
+            deferred.append({"definition": entry["definition"],
+                             "reason": "everyday_sense_not_found"})
+        return {"entry": None, "deferred": deferred}
+    everyday = []
+    for entry in candidates:
+        lowered = entry["definition"].lower()
+        niche = [m for m in NICHE_SENSE_MARKERS if m in lowered]
+        if niche:
+            deferred.append({
+                "definition": entry["definition"],
+                "reason": "niche_sense:" + niche[0]})
+        else:
+            everyday.append(entry)
+    if not everyday:
+        return {"entry": None, "deferred": deferred}
+    chosen = everyday[0]
+    for other in everyday[1:]:
+        deferred.append({"definition": other["definition"],
+                         "reason": "later_sense_not_chosen"})
+    return {"entry": chosen, "deferred": deferred}
+
+
+def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
+    """Everyday English definition for one word, CC-BY-SA.
+
+    Sense selection is semantic-fit, not first-valid: wrong first
+    senses are deferred with reasons (see select_wiktionary_sense)
+    and a word with no fit sense returns None so ingest skips it
+    instead of teaching a wrong meaning.
+    """
+    url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
+           + urllib.request.quote(word))
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "beast-box-dictionary-shelf/1.0"})
+    open_fn = opener or urllib.request.urlopen
+    with open_fn(request, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    return select_wiktionary_sense(word, payload)["entry"]
+
+
+def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
+                    fetcher=None) -> dict:
+    """Bounded-rate ingest: at most cap new entries, exactly once."""
+    fetch = fetcher or fetch_wiktionary_entry
+    have = {(e["word"], e.get("part_of_speech") or "")
+            for e in existing if validate_entry(e)}
+    added, skipped, failed, deferred = [], 0, [], []
+    for word in words:
+        if len(added) >= cap:
+            break
+        word = str(word).strip().lower()
+        if not word or any(w == word for w, _ in have):
+            skipped += 1
+            continue
+        try:
+            fetched = fetch(word)
+            if isinstance(fetched, dict) and "deferred" in fetched:
+                deferred.extend(
+                    {"word": word, **d} for d in fetched["deferred"])
+                entry = fetched.get("entry")
+            else:
+                entry = fetched
+        except Exception as exc:
+            failed.append({"word": word, "error": type(exc).__name__})
+            continue
+        if entry is None:
+            failed.append({"word": word, "error": "no_valid_definition"})
+            continue
+        added.append(entry)
+        have.add((entry["word"], entry.get("part_of_speech") or ""))
+    return {"added": added, "skipped": skipped, "failed": failed,
+            "deferred": deferred,
+            "cap": cap, "counts": shelf_counts(list(existing) + added)}
+
+
+def load_entries(path: Path) -> list:
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in
+            path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--entries",
+                    default="evidence/zeref-dictionary-shelf/entries.jsonl")
+    ap.add_argument("--ingest-words",
+                    help="wordlist file, one word per line, bounded ingest")
+    ap.add_argument("--ingest-cap", type=int, default=DEFAULT_INGEST_CAP)
+    ap.add_argument("--admit", action="store_true",
+                    help="admit bounded definition lessons to talk data")
+    ap.add_argument("--cap", type=int, default=DEFAULT_LESSON_CAP)
+    ap.add_argument("--ledger",
+                    default="talk-data/zeref/talk-lessons-ledger.jsonl")
+    ap.add_argument("--rows",
+                    default="talk-data/zeref/talk-lessons-rows.jsonl")
+    ap.add_argument("--state",
+                    default="talk-data/zeref/talk-hebbian-state.json")
+    ap.add_argument("--out", help="receipt JSON out")
+    args = ap.parse_args(argv)
+    entries_path = Path(args.entries)
+    entries = load_entries(entries_path)
+    if args.ingest_words:
+        words = Path(args.ingest_words).read_text(
+            encoding="utf-8").splitlines()
+        result = ingest_wordlist(words, entries, cap=args.ingest_cap)
+        entries_path.parent.mkdir(parents=True, exist_ok=True)
+        with entries_path.open("a", encoding="utf-8") as fh:
+            for entry in result["added"]:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        receipt = {"ingested": len(result["added"]),
+                   "skipped": result["skipped"],
+                   "failed": result["failed"],
+                   "counts": result["counts"]}
+        print("ZEREF_DICTIONARY_INGEST " + json.dumps(receipt))
+        if args.out:
+            Path(args.out).write_text(json.dumps(receipt, indent=1) + "\n")
+        return 0
+    if args.admit:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import append_ledger, load_jsonl
+        ledger_path, rows_path = Path(args.ledger), Path(args.rows)
+        state_path = Path(args.state)
+        state = (json.loads(state_path.read_text(encoding="utf-8"))
+                 if state_path.is_file() else {})
+        result = admit_dictionary_candidates(
+            entries, ledger_entries=load_jsonl(ledger_path),
+            existing_rows=load_jsonl(rows_path), hebbian_state=state,
+            cap=args.cap)
+        for item in result["rejected"]:
+            if item.get("lesson"):
+                # Only a real teacher FAIL tombstones permanently.
+                # Format echoes and quality-shape rejections get their
+                # own bounded-retry prefixes; tombstoning them as FAIL
+                # burned words the teacher never judged.
+                status = item.get("status") or ""
+                if status == "rejected:review_format":
+                    prefix = "dictionary-review-format:"
+                    ledger_status = "rejected_review_format"
+                elif status == "rejected:review":
+                    prefix = "dictionary-rejected-v2:"
+                    ledger_status = "rejected"
+                else:
+                    prefix = "dictionary-quality:"
+                    ledger_status = "rejected_quality"
+                append_ledger(ledger_path, {
+                    **item,
+                    "ledger_status": ledger_status,
+                    "turn_id": prefix + item["fingerprint"],
+                    "teacher_model": TEACHER_MODEL,
+                    "door_failures": ["dictionary"], "pin_step": None,
+                    "hebbian": {}})
+        for item in result["admitted"]:
+            entry = append_ledger(ledger_path, item)
+            item["ledger_entry_id"] = entry["id"]
+            rows_path.parent.mkdir(parents=True, exist_ok=True)
+            with rows_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(item["row"], ensure_ascii=False) + "\n")
+        if result["admitted"] and result.get("hebbian_state") is not None:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(
+                json.dumps(result["hebbian_state"]) + "\n",
+                encoding="utf-8")
+        print(f"ZEREF_DICTIONARY_ADMISSION admitted={len(result['admitted'])} "
+              f"rejected={len(result['rejected'])} "
+              f"duplicates={len(result['duplicates'])} cap={args.cap}")
+        if args.out:
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(result, indent=1, ensure_ascii=False)
+                           + "\n", encoding="utf-8")
+        return 0
+    print("ZEREF_DICTIONARY_SHELF " + json.dumps(shelf_counts(entries)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

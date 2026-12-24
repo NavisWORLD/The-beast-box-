@@ -342,17 +342,25 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
             if example is not None:
                 example["served_shape"] = True
                 example["source"] = row.get("source", "chat")
+                if row.get("fresh_tranche"):
+                    # Newest lessons tranche marker must reach the
+                    # trainer pool; dropping it here left run 106 with
+                    # fresh_tranche_rows 0 and weight 1 on all 700.
+                    example["fresh_tranche"] = True
                 return example
     front = encode("user: %s\nassistant:" % row.get("user"), add_bos=True)
     tail = encode(" " + answer, add_eos=True)
     if len(front) + len(tail) > limit:
         return None
-    return {
+    example = {
         "input": (front + tail)[:-1],
         "target": [-100] * (len(front) - 1) + tail,
         "served_shape": False,
         "source": row.get("source", "chat"),
     }
+    if row.get("fresh_tranche"):
+        example["fresh_tranche"] = True
+    return example
 
 
 _DESCRIPTOR_FIELD_DROPS = ("channels", "face", "feelings", "classical_software")
