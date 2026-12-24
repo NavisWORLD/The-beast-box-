@@ -3,11 +3,10 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {storageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {primaryStorageConfig} from '../lib/cosmos/azure-blob.mjs';
+import {safePrivateGrowthError} from '../lib/cosmos/private-growth-errors.mjs';
 import {azurePrivateIO,PrivateCosmos} from '../lib/cosmos/private-memory.mjs';
 import {runPrivateGrowth} from '../lib/cosmos/private-growth-worker.mjs';
-const cfg=storageConfig();
-if(!cfg){console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:'PRIVATE_AZURE_STORAGE_UNCONFIGURED'}));process.exit(2);}
 async function execute(plan){
  if(plan.target!=='rigetti.sim.qvm'||plan.shots>256||plan.cost_cap_usd!==0)throw Error('PRIVATE_QVM_BUDGET_REJECTED');
  if(!process.env.AZURE_QUANTUM_CONNECTION_STRING)return {ok:false,target:plan.target,beast_id:plan.beast_id,job_name:plan.job_name,shots:plan.shots,job_id:null,error:'PROVIDER_UNCONFIGURED'};
@@ -18,4 +17,17 @@ async function execute(plan){
   return JSON.parse(await readFile(join(dir,'result.json'),'utf8'));
  }finally{await rm(dir,{recursive:true,force:true});}
 }
-try{const store=new PrivateCosmos(azurePrivateIO(cfg),{scope:process.env.BEASTBOX_PRIVATE_MEMORY_PREFIX||''});const report=await runPrivateGrowth(store,execute,{maxJobs:Number(process.env.BEASTBOX_PRIVATE_GROWTH_MAX_JOBS||2),maxAttempts:Number(process.env.BEASTBOX_PRIVATE_GROWTH_LIFETIME_ATTEMPTS||16),userDaily:Number(process.env.BEASTBOX_PRIVATE_GROWTH_USER_DAILY||2)});console.log(JSON.stringify(report));}catch{console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:'PRIVATE_WORKER_FAILED_CLOSED'}));process.exitCode=1;}
+try {
+ const cfg=primaryStorageConfig();
+ if(!cfg){
+  console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:'PRIVATE_AZURE_STORAGE_UNCONFIGURED'}));
+  process.exitCode=2;
+ }else{
+  const store=new PrivateCosmos(azurePrivateIO(cfg),{scope:process.env.BEASTBOX_PRIVATE_MEMORY_PREFIX||''});
+  const report=await runPrivateGrowth(store,execute,{maxJobs:Number(process.env.BEASTBOX_PRIVATE_GROWTH_MAX_JOBS||2),maxAttempts:Number(process.env.BEASTBOX_PRIVATE_GROWTH_LIFETIME_ATTEMPTS||16),userDaily:Number(process.env.BEASTBOX_PRIVATE_GROWTH_USER_DAILY||2)});
+  console.log(JSON.stringify(report));
+ }
+}catch(error){
+ console.log(JSON.stringify({status:'BLOCKED_EXTERNAL',reason:'PRIVATE_WORKER_FAILED_CLOSED',...safePrivateGrowthError(error)}));
+ process.exitCode=1;
+}
