@@ -16,14 +16,14 @@
   "step": 306
  },
  "last_lines": [
-  "ZEREF_PRETRAIN_SLICE={\"rows\": 3000, \"tokens\": 628596, \"sha256\": \"1cf4a9d1006dbd6110e7b561aa0b6cb2313ab672b16c1e2813f726893d33d0cf\", \"per_batch\": 2}",
   "ZEREF_006_SELECTION_BARS={\"chat_a\": 3.3672424149066207, \"pin_chat_a\": 3.350489965081215, \"pin_retention\": 4.320566654205322, \"retention\": 4.7526233196258545, \"source\": \"public_pin\"}",
-  "ZEREF_006_CANDIDATE_SKIPPED={\"index\": 3, \"reason\": \"job clock: a full variant plus the final scoring reserve no longer fits\", \"job_elapsed_s\": 18233.0, \"job_deadline_s\": 20400.0, \"variant_budget_s\": 4400.0, \"final_reserve_s\": 900.0}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 32, \"best_in_cycle_min_selection_score\": 3.351942929625511, \"best_in_cycle_selection_score\": 3.355120942294598, \"best_in_cycle_skipped_before_kept\": 0, \"best_in_cycle_snapshot_kind\": \"ema\", \"best_in_cycle_step\"",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.355120942294598, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
  ],
- "log_bytes": 421120,
- "mem_available_mb": 14878,
+ "log_bytes": 423295,
+ "mem_available_mb": 13804,
  "run_id": "51626441838",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798148533.3783567
+ "trainer_rss_mb": 1252,
+ "ts": 1798148599.8154752
 }
