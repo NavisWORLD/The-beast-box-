@@ -1,26 +1,13 @@
 {
   "counts": {
-    "comparable_topic_trajectories": 13,
-    "ledger_entries": 90,
-    "native_attempts": 45,
-    "teacher_review_pass_rate": 0.044444,
+    "comparable_topic_trajectories": 14,
+    "ledger_entries": 91,
+    "native_attempts": 46,
+    "teacher_review_pass_rate": 0.043478,
     "teacher_review_passes": 2,
-    "teacher_reviews": 45
+    "teacher_reviews": 46
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-      "id": "94abdadc8f3e6b36",
-      "lexical_diversity": 0.941176,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.0,
-      "source_url": "https://en.wiktionary.org/wiki/petal",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-21T16:12:05.445389Z",
-      "topic": "petal",
-      "word_count": 17
-    },
     {
       "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
       "id": "587c8494a1d3642d",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-23T22:19:46.556837Z",
       "topic": "caterpillar",
       "word_count": 10
+    },
+    {
+      "checkpoint_sha256": "e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
+      "id": "98c4d0e1355e1bef",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": null,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/caterpillar",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-24T00:24:24.008867Z",
+      "topic": "caterpillar",
+      "word_count": 5
     }
   ],
   "ledger_chain_verified": true,
@@ -322,6 +322,17 @@
       "source_term_coverage_delta": 0.0,
       "source_url": "https://www.wikidata.org/wiki/Q410943",
       "topic": "blocker"
+    },
+    {
+      "attempts": 2,
+      "checkpoint_sha256": "e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
+      "first_review": "fail",
+      "latest_review": "fail",
+      "review_transition": "no_verified_transition",
+      "revisit_source_term_coverage": 0.0,
+      "source_term_coverage_delta": 0.0,
+      "source_url": "https://en.wiktionary.org/wiki/caterpillar",
+      "topic": "caterpillar"
     },
     {
       "attempts": 2,
