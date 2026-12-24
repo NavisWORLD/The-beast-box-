@@ -129,7 +129,34 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
         raise RuntimeError(f"condition54 weight dispersion outside [1e-4, 2.0]: {dispersion}")
     if not np.isfinite(spectral) or spectral <= 0:
         raise RuntimeError("condition54 direct weights have zero or invalid spectral norm")
+    # Per-range cond_in column norms: a dead slot range must never ship
+    # as live silently. Slots 18-53 carried exact zeros in training
+    # before the spark signal wire, so their columns stayed at zero
+    # while the whole-matrix norm still passed.
+    def _range_norm(lo: int, hi: int) -> float:
+        if weight.shape[1] <= lo:
+            return 0.0
+        return float(torch.linalg.vector_norm(weight[:, lo:hi]).item())
+
+    def _gain_range(lo: int, hi: int) -> float:
+        gain = model.cond_gain.detach().float()
+        if gain.shape[0] <= lo:
+            return 0.0
+        return float(gain[lo:hi].abs().sum().item())
+
+    spark_range_norm = _range_norm(18, 54)
     return {
+        "cond_in_column_norms": {
+            "slots_0_11": _range_norm(0, 12),
+            "slots_12_17": _range_norm(12, 18),
+            "slots_18_53": spark_range_norm,
+        },
+        "cond_gain_abs_sums": {
+            "slots_0_11": _gain_range(0, 12),
+            "slots_12_17": _gain_range(12, 18),
+            "slots_18_53": _gain_range(18, 54),
+        },
+        "spark_slots_18_53_live": bool(spark_range_norm > 0.0),
         "trained_steps": trained_steps,
         "direct_optimizer_member": "cond_in.weight",
         "direct_cycle_optimizer_updates": cycle_updates,
