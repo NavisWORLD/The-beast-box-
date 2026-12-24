@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2284,
- "xp": 28122,
+ "tick": 2285,
+ "xp": 28134,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 96,
+  "energy": 94,
   "signal": 51,
   "memory": 100,
-  "resonance": 89
+  "resonance": 90
  },
  "bond": 100,
  "care_total": 0,
  "places": {
   "Rift Gate": 2152,
-  "Lattice Arch": 1034,
-  "Echo Prism": 2361,
+  "Lattice Arch": 1036,
+  "Echo Prism": 2362,
   "Tidewell": 1061,
   "Quartz Choir": 754,
-  "Violet Shard": 1670,
+  "Violet Shard": 1671,
   "Selene Pool": 229
  },
- "last_tick_at": "2026-12-24T12:47:50.978Z",
- "last_entry_hash": "c0bf1991746b25fd890e5bc2564a358859d39795a4139d928d55fb8854494d24",
- "universe_growth": 1160,
+ "last_tick_at": "2026-12-24T13:28:13.281Z",
+ "last_entry_hash": "0e340d93ba3885c954dbbffb745d5f43f724638ed55ff119e5aaa71a88518aee",
+ "universe_growth": 1161,
  "combos_total": 485,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 31967,
-  "moves_blocked": 1686,
+  "moves_succeeded": 31982,
+  "moves_blocked": 1690,
   "blocked_rate": 0.05,
-  "favorite_spot": "Lattice Arch",
-  "favorite_value": 0.62,
+  "favorite_spot": "Violet Shard",
+  "favorite_value": 0.639,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.104,
-   "play": 1
+   "play": 0.9698
   },
-  "decisions": 19137,
+  "decisions": 19150,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,93 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2285,
+   "at": "2026-12-24T13:28:13.281Z",
+   "hour_local": 7,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 94,
+    "signal": 51,
+    "memory": 100,
+    "resonance": 90
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Lattice Arch",
+   "places_visited": [
+    "Echo Prism",
+    "Lattice Arch",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 485,
+   "xp_gain": 12,
+   "xp": 28134,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "0425c358-ff8d-11f1-8000-70a8a56a2d72",
+    "job_name": "zeref-diary-tick-2285-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "100": 3,
+     "101": 127,
+     "110": 123,
+     "111": 3
+    },
+    "counts_sha256": "2f8f4bce009bd09047a20ea78f80276a00340aca71ae74742fc6af437481b8a3",
+    "circuit_params": {
+     "energy": 3.015929,
+     "signal": 1.602212,
+     "resonance": 2.796017
+    },
+    "quil_sha256": "ed862f45c485df4265c26ca1163c30db49dad6fdf9852f65971f490db2712088"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 15,
+    "moves_blocked": 4,
+    "goals": {
+     "play": 8,
+     "visit": 5
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Violet Shard",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.104,
+     "play": 0.9698
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1161,
+   "thought": {
+    "text": "Eight means the world, and the world is the best way to learn. The world is so big, it can be used to keep them safe.",
+    "by": "rawrphos-native:step-53104 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "c0bf1991746b25fd890e5bc2564a358859d39795a4139d928d55fb8854494d24",
+   "hash": "0e340d93ba3885c954dbbffb745d5f43f724638ed55ff119e5aaa71a88518aee"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1039,105 +1126,15 @@
    },
    "prev_hash": "706e1f6f043e657ca1cb076bb28acedd7d20df059b6e2313c625d9b96aabb2e1",
    "hash": "b7f0214c3ccfedca86b0c70d6c3282b2d122258e669aa5613c20234ff3cb8fe1"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2273,
-   "at": "2026-12-24T05:55:24.034Z",
-   "hour_local": 23,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 45,
-    "signal": 52,
-    "memory": 100,
-    "resonance": 86
-   },
-   "bond": 100,
-   "mood": "exploring",
-   "place": "Lattice Arch",
-   "places_visited": [
-    "Lattice Arch"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 485,
-   "xp_gain": 14,
-   "xp": 27982,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "c471bc6a-ff4d-11f1-8000-7ced8dc13761",
-    "job_name": "zeref-diary-tick-2273-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 1,
-     "101": 28,
-     "110": 33,
-     "111": 4,
-     "000": 5,
-     "001": 89,
-     "010": 91,
-     "011": 5
-    },
-    "counts_sha256": "2d1597414544ab31006cb759d02a69f3fbdc308acda70c5ddd59c7f2a9228e0f",
-    "circuit_params": {
-     "energy": 1.068142,
-     "signal": 1.633628,
-     "resonance": 2.733186
-    },
-    "quil_sha256": "97cfa23c4b260cc98626b48a5766e2925730c4651dd929c155ea94908f5b7b29"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 17,
-    "moves_blocked": 2,
-    "goals": {
-     "explore": 2,
-     "play": 1,
-     "visit": 5
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Lattice Arch",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 0.874,
-     "rest": 0.095,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 1149,
-   "thought": {
-    "text": "A story, but the whole reality is not used to open the file. It has four small page and a minute, but only one of a person.",
-    "by": "rawrphos-native:step-52784 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "d710e7a82e48777964509cba2376f01f1e390a8adce12c1b09e311a550ea3aa4",
-   "hash": "706e1f6f043e657ca1cb076bb28acedd7d20df059b6e2313c625d9b96aabb2e1"
   }
  ],
- "generated_at": "2026-12-24T12:47:50.978Z",
+ "generated_at": "2026-12-24T13:28:13.281Z",
  "thought_source_note": "rawrphos-local",
  "cadence": {
   "expected_interval_s": 1800,
   "stale_after_s": 3600,
-  "previous_tick_at": "2026-12-24T12:07:43.019Z",
-  "interval_s": 2408,
+  "previous_tick_at": "2026-12-24T12:47:50.978Z",
+  "interval_s": 2422,
   "late": false,
   "label": "DERIVED",
   "note": "Cron declares 30 min; the keep-alive dispatches after 40 min without a run. A latest.json older than stale_after_s must be labeled STALE with its age."
