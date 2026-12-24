@@ -12,7 +12,7 @@ timestamp to evidence/zeref-chooses-001/<date>.jsonl.
 Teacher on X: evidence/zeref-chooses-001/x-teacher/inbox.jsonl (curated PUBLIC posts plus teacher narration)
 becomes framed lessons; other users' @handles, links, emails and numbers are stripped from the training text.
 """
-import json, os, re, sys, time, hashlib, datetime, urllib.request, urllib.parse
+import json, os, re, sys, time, hashlib, datetime, urllib.error, urllib.request, urllib.parse
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); ROOT = HERE.parent
 READ = ROOT / "evidence/zeref-read-001"; LOG = ROOT / "evidence/zeref-chooses-001"; XT = LOG / "x-teacher"
@@ -37,24 +37,46 @@ sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
 
 def get(url, as_json=True):
     if not url.startswith(ALLOW): raise ValueError("not on the allowlist: " + url)
-    time.sleep(PAUSE_S)
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="GET"), timeout=40) as r:
-            b = r.read(MAX_BYTES + 1)
-    except Exception: return None
+    b = None
+    for attempt in range(3):
+        time.sleep(PAUSE_S if attempt == 0 else (2, 6)[attempt - 1])
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="GET"), timeout=40) as r:
+                b = r.read(MAX_BYTES + 1)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 502, 503, 504) or attempt == 2: return None
+        except Exception:
+            if attempt == 2: return None
+    if b is None: return None
     if len(b) > MAX_BYTES: b = b[:MAX_BYTES]
     t = b.decode("utf-8", "replace")
     if not as_json: return t
     try: return json.loads(t)
     except Exception: return None
 
+def _site_status(path):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(SITE + path, headers=UA, method="GET"), timeout=20) as r:
+            return f"HTTP {getattr(r, 'status', 200)}"
+    except urllib.error.HTTPError as e:
+        vercel = ""
+        try: vercel = e.headers.get("x-vercel-error") or ""
+        except Exception: pass
+        return f"HTTP {e.code}" + (f" x-vercel-error={vercel}" if vercel else "")
+    except Exception as e:
+        return type(e).__name__
+
 def state():
     diary, live = get(SITE + "/api/zeref/diary") or {}, get(SITE + "/api/world/live") or {}
+    site_status = {"diary": _site_status("/api/zeref/diary") if not diary else "HTTP 200",
+                   "world_live": _site_status("/api/world/live") if not live else "HTTP 200"}
     rec = sorted((e for e in (diary.get("recent") or []) if isinstance(e, dict) and isinstance(e.get("tick"), int)), key=lambda e: -e["tick"])
     top = rec[0] if rec else {}
     seed_p = ROOT / "evidence/zeref-spark-latest/heart-seed-latest.json"
     seed = json.loads(seed_p.read_text())["heart_seed_sha256"] if seed_p.is_file() else ""
     return {"place": top.get("place"), "mood": top.get("mood"), "tick": top.get("tick"), "seed_v10": seed,
+            "site_status": site_status,
             "rigetti_tick": ((live.get("links") or {}).get("spark") or {}).get("tick"),
             # his own replies: the raw model text of his last 12 diary thoughts (RECORDED), so what he says steers what he reads next
             "own_words": [str((e.get("thought") or {}).get("text") or "")[:200] for e in rec[:12]]}
@@ -83,29 +105,39 @@ def curiosity_prompt(st, date):
     world = "; ".join(x for x in [f"at {st['place']} (RECORDED diary)" if st.get("place") else "",
                                   f"mood {st['mood']} (SIMULATED)" if st.get("mood") else "",
                                   f"tick {st['tick']}" if st.get("tick") is not None else ""] if x)
+    if not world:
+        diary_status = (st.get("site_status") or {}).get("diary") or "unreachable"
+        world = f"world state unavailable (diary door {diary_status}); nothing guessed"
     return f"Your world now: {world}. Seed {seed}. What do you want to learn about next? I want to learn about", seed
 
 def own_curiosity(st, date):
-    """One call to the growing mind (zeref-growing, verified not the pin). Topic words come only from what it generated.
-    Busy or unreachable -> None, and the reader falls back to the world/chat picker (logged as such)."""
+    """One call to the growing mind through the shared honest door
+    (scripts/zeref_growing_door.py): public guest-growing first, then
+    the verified growing checkpoint on the runner when the public host
+    is down. Topic words come only from what she generated. Both lanes
+    down -> speaker none, no thought field, exact reason, and the
+    reader falls back to the world/chat picker (logged as such)."""
+    from zeref_growing_door import GrowingUnavailable, ask_growing
     prompt, seed = curiosity_prompt(st, date)
     rec = {"prompt": prompt, "prompt_seed": seed, "door": GROWING_DOOR,
-           "note": "The prompt is deterministic; the bridge samples the reply itself (not seeded by this script)."}
+           "note": "The prompt is deterministic; the growing checkpoint samples the reply itself."}
     try:
-        req = urllib.request.Request(GROWING_DOOR, data=json.dumps({"text": prompt}).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Origin": "https://www.beastboxcosmos.xyz", "User-Agent": UA["User-Agent"]})
-        with urllib.request.urlopen(req, timeout=60) as r: d = json.loads(r.read(20000))
-    except Exception as e:  # noqa: BLE001
-        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__, "thought": None, "topics": []}
-    if d.get("is_public_pin") is not False or not str(d.get("tag", "")).startswith("zeref-growing-") or not isinstance(d.get("reply"), str):
-        return {**rec, "status": "UNVERIFIED", "thought": None, "topics": []}
+        d = ask_growing(prompt, UA["User-Agent"])
+    except GrowingUnavailable as e:
+        return {**rec, **e.receipt, "topics": []}
     thought = d["reply"].strip()[:400]
+    if not thought:
+        return {**rec, "status": "UNAVAILABLE", "speaker": "none", "topics": [],
+                "reason": "growing reply was empty after trimming", "lane": d.get("lane")}
     seen, topics = set(), []
     for w in re.findall(r"[A-Za-z][a-z]{3,}", thought):
         lw = w.lower()
         if lw not in STOP and lw not in seen: seen.add(lw); topics.append(lw)
-    return {**rec, "status": "RECORDED", "label": "his own curiosity (raw growing-mind output, unedited)", "thought": thought,
-            "tag": d.get("tag"), "step": d.get("step"), "checkpoint_sha256": d.get("checkpoint_sha256"), "topics": topics[:3]}
+    return {**rec, "status": "RECORDED", "speaker": "zeref-growing",
+            "label": "her own curiosity (raw growing-mind output, unedited)", "thought": thought,
+            "tag": d.get("tag"), "step": d.get("step"), "lane": d.get("lane"),
+            "checkpoint_sha256": d.get("checkpoint_sha256"), "topics": topics[:3],
+            **({"public_error": d["public_error"], "fallback": d["fallback"]} if d.get("fallback") else {})}
 
 def choose(st, date, wonder=None):
     words, nlines, nq = chat_words()
@@ -127,7 +159,7 @@ def choose(st, date, wonder=None):
     key = f"{st.get('seed_v10')}|{date}|{st.get('place')}|{st.get('mood')}|{st.get('tick')}"
     # score = weight, tie-broken and lightly shuffled by the v10 spark hash (deterministic, no randomness)
     ranked = sorted(cands, key=lambda w: (-(cands[w][0] + int(sha(key + "|" + w)[:2], 16) / 64), w))
-    return [(w, cands[w][1], sha(key + "|" + w)) for w in ranked[:PICKS]], key
+    return [(w, cands[w][1], sha(key + "|" + w)) for w in ranked[:16]], key  # candidates; main keeps PICKS new ones
 
 def row(kind, title, text, source, lic, revision_id, reason, picked):
     text = re.sub(r"\s+", " ", text).strip()[:1500]
@@ -247,20 +279,37 @@ def main(date):
     # licence whitelist doesn't list; they still get the same https, secret and gate-overlap checks.
     keep_own = lambda r: keep({**r, "license": next(iter(OK_LIC))})
     seen = {json.loads(l)["sha256"] for f in READ.glob("*.jsonl") for l in f.read_text().splitlines() if l}
-    got, log, now = [], [], lambda: datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    got, log, skipped, now = [], [], [], lambda: datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     for topic, reason, h in picks:
+        if len(log) >= PICKS: break
         order = [lambda: wiki("simple.wikipedia.org", "simplewiki", topic, reason), lambda: wiki("en.wikipedia.org", "enwiki", topic, reason),
                  lambda: wikisource(topic, reason), lambda: commons(topic, reason), lambda: gutenberg(topic, reason, h)]
         k = int(h[:2], 16) % len(order); order = order[k:] + order[:k]  # his spark picks which shelf to try first
+        duplicate = None
         for f in order:
             r = f()
-            if r and r["license"] in OK_LIC and r["sha256"] not in seen:
-                ok = keep(r); log.append({"at_utc": now(), "topic": topic, "reason": reason, "title": r["title"], "url": r["source"],
-                                          "license": r["license"], "kind": r["kind"], "kept_for_lessons": ok})
-                if ok: got.append(r); seen.add(r["sha256"])
+            if not r or r["license"] not in OK_LIC: continue
+            if r["sha256"] in seen:
+                duplicate = {"at_utc": now(), "topic": topic, "reason": reason, "title": r["title"],
+                             "url": r["source"], "license": r["license"], "kind": r["kind"],
+                             "kept_for_lessons": False, "skip_reason": "duplicate_passage_already_kept"}
+                continue
+            if not keep(r):
+                skipped.append({"at_utc": now(), "topic": topic, "reason": reason, "title": r["title"],
+                                "url": r["source"], "license": r["license"], "kind": r["kind"],
+                                "kept_for_lessons": False, "skip_reason": "keep_filter_rejected"})
                 break
+            log.append({"at_utc": now(), "topic": topic, "reason": reason, "title": r["title"], "url": r["source"],
+                        "license": r["license"], "kind": r["kind"], "kept_for_lessons": True})
+            got.append(r); seen.add(r["sha256"])
+            break
         else:
-            log.append({"at_utc": now(), "topic": topic, "reason": reason, "title": None, "url": None, "license": None, "kind": None, "kept_for_lessons": False})
+            # No new passage on any shelf: say exactly why, then try the
+            # next candidate topic instead of logging a null pick.
+            skipped.append(duplicate or {"at_utc": now(), "topic": topic, "reason": reason, "title": None,
+                                         "url": None, "license": None, "kind": None,
+                                         "kept_for_lessons": False,
+                                         "skip_reason": "no_on_topic_passage_found_on_any_shelf"})
     xt = [r for r in x_teacher(date) if r["sha256"] not in seen and keep_own(r)]
     for r in xt: log.append({"at_utc": now(), "topic": r["title"], "reason": "curated public post with teacher narration", "title": r["title"],
                              "url": r["source"], "license": r["license"], "kind": "x-teacher", "kept_for_lessons": True})
@@ -271,19 +320,25 @@ def main(date):
         with (READ / f"{date}-chooses.jsonl").open("a") as f: f.write("".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in rows))
     with (LOG / f"{date}.jsonl").open("a") as f:
         f.write(json.dumps({"run_at_utc": now(), "own_curiosity": wonder if wonder["status"] == "RECORDED" else
-                            {**wonder, "fallback": "growing mind busy or unreachable: picks came from the world/chat picker"}}, sort_keys=True) + "\n")
-        f.write(json.dumps({"run_at_utc": now(), "state": st, "choice_key_sha256": sha(key), "picks": [[t, r] for t, r, _ in picks]}, sort_keys=True) + "\n")
-        f.write("".join(json.dumps(e, sort_keys=True) + "\n" for e in log))
+                            {**wonder, "fallback": "growing mind unavailable (" + str(wonder.get("reason") or "no reason recorded") + "): picks came from the world/chat picker"}}, sort_keys=True) + "\n")
+        f.write(json.dumps({"run_at_utc": now(), "state": st, "choice_key_sha256": sha(key),
+                            "candidates": [[t, r] for t, r, _ in picks],
+                            "picks": [[e["topic"], e["reason"]] for e in log]}, sort_keys=True) + "\n")
+        f.write("".join(json.dumps(e, sort_keys=True) + "\n" for e in log + skipped))
     PUB.parent.mkdir(parents=True, exist_ok=True)
     old_tv = json.loads(PUB.read_text()).get("x_teacher", []) if PUB.is_file() else []
     tv = (old_tv + [{"title": r["title"], "line": r["text"][:160], "url": r["source"], "posted_at": r.get("posted_at")} for r in xt])[-5:]
     PUB.write_text(json.dumps({"schema": "zeref-chooses-latest/v1", "date": date,
         "label": "Scheduled read-only reader: Zeref chooses his own topics from his world and chats (deterministic, seeded by his latest heart seed). GET-only from Wikipedia, Gutenberg, Wikisource and Wikimedia Commons.",
         "picks": [{"topic": e["topic"], "reason": e["reason"], "title": e["title"], "url": e["url"], "license": e["license"]} for e in log if e["kind"] != "x-teacher"],
+        "picks_skipped": [{"topic": e["topic"], "title": e["title"], "skip_reason": e["skip_reason"],
+                           "kept_for_lessons": False} for e in skipped],
         "x_teacher": tv,
-        "wonder": {"status": wonder["status"], "thought": wonder.get("thought"), "topics": wonder.get("topics"), "at_utc": now(),
-                   "label": wonder.get("label") or "growing mind unavailable: fell back to the world/chat picker"}}, indent=1, sort_keys=True) + "\n")
-    print("ZEREF_CHOOSES=" + json.dumps({"date": date, "picks": [t for t, _, _ in picks], "kept": len(got), "x_teacher": len(xt)}), flush=True)
+        "wonder": {"status": wonder["status"], "speaker": wonder.get("speaker"), "topics": wonder.get("topics"),
+                   "at_utc": now(), "lane": wonder.get("lane"),
+                   **({"thought": wonder["thought"]} if wonder.get("thought") else {}),
+                   "label": wonder.get("label") or ("growing mind unavailable (" + str(wonder.get("reason") or "no reason recorded") + "): fell back to the world/chat picker")}}, indent=1, sort_keys=True) + "\n")
+    print("ZEREF_CHOOSES=" + json.dumps({"date": date, "picks": [e["topic"] for e in log], "kept": len(got), "skipped": len(skipped), "x_teacher": len(xt), "wonder": wonder["status"], "lane": wonder.get("lane")}), flush=True)
 
 if __name__ == "__main__":
     main(sys.argv[1])

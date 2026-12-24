@@ -30,7 +30,11 @@ def newest_tag(releases: list) -> str | None:
     return max(tags)[1] if tags else None
 
 def _get(url: str, limit: int) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+    headers = dict(UA)
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = "Bearer " + token
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as r:
         data = r.read(limit + 1)
     if len(data) > limit: raise ValueError("download too large")
     return data

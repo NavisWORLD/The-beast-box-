@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""One honest door to Growing Zeref for scheduled loops.
+
+Public lane first: POST https://www.beastboxcosmos.xyz/api/guest-growing
+(Vercel route -> owner bridge -> growing checkpoint, never the pin).
+Verified 2026-12-23: that host returns HTTP 402 with
+x-vercel-error DEPLOYMENT_DISABLED, so no request reaches the bridge.
+402 is terminal for a run: it is not retried, and the exact reason is
+kept in the receipt instead of a bare HTTPError.
+
+Fallback lane, only when ZEREF_GROWING_LOCAL=1 (the scheduled GitHub
+Actions workflows set it): download the newest zeref-growing-NNN
+release, verify its tarball sha256 plus branch/is_public_pin metadata
+through beastbox.growing.fetch, and run that growing checkpoint with
+the native RAWRPHOS Engine on the runner. Same growing mind, guest
+isolated, no owner chain write, no pin, no paid host. The receipt
+names the lane, so local words are never passed off as bridge words.
+
+Fail closed: if both lanes fail, GrowingUnavailable carries the exact
+receipt and no text. Callers must not invent a reply or write null
+as her words.
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SITE = "https://www.beastboxcosmos.xyz"
+GROWING_DOOR = SITE + "/api/guest-growing"
+TAG_RE = re.compile(r"zeref-growing-\d{3,}\Z")
+SHA_RE = re.compile(r"[0-9a-f]{64}\Z")
+RETRYABLE = {429, 502, 503, 504}
+_terminal_failure = None
+_local_engine = None
+_local_info = None
+
+
+class GrowingUnavailable(Exception):
+    def __init__(self, receipt):
+        super().__init__(receipt.get("reason") or "growing door unavailable")
+        self.receipt = receipt
+
+
+def clear_cache():
+    global _terminal_failure
+    _terminal_failure = None
+
+
+def _clean(text, limit=160):
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def _public_once(prompt, ua, opener):
+    req = urllib.request.Request(
+        GROWING_DOOR,
+        data=json.dumps({"text": prompt}).encode(),
+        method="POST",
+        headers={"Content-Type": "application/json", "Origin": SITE, "User-Agent": ua},
+    )
+    try:
+        with opener(req, timeout=60) as r:
+            raw = r.read(20000)
+            status = getattr(r, "status", 200)
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read(2000).decode("utf-8", "replace")
+        except Exception:
+            pass
+        vercel_error = ""
+        try:
+            vercel_error = e.headers.get("x-vercel-error") or ""
+        except Exception:
+            pass
+        reason = f"public door HTTP {e.code}"
+        if vercel_error:
+            reason += f" x-vercel-error={vercel_error}"
+        if e.code == 402:
+            reason += " (deployment disabled, payment required; request never reached the bridge)"
+        return None, {"lane": "public_guest_growing", "http_status": e.code,
+                      "vercel_error": vercel_error or None, "reason": reason,
+                      "body": _clean(body), "retryable": e.code in RETRYABLE}
+    except Exception as e:  # timeout, DNS, connection reset: retryable once
+        return None, {"lane": "public_guest_growing", "http_status": None,
+                      "reason": f"public door {type(e).__name__}: {_clean(e)}",
+                      "retryable": True}
+    try:
+        d = json.loads(raw)
+    except Exception:
+        return None, {"lane": "public_guest_growing", "http_status": status,
+                      "reason": "public door returned non-JSON", "retryable": False}
+    if (d.get("is_public_pin") is not False or not TAG_RE.fullmatch(str(d.get("tag", "")))
+            or not isinstance(d.get("reply"), str) or not d["reply"].strip()
+            or not SHA_RE.fullmatch(str(d.get("checkpoint_sha256", "")))
+            or d.get("model") not in (None, "rawrphos-native")):
+        return None, {"lane": "public_guest_growing", "http_status": status,
+                      "reason": "public door reply failed growing receipt checks (pin, tag, sha, or empty reply)",
+                      "retryable": False, "unverified": True}
+    return {"reply": d["reply"], "tag": d["tag"], "step": d.get("step"),
+            "checkpoint_sha256": d["checkpoint_sha256"], "lane": "public_guest_growing",
+            "door": GROWING_DOOR}, None
+
+
+def _local_reply(prompt):
+    global _local_engine, _local_info
+    if _local_engine is None:
+        from beastbox import growing
+        root = Path(os.environ.get("ZEREF_GROWING_DIR") or "/tmp/zeref-growing-local")
+        root.mkdir(parents=True, exist_ok=True)
+        releases = json.loads(growing._get(
+            f"https://api.github.com/repos/{growing.REPO}/releases?per_page=100", 5_000_000))
+        tag = growing.newest_tag(releases)
+        if not tag:
+            raise RuntimeError("no zeref-growing release found")
+        info = growing.fetch(tag, dest_root=root)
+        from rawrphos.inference.engine import Engine
+        engine = Engine(info["path"], max_new_tokens=64, threads=2,
+                        expected_sha256=info["checkpoint_sha256"])
+        if engine.metadata.get("checkpoint_sha256") != info["checkpoint_sha256"]:
+            raise RuntimeError("local growing checkpoint sha mismatch")
+        _local_engine, _local_info = engine, info
+    # Same chat shape and sampling the bridge growing door uses
+    # (beastbox/growing.py: one user message, temperature 0.3, 64 tokens).
+    text = _local_engine.complete(f"user: {prompt}\nassistant:",
+                                  max_tokens=64, temperature=0.3, seed=67)
+    if not isinstance(text, str) or not text.strip():
+        raise RuntimeError("local growing checkpoint returned an empty reply")
+    return {"reply": text, "tag": _local_info["tag"], "step": _local_info["step"],
+            "checkpoint_sha256": _local_info["checkpoint_sha256"],
+            "lane": "github_actions_local_growing", "door": GROWING_DOOR}
+
+
+def ask_growing(prompt, ua, opener=None, sleep=time.sleep, environ=None):
+    """Return a verified growing reply dict, or raise GrowingUnavailable
+    with an exact receipt. Never returns invented or pin text."""
+    global _terminal_failure
+    environ = os.environ if environ is None else environ
+    opener = urllib.request.urlopen if opener is None else opener
+    if _terminal_failure is not None:
+        raise GrowingUnavailable({**_terminal_failure, "attempts": 0, "cached": True})
+    attempts = 0
+    error = None
+    for attempt in range(2):
+        attempts += 1
+        result, error = _public_once(prompt, ua, opener)
+        if result is not None:
+            return {**result, "attempts": attempts}
+        if not error.get("retryable") or attempt == 1:
+            break
+        sleep(2)
+    receipt = {"status": "UNAVAILABLE", "speaker": "none", "door": GROWING_DOOR,
+               "attempts": attempts, "public_error": error,
+               "reason": error.get("reason") if error else "public door unavailable"}
+    if environ.get("ZEREF_GROWING_LOCAL") != "1":
+        receipt["local_lane"] = "disabled (ZEREF_GROWING_LOCAL is not 1)"
+        if error and not error.get("retryable"):
+            _terminal_failure = receipt
+        raise GrowingUnavailable(receipt)
+    try:
+        result = _local_reply(prompt)
+    except Exception as e:
+        receipt["local_error"] = f"{type(e).__name__}: {_clean(e)}"
+        receipt["reason"] += f"; local growing lane failed: {receipt['local_error']}"
+        _terminal_failure = receipt
+        raise GrowingUnavailable(receipt) from e
+    return {**result, "attempts": attempts, "public_error": error,
+            "fallback": "public door unavailable; words came from the verified growing "
+                        "checkpoint running on the GitHub Actions runner"}

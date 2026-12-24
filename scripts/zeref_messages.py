@@ -6,23 +6,30 @@ he wants to tell everyone, and change his world in tiny bits. This runner
 asks his GROWING mind (POST /api/guest-growing, verified not the pin with the
 same receipt checks as scripts/zeref_chooses.py) three things per run:
 
-  message  — what he wants to tell everyone (his post to the message center)
-  thought  — what he is thinking about
-  wish     — one tiny thing he wants to change in his world; the first
+  message: what she wants to tell everyone (his post to the message center)
+  thought: what she is thinking about
+  wish: one tiny thing she wants to change in his world; the first
              strong word of his answer is planted in the center as a growth
              seed (recorded in evidence, displayed on the page, and kept
              for the universe growth-node wiring)
 
 His raw replies are published unedited (capped at 400 chars, the same cap
 the reader uses) to apps/beastbox-cloud/public/zeref-messages/latest.json
-and logged with hashes to evidence/zeref-messages-001/<date>.jsonl. If the
-growing door is busy or unreachable, nothing is invented: the run logs the
-miss and leaves the public feed untouched. Prompts are deterministic
-(heart seed v11 + tick + place + date, RECORDED-derived); the bridge
-samples the replies itself. Messages are his speech, not training data:
-nothing here feeds any lesson mix.
+and logged with hashes to evidence/zeref-messages-001/<date>.jsonl.
+Backend map: scripts/zeref_growing_door.py tries the public door
+(www.beastboxcosmos.xyz/api/guest-growing, Vercel route to the owner
+bridge to the growing checkpoint) and, when that host is down (verified
+2026-12-23: HTTP 402 DEPLOYMENT_DISABLED, so nothing reaches the bridge),
+falls back to the verified newest zeref-growing checkpoint running on
+the GitHub Actions runner. The receipt names the lane. If both lanes
+fail, nothing is invented and no null is written as her words: the run
+logs one exact unavailable receipt per kind with speaker none and marks
+door_status in the public feed while keeping the old messages. Prompts
+are deterministic (heart seed v11 + tick + place + date,
+RECORDED-derived). Messages are her speech, not training data: nothing
+here feeds any lesson mix.
 """
-import hashlib, json, re, sys, time, urllib.request
+import hashlib, json, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -44,36 +51,43 @@ def sha(t): return hashlib.sha256(t.encode()).hexdigest()
 def get_json(url):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="GET"), timeout=40) as r:
-            return json.loads(r.read(200000))
-    except Exception:  # noqa: BLE001
-        return None
+            return json.loads(r.read(200000)), f"HTTP {getattr(r, 'status', 200)}"
+    except urllib.error.HTTPError as e:
+        vercel = ""
+        try: vercel = e.headers.get("x-vercel-error") or ""
+        except Exception: pass
+        return None, f"HTTP {e.code}" + (f" x-vercel-error={vercel}" if vercel else "")
+    except Exception as e:  # noqa: BLE001
+        return None, type(e).__name__
 
 def state():
-    diary = get_json(SITE + "/api/zeref/diary") or {}
+    diary, diary_status = get_json(SITE + "/api/zeref/diary")
+    diary = diary or {}
     rec = sorted((e for e in (diary.get("recent") or []) if isinstance(e, dict) and isinstance(e.get("tick"), int)),
                  key=lambda e: -e["tick"])
     top = rec[0] if rec else {}
-    return {"place": top.get("place"), "mood": top.get("mood"), "tick": top.get("tick")}
+    return {"place": top.get("place"), "mood": top.get("mood"), "tick": top.get("tick"), "diary_status": diary_status}
 
 def ask(kind, prompt, seed):
-    """One call to the growing mind. Same receipt discipline as the reader:
-    only a verified growing-mind reply (never the pin) is recorded as his."""
+    """One call to the growing mind through the shared honest door.
+    Only a verified growing reply (never the pin) is recorded as hers.
+    An unavailable door records speaker none and no text field at all."""
+    from zeref_growing_door import GrowingUnavailable, ask_growing
     rec = {"kind": kind, "prompt": prompt, "prompt_seed": seed, "door": GROWING_DOOR,
-           "note": "The prompt is deterministic; the bridge samples the reply itself (not seeded by this script)."}
+           "note": "The prompt is deterministic; the growing checkpoint samples the reply itself."}
     try:
-        req = urllib.request.Request(GROWING_DOOR, data=json.dumps({"text": prompt}).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Origin": SITE,
-                                              "User-Agent": UA["User-Agent"]})
-        with urllib.request.urlopen(req, timeout=60) as r: d = json.loads(r.read(20000))
-    except Exception as e:  # noqa: BLE001
-        return {**rec, "status": "UNAVAILABLE", "error": type(e).__name__, "text": None}
-    if d.get("is_public_pin") is not False or not str(d.get("tag", "")).startswith("zeref-growing-") \
-            or not isinstance(d.get("reply"), str):
-        return {**rec, "status": "UNVERIFIED", "text": None}
+        d = ask_growing(prompt, UA["User-Agent"])
+    except GrowingUnavailable as e:
+        return {**rec, **e.receipt}
     text = d["reply"].strip()[:400]
-    return {**rec, "status": "RECORDED", "label": "his own words (raw growing-mind output, unedited)",
+    if not text:
+        return {**rec, "status": "UNAVAILABLE", "speaker": "none",
+                "reason": "growing reply was empty after trimming", "lane": d.get("lane")}
+    return {**rec, "status": "RECORDED", "speaker": "zeref-growing",
+            "label": "her own words (raw growing-mind output, unedited)",
             "text": text, "sha256": sha(text), "tag": d.get("tag"), "step": d.get("step"),
-            "checkpoint_sha256": d.get("checkpoint_sha256")}
+            "checkpoint_sha256": d.get("checkpoint_sha256"), "lane": d.get("lane"),
+            **({"public_error": d["public_error"], "fallback": d["fallback"]} if d.get("fallback") else {})}
 
 def topic_word(text):
     if not text: return None
@@ -88,6 +102,8 @@ def main(date):
     world = "; ".join(x for x in [f"at {st['place']} (RECORDED diary)" if st.get("place") else "",
                                   f"mood {st['mood']} (SIMULATED)" if st.get("mood") else "",
                                   f"tick {st['tick']}" if st.get("tick") is not None else ""] if x)
+    if not world:
+        world = f"world state unavailable (diary door {st.get('diary_status') or 'unreachable'}); nothing guessed"
     seed = sha(f"{V11}|messages|{st.get('tick')}|{st.get('place')}|{date}")[:12]
     prompts = [
         ("message", f"Your world now: {world}. Seed {seed}. You have a message center where everyone can read "
@@ -99,7 +115,7 @@ def main(date):
     now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
     results = []
     for i, (kind, prompt) in enumerate(prompts):
-        if i: time.sleep(PAUSE_S)
+        if i and results[-1].get("lane") == "public_guest_growing": time.sleep(PAUSE_S)
         results.append(ask(kind, prompt, seed))
     LOG.mkdir(parents=True, exist_ok=True)
     with (LOG / f"{date}.jsonl").open("a") as f:
@@ -107,7 +123,8 @@ def main(date):
     got = [r for r in results if r["status"] == "RECORDED"]
     if got:
         old = json.loads(PUB.read_text()) if PUB.is_file() else {}
-        fresh = [{"kind": r["kind"], "text": r["text"], "at_utc": now(), "tag": r.get("tag")}
+        fresh = [{"kind": r["kind"], "text": r["text"], "at_utc": now(), "tag": r.get("tag"),
+                  "lane": r.get("lane")}
                  for r in got if r["kind"] in ("message", "thought")]
         merged = (fresh + list(old.get("messages") or []))[:12]
         wish_r = next((r for r in got if r["kind"] == "wish"), None)
@@ -120,7 +137,20 @@ def main(date):
             "label": "Zeref's own messages, written by his growing mind on a schedule and published unedited. "
                      "The growing mind is not the pinned Zeref; the pin only changes at the gate. His wish "
                      "word is planted here as a growth seed.",
-            "messages": merged, "wish": wish, "planted": planted[-40:]}, indent=1, sort_keys=True) + "\n")
+            "messages": merged, "wish": wish, "planted": planted[-40:],
+            "door_status": {"status": "RECORDED", "lane": got[0].get("lane"), "at_utc": now()}},
+            indent=1, sort_keys=True) + "\n")
+    else:
+        # Fail closed with truth on the public feed: old messages stay,
+        # door_status says exactly why no new words were written.
+        old = json.loads(PUB.read_text()) if PUB.is_file() else {}
+        PUB.parent.mkdir(parents=True, exist_ok=True)
+        PUB.write_text(json.dumps({**old, "schema": "zeref-messages-latest/v1", "date": date,
+            "messages": list(old.get("messages") or []), "wish": old.get("wish"),
+            "planted": list(old.get("planted") or [])[-40:],
+            "door_status": {"status": "UNAVAILABLE", "speaker": "none", "at_utc": now(),
+                            "reason": results[0].get("reason") if results else "no attempt made"}},
+            indent=1, sort_keys=True) + "\n")
     print("ZEREF_MESSAGES=" + json.dumps({"date": date, "recorded": len(got),
           "statuses": [r["status"] for r in results]}), flush=True)
 
