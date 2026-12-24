@@ -35,6 +35,8 @@
  *     family, resolved by storagePeerConfig('cosmosq95dn3zbxi').
  * The unpinned storageConfig() keeps legacy first-candidate behavior for
  * server runtime callers; CI callers must use a peer resolver instead.
+ * Every candidate carries its credential slot (slot field, name only) so a
+ * caller can restore a documented slot priority without seeing values.
  *
  * Invalid credentials: a present but invalid credential no longer stops
  * the walk. Lower valid credentials for the same peer are still tried, and
@@ -170,7 +172,7 @@ export function resolveStorage(env=process.env){
    }else if(!endpointMatchesAccount(parsed,explicitAccount)){
     invalid.push(invalidRecord('accountKey','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
    }else{
-    candidates.push({mode:'key',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container});
+    candidates.push({mode:'key',slot:'accountKey',account:explicitAccount,key:explicitKey,containerUrl:parsed.origin+'/'+container,container});
    }
   }
  }
@@ -198,7 +200,7 @@ export function resolveStorage(env=process.env){
       invalid.push(invalidRecord('connectionString','sas-token','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
      }else{
       const accountSas=scope.has('ss')||scope.has('srt');
-      candidates.push({mode:'sas',account:explicitAccount,containerUrl:endpointUrl.origin+'/'+container,sas,container,accountSas});
+      candidates.push({mode:'sas',slot:'connectionString',account:explicitAccount,containerUrl:endpointUrl.origin+'/'+container,sas,container,accountSas});
      }
     }
    }else{
@@ -206,10 +208,10 @@ export function resolveStorage(env=process.env){
     invalid.push(invalidRecord('connectionString',kind,errorCode,shape));
    }
   }else if(parsed.kind==='key'){
-   candidates.push({mode:'key',account:parsed.account,key:parsed.key,containerUrl:parsed.containerUrl+'/'+container,container});
-   if(parsed.sas)candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
+   candidates.push({mode:'key',slot:'connectionString',account:parsed.account,key:parsed.key,containerUrl:parsed.containerUrl+'/'+container,container});
+   if(parsed.sas)candidates.push({mode:'sas',slot:'connectionStringSas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
   }else{
-   candidates.push({mode:'sas',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
+   candidates.push({mode:'sas',slot:'connectionString',account:parsed.account,containerUrl:parsed.containerUrl+'/'+container,sas:parsed.sas,container,accountSas:true});
   }
  }
  const containerSas=String(env.AZURE_STORAGE_CONTAINER_SAS_TOKEN||'').trim().replace(/^\?/,'');
@@ -227,7 +229,7 @@ export function resolveStorage(env=process.env){
     // malformed container token. The peer and container remain hard-pinned.
     const scope=new URLSearchParams(containerSas);
     const isAccountSas=scope.has('ss')||scope.has('srt');
-    candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:isAccountSas});
+    candidates.push({mode:'sas',slot:'containerSasToken',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:containerSas,container,accountSas:isAccountSas});
    }
   }
  }
@@ -243,7 +245,7 @@ export function resolveStorage(env=process.env){
    }else if(!endpointMatchesAccount(parsed,explicitAccount)){
     invalid.push(invalidRecord('accountSas','invalid-endpoint','STORAGE_ENDPOINT_ACCOUNT_MISMATCH'));
    }else{
-    candidates.push({mode:'sas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true});
+    candidates.push({mode:'sas',slot:'accountSas',account:explicitAccount,containerUrl:parsed.origin+'/'+container,sas:accountSas,container,accountSas:true});
    }
   }
  }
@@ -277,7 +279,7 @@ export function resolveStorage(env=process.env){
        // stale container.
        invalid.push(invalidRecord('containerSasUrl','container-target-mismatch','CONTAINER_SAS_TARGET_MISMATCH'));
       }else{
-       candidates.push({mode:'sas',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
+       candidates.push({mode:'sas',slot:'containerSasUrl',account:sasAccount,containerUrl:u.origin+'/'+sasContainer,sas:u.search.slice(1),container:sasContainer,accountSas});
       }
      }
     }
