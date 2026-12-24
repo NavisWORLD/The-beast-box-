@@ -32,6 +32,7 @@ jobs:
           ZEREF_SIGHT_FILE: ${{ runner.temp }}/sight.json
           ZEREF_GROWING_LOCAL: "1"
           ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/zeref_chooses.py "$(date -u +%F)"
       - name: Refresh the Mind Room TVs (deterministic, from the logs)
         run: python scripts/build_mind_room.py
