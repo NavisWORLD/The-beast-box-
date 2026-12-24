@@ -282,7 +282,24 @@ def test_onyxx_block_and_meta_publish_vector36():
 
 def test_export_receipt_per_range_column_norms(tmp_path):
     torch = pytest.importorskip("torch")
-    import zeref_onnx_export as export
+    np = pytest.importorskip("numpy")
+    # The exporter module itself is not importable in this CI torch
+    # (torch.jit.script at module level), which is why the existing
+    # export contract test is static. Extract the receipt function from
+    # source and run the real code against a fake model instead.
+    import ast
+    source = (ROOT / "scripts" / "zeref_onnx_export.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    fn = next(node for node in tree.body
+              if isinstance(node, ast.FunctionDef)
+              and node.name == "condition54_weight_receipt")
+    namespace = {"torch": torch, "np": np, "json": json, "Path": Path}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]),
+                 "zeref_onnx_export.py", "exec"), namespace)
+
+    class export:
+        condition54_weight_receipt = staticmethod(
+            namespace["condition54_weight_receipt"])
 
     class Config:
         cond54 = True
