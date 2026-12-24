@@ -85,6 +85,22 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         sensor_status = "measured"
     else:
         sensor_status = "off"
+    # Spark signal block, additive: the published vector36 for cond54
+    # slots 18-53 that Talk consumes, copied from the cycle record.
+    # Older records without the block report unavailable, never zeros
+    # dressed as a live signal.
+    spark_signal = record.get("spark_signal")
+    if spark_signal is not None:
+        if not isinstance(spark_signal, dict):
+            raise ValueError("spark_signal block must be an object")
+        vector36 = spark_signal.get("vector36")
+        if (not isinstance(vector36, list) or len(vector36) != 36
+                or not all(_finite(v) and -1.0 <= float(v) <= 1.0
+                           for v in vector36)):
+            raise ValueError("spark_signal vector36 must hold 36 finite values in [-1, 1]")
+        if spark_signal.get("applied") is True and not any(
+                float(v) != 0.0 for v in vector36):
+            raise ValueError("spark_signal applied true with an all-zero vector36")
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
@@ -160,6 +176,11 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         "injector_status": (
             "unavailable" if not isinstance(injector, dict)
             else "attested"),
+        "spark_signal_status": (
+            "unavailable" if not isinstance(spark_signal, dict)
+            else "applied" if spark_signal.get("applied") is True
+            else str(spark_signal.get("presence") or "absent").lower()),
+        "spark_signal": spark_signal,
     }
 
 
