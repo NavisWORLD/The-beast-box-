@@ -1,19 +1,19 @@
 {
  "schema": "rawrphos-public-pin-v1",
  "model_id": "rawrphos-native",
- "training_steps": 53104,
- "checkpoint_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
+ "training_steps": 53424,
+ "checkpoint_sha256": "15756b618adcb54a511b8928df65b0b869afbe983cddc24fa372ac71887c7edf",
  "promotion": {
-  "release_tag": "zeref-006-cycle-109-bfb5ea4a156d",
-  "release_asset_sha256": "5958cbac183c02bfb35e69e6fd74278c7f114d2ab9f36bd55903cebde1470a40",
-  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/51525723398",
+  "release_tag": "zeref-006-cycle-110-15756b618adc",
+  "release_asset_sha256": "18e35505d152b9f4b976063dc9859fd272bff7a8f181a62e8e5a7ef71420d6d9",
+  "workflow_run": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/51569071743",
   "chat_eval_schema": "rawrphos-chat-eval-v2",
-  "chat_eval_sha256": "2230f0493ad35df1cb720e16c867131adf1700162c6aa286cfb8f56670870c76",
+  "chat_eval_sha256": "46e72d8e41df8ae519006582b5fdcb7d23879380359f71cb24b8b9d08677beb7",
   "chat_not_worse": true,
   "baseline_sha256": "4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5",
-  "candidate_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
-  "baseline_ref_nll": 5.002573382854462,
-  "candidate_ref_nll": 3.3575548395514487,
+  "candidate_sha256": "15756b618adcb54a511b8928df65b0b869afbe983cddc24fa372ac71887c7edf",
+  "baseline_ref_nll": 5.002573220729828,
+  "candidate_ref_nll": 3.350489983856678,
   "baseline_ok": 47,
   "candidate_ok": 48,
   "candidate_leaks": 0,
@@ -22,14 +22,14 @@
    "repetition_penalty": 1.15,
    "same_for_baseline_and_candidate": true
   },
-  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 52784 / e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
+  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 53104 / bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
   "ledger_accounting": {
    "S_lived": 1603,
-   "S_taught_lessons": 5269,
+   "S_taught_lessons": 5365,
    "S_taught_self_study": 1,
-   "R_pin": 53104
+   "R_pin": 53424
   },
-  "ledger_accounting_note": "Counts at promotion time, cycle 109. Live taught counts derive from evidence files through scripts/zeref_ledger_guard.py sync-manifest into evidence/zeref-browser-brain-001/manifest.json. Pin ledger lagging live lessons is promotion history, not a live counter."
+  "ledger_accounting_note": "Counts at promotion time, cycle 110. Live taught counts derive from evidence files through scripts/zeref_ledger_guard.py sync-manifest into evidence/zeref-browser-brain-001/manifest.json. Pin ledger lagging live lessons is promotion history, not a live counter."
  },
  "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays.",
  "gate_v2": {
