@@ -1,6 +1,13 @@
 name: Zeref idle teachers
 # Cory's Ollama teachers generate lessons while Zeref is idle. Key: ZEREFS_TEACHERS secret.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-idle-teachers.yml'
+      - 'apps/beastbox-cloud/lib/companion/teacher-router.mjs'
+      - 'apps/beastbox-cloud/scripts/idle-teacher-lessons.mjs'
+      - 'apps/beastbox-cloud/tests/teacher-router-learning.test.mjs'
   schedule:
     - cron: '41 */4 * * *'
   workflow_dispatch:
@@ -25,10 +32,53 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+      # Local SmolLM2 fallback teacher, same pattern self-study uses: when
+      # cloud teachers fail for access reasons (402 billing, 403, 404, 429)
+      # or the secret is missing, teaching continues locally and never
+      # depends on Ollama billing. Cloud stays preferred when it answers.
+      - name: Cache the local SmolLM2 teacher model
+        uses: actions/cache@v6
+        with:
+          path: ~/.ollama/models
+          key: idle-teacher-smollm2-360m-v1
+      - name: Start the local SmolLM2 fallback teacher
+        env:
+          IDLE_TEACHER_LOCAL_MODEL: smollm2:360m
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/zeref-idle-ollama.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull "$IDLE_TEACHER_LOCAL_MODEL"
       - name: Generate teacher lessons (daily cap 6 runs x cap)
         env:
           ZEREFS_TEACHERS: ${{ secrets.ZEREFS_TEACHERS }}
+          # Same azurequantumb0ab/beastbox credential family cloud-sync
+          # passes. Idle teachers previously passed only two of these, so
+          # the single resolved candidate failed storage PUT with 403
+          # AuthenticationFailed once local teaching reached storage.
+          # Same account and container, no routing change; the script only
+          # attaches fallbacks for that exact target.
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN_azurequantumb0ab || secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN_azurequantumb0ab || secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
           AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
-          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_CONTAINER: beastbox
           IDLE_TEACHER_CAP: ${{ github.event.inputs.cap || '24' }}
+          IDLE_TEACHER_RECEIPT: build/idle-teacher-receipt.json
+          IDLE_TEACHER_LOCAL_MODEL: smollm2:360m
+          IDLE_TEACHER_LOCAL_URL: http://127.0.0.1:11434
         run: node scripts/idle-teacher-lessons.mjs
+      - name: Publish idle teacher receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-idle-teachers-${{ github.run_id }}
+          path: apps/beastbox-cloud/build/idle-teacher-receipt.json
+          if-no-files-found: warn

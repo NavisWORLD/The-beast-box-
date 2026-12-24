@@ -1,0 +1,18 @@
+{
+  "schema": "beastbox-extension/v1",
+  "id": "growth-card",
+  "kind": "feature",
+  "title": "Growth card reader",
+  "source": "examples/user-growth in this repository",
+  "license": "Apache-2.0",
+  "label": "DERIVED",
+  "capabilities": [
+    "read_growth",
+    "read_diary"
+  ],
+  "bounds": {
+    "max_bytes_per_write": 4096,
+    "max_writes_per_day": 24
+  },
+  "claims": "Shows labelled growth counters. Read only."
+}

@@ -8,6 +8,11 @@ on:
       - 'apps/beastbox-cloud/public/spark/**'
       - '.github/workflows/god-core-experiments.yml'
   workflow_dispatch:
+# Explicit read-only token. Without this block the run inherits the
+# repository default workflow permissions, which are write (2026-12-21 audit).
+permissions:
+  contents: read
+
 jobs:
   replay:
     runs-on: ubuntu-latest

@@ -37,3 +37,11 @@ def test_saved_reading_rows_carry_source_licence_and_sha():
             r = json.loads(l)
             assert r["source"].startswith("https://") and r["license"] and r["revision_id"]
             assert hashlib.sha256(r["text"].encode()).hexdigest() == r["sha256"]
+
+
+def test_growing_workflow_runs_after_main_training_data_changes():
+    w = (R / ".github/workflows/zeref-growing.yml").read_text()
+    assert "  push:" in w
+    assert "branches: [main]" in w
+    assert "evidence/zeref-growing-self-study/**" in w
+    assert "scripts/zeref_self_study_training.py" in w

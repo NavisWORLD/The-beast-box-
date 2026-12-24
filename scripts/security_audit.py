@@ -76,10 +76,10 @@ for critical in ("/LICENSE @NavisWORLD", "/SECURITY.md @NavisWORLD", "/.github/ 
 pyproject = read_text(ROOT / "pyproject.toml")
 if 'License :: Other/' in pyproject:
     error("pyproject.toml must not advertise an incompatible alternative to Apache-2.0")
-if 'license = {file = "LICENSE"}' not in pyproject:
-    error("pyproject.toml must point package license metadata at root LICENSE")
-if 'License :: OSI Approved :: Apache Software License' not in pyproject:
-    error("pyproject.toml must advertise Apache-2.0")
+if 'license = "Apache-2.0"' not in pyproject:
+    error("pyproject.toml must declare the SPDX Apache-2.0 license")
+if "license-files" not in pyproject or '"LICENSE"' not in pyproject:
+    error("pyproject.toml must ship root LICENSE via license-files")
 
 for rel in ("rust/cst-core/Cargo.toml", "rust/cosmic-cypher/Cargo.toml"):
     text = read_text(ROOT / rel)

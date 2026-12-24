@@ -9,6 +9,11 @@ on:
       - 'apps/beastbox-cloud/tests/beast-audio.test.mjs'
       - '.github/workflows/site-sound-mobile.yml'
   workflow_dispatch:
+# Explicit read-only token. Without this block the run inherits the
+# repository default workflow permissions, which are write (2026-12-21 audit).
+permissions:
+  contents: read
+
 jobs:
   real-browser-sound:
     runs-on: ubuntu-24.04

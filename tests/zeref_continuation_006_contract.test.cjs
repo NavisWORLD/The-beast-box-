@@ -107,7 +107,9 @@ test('2026-10-17 Alien Injection 001: capped filtered TALK-006 slice in the chat
 test('fix 003: same chat yardstick as the public pin, character check, warm slice',()=>{
  const t=read('scripts/zeref_continuation_006.py'),mix=read('scripts/zeref_chat_corpus.py'),c=read('scripts/zeref_character_check.py');
  assert.ok(t.includes('original_chat=pair_nll(bar_model,chat_t)'),'pin re-measured with the public-pin formula');
- assert.ok(t.includes('ce=lambda m:pair_nll(m,chat_t)'),'best-in-cycle on the same yardstick');
+ assert.ok(t.includes('ce=lambda m:selection_score(pair_nll(m,chat_t),nll(m,retention),retention_bar_actual)'),'best-in-cycle on A plus retention excess over actual bar, B never selects');
+ assert.ok(t.includes('fresh_tranche_guard(chat_pool,20.0)'),'fresh tranche guard fails closed before training');
+ assert.ok(t.includes('chat_pool.append(M12.pool_entry(example))'),'one pool builder both lanes preserves fresh_tranche');
  assert.ok(t.includes('chat_bar=max(.01,original_chat)'),'no hidden margin');
  assert.ok(t.includes('"character_no_rude_or_unsafe_regression"'));
  assert.ok(c.includes('candidate["rude_or_unsafe"]<=parent["rude_or_unsafe"]'));
@@ -136,6 +138,15 @@ test('2026-10-25 multi-candidate rounds keep Gate v2 unchanged and select on set
  assert.ok(!t.includes('64-cycle training budget cap'),'64-cycle cap must stay removed');
  assert.match(w,/ZEREF_006_CANDIDATES: '4'/);
  assert.match(w,/cron: '17 \*\/6 \* \* \*'/);
+ assert.ok(w.includes("ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}"),'width growth flag reaches trainer, default off');
+ assert.ok(w.includes("ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}"),'vocab growth flag reaches trainer, default off');
+ assert.ok(w.includes("ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}"),'body growth flag reaches trainer, default off');
+ assert.ok(w.includes('ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN'),'growth flags exported to every phase');
+ assert.ok(t.includes('GROW_BODY=int(os.environ.get("ZEREF_GROW_BODY","0"))'),'grow_body env flag, default 0 preserves old behavior');
+ assert.ok(t.includes('"fresh_rows":sum(1 for r in chat_pool if is_fresh_row'),'fresh row count in candidate and report receipts');
+ assert.ok(t.includes('row_fresh_weight(r,fresh_weight)'),'bounded fresh tranche weight in sampling');
+ assert.ok(t.includes('ZEREF_006_STEP0_EVAL='),'step 0 parent eval diagnostic');
+ assert.ok(w.includes('zeref_pin_preflight.py'),'pin preflight before resume');
 });
 
 test('006 training threads are 4 and reply eval outside the trainer stays at 2',()=>{

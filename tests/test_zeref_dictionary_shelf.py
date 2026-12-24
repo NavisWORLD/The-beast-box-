@@ -1,0 +1,402 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from zeref_dictionary_shelf import (  # noqa: E402
+    admit_dictionary_candidates, coverage_gap, ingest_wordlist,
+    lesson_candidate, load_entries, novelty,
+    select_wiktionary_sense, shelf_counts, validate_entry)
+from zeref_talk_teacher import validate_talk_lesson_row  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+ENTRIES = ROOT / "evidence" / "zeref-dictionary-shelf" / "entries.jsonl"
+
+
+def _heb(state, dyn, text, step):
+    return {"receipt": {"applied": True, "weight_delta_norm": 0.01,
+                        "step": step},
+            "state": {"weights": [], "state12": [0] * 12, "step": step}}
+
+
+def test_tranche_counts_honest():
+    # Tranche 1 was 24; tranches 2, 3, 4, and 5 each added the
+    # bounded 100 on 2026-12-20, tranches 6, 7, and 8 each added
+    # 100 on 2026-12-21, tranche 9 added 400 on 2026-12-21 under
+    # the raised ingest cap of 500 per run, tranche 10 added 118
+    # hand-audited everyday entries on 2026-12-21 night (176 audited,
+    # 58 skipped no-fit rather than taught wrong), tranche 11 added
+    # 133 everyday entries on 2026-12-22 (182 audited, 49 skipped),
+    # tranche 12 added 137 everyday entries on 2026-12-22 (192
+    # audited, 55 skipped no-fit rather than taught wrong), tranche 13
+    # added 231 everyday entries on 2026-12-22 (320 audited, 89 skipped), tranche 14
+    # added 129 everyday entries on 2026-12-23 (180 audited, 51 skipped).
+    entries = load_entries(ENTRIES)
+    counts = shelf_counts(entries)
+    assert counts["entries"] == 1872
+    assert counts["invalid"] == 0
+    assert counts["by_license"] == {"CC-BY-SA-4.0": 1872}
+    words = [e["word"] for e in entries]
+    assert len(words) == len(set(words))
+    by_word = {e["word"]: e["definition"] for e in entries}
+    assert "tool used for cutting" in by_word["scissors"]
+    assert "vehicle carrying" in by_word["train"]
+    assert "washing hair" in by_word["shampoo"]
+    assert counts["whole_dictionary_ingested"] is False
+    assert counts["lifetime_ceiling"] is None
+    for entry in entries:
+        assert validate_entry(entry)
+        assert entry["source_url"].startswith(
+            "https://en.wiktionary.org/wiki/")
+
+
+def test_novelty_coverage_law():
+    assert coverage_gap("bright", {}) == 1.0
+    assert novelty("bright", {}) == 1.0
+    assert novelty("bright", {"bright": 3}) < novelty("bright", {})
+
+
+def test_bounded_admission_exactly_once_and_progression():
+    entries = load_entries(ENTRIES)
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    assert len(result["admitted"]) == 2
+    for item in result["admitted"]:
+        assert validate_talk_lesson_row(item["row"])
+        assert item["row"]["license"] == "CC-BY-SA-4.0"
+        assert item["row"]["provenance"]["dictionary_source_url"]
+        assert item["hebbian"]["weight_delta_norm"] > 0
+    ledger = [{"turn_id": a["turn_id"], "lesson_hash": a["lesson_hash"]}
+              for a in result["admitted"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=ledger, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {a["word"] for a in result["admitted"]})
+
+
+def test_ingest_bounded_and_exactly_once():
+    def fetch(word):
+        return {"word": word, "part_of_speech": "Noun",
+                "definition": "A test definition with enough words here.",
+                "source": "wiktionary",
+                "source_url": "https://en.wiktionary.org/wiki/" + word,
+                "license": "CC-BY-SA-4.0"}
+    result = ingest_wordlist(
+        ["alpha", "beta", "gamma"], [], cap=2, fetcher=fetch)
+    assert len(result["added"]) == 2
+    again = ingest_wordlist(
+        ["alpha", "beta", "gamma"], result["added"], cap=2,
+        fetcher=fetch)
+    assert [e["word"] for e in again["added"]] == ["gamma"]
+
+
+def test_lesson_candidate_shape():
+    entry = {"word": "bright", "part_of_speech": "Adjective",
+             "definition": "Emitting much light.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/bright",
+             "license": "CC-BY-SA-4.0"}
+    candidate = lesson_candidate(entry)
+    assert candidate["lesson"] == "Bright means emitting much light."
+    assert candidate["topic"] == "meaning of bright"
+
+
+def test_corpus_taught_rows_train_verbatim():
+    # persona_style truncates to two sentences and would cut "Rawr."
+    # off the identity lesson after admission screened the full text.
+    corpus = (ROOT / "scripts" / "zeref_chat_corpus.py").read_text()
+    assert "evidence/zeref-talk-lessons/dialogue.jsonl" in corpus
+    assert "Validated TAUGHT rows train verbatim" in corpus
+
+
+def test_rejected_word_tombstone_unblocks_shelf():
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "FAIL\nno",
+        hebbian_fn=_heb, cap=2)
+    assert first["admitted"] == []
+    assert first["rejected"]
+    tombstones = [{
+        "turn_id": "dictionary-rejected-v2:" + r["fingerprint"],
+        "lesson_hash": r["lesson_hash"], "status": "rejected"}
+        for r in first["rejected"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=tombstones, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {r["word"] for r in first["rejected"]})
+
+
+def test_review_echo_retries_then_pass_admits():
+    # Live 2026-12-20: teacher echoed the lesson instead of a verdict
+    # in most attempts. Echo is format failure, not FAIL.
+    entries = load_entries(ENTRIES)
+    replies = iter(["Answer means a response or reply.", "PASS\nok",
+                    "PASS\nok"])
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: next(replies),
+        hebbian_fn=_heb, cap=2)
+    assert len(result["admitted"]) == 2
+    assert result["admitted"][0]["teacher_review_attempts"] == 2
+
+
+def test_review_format_failure_does_not_tombstone_at_once():
+    entries = load_entries(ENTRIES)
+    result = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "echo with no verdict",
+        hebbian_fn=_heb, cap=2)
+    assert result["admitted"] == []
+    assert result["rejected"]
+    assert all(r["status"] == "rejected:review_format"
+               for r in result["rejected"])
+    assert all(r["teacher_review_attempts"] == 3
+               for r in result["rejected"])
+    # One prior format cycle: still retryable. Two: shelf unblocks.
+    one = [{"turn_id": "dictionary-review-format:" + r["fingerprint"]}
+           for r in result["rejected"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=one, hebbian_fn=_heb, cap=2)
+    assert len(retry["admitted"]) == 2
+    two = one + one
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=two, hebbian_fn=_heb, cap=2)
+    assert len(nxt["admitted"]) == 2
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {r["word"] for r in result["rejected"]})
+
+
+def test_legacy_echo_tombstone_gets_one_honest_retry():
+    # Tranche 1 live: 4 admitted, 20 echo rejections tombstoned
+    # before format retry existed. Legacy tombstones do not block;
+    # admitted lesson hashes still block exactly once.
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "FAIL\nno",
+        hebbian_fn=_heb, cap=2)
+    legacy = [{"turn_id": "dictionary-rejected:" + r["fingerprint"],
+               "lesson_hash": r["lesson_hash"], "status": "rejected"}
+              for r in first["rejected"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=legacy, hebbian_fn=_heb, cap=2)
+    assert len(retry["admitted"]) == 2
+    assert {a["word"] for a in retry["admitted"]} == \
+        {r["word"] for r in first["rejected"][:2]}
+
+
+def test_long_definition_lesson_shape_short_clause():
+    # Long definitions made the teacher echo instead of judging.
+    # The lesson keeps a short complete clause; the full definition
+    # stays on the shelf for the review prompt.
+    entry = {"word": "warm", "part_of_speech": "Adjective",
+             "definition": "Of a somewhat high temperature, often but "
+                           "not always connoting that the high "
+                           "temperature is pleasant rather than "
+                           "uncomfortable.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/warm",
+             "license": "CC-BY-SA-4.0"}
+    candidate = lesson_candidate(entry)
+    assert candidate["lesson"] == \
+        "Warm means of a somewhat high temperature."
+
+
+def test_every_shelf_lesson_passes_quality_screen():
+    from zeref_talk_teacher import lesson_quality_ok
+    for entry in load_entries(ENTRIES):
+        candidate = lesson_candidate(entry)
+        ok, reason = lesson_quality_ok(
+            {k: candidate[k] for k in ("topic", "question", "lesson")},
+            candidate["question"])
+        assert ok, (entry["word"], reason, candidate["lesson"])
+
+
+def test_quality_rejection_retries_bounded_not_fail_tombstone():
+    # A quality rejection is lesson shape, not a teacher FAIL verdict.
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    quality = [{"turn_id": "dictionary-quality:" + a["fingerprint"]}
+               for a in first["admitted"]]
+    retry = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=quality, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in retry["admitted"]} == \
+        {a["word"] for a in first["admitted"]}
+    blocked = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        ledger_entries=quality + quality, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in blocked["admitted"]}.isdisjoint(
+        {a["word"] for a in first["admitted"]})
+
+
+def test_seen_counts_from_admitted_rows_rank_novelty():
+    entries = load_entries(ENTRIES)
+    first = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        hebbian_fn=_heb, cap=2)
+    rows = [a["row"] for a in first["admitted"]]
+    nxt = admit_dictionary_candidates(
+        entries, teacher=lambda prompt: "PASS\nok",
+        existing_rows=rows, hebbian_fn=_heb, cap=2)
+    assert {a["word"] for a in nxt["admitted"]}.isdisjoint(
+        {a["word"] for a in first["admitted"]})
+
+
+def _payload(*definitions, pos="Noun"):
+    return {"en": [{"partOfSpeech": pos,
+                    "definitions": [{"definition": d}
+                                    for d in definitions]}]}
+
+
+def test_semantic_fit_scissors_long_first_sense_not_dogfighting():
+    # The cutting-tool sense is 33 words: too long for shelf shape,
+    # so first-valid fell through to the dogfighting maneuver.
+    result = select_wiktionary_sense("scissors", _payload(
+        "A tool used for cutting thin material, consisting of two "
+        "crossing blades attached at a pivot point in such a way "
+        "that the blades slide across each other when the handles "
+        "are closed.",
+        "A type of defensive maneuver in dogfighting, involving "
+        "repeatedly turning one's aircraft towards that of the "
+        "attacker in order to force them to overshoot."))
+    assert result["entry"]["definition"] == \
+        "A tool used for cutting thin material."
+    assert any("dogfighting" in d["definition"]
+               for d in result["deferred"])
+
+
+def test_semantic_fit_train_not_dress_portion():
+    result = select_wiktionary_sense("train", _payload(
+        "Elongated or trailing portion. The elongated back portion "
+        "of a dress or skirt, which drags along the ground.",
+        "A mechanical vehicle carrying a large number of "
+        "passengers and freight along a designated track or path, "
+        "typically on rails."))
+    assert "vehicle carrying" in result["entry"]["definition"]
+    assert any(d["reason"] == "not_the_everyday_sense"
+               for d in result["deferred"])
+
+
+def test_semantic_fit_shampoo_not_massage():
+    result = select_wiktionary_sense("shampoo", _payload(
+        "A traditional Indian and Persian body massage given after "
+        "pouring warm water over the body and rubbing it with "
+        "extracts from herbs.",
+        "A commercial liquid soaplike product for washing hair or "
+        "other fibers, such as carpets."))
+    assert "washing hair" in result["entry"]["definition"]
+
+
+def test_semantic_fit_skips_word_without_everyday_sense():
+    # Boots has no footwear sense in the payload (plural form,
+    # servant, slang): skip the word, never teach a wrong meaning.
+    result = select_wiktionary_sense("boots", _payload(
+        "plural of boot",
+        "A servant at a hotel who cleans and blacks the boots "
+        "and shoes."))
+    assert result["entry"] is None
+    assert result["deferred"]
+
+
+def test_semantic_fit_niche_sense_deferred_with_reason():
+    result = select_wiktionary_sense("gadget", _payload(
+        "A type of defensive maneuver in dogfighting used by "
+        "pilots in training exercises.",
+        "A small mechanical device or tool."))
+    assert result["entry"]["definition"] == \
+        "A small mechanical device or tool."
+    assert any(d["reason"].startswith("niche_sense")
+               for d in result["deferred"])
+
+
+
+def test_whole_set_coverage_counter_and_caps():
+    from zeref_dictionary_shelf import (
+        DEFAULT_INGEST_CAP, DEFAULT_LESSON_CAP, WHOLE_SET_TOTAL,
+        whole_set_coverage)
+    assert DEFAULT_INGEST_CAP == 500
+    assert DEFAULT_LESSON_CAP == 6
+    whole = (ROOT / "evidence" / "zeref-dictionary-shelf"
+             / "whole-set-wordlist.txt").read_text().split()
+    assert len(whole) == WHOLE_SET_TOTAL == 38757
+    assert len(set(whole)) == len(whole)
+    entries = load_entries(ENTRIES)
+    skipped = [line.split('"word": "')[1].split('"')[0] for line in
+               (ROOT / "evidence" / "zeref-dictionary-shelf"
+                / "skipped-no-fit.jsonl").read_text().splitlines()
+               if line.strip()]
+    assert len(skipped) == 380
+    cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped)
+    assert cov["whole_set_total"] == 38757
+    assert cov["landed_in_whole_set"] == 1853
+    assert cov["shelf_words_outside_whole_set"] == 19
+    assert cov["skipped_no_fit_accounted"] == 379
+    assert cov["remaining_unaccounted"] == 36525
+    assert cov["whole_dictionary_ingested"] is False
+    assert cov["lifetime_ceiling"] is None
+    assert 0 < cov["coverage_percent"] < 100
+
+
+def test_lesson_candidate_carries_meaning_example_related():
+    entry = {"word": "television", "part_of_speech": "Noun",
+             "definition": "An electronic device with a screen for "
+                           "receiving broadcast programs.",
+             "example": "I watch television in the evening.",
+             "source": "wiktionary",
+             "source_url": "https://en.wiktionary.org/wiki/television",
+             "license": "CC-BY-SA-4.0"}
+    assert validate_entry(entry)
+    candidate = lesson_candidate(entry)
+    assert candidate["meaning"] == entry["definition"]
+    assert candidate["example"] == entry["example"]
+    assert "electronic" in candidate["related_words"]
+    assert "screen" in candidate["related_words"]
+
+
+def test_recollection_probe_scores_trained_vs_control():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "probe", ROOT / "scripts"
+        / "zeref_dictionary_recollection_probe.py")
+    probe_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe_mod)
+    entries = load_entries(ENTRIES)
+    admitted = ["alphabet", "anchor"]
+    probe = probe_mod.build_probe(entries, admitted, per_group=2)
+    assert [r["word"] for r in probe["trained"]] == admitted
+    assert all(r["word"] not in admitted for r in probe["control"])
+    assert probe["trained"][0]["dispatch"]["inputs"]["teacher"] == "off"
+    by_word = {e["word"]: e for e in entries}
+    hit = probe_mod.score_reply(
+        by_word["alphabet"],
+        "Alphabet means the set of letters used when writing.")
+    assert hit["hit"] is True
+    miss = probe_mod.score_reply(by_word["alphabet"], "I love you too.")
+    assert miss["hit"] is False
+
+
+def test_heldout_words_skip_before_teacher_and_hebbian():
+    # Friend, astronaut and adventure are heldout probe prompts. They
+    # used to be admitted, spend a Hebbian step, then sit held at the
+    # landing bridge forever. The same hash screen now runs first.
+    entries = [e for e in load_entries(ENTRIES)
+               if e["word"] in ("friend", "astronaut", "adventure")]
+    assert len(entries) == 3
+    calls = []
+    def teacher(prompt):
+        calls.append(prompt)
+        return "PASS\nok"
+    result = admit_dictionary_candidates(
+        entries, teacher=teacher, hebbian_fn=_heb, cap=6)
+    assert result["admitted"] == []
+    assert calls == []
+    assert {d["status"] for d in result["duplicates"]} == {"skipped:heldout"}
+    assert result["hebbian_state"] is None

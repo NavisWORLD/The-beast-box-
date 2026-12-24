@@ -1,0 +1,172 @@
+name: zeref-talk-lessons-land
+
+# Bridge: land clean teacher-while-talking TAUGHT rows from the
+# zeref-talk-lessons data branch onto main, same shape as
+# zeref-self-study-land. Screens heldout hashes, opens a reviewed PR
+# appending to evidence/zeref-talk-lessons/dialogue.jsonl (006 EXTRA
+# capped 0.03 repeat 1, validated rows only). Never merges itself;
+# Emeth merge-watch or Cory reviews. Held rows are never committed or
+# quoted. Additive only; pin, gates and flags untouched.
+
+on:
+  workflow_run:
+    workflows: ["Talk to Zeref", "Zeref instruct loop"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Landing runs serialize: two bridges screening the same data branch
+# must not race to append the same clean rows to two branches.
+concurrency:
+  group: zeref-talk-lessons-land
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  land:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out talk-lessons branch
+        uses: actions/checkout@v4
+        with:
+          ref: zeref-talk-lessons
+          fetch-depth: 1
+
+      - name: Fetch main (destination + hash list + validator)
+        run: |
+          git fetch origin main
+          git show origin/main:evidence/zeref-talk-lessons/dialogue.jsonl > /tmp/dialogue-main.jsonl || : > /tmp/dialogue-main.jsonl
+          git show origin/main:evidence/zeref-self-study/heldout-hashes.json > /tmp/heldout-hashes.json
+          git show origin/main:scripts/zeref_talk_teacher.py > /tmp/zeref_talk_teacher.py
+          wc -l /tmp/dialogue-main.jsonl
+
+      - name: Screen rows and split clean / held
+        id: screen
+        run: |
+          cat > /tmp/screen.py <<'PYEOF'
+          import hashlib, json, re, sys
+          sys.path.insert(0, "/tmp")
+          from zeref_talk_teacher import validate_talk_lesson_row
+
+          def normalize(s):
+              s = s.lower()
+              s = "".join(ch if (ch.isalnum() or ch.isspace()) else " " for ch in s)
+              return re.sub(r"\s+", " ", s).strip()
+
+          def prompt_hash(s):
+              return hashlib.sha256(normalize(s).encode("utf-8")).hexdigest()
+
+          heldout = set(json.load(open("/tmp/heldout-hashes.json"))["hashes"])
+          on_main, main_lines, seen_texts, main_hashes = set(), set(), [], set()
+          for line in open("/tmp/dialogue-main.jsonl"):
+              line = line.strip()
+              if not line:
+                  continue
+              main_lines.add(line)
+              try:
+                  row = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              if normalize(row.get("user", "")):
+                  on_main.add(prompt_hash(row.get("user", "")))
+              if row.get("assistant"):
+                  seen_texts.append(str(row["assistant"]))
+              lesson_hash = (row.get("provenance") or {}).get("lesson_hash")
+              if lesson_hash:
+                  main_hashes.add(lesson_hash)
+
+          clean, held = [], []
+          skipped = {"invalid": 0, "already_on_main": 0}
+          try:
+              rows_file = open("zeref/talk-lessons-rows.jsonl")
+          except FileNotFoundError:
+              rows_file = []
+          for line in rows_file:
+              line = line.strip()
+              if not line:
+                  continue
+              row = json.loads(line)
+              # Already-landed check first: seeding seen_texts with main
+              # assistants made every landed row count invalid as a
+              # duplicate, hiding the true stranded count in receipts.
+              lesson_hash = (row.get("provenance") or {}).get("lesson_hash")
+              if line in main_lines or (lesson_hash and lesson_hash in main_hashes):
+                  skipped["already_on_main"] += 1
+                  continue
+              if not validate_talk_lesson_row(row, seen_texts):
+                  skipped["invalid"] += 1
+                  continue
+              prompt = row.get("user", "")
+              if not normalize(prompt) or prompt_hash(prompt) in heldout \
+                      or prompt_hash(prompt) in on_main:
+                  held.append(row)
+              else:
+                  clean.append(row)
+                  seen_texts.append(str(row.get("assistant") or ""))
+                  on_main.add(prompt_hash(prompt))
+
+          with open("/tmp/clean.jsonl", "w") as f:
+              for row in clean:
+                  f.write(json.dumps(row, ensure_ascii=False) + "\n")
+          with open("/tmp/held.jsonl", "w") as f:
+              for row in held:
+                  f.write(json.dumps(row, ensure_ascii=False) + "\n")
+          with open("/tmp/counts.txt", "w") as f:
+              f.write(f"clean={len(clean)}\nheld={len(held)}\n"
+                      f"invalid={skipped['invalid']}\n"
+                      f"already_on_main={skipped['already_on_main']}\n")
+          print(open("/tmp/counts.txt").read())
+          PYEOF
+          python3 /tmp/screen.py
+
+      - name: Upload held rows as a run artifact (never committed, never quoted)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: held-talk-rows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/held.jsonl
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: false
+
+      - name: Open landing PR (clean rows only)
+        if: steps.screen.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source /tmp/counts.txt
+          if [ "$clean" = "0" ]; then
+            echo "No clean rows to land (clean=0 held=$held). No PR opened."
+            exit 0
+          fi
+          BRANCH="zeref/talk-lessons-land-${{ github.run_id }}"
+          git checkout -b "$BRANCH" origin/main
+          mkdir -p evidence/zeref-talk-lessons
+          cat /tmp/clean.jsonl >> evidence/zeref-talk-lessons/dialogue.jsonl
+          git diff --exit-code -- evidence/zeref-self-study/heldout-hashes.json
+          git add evidence/zeref-talk-lessons/dialogue.jsonl
+          git -c user.name="emeth-talk-lessons-land" -c user.email="emeth@local" commit \
+            -m "Land $clean clean talk-teacher TAUGHT row(s) (run ${{ github.run_id }})"
+          git push origin "$BRANCH"
+          # Actions-token PR creation is refused under current repo policy
+          # (branch push works, gh pr create fails; Cory security call, not
+          # changed here). Warn loudly and keep the pushed branch as the
+          # receipt for an owner-lane PR instead of failing the whole loop.
+          gh pr create --base main --head "$BRANCH" \
+            --title "Land $clean clean talk-teacher TAUGHT row(s) (run ${{ github.run_id }})" \
+            --body "Teacher-while-talking landing bridge (run ${{ github.run_id }}).
+
+          - Clean TAUGHT rows landed: $clean
+          - Held (heldout-overlap / already-on-main / empty): $held. NOT in this PR; see the held-talk-rows run artifact. Held prompts are never quoted here.
+          - Invalid rows skipped: $invalid; already on main: $already_on_main
+          - Screen: normalized-prompt SHA-256 vs evidence/zeref-self-study/heldout-hashes.json (hashes only; raw oracle never in repo).
+          - Source branch: zeref-talk-lessons (zeref/talk-lessons-rows.jsonl).
+          - Destination: evidence/zeref-talk-lessons/dialogue.jsonl (append only; 006 EXTRA capped 0.03 repeat 1, validated rows only).
+          - Heldout hash list untouched (verified by git diff --exit-code before commit).
+
+          Human review required; this workflow never merges." || echo "::warning::PR creation by the Actions token was refused; branch $BRANCH is pushed and preserved for an owner-lane PR. Nothing screened is lost."

@@ -1,0 +1,87 @@
+# Zeref sensor inbox: GitHub-native transport for browser senses.
+# The Pages sender opens a prefilled issue titled zeref-sensors: with a
+# bounded numbers-only JSON payload. Submitting it is the consent
+# receipt. This workflow validates with the Onyxx layer validator and
+# writes zeref/sensor-inbox.json to the onyxx data branch, where the
+# Onyxx cycle reads it fresh (15 minute window, exactly-once by hash).
+# Invalid payloads write nothing. The issue is closed either way.
+name: Zeref sensor inbox
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: zeref-sensor-inbox
+  cancel-in-progress: false
+
+jobs:
+  inbox:
+    if: startsWith(github.event.issue.title, 'zeref-sensors:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts/zeref_sensor_inbox.py
+            scripts/zeref_onyxx_layer.py
+            scripts/zeref_appetite_loop.py
+            scripts/zeref_license_registry.py
+            scripts/zeref_study_quality.py
+            scripts/zeref_spark_live_bridge.py
+            scripts/zeref_spark_injector.py
+            scripts/zeref_spark_receipt_bridge.py
+            world
+            beastbox
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the payload
+        id: validate
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/inbox
+          printf '%s' "$ISSUE_BODY" > build/inbox/body.txt
+          if python3 scripts/zeref_sensor_inbox.py --body-file build/inbox/body.txt --out build/inbox/sensor-inbox.json; then
+            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "accepted=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Write the inbox to the onyxx data branch
+        if: steps.validate.outputs.accepted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config --global user.name 'zeref-sensor-inbox[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone --quiet --depth 1 --branch zeref-onyxx-layer "$remote" onyxx-data
+          mkdir -p onyxx-data/zeref
+          cp build/inbox/sensor-inbox.json onyxx-data/zeref/sensor-inbox.json
+          cd onyxx-data
+          git add zeref/sensor-inbox.json
+          git commit -q -m "zeref sensor inbox: measured summary [skip ci]"
+          for i in 1 2 3; do git push -q origin HEAD:zeref-onyxx-layer && exit 0; sleep 5; git pull -q --rebase origin zeref-onyxx-layer || true; done
+          exit 1
+      - name: Close the issue with the verdict
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED: ${{ steps.validate.outputs.accepted }}
+        run: |
+          if [ "$ACCEPTED" = "true" ]; then
+            body="Accepted. Your measured numbers are in the sensor inbox; the next Onyxx cycle within 15 minutes reads them once, labeled MEASURED. Nothing else was kept."
+          else
+            body="Rejected. The payload did not validate as a bounded numbers-only sensor summary, so nothing was written."
+          fi
+          gh issue close "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --comment "$body"

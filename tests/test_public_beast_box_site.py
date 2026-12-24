@@ -94,8 +94,16 @@ def test_page_uses_real_receipts_and_public_links_only() -> None:
     assert "receipts/gauntlet.json" in app
     assert "golden/greedy.json" in app
     assert "pull_request_target" not in workflow
-    assert "actions/deploy-pages@v4" in workflow
-    assert "actions/upload-pages-artifact@v3" in workflow
+    assert "actions/deploy-pages@v" in workflow
+    assert "actions/upload-pages-artifact@v" in workflow
+
+    # Arrival reconcile 2026-12-21: current pin presented, 14K labelled
+    # historical baseline, live Pages surfaces linked.
+    assert "50,864" in page
+    assert "historical 14,000-step baseline" in page
+    assert "https://navisworld.github.io/NavisWORLD/" in page
+    assert "https://navisworld.github.io/NavisWORLD/onyxx-console.html" in page
+    assert "the pinned RAWRPHØS 14K checkpoint runs here" not in page
     blob = "\n".join((page, app, css, text("site/rawrphos.js"), text("site/check.mjs")))
     for forbidden in ("127.0.0.1", "localhost", "railway.app", "RAWRPHOS_API_KEY", "Authorization:", "sk-", "hf_"):
         assert forbidden not in blob

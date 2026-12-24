@@ -42,6 +42,15 @@ def save_checkpoint(path,model,tokenizer,metadata,state):
         metadata=dict(metadata,model_id='rawrphos-native',family='RAWRPHOS',lineage='native-from-scratch',
             parameter_count=model.parameter_count(),parameter_sha256=parameter_hash(model),tokenizer_sha256=tokenizer.sha256,
             checkpoint_sha256=hash_file(temp/'model.safetensors'))
+        if model.config.body_dim!=42:  # default checkpoint bytes stay exact
+            metadata=dict(metadata,body_dim=model.config.body_dim,max_body_dim=None)
+        if tokenizer.vocab_size!=model.config.vocab_size:
+            # Grown vocab rows are capacity with no token string assigned yet.
+            # Record the split so serving can mask unassigned rows honestly.
+            if tokenizer.vocab_size>model.config.vocab_size:
+                raise ValueError('tokenizer/model mismatch')
+            metadata=dict(metadata,tokenizer_vocab_size=tokenizer.vocab_size,
+                unassigned_vocab_rows=model.config.vocab_size-tokenizer.vocab_size)
         (temp/'metadata.json').write_text(json.dumps(metadata,sort_keys=True,indent=2))
         torch.save(state,temp/'training_state.pt')
         files={str(p.relative_to(temp)):hash_file(p) for p in sorted(temp.rglob('*')) if p.is_file()}
@@ -72,9 +81,13 @@ def load_checkpoint(path,require_trained=True,expected_checkpoint_sha256=None,lo
     if metadata.get('model_id')!='rawrphos-native' or metadata.get('lineage')!='native-from-scratch': raise ValueError('model identity mismatch')
     if require_trained and (type(metadata.get('training_steps')) is not int or metadata['training_steps']<1): raise ValueError('untrained checkpoint')
     if metadata['checkpoint_sha256']!=manifest['files']['model.safetensors']: raise ValueError('checkpoint identity hash mismatch')
+    if 'body_dim' in metadata and metadata['body_dim']!=c.body_dim: raise ValueError('body_dim metadata mismatch')
+    if metadata.get('max_body_dim','absent') not in (None,'absent'): raise ValueError('body_dim ceiling must be null')
     if expected_checkpoint_sha256 is not None and metadata['checkpoint_sha256']!=expected_checkpoint_sha256: raise ValueError('unexpected checkpoint hash')
     tokenizer=RawrphosTokenizer.load(p/'tokenizer')
-    if tokenizer.sha256!=metadata['tokenizer_sha256'] or tokenizer.vocab_size!=c.vocab_size: raise ValueError('tokenizer/model mismatch')
+    if tokenizer.sha256!=metadata['tokenizer_sha256'] or tokenizer.vocab_size>c.vocab_size: raise ValueError('tokenizer/model mismatch')
+    if 'tokenizer_vocab_size' in metadata and metadata['tokenizer_vocab_size']!=tokenizer.vocab_size: raise ValueError('tokenizer vocab metadata mismatch')
+    if 'unassigned_vocab_rows' in metadata and metadata['unassigned_vocab_rows']!=c.vocab_size-tokenizer.vocab_size: raise ValueError('unassigned vocab metadata mismatch')
     model=RawrphosLM(c); model.load_state_dict(load_file(str(p/'model.safetensors')),strict=True)
     if not all(bool(torch.isfinite(v).all()) for v in model.state_dict().values()):
         raise ValueError('checkpoint contains nonfinite model parameters')

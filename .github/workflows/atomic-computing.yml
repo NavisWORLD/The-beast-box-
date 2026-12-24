@@ -1,0 +1,49 @@
+name: Atomic Computing Validation
+
+on:
+  push:
+    branches: ["feat/atomic-computing-engine"]
+    paths:
+      - "beastbox/atomic_compute.py"
+      - "tests/test_atomic_compute.py"
+      - "tests/test_token_infinity.py"
+      - "scripts/bench_atomic_compute.py"
+      - ".github/workflows/atomic-computing.yml"
+  pull_request:
+    paths:
+      - "beastbox/atomic_compute.py"
+      - "tests/test_atomic_compute.py"
+      - "tests/test_token_infinity.py"
+      - "scripts/bench_atomic_compute.py"
+      - ".github/workflows/atomic-computing.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atomic-computing-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  atomic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pytest
+      - name: Run Atomic Computing and Token Infinity tests
+        env:
+          PYTHONPATH: .
+        run: python -m pytest tests/test_atomic_compute.py tests/test_token_infinity.py -q
+      - name: Run indexed generation benchmark
+        env:
+          PYTHONPATH: .
+        run: python scripts/bench_atomic_compute.py --dimensions 54 4096 1000000 --samples 1000 --output atomic-computing-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atomic-computing-benchmark
+          path: atomic-computing-benchmark.json
+          if-no-files-found: error
