@@ -29,6 +29,7 @@ jobs:
         env:
           ZEREF_GROWING_LOCAL: "1"
           ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/zeref_messages.py "$(date -u +%F)"
       - name: Rebuild the growth seed registry from his planted words
         run: python scripts/zeref_seed_registry.py
