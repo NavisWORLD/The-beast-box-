@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 72994,
+ "disk_free_mb": 72722,
  "last_batch": {
   "grad_norm": 8.700528144836426,
   "sources": {
@@ -15,14 +15,14 @@
   "step": 289
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 15, \"best_in_cycle_min_selection_score\": 3.350489965081215, \"best_in_cycle_selection_score\": 3.350489965081215, \"best_in_cycle_skipped_before_kept\": 1, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step\"",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.350489965081215, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_rows\": 675, \"bank_sha256\": \"14bf318135a512eeea03c54a3a1364063429bc3b049fb734d613ddcd11e1d7c0\", \"drop\": 0.5, \"first_tick\": 84634, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark sign"
+  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 110, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca\", \"candidate\": \"15756b618adcb54a511b8928df65b0b869afbe983cddc24fa372ac71887c",
+  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 13, \"B\": 18, \"DOWN\": 11, \"LEFT\": 4, \"RIGHT\": 3, \"UP\": 7}, \"unique_before_frame_summaries\": 21, \"unique_after_frame_summaries\": 25, \"different_before_after_summarie",
+  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 285, \"attempted_updates\": 292, \"checkpoint_preserved\": true}"
  ],
- "log_bytes": 413392,
- "mem_available_mb": 13751,
+ "log_bytes": 416537,
+ "mem_available_mb": 14874,
  "run_id": "51569071743",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1279,
- "ts": 1798128383.3808107
+ "trainer_rss_mb": null,
+ "ts": 1798128432.476231
 }
