@@ -55,7 +55,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.65
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
-    assert _cap(0.65) == 5177 and _cap(0.65) > 5013
+    assert _cap(0.65) == 5177 and _cap(0.65) > 5173
     assert _cap(0.04) == 116 and _cap(0.04) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
@@ -66,11 +66,11 @@ def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
     rows = [json.loads(line) for line in
             (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
             .read_text().splitlines()]
-    assert len(rows) == 5013
+    assert len(rows) == 5173
     pool = corpus.extra_slice(
         "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
         BASE, corpus.held)
-    assert len(pool) == 5013
+    assert len(pool) == 5173
     by_user = {r["user"]: r["assistant"] for r in pool}
     for row in rows:
         assert by_user[row["user"]] == row["assistant"].strip()
@@ -98,7 +98,14 @@ def test_dictionary_slice_rotates_with_source_and_license(
     first = corpus.dictionary_slice(BASE, corpus.held)
     monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "round-b")
     second = corpus.dictionary_slice(BASE, corpus.held)
-    assert len(first) == 146 and len(second) == 146
+    # Exposure fix 2026-12-23: frac 0.08, cap 242 at base 2788, and
+    # heldout probe prompts screened out of the slice entirely.
+    assert corpus.DICTIONARY_FRAC == 0.08
+    assert len(first) == 242 and len(second) == 242
+    from zeref_talk_teacher import heldout_prompt_hashes, prompt_is_heldout
+    heldout = heldout_prompt_hashes()
+    assert not any(prompt_is_heldout(r["user"], heldout) for r in first)
+    assert row_fresh_weight(first[0], 20.0) == 3.0
     assert {r["user"] for r in first} != {r["user"] for r in second}
     for row in first:
         assert row["source"] == "zeref-dictionary-shelf"
@@ -237,5 +244,34 @@ def test_fresh_tranche_guard_fails_closed_when_marker_lost():
     assert "fresh_tranche_guard(chat_pool,20.0)" in trainer
     assert "fresh_tranche_guard(chat_pool,fresh_weight)" in trainer
     corpus_src = (ROOT / "scripts/zeref_chat_corpus.py").read_text()
-    assert "fresh_tranche_guard(rows,20.0)" in corpus_src
+    assert "fresh_tranche_guard(rows,20.0,exact=True)" in corpus_src
     assert '"fresh_tranche":fresh_tranche' in corpus_src
+
+
+def test_fresh_tranche_exact_guard_and_cap_preservation(monkeypatch):
+    # Partial tranche at corpus build is a silent fresh dose cut:
+    # exact guard refuses it, the trainer zero guard still passes
+    # a post-encode pool that dropped a long row whole.
+    partial = ([{"source": "zeref-lessons-006"} for _ in range(300)]
+               + [{"source": "zeref-lessons-006",
+                   "fresh_tranche": True} for _ in range(699)])
+    assert fresh_tranche_guard(partial, 20.0)["fresh_tranche_rows"] == 699
+    with pytest.raises(ValueError, match="fresh_tranche incomplete"):
+        fresh_tranche_guard(partial, 20.0, exact=True)
+    full = partial + [{"source": "zeref-lessons-006",
+                       "fresh_tranche": True}]
+    assert fresh_tranche_guard(
+        full, 20.0, exact=True)["fresh_tranche_rows"] == 700
+    # Cap pressure: base 1000 caps lessons at 1857 of 5013, and
+    # the shuffle must keep all 700 fresh rows, in file order.
+    monkeypatch.chdir(ROOT)
+    pool = corpus.extra_slice(
+        "evidence/zeref-lessons-006/dialogue.jsonl", 0.65, 1,
+        1000, corpus.held)
+    assert len(pool) == int(1000 * 0.65 / 0.35)
+    fresh = [r for r in pool if r.get("fresh_tranche")]
+    assert len(fresh) == 700
+    rows = [json.loads(line) for line in
+            (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
+            .read_text().splitlines()]
+    assert [r["user"] for r in fresh] == [r["user"] for r in rows[-700:]]

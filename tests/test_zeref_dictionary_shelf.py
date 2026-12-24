@@ -381,3 +381,22 @@ def test_recollection_probe_scores_trained_vs_control():
     assert hit["hit"] is True
     miss = probe_mod.score_reply(by_word["alphabet"], "I love you too.")
     assert miss["hit"] is False
+
+
+def test_heldout_words_skip_before_teacher_and_hebbian():
+    # Friend, astronaut and adventure are heldout probe prompts. They
+    # used to be admitted, spend a Hebbian step, then sit held at the
+    # landing bridge forever. The same hash screen now runs first.
+    entries = [e for e in load_entries(ENTRIES)
+               if e["word"] in ("friend", "astronaut", "adventure")]
+    assert len(entries) == 3
+    calls = []
+    def teacher(prompt):
+        calls.append(prompt)
+        return "PASS\nok"
+    result = admit_dictionary_candidates(
+        entries, teacher=teacher, hebbian_fn=_heb, cap=6)
+    assert result["admitted"] == []
+    assert calls == []
+    assert {d["status"] for d in result["duplicates"]} == {"skipped:heldout"}
+    assert result["hebbian_state"] is None

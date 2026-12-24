@@ -554,7 +554,8 @@ _SKILL_TOPICS = {
 
 def admit_lesson_candidates(cycle: dict, teacher=None,
                             ledger_entries=None, existing_rows=None,
-                            hebbian_state=None, hebbian_fn=None) -> dict:
+                            hebbian_state=None, hebbian_fn=None,
+                            heldout_hashes=None) -> dict:
     """Consume queued instruct candidates through the Talk teacher gate.
 
     This is the missing consumer: candidates used to queue forever with
@@ -571,10 +572,13 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
     """
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from zeref_talk_teacher import (
-        append_ledger, canonical, hebbian_fast_step, lesson_quality_ok,
-        lesson_text_hash, ollama_teacher, review_with_format_retry,
+        append_ledger, canonical, hebbian_fast_step,
+        heldout_prompt_hashes, lesson_quality_ok, lesson_text_hash,
+        ollama_teacher, prompt_is_heldout, review_with_format_retry,
         teacher_review_passed, teacher_review_verdict,
         validate_talk_lesson_row)
+    if heldout_hashes is None:
+        heldout_hashes = heldout_prompt_hashes()
 
     call = teacher or (lambda prompt: ollama_teacher(prompt, TEACHER_MODEL))
     entries = list(ledger_entries or [])
@@ -617,6 +621,14 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
         if admitted_block or tombstone_block or format_failures >= 2:
             duplicates.append({**base, "status": "skipped:duplicate",
                                "gate_verdict": "already admitted exactly once"})
+            continue
+        if prompt_is_heldout(lesson["question"], heldout_hashes):
+            # Same screen the landing bridge applies, moved before
+            # teacher review and the Hebbian step. The identity
+            # curriculum prompt is a heldout prompt, so its row could
+            # never land; admitting it spent both for nothing.
+            duplicates.append({**base, "status": "skipped:heldout",
+                               "gate_verdict": "heldout prompt hash"})
             continue
         facts = {}
         if skill == "arithmetic":

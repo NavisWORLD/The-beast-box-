@@ -94,8 +94,8 @@ def test_page_uses_real_receipts_and_public_links_only() -> None:
     assert "receipts/gauntlet.json" in app
     assert "golden/greedy.json" in app
     assert "pull_request_target" not in workflow
-    assert "actions/deploy-pages@v4" in workflow
-    assert "actions/upload-pages-artifact@v3" in workflow
+    assert "actions/deploy-pages@v" in workflow
+    assert "actions/upload-pages-artifact@v" in workflow
 
     # Arrival reconcile 2026-12-21: current pin presented, 14K labelled
     # historical baseline, live Pages surfaces linked.

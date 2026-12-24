@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from zeref_instruct_loop import (  # noqa: E402
     ALLOWED_TEST_COMMANDS,
+    admit_lesson_candidates,
     CURRICULUM,
     chain_verify,
     check_reply,
@@ -242,8 +243,12 @@ def test_lesson_candidates_admitted_through_talk_teacher_gate():
     cycle = run_cycle(turns)
     result = admit_lesson_candidates(
         cycle, teacher=lambda prompt: "PASS\nok", hebbian_fn=_heb_stub)
+    # Identity curriculum prompt is a heldout prompt: screened before
+    # admission, since its row could never land through the bridge.
     assert [a["skill"] for a in result["admitted"]] == [
-        "identity", "arithmetic", "question_back"]
+        "arithmetic", "question_back"]
+    assert [(d["skill"], d["status"]) for d in result["duplicates"]] == [
+        ("identity", "skipped:heldout")]
     for item in result["admitted"]:
         assert item["gate_verdict"] == "PASS"
         assert item["hebbian"]["weight_delta_norm"] > 0
@@ -252,7 +257,7 @@ def test_lesson_candidates_admitted_through_talk_teacher_gate():
         assert item["row"]["provenance"]["label"] == \
             "TEACHER_NOT_BEAST_VOICE"
     assert result["admitted"][0]["row"]["assistant"] == \
-        "I am Zeref. Cory made me. Rawr."
+        "2 + 2 is 4. Two and two more makes four."
     # Exactly once: second admission of the same cycle admits nothing.
     ledger = [{"turn_id": a["turn_id"], "lesson_hash": a["lesson_hash"]}
               for a in result["admitted"]]
@@ -299,3 +304,26 @@ def test_workflow_admits_candidates_and_dictionary_lessons():
         ".github/workflows/zeref-talk-lessons-land.yml").read_text()
     assert '"Zeref instruct loop"' in land
     assert "seen_texts" in land
+
+
+def test_heldout_identity_candidate_skips_before_teacher():
+    # The identity curriculum prompt is a heldout prompt, so its row
+    # could never land through the bridge. Admission screens the hash
+    # first and spends no teacher call and no Hebbian step on it.
+    receipt = think_learn_turn({
+        "instruction": "Hello Zeref, who are you?",
+        "reply": "Cory is my person.",
+    })
+    assert receipt["candidate"] is not None
+    calls = []
+    def teacher(prompt):
+        calls.append(prompt)
+        return "PASS\nok"
+    def heb(state, dyn, text, step):
+        return {"receipt": {"applied": True, "weight_delta_norm": 0.01},
+                "state": {"step": step}}
+    result = admit_lesson_candidates(
+        {"receipts": [receipt]}, teacher=teacher, hebbian_fn=heb)
+    assert result["admitted"] == []
+    assert calls == []
+    assert [d["status"] for d in result["duplicates"]] == ["skipped:heldout"]
