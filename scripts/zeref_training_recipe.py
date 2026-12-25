@@ -104,6 +104,37 @@ trained weights cost real chat A at this mix and the next lever is
 mix or dose, not snapshot choice; if step 0 beats every kept
 snapshot, parent averaging was still hiding a mix cost and that is
 reported plainly, never kept as learning.
+
+Dose tolerance widened, 2026-12-25 (Lane C, cycles 109 to 112 receipts):
+the decision rule above fired. Candidate 2 (dose tolerance 0.005)
+selected and passed the unchanged gate in cycles 111 and 112, so the
+rule becomes the default for every gentle slot. But 0.005 only buys
+one eval step: kept applied steps were 31 of 317 in cycle 112 (run
+51722613702) and 32 of 300 in cycle 111, effective dose about 14.4,
+parent weight 0.53 at the kept EMA snapshot, and step 0 (parent
+3.355121 in cycle 112) still beat every kept snapshot. The EMA score
+then plateaus about 0.011 to 0.016 above its step 16 minimum while
+staying under the chat A bar (cycle 112: minimum 3.357516 at step 16,
+3.369384 at step 256, bar 3.371897), so a 0.005 tolerance snaps shut
+at step 32 and discards 288 attempts. Fresh dose is diluted the same
+way: the newest 700 lessons rows at weight 3.0 are about 11.7 percent
+of chat draws, so 31 kept steps see about 54 fresh tranche draws and
+the newest 96 aimed rows expect about 7 draws total. DOSE_TOLERANCE
+is now 0.012, still under the gate A allowance (0.5 percent of pin A,
+about 0.0168) and under the cycle 112 headroom from minimum to bar
+(0.01438). Replaying the cycle 112 eval sequence, the kept snapshot
+moves from step 32 to step 256 (applied about 253, effective dose
+about 251) at score 3.369384, still under the unchanged bar; cycle
+111 replay moves kept from step 32 to step 96. Snapshot replacement
+still requires score at or under the actual chat A bar, selection
+across candidates still requires both records gate-clean for dose
+preference, set B still never selects, and every gate bar is
+unchanged: a deeper snapshot that fails B or retention is held by
+the gate exactly as before. The hot weak-anchor slots 4 and 5 keep
+strict minimum. Candidate 3 diversity remains clock-skipped in the
+parallel matrix (aggregate enforces the skip), so restoring it is a
+separate workflow change, not bundled here. Slot 2, freed from the
+paired tolerance arm, runs the proven recipe on its own seed.
 """
 from __future__ import annotations
 import math
@@ -112,14 +143,16 @@ import math
 #  eval_every, fresh_weight, ema_decay, dose_tolerance, paired_seed)
 # Candidates 1 and 2 are paired with candidate 0: same recipe fields
 # and same seed, so the raw training trajectory is identical and only
-# the EMA decay (candidate 1) or the snapshot dose tolerance
-# (candidate 2) differs. Candidate 0 is the proven recipe unchanged.
-DOSE_TOLERANCE = 0.005
+# the EMA decay (candidate 1) differs. Candidate 2 runs the proven
+# recipe on its own seed, so the grid is no longer one raw trajectory
+# read three ways. Every gentle slot carries the dose tolerance
+# since the 2026-12-25 widening below.
+DOSE_TOLERANCE = 0.012
 CAND_SPECS = [
-    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.0, False),
-    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.0, True),
-    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.005, True),  # dose tolerance equals DOSE_TOLERANCE
-    (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.0, False),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.012, False),  # dose tolerance equals DOSE_TOLERANCE
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.012, True),
+    (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.012, False),
+    (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.012, False),
     (0.40, 0.10, 1.0, 12, 1, 16, 4.0, 0.98, 0.0, False),
     (0.60, 0.10, 1.0, 12, 2, 32, 1.0, 0.98, 0.0, False),
 ]
