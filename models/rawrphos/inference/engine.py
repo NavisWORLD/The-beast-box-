@@ -60,11 +60,11 @@ class Engine:
         if len(ids)+max_tokens>self.model.config.max_seq_len: raise ValueError('prompt plus output exceeds context limit')
         if not self.lock.acquire(blocking=False): raise RuntimeError('native provider is busy')
         try:
-            gen=torch.Generator(device=self.device).manual_seed(seed); started=time.perf_counter(); first=None; generated=[]; emitted=''
+            gen=torch.Generator(device=self.device).manual_seed(seed); started=time.perf_counter(); first=None; generated=[]; emitted=''; signal_telemetry={}
             for token,full in generate(self.model,torch.tensor([ids],device=self.device),max_new_tokens=max_tokens,
                     temperature=temperature,top_k=min(40,self.tokenizer.vocab_size),eos_token_id=self.tokenizer.eos_id,
                     generator=gen,use_cache=use_cache,deadline=time.monotonic()+timeout,cancelled=cancelled,
-                    control_vector=cv,repetition_penalty=rp,no_repeat_ngram=nr,condition54=c54,vocab_limit=self.tokenizer.vocab_size):
+                    control_vector=cv,repetition_penalty=rp,no_repeat_ngram=nr,condition54=c54,vocab_limit=self.tokenizer.vocab_size,telemetry=signal_telemetry):
                 if first is None: first=time.perf_counter()-started
                 generated.append(token); decoded=self.tokenizer.decode(generated); stable=decoded.rstrip('\ufffd')
                 delta=stable[len(emitted):]; emitted=stable
@@ -75,7 +75,8 @@ class Engine:
             self.last_metrics={'tokenization_seconds':tokenize,'prefill_and_first_token_seconds':first,
                 'generation_seconds':seconds,'prompt_tokens':len(ids),'generated_tokens':len(generated),
                 'decode_tokens_per_second':(len(generated)-1)/max(1e-9,seconds-(first or seconds)) if len(generated)>1 else None,
-                'total_tokens_per_second':len(generated)/max(seconds,1e-9),'cache_enabled':use_cache}
+                'total_tokens_per_second':len(generated)/max(seconds,1e-9),'cache_enabled':use_cache,
+                'hebbian':signal_telemetry if signal_telemetry.get('hebbian_applied') else {'hebbian_applied':False,'hebbian_label':'hebbian not declared by this checkpoint'},'condition54_applied':c54 is not None}
             self.last_success=time.time()
         finally: self.lock.release()
     @staticmethod
