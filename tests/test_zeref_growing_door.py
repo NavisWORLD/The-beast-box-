@@ -63,9 +63,47 @@ def test_public_success_must_be_growing_not_pin():
         assert e.receipt["public_error"]["unverified"] is True
 
 def test_workflows_enable_local_growing_lane():
-    for name in ("zeref-messages.yml", "zeref-chooses.yml"):
+    for name in ("zeref-messages.yml", "zeref-chooses.yml", "zeref-guest-door.yml"):
         src = (ROOT / ".github/workflows" / name).read_text()
         assert 'ZEREF_GROWING_LOCAL: "1"' in src
+        assert 'ZEREF_GROWING_FREE_LANE_FIRST: "1"' in src
     src = (ROOT / "scripts/zeref_growing_door.py").read_text()
     assert "is_public_pin" in src and "github_actions_local_growing" in src
     assert "rawrphos-public-pin" not in src
+
+
+def test_free_lane_first_never_probes_dead_hosts(monkeypatch):
+    calls = []
+    def opener(req, timeout=None):
+        calls.append(req)
+        raise AssertionError("dead paid host must not be probed")
+    monkeypatch.setattr(door, "_local_reply", lambda prompt: {
+        "reply": "Rawr, I am here.", "tag": "zeref-growing-197", "step": 52784,
+        "checkpoint_sha256": "a" * 64, "lane": "github_actions_local_growing",
+        "door": "github-actions://zeref-guest-door"})
+    out = door.ask_growing("hello", "ua", opener=opener, sleep=lambda s: None,
+                           environ={"ZEREF_GROWING_LOCAL": "1",
+                                    "ZEREF_GROWING_FREE_LANE_FIRST": "1"})
+    assert calls == []
+    assert out["reply"] == "Rawr, I am here."
+    assert out["bridge"] == "UNAVAILABLE_404" and out["guest_host"] == "UNAVAILABLE_402"
+
+def test_free_lane_failure_fails_closed_speaker_none(monkeypatch):
+    def boom(prompt):
+        raise RuntimeError("checkpoint missing")
+    monkeypatch.setattr(door, "_local_reply", boom)
+    try:
+        door.ask_growing("hello", "ua", opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError()),
+                         sleep=lambda s: None,
+                         environ={"ZEREF_GROWING_LOCAL": "1",
+                                  "ZEREF_GROWING_FREE_LANE_FIRST": "1"})
+        assert False
+    except door.GrowingUnavailable as e:
+        assert e.receipt["speaker"] == "none" and "reply" not in e.receipt
+
+def test_smoke_workflows_do_not_assert_dead_hosts():
+    for name in ("unified-public-production-smoke.yml", "beast-wings-live-web-smoke.yml"):
+        src = (ROOT / ".github/workflows" / name).read_text()
+        assert "cosmos-owner-bridge-production.up.railway.app" not in src
+        assert "beastboxcosmos.xyz" not in src
+        assert "navisworld.github.io/NavisWORLD" in src
