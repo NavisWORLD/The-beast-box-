@@ -694,9 +694,15 @@ jobs:
           import os,re
           from pathlib import Path
           p=Path('build/zeref-006/train-env.sh')
-          text=re.sub(r"export ZEREF_006_JOB_DEADLINE_S='[^']*'",
+          # train-env.sh is written with printf %q, so a numeric deadline
+          # lands unquoted (export ZEREF_006_JOB_DEADLINE_S=20400); the
+          # original quoted-only pattern matched nothing and the assert
+          # killed every leg in run 51719104657. Match either form and
+          # require exactly one substitution.
+          text,n=re.subn(r"export ZEREF_006_JOB_DEADLINE_S='?[^'\n]*'?",
                       "export ZEREF_006_JOB_DEADLINE_S='%s'"%os.environ['JOB_DEADLINE_S'],
                       p.read_text())
+          assert n==1, n
           assert "ZEREF_006_JOB_DEADLINE_S='%s'"%os.environ['JOB_DEADLINE_S'] in text
           p.write_text(text)
           print('ZEREF_006_LEG_DEADLINE='+os.environ['VARIANT']+' '+os.environ['JOB_DEADLINE_S'])
