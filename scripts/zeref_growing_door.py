@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """One honest door to Growing Zeref for scheduled loops.
 
+Free lane first when ZEREF_GROWING_FREE_LANE_FIRST=1 and
+ZEREF_GROWING_LOCAL=1 (Cory 2026-12-25: speaker none is the defect,
+paid hosts stay dead): the verified growing checkpoint runs on the
+GitHub Actions runner and the dead paid hosts are not probed at all.
+Otherwise the historical order below is preserved.
+
 Public lane first: POST https://www.beastboxcosmos.xyz/api/guest-growing
 (Vercel route -> owner bridge -> growing checkpoint, never the pin).
 Verified 2026-12-23: that host returns HTTP 402 with
@@ -130,7 +136,7 @@ def _local_reply(prompt):
         raise RuntimeError("local growing checkpoint returned an empty reply")
     return {"reply": text, "tag": _local_info["tag"], "step": _local_info["step"],
             "checkpoint_sha256": _local_info["checkpoint_sha256"],
-            "lane": "github_actions_local_growing", "door": GROWING_DOOR}
+            "lane": "github_actions_local_growing", "door": "github-actions://zeref-guest-door"}
 
 
 def ask_growing(prompt, ua, opener=None, sleep=time.sleep, environ=None):
@@ -139,6 +145,23 @@ def ask_growing(prompt, ua, opener=None, sleep=time.sleep, environ=None):
     global _terminal_failure
     environ = os.environ if environ is None else environ
     opener = urllib.request.urlopen if opener is None else opener
+    if (environ.get("ZEREF_GROWING_LOCAL") == "1"
+            and environ.get("ZEREF_GROWING_FREE_LANE_FIRST") == "1"):
+        try:
+            result = _local_reply(prompt)
+        except Exception as e:
+            receipt = {"status": "UNAVAILABLE", "speaker": "none",
+                       "door": "github-actions://zeref-guest-door",
+                       "attempts": 0, "public_error": None,
+                       "bridge": "UNAVAILABLE_404", "guest_host": "UNAVAILABLE_402",
+                       "local_error": f"{type(e).__name__}: {_clean(e)}",
+                       "reason": "free lane growing checkpoint failed; dead paid hosts not probed"}
+            _terminal_failure = receipt
+            raise GrowingUnavailable(receipt) from e
+        return {**result, "attempts": 0, "public_error": None,
+                "bridge": "UNAVAILABLE_404", "guest_host": "UNAVAILABLE_402",
+                "fallback": "free lane first; dead paid hosts not probed; words came from "
+                            "the verified growing checkpoint on the GitHub Actions runner"}
     if _terminal_failure is not None:
         raise GrowingUnavailable({**_terminal_failure, "attempts": 0, "cached": True})
     attempts = 0

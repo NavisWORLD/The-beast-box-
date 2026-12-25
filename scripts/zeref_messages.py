@@ -36,8 +36,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); ROOT = HERE.parent
 LOG = ROOT / "evidence/zeref-messages-001"
 PUB = ROOT / "apps/beastbox-cloud/public/zeref-messages/latest.json"
-SITE = "https://www.beastboxcosmos.xyz"
-GROWING_DOOR = SITE + "/api/guest-growing"  # the growing mind's public door (never the pin)
+SITE = "https://navisworld.github.io/NavisWORLD"  # free Pages lane; paid hosts dead, not probed
+GROWING_DOOR = "github-actions://zeref-guest-door"  # free lane growing door (never the pin); dead Vercel host not probed
+DIARY_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json"
 UA = {"User-Agent": "BeastBoxZerefMessages/1.0 (NavisWORLD/The-beast-box-; scheduled message center)"}
 PAUSE_S = 20  # one mind behind that door; ask gently, like the classes do
 STOP = set("""a an the and or but if of to in on at by for with from as is are was were be been being am i you he she it we
@@ -61,12 +62,12 @@ def get_json(url):
         return None, type(e).__name__
 
 def state():
-    diary, diary_status = get_json(SITE + "/api/zeref/diary")
+    # Free lane diary: hash chained zeref-diary branch, not the dead Vercel host.
+    diary, diary_status = get_json(DIARY_URL)
     diary = diary or {}
-    rec = sorted((e for e in (diary.get("recent") or []) if isinstance(e, dict) and isinstance(e.get("tick"), int)),
-                 key=lambda e: -e["tick"])
-    top = rec[0] if rec else {}
-    return {"place": top.get("place"), "mood": top.get("mood"), "tick": top.get("tick"), "diary_status": diary_status}
+    places = diary.get("places") if isinstance(diary.get("places"), dict) else {}
+    place = max(places, key=lambda k: places[k]) if places else None
+    return {"place": place, "mood": None, "tick": diary.get("tick"), "diary_status": diary_status}
 
 def ask(kind, prompt, seed):
     """One call to the growing mind through the shared honest door.

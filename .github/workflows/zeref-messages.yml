@@ -28,6 +28,7 @@ jobs:
       - name: Zeref writes her messages
         env:
           ZEREF_GROWING_LOCAL: "1"
+          ZEREF_GROWING_FREE_LANE_FIRST: "1"
           ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/zeref_messages.py "$(date -u +%F)"
