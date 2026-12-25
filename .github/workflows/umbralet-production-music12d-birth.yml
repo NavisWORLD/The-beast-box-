@@ -1,52 +1,54 @@
-name: UMBRALET - Final production birth, real game, FIVE model replies
+# Test birth replugged into the full beast on the free lane.
+# Born in the Vercel test era polling www.beastboxcosmos.xyz, which now
+# returns HTTP 402 DEPLOYMENT_DISABLED. Cory chose 2026-12-24 to leave
+# the paid hosts dead. This workflow verifies the recorded hardware
+# spark receipts in the checkout, live Pages manifest pin parity,
+# Onyxx spark_signal applied, then records verbatim replies through
+# the honest growing door (Actions local growing lane fallback).
+# No new live QPU job, no paid host, no invented reply.
+name: UMBRALET - Final production birth, real game, FIVE model replies (replugged free lane)
 on:
   push:
     branches: [main]
     paths:
       - 'apps/beastbox-cloud/public/spark/**'
-      - 'apps/beastbox-cloud/tests/umbralet-production-music12d-chat.cjs'
+      - 'scripts/zeref_birth_replug.py'
+      - 'scripts/zeref_growing_door.py'
       - '.github/workflows/umbralet-production-music12d-birth.yml'
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: umbralet-birth-replug
+  cancel-in-progress: false
 jobs:
   birth-recording:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: apps/beastbox-cloud
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-      - name: Require both actual provider receipts to be publicly deployed
-        shell: bash
+          python-version: '3.11'
+      - name: Install CPU torch and RAWRPHOS (Actions local growing lane)
         run: |
-          set -Eeuo pipefail
-          ready=0
-          for i in $(seq 1 60); do
-            if curl -fsS --max-time 15 'https://www.beastboxcosmos.xyz/spark/ibm-real-song-cst12-umbralet-20261009.json' | grep -q 'db4og3slf4us73c319h0' &&
-               curl -fsS --max-time 15 'https://www.beastboxcosmos.xyz/spark/azure-real-song-cst12-umbralet-20261009.json' | grep -q 'd7c48ad5-c442-11f1-ae67-70a8a5253f9c'; then ready=1;break;fi
-            sleep 15
-          done
-          test "$ready" -eq 1 || { echo 'Production not serving genuine music-conditioned Umbralet source receipts';exit 1; }
-      - name: Check actual browser program and install real Chromium
-        run: |
-          node --check tests/umbralet-production-music12d-chat.cjs
-          npm install --prefix "$RUNNER_TEMP/umbralet-production-browser" --no-audit --no-fund playwright@1.55.0
-          "$RUNNER_TEMP/umbralet-production-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Record five real hosted inference exchanges, verified native cartridge, save and screenshot
-        run: |
-          export NODE_PATH="$RUNNER_TEMP/umbralet-production-browser/node_modules"
-          node tests/umbralet-production-music12d-chat.cjs
-      - name: Preserve authentic game video, full replies, HTTP status, screenshots and exact timestamps
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Record replugged test birth on the free lane
+        env:
+          ZEREF_GROWING_LOCAL: "1"
+          ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python scripts/zeref_birth_replug.py umbralet
+          --out browser-evidence/umbralet-production-live/summary.json
+      - name: Preserve birth summary with verbatim replies and receipts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: final-umbralet-real-production-birth-${{ github.run_id }}
-          path: apps/beastbox-cloud/browser-evidence/umbralet-production-live/
+          name: final-umbralet-birth-replug-${{ github.run_id }}
+          path: browser-evidence/umbralet-production-live/
           retention-days: 30
           if-no-files-found: warn
