@@ -344,7 +344,52 @@ def test_poll_accepts_the_matching_bridge_inside_the_window():
 
 def test_sync_workflow_delegates_to_the_sha_check():
     text = WORKFLOW.read_text()
-    assert "python scripts/zeref_promote_pin.py --await-bridge" in text
+    assert "python scripts/zeref_promote_pin.py --await-pages" in text
+    assert "--await-bridge" not in text
     assert '[ "$got" = "$want" ]' not in text
     assert "training_steps" not in text
     assert "/api/guest" not in text
+
+
+def test_manifest_matches_pin_requires_step_and_sha():
+    mod = load()
+    sha = "d" * 64
+    good = {"provenance": {"training_steps": 53744, "checkpoint_sha256": sha}}
+    lagging = {"provenance": {"training_steps": 53424, "checkpoint_sha256": sha}}
+    wrong_sha = {"provenance": {"training_steps": 53744, "checkpoint_sha256": "e" * 64}}
+    assert mod.manifest_matches_pin(good, 53744, sha) is True
+    assert mod.manifest_matches_pin(lagging, 53744, sha) is False
+    assert mod.manifest_matches_pin(wrong_sha, 53744, sha) is False
+    assert mod.manifest_matches_pin({}, 53744, sha) is False
+    assert mod.manifest_matches_pin({"provenance": "nope"}, 53744, sha) is False
+
+
+def test_poll_pages_accepts_parity_after_lag():
+    mod = load()
+    sha = "f" * 64
+    seen = {"n": 0}
+    lines: list[str] = []
+
+    def fetch():
+        seen["n"] += 1
+        if seen["n"] < 3:
+            return {"provenance": {"training_steps": 53424, "checkpoint_sha256": "a" * 64}}
+        return {"provenance": {"training_steps": 53744, "checkpoint_sha256": sha}}
+
+    sleeps: list[float] = []
+    mod.poll_pages(fetch, 53744, sha, attempts=5, delay=1, sleep=sleeps.append, echo=lines.append)
+    assert seen["n"] == 3
+    assert sleeps == [1, 1]
+    assert any("PAGES_MANIFEST_IN_SYNC" in line for line in lines)
+    assert any("bridge=UNAVAILABLE_404" in line for line in lines)
+
+
+def test_poll_pages_fails_closed_on_lag_and_malformed():
+    mod = load()
+    sha = "1" * 64
+    lagging = {"provenance": {"training_steps": 53424, "checkpoint_sha256": "2" * 64}}
+    with pytest.raises(mod.PromotePinError, match="does not match") as caught:
+        mod.poll_pages(lambda: lagging, 53744, sha, attempts=2, delay=0, sleep=lambda _s: None, echo=lambda _l: None)
+    assert "53424" in str(caught.value) and sha in str(caught.value)
+    with pytest.raises(mod.PromotePinError, match="does not match"):
+        mod.poll_pages(lambda: {"provenance": None}, 53744, sha, attempts=1, delay=0, sleep=lambda _s: None, echo=lambda _l: None)

@@ -29,6 +29,7 @@ BRAIN_RELS = (
     Path("apps/beastbox-cloud/public/spark/shared/brain.mjs"),
 )
 BRIDGE_HEALTH_URL = "https://cosmos-owner-bridge-production.up.railway.app/healthz"
+PAGES_MANIFEST_URL = "https://navisworld.github.io/NavisWORLD/zeref-brain/manifest.json"
 TAG_RE = re.compile(r"zeref-006-cycle-[0-9]+-[0-9a-f]{12}\Z")
 SHA_RE = re.compile(r"[0-9a-f]{64}\Z")
 BRAIN_RE = re.compile(
@@ -70,6 +71,15 @@ def fetch_health(url: str = BRIDGE_HEALTH_URL) -> dict:
         parsed = json.loads(response.read(8192))
     if not isinstance(parsed, dict):
         raise PromotePinError("bridge health refused")
+    return parsed
+
+
+def fetch_manifest(url: str = PAGES_MANIFEST_URL) -> dict:
+    request = urllib.request.Request(url, headers={"User-Agent": "beastbox-zeref-promote-pin"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        parsed = json.loads(response.read(1048576))
+    if not isinstance(parsed, dict):
+        raise PromotePinError("pages manifest refused")
     return parsed
 
 
@@ -316,16 +326,81 @@ def poll_bridge(fetch_health_fn, checkpoint_sha256: str, attempts: int = POLL_AT
     )
 
 
+def manifest_matches_pin(manifest: dict, step: int, checkpoint_sha256: str) -> bool:
+    if not isinstance(manifest, dict):
+        return False
+    provenance = manifest.get("provenance")
+    if not isinstance(provenance, dict):
+        return False
+    return (
+        type(provenance.get("training_steps")) is int
+        and provenance.get("training_steps") == step
+        and provenance.get("checkpoint_sha256") == checkpoint_sha256
+    )
+
+
+def poll_pages(fetch_manifest_fn, step: int, checkpoint_sha256: str, attempts: int = POLL_ATTEMPTS,
+               delay: float = POLL_DELAY_SECONDS, sleep=time.sleep, echo=print) -> None:
+    """Poll the live Pages brain manifest until it serves this pin.
+
+    The Railway bridge host is gone (healthz 404, trial expired) and the
+    Vercel guest host returns 402, so neither is asserted here. The browser
+    brain manifest is the live served surface: it is generated from the pin
+    at export time and carries step plus checkpoint sha. Pass only on exact
+    step and sha parity, fail closed on malformed or lagging manifests.
+    """
+    if type(attempts) is not int or not 1 <= attempts <= POLL_ATTEMPTS:
+        raise PromotePinError("pages poll must be bounded")
+    if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not 0 <= delay <= 60:
+        raise PromotePinError("pages poll must be bounded")
+    if type(step) is not int or SHA_RE.fullmatch(checkpoint_sha256) is None:
+        raise PromotePinError("pin fingerprint unreadable")
+    last_step = None
+    last_sha = None
+    for attempt in range(1, attempts + 1):
+        try:
+            manifest = fetch_manifest_fn()
+        except Exception:
+            manifest = {}
+        if not isinstance(manifest, dict):
+            manifest = {}
+        provenance = manifest.get("provenance")
+        if not isinstance(provenance, dict):
+            provenance = {}
+        last_step = provenance.get("training_steps")
+        last_sha = provenance.get("checkpoint_sha256")
+        echo(
+            f"attempt {attempt}: manifest_step={last_step!r} "
+            f"manifest_checkpoint_sha256={last_sha} want_step={step} want={checkpoint_sha256}"
+        )
+        if manifest_matches_pin(manifest, step, checkpoint_sha256):
+            echo(
+                f"PAGES_MANIFEST_IN_SYNC step={step} sha={checkpoint_sha256} "
+                "bridge=UNAVAILABLE_404 guest=UNAVAILABLE_402"
+            )
+            return
+        if attempt != attempts:
+            sleep(delay)
+    raise PromotePinError(
+        "Live Pages brain manifest does not match the pin. "
+        f"want_step={step} want={checkpoint_sha256} "
+        f"manifest_step={last_step} manifest_checkpoint_sha256={last_sha} "
+        "bridge=UNAVAILABLE_404 guest=UNAVAILABLE_402"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release_tag", nargs="?")
     parser.add_argument("--check", action="store_true", help="exit 0 only when the pin and both brain constants agree")
     parser.add_argument("--await-bridge", action="store_true",
                         help="poll bridge /healthz until it serves this pin, then fail if it does not")
+    parser.add_argument("--await-pages", action="store_true",
+                        help="poll the live Pages brain manifest until it serves this pin, then fail if it does not")
     parser.add_argument("--root", type=Path)
     args = parser.parse_args(argv)
-    if sum((bool(args.release_tag), args.check, args.await_bridge)) != 1:
-        parser.error("pass one release tag, or --check, or --await-bridge")
+    if sum((bool(args.release_tag), args.check, args.await_bridge, args.await_pages)) != 1:
+        parser.error("pass one release tag, or --check, or --await-bridge, or --await-pages")
     root = (args.root or ROOT).resolve()
     try:
         if args.check:
@@ -334,6 +409,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.await_bridge:
             pin = json.loads((root / PIN_REL).read_text(encoding="utf-8"))
             poll_bridge(fetch_health, pin["checkpoint_sha256"])
+        elif args.await_pages:
+            pin = json.loads((root / PIN_REL).read_text(encoding="utf-8"))
+            poll_pages(fetch_manifest, pin["training_steps"], pin["checkpoint_sha256"])
         else:
             result = promote(args.release_tag, root)
             print(f"RAWRPHOS_PUBLIC_PIN={result['training_steps']} {result['checkpoint_sha256']}")
