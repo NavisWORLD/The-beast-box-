@@ -1,29 +1,31 @@
 {
- "disk_free_mb": 72653,
+ "disk_free_mb": 79624,
  "last_batch": {
-  "grad_norm": 7.152459144592285,
+  "grad_norm": 7.368245601654053,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 1,
    "zeref-dictionary-shelf": 1,
-   "zeref-funny-001": 1,
    "zeref-identity-001": 1,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-005": 1,
-   "zeref-lessons-006": 6,
-   "zeref-reviewed-dialogue": 2,
-   "zeref-talk-teacher": 2
+   "zeref-lessons-003": 1,
+   "zeref-lessons-004": 1,
+   "zeref-lessons-006": 4,
+   "zeref-lyrics-001": 1,
+   "zeref-reviewed-dialogue": 1,
+   "zeref-talk-teacher": 1,
+   "zeref-world-001": 2
   },
-  "step": 306
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 111, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"15756b618adcb54a511b8928df65b0b869afbe983cddc24fa372ac71887c7edf\", \"candidate\": \"1561133250dde7c53e0acb4f069f058ded3ea40d5fca3da3e4ccb771c458",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 9, \"B\": 11, \"DOWN\": 9, \"LEFT\": 14, \"RIGHT\": 4, \"UP\": 9}, \"unique_before_frame_summaries\": 26, \"unique_after_frame_summaries\": 23, \"different_before_after_summaries",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 300, \"attempted_updates\": 306, \"checkpoint_preserved\": true}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 31, \"best_in_cycle_min_selection_score\": 3.3575163918733595, \"best_in_cycle_selection_score\": 3.3594459182024003, \"best_in_cycle_skipped_before_kept\": 1, \"best_in_cycle_snapshot_kind\": \"ema\", \"best_in_cycle_ste",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.3594459182024003, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_rows\": 675, \"bank_sha256\": \"3cc911b2ae3f1e8486c072c6dd91394dbf6e011a13bbc82fcdb314a1bbca6427\", \"drop\": 0.5, \"first_tick\": 85644, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark sign"
  ],
- "log_bytes": 428533,
- "mem_available_mb": 14877,
- "run_id": "51626441838",
+ "log_bytes": 436980,
+ "mem_available_mb": 13931,
+ "run_id": "51722613702",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798148710.0748672
+ "trainer_rss_mb": 1280,
+ "ts": 1798177074.5685852
 }
