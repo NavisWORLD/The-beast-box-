@@ -7,7 +7,7 @@ import torch
 @torch.inference_mode()
 def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=None,
              generator=None,use_cache=True,deadline=None,cancelled=None,control_vector=None,
-             repetition_penalty=1.0,no_repeat_ngram=0,condition54=None,vocab_limit=None):
+             repetition_penalty=1.0,no_repeat_ngram=0,condition54=None,vocab_limit=None,telemetry=None):
     if ids.ndim!=2 or ids.shape[0]!=1: raise ValueError('generation accepts one nonempty prompt')
     if type(max_new_tokens) is not int or not 1<=max_new_tokens<=1024: raise ValueError('invalid token budget')
     if not math.isfinite(temperature) or temperature<0: raise ValueError('invalid temperature')
@@ -24,6 +24,21 @@ def generate(model,ids,max_new_tokens=64,temperature=0.8,top_k=40,eos_token_id=N
         out=model(current,past_key_values=cache if use_cache else None,use_cache=use_cache,
                   control_vector=control_vector,**({'condition54':condition54} if condition54 is not None else {}))
         cache=out['past_key_values']; logits=out['logits'][:,-1,:].float()
+        if telemetry is not None:
+            # Signal receipt only: surfacing the Hebbian fast-weight norm
+            # and gate that forward already computes. No logit change.
+            heb=[t for t in out.get('telemetry',[]) if 'fast_weight_norm' in t]
+            if heb:
+                norm=float(heb[-1]['fast_weight_norm']); gate=float(heb[-1]['hebbian_gate'])
+                telemetry.setdefault('hebbian_prefill_fast_weight_norm',norm)
+                telemetry.update(hebbian_applied=True,hebbian_gate=gate,
+                    hebbian_fast_weight_norm=norm,
+                    hebbian_decay=float(model.config.hebbian_decay),
+                    hebbian_rate=float(model.config.hebbian_rate),
+                    hebbian_dim=int(model.config.hebbian_dim),
+                    hebbian_label='per-sequence fast weights, reset each prompt, Frobenius norm bounded to 1')
+            else:
+                telemetry.setdefault('hebbian_applied',False)
         if not bool(torch.isfinite(logits).all()): raise FloatingPointError('nonfinite generation logits')
         # Grown vocab rows past the tokenizer have no token string yet; never sample them.
         if vocab_limit is not None and vocab_limit<logits.shape[-1]: logits[:,vocab_limit:]=float('-inf')
