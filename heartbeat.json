@@ -1,31 +1,28 @@
 {
- "disk_free_mb": 79353,
+ "disk_free_mb": 79633,
  "last_batch": {
-  "grad_norm": 7.368245601654053,
+  "grad_norm": 7.042073726654053,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 2,
    "game": 1,
-   "zeref-dictionary-shelf": 1,
    "zeref-identity-001": 1,
-   "zeref-lessons-003": 1,
+   "zeref-knowledge-002": 1,
    "zeref-lessons-004": 1,
-   "zeref-lessons-006": 4,
-   "zeref-lyrics-001": 1,
-   "zeref-reviewed-dialogue": 1,
+   "zeref-lessons-005": 2,
+   "zeref-lessons-006": 6,
    "zeref-talk-teacher": 1,
-   "zeref-world-001": 2
+   "zeref-world-001": 3
   },
-  "step": 320
+  "step": 304
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 112, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"1561133250dde7c53e0acb4f069f058ded3ea40d5fca3da3e4ccb771c4587146\", \"candidate\": \"6ecf419fca89071da0092f130cbb544770fef3c5ed0e18f6f5c9896528d0",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 8, \"B\": 7, \"DOWN\": 12, \"LEFT\": 14, \"RIGHT\": 7, \"UP\": 8}, \"unique_before_frame_summaries\": 27, \"unique_after_frame_summaries\": 27, \"different_before_after_summaries",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 317, \"attempted_updates\": 320, \"checkpoint_preserved\": true}"
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 172, \"best_in_cycle_min_selection_score\": 3.3630657815933227, \"best_in_cycle_selection_score\": 3.366592451930046, \"best_in_cycle_skipped_before_kept\": 4, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_ste",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.366592451930046, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_rows\": 675, \"bank_sha256\": \"4b886c1c6861b2a759b37c33eae469ac235a79f5f309d55a280101c7f2e74266\", \"drop\": 0.5, \"first_tick\": 85773, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark sign"
  ],
- "log_bytes": 440169,
- "mem_available_mb": 15002,
- "run_id": "51722613702",
+ "log_bytes": 449334,
+ "mem_available_mb": 13862,
+ "run_id": "51739059903",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798177104.028387
+ "trainer_rss_mb": 1292,
+ "ts": 1798184856.1502016
 }
