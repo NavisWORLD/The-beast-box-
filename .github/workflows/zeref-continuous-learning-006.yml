@@ -28,6 +28,8 @@ on:
       - 'scripts/zeref_english_corpus_build.py'
       - 'tests/test_zeref_english_corpus.py'
       - 'evidence/zeref-english-001/**'
+      - 'scripts/zeref_parallel_aggregate.py'
+      - 'tests/test_zeref_parallel_aggregate.py'
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -47,43 +49,54 @@ on:
 permissions:
   contents: write   # only to publish approved Zeref checkpoints as durable release assets
   actions: read
+# 2026-12-24 parallel round (Cory: "You decide :)"; decision: training
+# compute speed). The round used to be one 340-minute job: setup, then
+# control and candidates 0 to 2 at about 74 minutes each in sequence,
+# candidate 3 skipped by the job clock, then final scoring. About
+# 5h9m wall. Now prepare-zeref runs the unchanged setup once and packs
+# the shared inputs, train-variant runs control and candidates 0 to 3
+# as parallel matrix legs on standard ubuntu-24.04 runners, and
+# train-zeref folds the legs back with scripts/zeref_parallel_aggregate.py
+# and runs the unchanged final scoring and publication steps. Expected
+# wall is about 1h30m plus setup and artifact transfer. Total training
+# compute is the same workloads plus per-leg setup.
+# Same math, gates, selection, dose, heldout and bars: every leg resumes
+# the same verified parent, trains on the same capture and chat mix from
+# the prep artifact, keeps its 4400s variant budget and 150-minute step
+# clock, and candidate 3 keeps its job-clock skip so the dose and the
+# selection pool stay exactly what the sequential round produced.
+# Aggregation fails closed: a failed or missing leg, a missing receipt,
+# a parent mismatch or a trained candidate 3 means no selection at all.
+# The lineage lock now covers the whole round at workflow level. Plain
+# pull request contract runs get a per-run group so they never wait
+# behind a training round; training-eligible pull requests keep the
+# lineage group, exactly as the old job-level lock covered them.
+concurrency:
+  group: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/zeref-resumable-continuous-learning-006-20261011' || startsWith(github.head_ref, 'feature/zeref-manual-cpu-') || startsWith(github.head_ref, 'cursor/w4-training-')))) && 'zeref-006-single-approved-learning-lineage' || format('zeref-006-contract-{0}', github.run_id) }}
+  cancel-in-progress: false
+env:
+  # 4 logical CPUs on the hosted runner. 2 left half of them idle in the update loop.
+  # Clocks, learning steps, the pin, and the gates are unchanged.
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  TOKENIZERS_PARALLELISM: 'false'
+  NAVISWORLD_NATIVE_TRAINING_BEAST: zeref
+  NAVISWORLD_NATIVE_TRAINING_CYCLE: ${{ github.run_id }}
 jobs:
-  train-zeref:
-    # Same global lineage lock, scoped to training so contract/recovery scoring
-    # cannot wait behind an unrelated running training job.
-    concurrency:
-      group: zeref-006-single-approved-learning-lineage
-      cancel-in-progress: false
+  prepare-zeref:
+    name: Prepare the shared Zeref 006 round inputs once
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/zeref-resumable-continuous-learning-006-20261011' || startsWith(github.head_ref, 'feature/zeref-manual-cpu-') || startsWith(github.head_ref, 'cursor/w4-training-'))) }}
     runs-on: ubuntu-24.04
-    # A round is one 320-attempt control plus four 320-attempt candidates.
-    # 2026-11-18 (Emeth, under Cory's "you decide what to fix" delegation):
-    # the envelope was raised because post-#997 variants outgrew the 2700s cap
-    # (slowest scored pre-fix variant 2228s). Correction, same day: run
-    # 44352488666 then died ~2,746s into the step under the new 3600s cap, so
-    # the budget boundary was NOT the trigger; the runner vanishes ~45 min in
-    # and uploads no log. The heartbeat diagnostic in the train step exists to
-    # catch that death with evidence.
-    # 2026-11-19 correction (EPYC runner): the 7.77 s/attempt number was measured on Intel
-    # Xeon (AVX-512) runners. Run 44526017452, the first round on the fix, landed on an AMD
-    # EPYC 7763 (AVX2 only, no AVX-512; ZEREF_RUNNER_CPU in the job log) and ran ~13.4
-    # s/attempt, so every variant still burned its full 3600s cap at 267-275 of 320 attempts
-    # (see docs/zeref-gate-owner-decisions.md). The per-variant budget is now 4400s and the
-    # final reserve is 900s (final scoring took 163s in that round), so a full EPYC variant
-    # (~4,320s) fits its cap and the guard still admits control + candidates 0-2 while
-    # skipping candidate 3 to protect scoring. Each workload runs in its own step with a
-    # 150-minute clock; the job-clock guard never starts a candidate that could not finish
-    # before scoring.
-    timeout-minutes: 340
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      parent_path: ${{ steps.resume.outputs.parent_path }}
+      pin_dir: ${{ steps.resume.outputs.pin_dir }}
+      prep_key: ${{ steps.prep-pack.outputs.prep_key }}
     env:
       GH_TOKEN: ${{ github.token }}
-      # 4 logical CPUs on the hosted runner. 2 left half of them idle in the update loop.
-      # Clocks, learning steps, the pin, and the gates are unchanged.
-      OMP_NUM_THREADS: '4'
-      MKL_NUM_THREADS: '4'
-      TOKENIZERS_PARALLELISM: 'false'
-      NAVISWORLD_NATIVE_TRAINING_BEAST: zeref
-      NAVISWORLD_NATIVE_TRAINING_CYCLE: ${{ github.run_id }}
     steps:
       # Explicit owner-requested controlled CPU continuation after Azure Blob read/write proof.
       # Still the established 006 lineage: this does NOT endorse rejected experiment 011,
@@ -129,6 +142,7 @@ jobs:
           gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100&sort=updated&direction=desc" > /tmp/pulls.json
           python3 scripts/zeref_pin_preflight.py apps/beastbox-cloud/lib/rawrphos-public-pin.json /tmp/releases.json /tmp/pulls.json
       - name: Resume ONLY the canonical SHA-pinned Zeref 006 model and AdamW state
+        id: resume
         run: |
           set -Eeuo pipefail
           mkdir -p build/zeref-006
@@ -250,6 +264,8 @@ jobs:
           PY
           echo "BEAST_006_PARENT_PATH=$PARENT" >> "$GITHUB_ENV"
           if [ "$pin_ok" = 1 ]; then echo "ZEREF_006_PIN_DIR=$PIN" >> "$GITHUB_ENV"; fi
+          echo "parent_path=$PARENT" >> "$GITHUB_OUTPUT"
+          if [ "$pin_ok" = 1 ]; then echo "pin_dir=$PIN" >> "$GITHUB_OUTPUT"; else echo "pin_dir=" >> "$GITHUB_OUTPUT"; fi
       - name: Build EXISTING Beast Box without changing original native cartridge
         working-directory: apps/beastbox-cloud
         run: |
@@ -421,6 +437,8 @@ jobs:
           curl -fsSL --max-time 60 https://raw.githubusercontent.com/${{ github.repository }}/zeref-spark/zeref/ticks.jsonl -o build/zeref-006/spark-ticks.jsonl \
             && echo "ZEREF_SPARK_TICKS=$(wc -l < build/zeref-006/spark-ticks.jsonl) lines (SIMULATED, bb-deada969)" \
             || { echo 'ZEREF_SPARK_TICKS_UNAVAILABLE (training continues unconditioned)'; : > build/zeref-006/spark-ticks.jsonl; }
+      # 2026-12-24: these phases now run as parallel matrix legs (see the
+      # workflow header); the history below is why each phase is separate.
       # 2026-11-18 late, round-clock fix (Cory: "the memory killer is dead, the clock is the killer now").
       # Run 44401951155 died at its step clock: one 300-minute step held all five 320-attempt workloads,
       # each burned its 3600s cap at ~21.8 s/attempt (164-166 of 320 attempts) and candidate 3 was killed
@@ -530,28 +548,251 @@ jobs:
           exit "$TRAIN_RC"
           SH
           chmod +x build/zeref-006/run-phase.sh
-          echo "ZEREF_006_SPLIT_ROUND_READY=control,candidate-0..3,final (150-minute clock per step)"
-      - name: Train the report-only control (own 150-minute clock)
-        continue-on-error: true
+          echo "ZEREF_006_PARALLEL_ROUND_READY=prepare,control+candidate-0..3 in parallel,final (150-minute clock per leg)"
+      - name: Pack the shared round inputs for the parallel legs (encrypted; the chat mix is never published)
+        id: prep-pack
+        run: |
+          set -Eeuo pipefail
+          # The repo is public and artifacts are downloadable, so the prep
+          # bundle is encrypted with an ephemeral per-run key passed only
+          # through masked job outputs. It carries exactly the shared
+          # inputs every leg and the final job need: fresh capture, replay,
+          # chat mix, pretrain slice, spark ticks, growth state, the
+          # verified parent and pin trees, public 14000 and the phase
+          # runner. Teacher pairs and experiences stay out; the mix built
+          # from them is already inside.
+          test -s build/zeref-006/chat-mix.jsonl
+          test -s build/zeref-006/inputs/native-evidence-manifest.json
+          test -s build/zeref-006/train-env.sh
+          test -s build/zeref-006/run-phase.sh
+          test -s build/zeref-006/spark-ticks.jsonl
+          test -s build/public-14k/model.safetensors
+          test -s "$BEAST_006_PARENT_PATH/metadata.json"
+          rm -f build/zeref-006/growth/growth-wip-new.pt
+          rm -rf build/zeref-006/cycle build/zeref-006/recovery build/zeref-006/recovery-progress.json
+          paths=""
+          for p in build/zeref-006/inputs build/zeref-006/replay \
+                   build/zeref-006/chat-mix.jsonl build/zeref-006/chat-mix.manifest.json \
+                   build/zeref-006/pretrain-slice.jsonl build/zeref-006/spark-ticks.jsonl \
+                   build/zeref-006/english-mix.json build/zeref-006/self-learn-join.json \
+                   build/zeref-006/public-14k-receipt.json build/zeref-006/train-env.sh \
+                   build/zeref-006/run-phase.sh build/zeref-006/trainer.log \
+                   build/zeref-006/growth build/public-14k \
+                   "$(dirname "$BEAST_006_PARENT_PATH")"; do
+            if [ -e "$p" ]; then case " $paths " in *" $p "*) ;; *) paths="$paths $p";; esac; fi
+          done
+          if [ -n "${ZEREF_006_PIN_DIR:-}" ]; then
+            p="$(dirname "$ZEREF_006_PIN_DIR")"
+            case " $paths " in *" $p "*) ;; *) paths="$paths $p";; esac
+          fi
+          PREP_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$PREP_KEY"
+          echo "prep_key=$PREP_KEY" >> "$GITHUB_OUTPUT"
+          export PREP_KEY
+          tar -czf - $paths | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PREP_KEY -out build/zeref-006-prep.tar.gz.enc
+          ls -lh build/zeref-006-prep.tar.gz.enc
+          echo "ZEREF_006_PREP_PACKED=encrypted shared inputs for 5 parallel legs plus final"
+      - name: Persist encrypted shared round inputs (1 day, internal only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-006-prep-${{ github.run_id }}
+          path: build/zeref-006-prep.tar.gz.enc
+          retention-days: 1
+          if-no-files-found: error
+  train-variant:
+    name: Train ${{ matrix.variant }} in parallel (own 150-minute clock)
+    needs: prepare-zeref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      # A failed leg must not cancel the others: their logs and recovery
+      # snapshots still feed interrupted scoring, and aggregation fails
+      # closed instead of selecting from partial results.
+      fail-fast: false
+      matrix:
+        include:
+          - {variant: control, phase: control, candidate: '', job_deadline_s: '20400'}
+          - {variant: candidate-0, phase: candidate, candidate: '0', job_deadline_s: '20400'}
+          - {variant: candidate-1, phase: candidate, candidate: '1', job_deadline_s: '20400'}
+          - {variant: candidate-2, phase: candidate, candidate: '2', job_deadline_s: '20400'}
+          # Candidate 3 keeps the job-clock skip it gets today. In the
+          # sequential round it starts after control plus candidates 0
+          # to 2, so a full variant plus the final reserve no longer
+          # fits the 20400s deadline and it skips in about 34s. A
+          # parallel start would admit it and change the dose, the
+          # selection pool and total compute, so its leg deadline is
+          # the variant budget plus slack plus reserve (4400+600+900),
+          # which the same guard always rejects. Setting this one
+          # value back to 20400 trains candidate 3 as a fourth
+          # candidate at about 74 more compute-minutes per round.
+          - {variant: candidate-3, phase: candidate, candidate: '3', job_deadline_s: '5900'}
+    env:
+      BEAST_006_PARENT_PATH: ${{ needs.prepare-zeref.outputs.parent_path }}
+      ZEREF_006_PIN_DIR: ${{ needs.prepare-zeref.outputs.pin_dir }}
+      PREP_KEY: ${{ needs.prepare-zeref.outputs.prep_key }}
+      # No GH_TOKEN in the legs: the heartbeat diagnostic writes its
+      # local JSON only, so five legs never race pushes to the
+      # heartbeat branch. Each leg job log streams its trainer log.
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Download the shared round inputs prepared once
+        uses: actions/download-artifact@v4
+        with:
+          name: zeref-006-prep-${{ github.run_id }}
+          path: build/prep-download
+      - name: Unpack the shared round inputs prepared once
+        run: |
+          set -Eeuo pipefail
+          echo "::add-mask::$PREP_KEY"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PREP_KEY -in build/prep-download/zeref-006-prep.tar.gz.enc | tar -xzf -
+          chmod +x build/zeref-006/run-phase.sh
+          test -s build/zeref-006/chat-mix.jsonl
+          test -s "$BEAST_006_PARENT_PATH/metadata.json"
+          python - <<'PY'
+          import os,platform
+          from pathlib import Path
+          cpu=next((line.split(':',1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name')), 'unknown')
+          print('ZEREF_RUNNER_CPU='+cpu)
+          print('ZEREF_RUNNER_LOGICAL_CPUS='+str(os.cpu_count()))
+          print('ZEREF_RUNNER_PLATFORM='+platform.platform())
+          PY
+      - name: Install real native model CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Apply this leg job-clock deadline (candidate 3 keeps its skip)
+        env:
+          JOB_DEADLINE_S: ${{ matrix.job_deadline_s }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          import os,re
+          from pathlib import Path
+          p=Path('build/zeref-006/train-env.sh')
+          text=re.sub(r"export ZEREF_006_JOB_DEADLINE_S='[^']*'",
+                      "export ZEREF_006_JOB_DEADLINE_S='%s'"%os.environ['JOB_DEADLINE_S'],
+                      p.read_text())
+          assert "ZEREF_006_JOB_DEADLINE_S='%s'"%os.environ['JOB_DEADLINE_S'] in text
+          p.write_text(text)
+          print('ZEREF_006_LEG_DEADLINE='+os.environ['VARIANT']+' '+os.environ['JOB_DEADLINE_S'])
+          PY
+      - name: Train ${{ matrix.variant }}, 320 attempts (own 150-minute clock)
         timeout-minutes: 150
-        run: build/zeref-006/run-phase.sh control
-      - name: Train candidate 0, 320 attempts (own 150-minute clock)
+        env:
+          CANDIDATE: ${{ matrix.candidate }}
+        run: |
+          if [ -n "$CANDIDATE" ]; then
+            build/zeref-006/run-phase.sh candidate "$CANDIDATE"
+          else
+            build/zeref-006/run-phase.sh control
+          fi
+      - name: Pack this leg receipts, state, log and recovery snapshot
+        if: always()
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/zeref-006
+          [ -e build/zeref-006/trainer.log ] || : > build/zeref-006/trainer.log
+          paths="build/zeref-006/trainer.log"
+          for p in build/zeref-006/cycle build/zeref-006/heartbeat.json \
+                   build/zeref-006/recovery-progress.json \
+                   build/zeref-006/growth/growth-wip-new.pt; do
+            if [ -e "$p" ]; then paths="$paths $p"; fi
+          done
+          if [ -s build/zeref-006/recovery-progress.json ]; then
+            rel="$(python -c "import json;print(json.load(open('build/zeref-006/recovery-progress.json'))['checkpoint'])")"
+            case "$rel" in /*|*..*) echo "bad recovery checkpoint path"; exit 1;; esac
+            if [ -d "build/zeref-006/$rel" ]; then paths="$paths build/zeref-006/$rel"; fi
+          fi
+          tar -czf "build/zeref-006-variant-$VARIANT.tar.gz" $paths
+          ls -lh "build/zeref-006-variant-$VARIANT.tar.gz"
+      - name: Persist this leg result for fail-closed aggregation (1 day, internal only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-006-variant-${{ matrix.variant }}-${{ github.run_id }}
+          path: build/zeref-006-variant-${{ matrix.variant }}.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+  train-zeref:
+    name: Aggregate the parallel legs and score against the unchanged gates
+    needs: [prepare-zeref, train-variant]
+    # Runs even when a leg failed, so aggregation can fail closed with
+    # a receipt and the recovery and report artifacts still persist.
+    # Skipped only when the round never started (plain pull requests).
+    if: always() && needs.prepare-zeref.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BEAST_006_PARENT_PATH: ${{ needs.prepare-zeref.outputs.parent_path }}
+      ZEREF_006_PIN_DIR: ${{ needs.prepare-zeref.outputs.pin_dir }}
+      PREP_KEY: ${{ needs.prepare-zeref.outputs.prep_key }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Download the shared round inputs prepared once
         continue-on-error: true
-        timeout-minutes: 150
-        run: build/zeref-006/run-phase.sh candidate 0
-      - name: Train candidate 1, 320 attempts (own 150-minute clock)
+        uses: actions/download-artifact@v4
+        with:
+          name: zeref-006-prep-${{ github.run_id }}
+          path: build/prep-download
+      - name: Unpack the shared round inputs prepared once
+        id: unpack-prep
         continue-on-error: true
-        timeout-minutes: 150
-        run: build/zeref-006/run-phase.sh candidate 1
-      - name: Train candidate 2, 320 attempts (own 150-minute clock)
+        run: |
+          set -Eeuo pipefail
+          echo "::add-mask::$PREP_KEY"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PREP_KEY -in build/prep-download/zeref-006-prep.tar.gz.enc | tar -xzf -
+          chmod +x build/zeref-006/run-phase.sh
+          test -s build/zeref-006/chat-mix.jsonl
+      - name: Download every parallel leg result
+        id: download-legs
         continue-on-error: true
-        timeout-minutes: 150
-        run: build/zeref-006/run-phase.sh candidate 2
-      - name: Train candidate 3, 320 attempts (own 150-minute clock)
+        uses: actions/download-artifact@v4
+        with:
+          pattern: zeref-006-variant-*-${{ github.run_id }}
+          path: build/legs-download
+          merge-multiple: false
+      - name: Unpack the parallel leg results
         continue-on-error: true
-        timeout-minutes: 150
-        run: build/zeref-006/run-phase.sh candidate 3
-      - name: Select best-in-cycle across the steps and score it against the unchanged gates
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/legs
+          for d in build/legs-download/zeref-006-variant-*-${{ github.run_id }}; do
+            [ -d "$d" ] || continue
+            name="$(basename "$d")"
+            variant="${name#zeref-006-variant-}"
+            variant="${variant%-${{ github.run_id }}}"
+            mkdir -p "build/legs/$variant"
+            tar -xzf "$d/zeref-006-variant-$variant.tar.gz" -C "build/legs/$variant" --strip-components=2
+          done
+          ls build/legs
+      - name: Install real native model CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Aggregate the legs fail-closed (no partial selection, ever)
+        id: aggregate
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_parallel_aggregate.py --legs build/legs --root build/zeref-006 --parent-path "$BEAST_006_PARENT_PATH"
+          test -s build/zeref-006/cycle/best.json
+          test -s build/zeref-006/cycle/best-state.pt
+      - name: Select best-in-cycle across the legs and score it against the unchanged gates
         id: continuation
         # Was one 300-minute step for all five workloads (see the comment above the split-round step).
         # Scoring only: no training here. The independent 30-minute scoring job still handles a saved
@@ -627,7 +868,7 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
       - name: Persist growth lineage (every non-PR round; WIP saved when a physical limit was hit)
-        if: always() && github.event_name != 'pull_request' && steps.growth.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && needs.prepare-zeref.result == 'success' && hashFiles('build/zeref-006/growth/growth-lineage.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -701,9 +942,10 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_resume_parent.py
           python -m unittest discover -s tests -p test_zeref_served_shape.py
           python -m unittest discover -s tests -p test_zeref_promotion_rule.py
+          python -m unittest discover -s tests -p test_zeref_parallel_aggregate.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
-          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py
+          python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
           python -m pytest tests/test_zeref_growth_torch.py -q
   score-interrupted:
