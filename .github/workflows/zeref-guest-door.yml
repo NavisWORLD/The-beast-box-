@@ -1,0 +1,58 @@
+name: Zeref guest door (free lane, actual reply)
+# Cory 2026-12-25: speaker none with no guest reply is the defect.
+# Paid hosts stay dead: Railway bridge 404, Vercel guest 402, neither
+# is probed. The verified growing checkpoint (never the pin, guest
+# isolated) speaks on this free runner and the verbatim reply lands in
+# the run summary plus a receipt artifact. Fail closed, speaker none,
+# no invented words if the checkpoint cannot speak.
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "What the guest says to Zeref"
+        required: false
+        default: "Hello Zeref, a guest is at your door. Who are you?"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: zeref-guest-door
+  cancel-in-progress: false
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install CPU torch and RAWRPHOS (free lane growing checkpoint)
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Guest speaks, Zeref answers verbatim
+        env:
+          ZEREF_GROWING_LOCAL: "1"
+          ZEREF_GROWING_FREE_LANE_FIRST: "1"
+          ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
+          GUEST_MESSAGE: ${{ inputs.message }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_guest_door.py --message "$GUEST_MESSAGE" --out guest-door-receipt.json | tee guest-door.log
+          {
+            echo "## Zeref guest door (free lane)"
+            echo ""
+            grep '^GUEST VERIFIED' guest-door.log || true
+            echo ""
+            grep '^Zeref:' guest-door.log || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve guest receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-guest-door-${{ github.run_id }}
+          path: guest-door-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
