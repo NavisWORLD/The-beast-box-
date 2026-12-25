@@ -1,53 +1,54 @@
-# Deployment acceptance only: no IBM job, no Azure job, no secrets, no fabricated replies.
-name: Production birth recordings - both live dragon game conversations
+# Test birth replugged into the full beast on the free lane.
+# Born in the Vercel test era polling www.beastboxcosmos.xyz, which now
+# returns HTTP 402 DEPLOYMENT_DISABLED. Cory chose 2026-12-24 to leave
+# the paid hosts dead. This workflow verifies the recorded hardware
+# spark receipts in the checkout, live Pages manifest pin parity,
+# Onyxx spark_signal applied, then records verbatim replies through
+# the honest growing door (Actions local growing lane fallback).
+# No new live QPU job, no paid host, no invented reply.
+name: Production birth recordings - both live dragon game conversations (replugged free lane)
 on:
   push:
     branches: [main]
     paths:
       - 'apps/beastbox-cloud/public/spark/**'
-      - 'apps/beastbox-cloud/tests/two-dragons-production-chat.cjs'
+      - 'scripts/zeref_birth_replug.py'
+      - 'scripts/zeref_growing_door.py'
       - '.github/workflows/two-dragons-production-chat.yml'
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: two-dragons-birth-replug
+  cancel-in-progress: false
 jobs:
-  live-both-avatars:
+  birth-recording:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    defaults:
-      run:
-        working-directory: apps/beastbox-cloud
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-      - name: Confirm actual newly deployed measured sources are public before claiming live test
-        shell: bash
+          python-version: '3.11'
+      - name: Install CPU torch and RAWRPHOS (Actions local growing lane)
         run: |
-          set -Eeuo pipefail
-          ready=0
-          for attempt in $(seq 1 60); do
-            if curl -fsS --max-time 15 'https://www.beastboxcosmos.xyz/spark/ibm-second-final-reality-probe-20261009.json' | grep -q 'db4n37g4qg6s73c2de00' &&
-               curl -fsS --max-time 15 'https://www.beastboxcosmos.xyz/spark/azure-second-final-ibm-qvm-20261009.json' | grep -q '71cf7c02-c435-11f1-ae67-7ced8d52b5e1'; then ready=1;break;fi
-            sleep 15
-          done
-          test "$ready" -eq 1 || { echo 'Production never exposed new immutable measured dragon receipts'; exit 1; }
-      - name: Check browser program and install actual Playwright
-        run: |
-          node --check tests/two-dragons-production-chat.cjs
-          npm install --prefix "$RUNNER_TEMP/dragon-production-browser" --no-audit --no-fund playwright@1.55.0
-          "$RUNNER_TEMP/dragon-production-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Record two genuine production game sessions, real guest inference, 32KB native saves
-        run: |
-          export NODE_PATH="$RUNNER_TEMP/dragon-production-browser/node_modules"
-          node tests/two-dragons-production-chat.cjs
-      - name: Preserve BOTH actual gameplay videos, screenshots, complete model replies, timestamps and provider HTTP status
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
+      - name: Record replugged test birth on the free lane
+        env:
+          ZEREF_GROWING_LOCAL: "1"
+          ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python scripts/zeref_birth_replug.py two-dragons
+          --out browser-evidence/both-dragons-production-live/summary.json
+      - name: Preserve birth summary with verbatim replies and receipts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: two-real-dragons-production-birth-${{ github.run_id }}
-          path: apps/beastbox-cloud/browser-evidence/both-dragons-production-live/
+          name: two-dragons-birth-replug-${{ github.run_id }}
+          path: browser-evidence/both-dragons-production-live/
           retention-days: 30
           if-no-files-found: warn
