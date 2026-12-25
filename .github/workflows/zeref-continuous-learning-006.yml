@@ -433,7 +433,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p build/zeref-006
-          curl -fsSL --max-time 60 https://raw.githubusercontent.com/${{ github.repository }}/zeref-spark/zeref/ticks.jsonl -o build/zeref-006/spark-ticks.jsonl \
+          curl -fsSL --retry 3 --retry-delay 5 --max-time 60 https://raw.githubusercontent.com/${{ github.repository }}/zeref-spark/zeref/ticks.jsonl -o build/zeref-006/spark-ticks.jsonl \
             && echo "ZEREF_SPARK_TICKS=$(wc -l < build/zeref-006/spark-ticks.jsonl) lines (SIMULATED, bb-deada969)" \
             || { echo 'ZEREF_SPARK_TICKS_UNAVAILABLE (training continues unconditioned)'; : > build/zeref-006/spark-ticks.jsonl; }
       # 2026-12-24: these phases now run as parallel matrix legs (see the
@@ -567,7 +567,12 @@ jobs:
           test -s build/zeref-006/inputs/native-evidence-manifest.json
           test -s build/zeref-006/train-env.sh
           test -s build/zeref-006/run-phase.sh
-          test -s build/zeref-006/spark-ticks.jsonl
+          # Spark ticks are fail-open by design (fetch step truncates to
+          # empty and training continues unconditioned, slots labelled
+          # absent); requiring non-empty here killed prepare in run
+          # 51721067357 after a transient raw.githubusercontent 503.
+          test -e build/zeref-006/spark-ticks.jsonl
+          echo "ZEREF_006_PREP_SPARK_TICKS_LINES=$(wc -l < build/zeref-006/spark-ticks.jsonl)"
           test -s build/public-14k/model.safetensors
           test -s "$BEAST_006_PARENT_PATH/metadata.json"
           rm -f build/zeref-006/growth/growth-wip-new.pt
