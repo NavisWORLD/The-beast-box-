@@ -1,27 +1,29 @@
 {
- "disk_free_mb": 79189,
+ "disk_free_mb": 79897,
  "last_batch": {
-  "grad_norm": 8.360325813293457,
+  "grad_norm": 13.769697189331055,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
-   "zeref-dad-voice-001": 3,
+   "zeref-identity-001": 1,
    "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 1,
-   "zeref-lessons-006": 5,
-   "zeref-qa-001": 2,
-   "zeref-world-001": 3
+   "zeref-lessons-003": 2,
+   "zeref-lessons-004": 2,
+   "zeref-lessons-006": 6,
+   "zeref-qa-001": 1,
+   "zeref-world-001": 1
   },
-  "step": 300
+  "step": 320
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 114, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"1db0df7cc4f36056a3b28765c544a6e3ba2b2bffd309e5ecffcb1b54dd39a8bd\", \"candidate\": \"ade3a6f07cf0f77958d959fbaf67201375db26f07c08e1692fad70aaf06c",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 6, \"B\": 8, \"DOWN\": 18, \"LEFT\": 2, \"RIGHT\": 10, \"UP\": 12}, \"unique_before_frame_summaries\": 30, \"unique_after_frame_summaries\": 28, \"different_before_after_summarie",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 315, \"attempted_updates\": 320, \"checkpoint_preserved\": true}"
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 0, \"chat_a_nll\": 3.378346199989319, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
+  "ZEREF_COND54_BANK={\"bank_rows\": 675, \"bank_sha256\": \"f4c76d23891ab748167cfba4507701f2791c7b6a3aaf31f5494fa5e610358aea\", \"drop\": 0.5, \"first_tick\": 86495, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark sign",
+  "ZEREF_006_STEP_ACCOUNTING={\"applied_this_round\": 311, \"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 16, \"kept_counting_since_cycle\": 71, \"kept_dose\": {\"applied_this_round\": 311, \"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 16, \"kept_applied_step_this_round\": "
  ],
- "log_bytes": 449454,
- "mem_available_mb": 15005,
- "run_id": "51798178046",
+ "log_bytes": 460714,
+ "mem_available_mb": 13906,
+ "run_id": "51829037975",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798213264.7347605
+ "trainer_rss_mb": 1286,
+ "ts": 1798227497.3771434
 }
