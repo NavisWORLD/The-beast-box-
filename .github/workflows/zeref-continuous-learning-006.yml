@@ -94,7 +94,6 @@ jobs:
     outputs:
       parent_path: ${{ steps.resume.outputs.parent_path }}
       pin_dir: ${{ steps.resume.outputs.pin_dir }}
-      prep_key: ${{ steps.prep-pack.outputs.prep_key }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -551,11 +550,14 @@ jobs:
           echo "ZEREF_006_PARALLEL_ROUND_READY=prepare,control+candidate-0..3 in parallel,final (150-minute clock per leg)"
       - name: Pack the shared round inputs for the parallel legs (encrypted; the chat mix is never published)
         id: prep-pack
+        env:
+          PREP_SEED: ${{ secrets.ZEREF_SELF_LEARN_EXPORT_TOKEN }}
         run: |
           set -Eeuo pipefail
           # The repo is public and artifacts are downloadable, so the prep
-          # bundle is encrypted with an ephemeral per-run key passed only
-          # through masked job outputs. It carries exactly the shared
+          # bundle is encrypted with a per-run key derived in each job
+          # (see derivation below; masked job outputs are redacted by
+          # GitHub and cannot carry it). It carries exactly the shared
           # inputs every leg and the final job need: fresh capture, replay,
           # chat mix, pretrain slice, spark ticks, growth state, the
           # verified parent and pin trees, public 14000 and the phase
@@ -585,9 +587,15 @@ jobs:
             p="$(dirname "$ZEREF_006_PIN_DIR")"
             case " $paths " in *" $p "*) ;; *) paths="$paths $p";; esac
           fi
-          PREP_KEY="$(openssl rand -hex 32)"
+          # GitHub redacts masked values passed through job outputs (run
+          # 51717214906: every leg got an empty PREP_KEY and died on
+          # decrypt), so the per-run key is never passed between jobs.
+          # Each job re-derives it as HMAC-SHA256(run_id) under an existing
+          # repo secret seed; the derived key is masked and knowing it
+          # does not reveal the seed. Fail closed if the seed is absent.
+          if [ -z "${PREP_SEED:-}" ]; then echo 'ZEREF_006_PREP_SEED_MISSING: repo secret seed unavailable, failing closed'; exit 1; fi
+          PREP_KEY="$(printf 'zeref-006-prep:%s' "$GITHUB_RUN_ID" | openssl dgst -sha256 -hmac "$PREP_SEED" -r | cut -d' ' -f1)"
           echo "::add-mask::$PREP_KEY"
-          echo "prep_key=$PREP_KEY" >> "$GITHUB_OUTPUT"
           export PREP_KEY
           tar -czf - $paths | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PREP_KEY -out build/zeref-006-prep.tar.gz.enc
           ls -lh build/zeref-006-prep.tar.gz.enc
@@ -632,7 +640,6 @@ jobs:
     env:
       BEAST_006_PARENT_PATH: ${{ needs.prepare-zeref.outputs.parent_path }}
       ZEREF_006_PIN_DIR: ${{ needs.prepare-zeref.outputs.pin_dir }}
-      PREP_KEY: ${{ needs.prepare-zeref.outputs.prep_key }}
       # No GH_TOKEN in the legs: the heartbeat diagnostic writes its
       # local JSON only, so five legs never race pushes to the
       # heartbeat branch. Each leg job log streams its trainer log.
@@ -647,9 +654,20 @@ jobs:
           name: zeref-006-prep-${{ github.run_id }}
           path: build/prep-download
       - name: Unpack the shared round inputs prepared once
+        env:
+          PREP_SEED: ${{ secrets.ZEREF_SELF_LEARN_EXPORT_TOKEN }}
         run: |
           set -Eeuo pipefail
+          # GitHub redacts masked values passed through job outputs (run
+          # 51717214906: every leg got an empty PREP_KEY and died on
+          # decrypt), so the per-run key is never passed between jobs.
+          # Each job re-derives it as HMAC-SHA256(run_id) under an existing
+          # repo secret seed; the derived key is masked and knowing it
+          # does not reveal the seed. Fail closed if the seed is absent.
+          if [ -z "${PREP_SEED:-}" ]; then echo 'ZEREF_006_PREP_SEED_MISSING: repo secret seed unavailable, failing closed'; exit 1; fi
+          PREP_KEY="$(printf 'zeref-006-prep:%s' "$GITHUB_RUN_ID" | openssl dgst -sha256 -hmac "$PREP_SEED" -r | cut -d' ' -f1)"
           echo "::add-mask::$PREP_KEY"
+          export PREP_KEY
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PREP_KEY -in build/prep-download/zeref-006-prep.tar.gz.enc | tar -xzf -
           chmod +x build/zeref-006/run-phase.sh
           test -s build/zeref-006/chat-mix.jsonl
@@ -738,7 +756,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       BEAST_006_PARENT_PATH: ${{ needs.prepare-zeref.outputs.parent_path }}
       ZEREF_006_PIN_DIR: ${{ needs.prepare-zeref.outputs.pin_dir }}
-      PREP_KEY: ${{ needs.prepare-zeref.outputs.prep_key }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -753,9 +770,20 @@ jobs:
       - name: Unpack the shared round inputs prepared once
         id: unpack-prep
         continue-on-error: true
+        env:
+          PREP_SEED: ${{ secrets.ZEREF_SELF_LEARN_EXPORT_TOKEN }}
         run: |
           set -Eeuo pipefail
+          # GitHub redacts masked values passed through job outputs (run
+          # 51717214906: every leg got an empty PREP_KEY and died on
+          # decrypt), so the per-run key is never passed between jobs.
+          # Each job re-derives it as HMAC-SHA256(run_id) under an existing
+          # repo secret seed; the derived key is masked and knowing it
+          # does not reveal the seed. Fail closed if the seed is absent.
+          if [ -z "${PREP_SEED:-}" ]; then echo 'ZEREF_006_PREP_SEED_MISSING: repo secret seed unavailable, failing closed'; exit 1; fi
+          PREP_KEY="$(printf 'zeref-006-prep:%s' "$GITHUB_RUN_ID" | openssl dgst -sha256 -hmac "$PREP_SEED" -r | cut -d' ' -f1)"
           echo "::add-mask::$PREP_KEY"
+          export PREP_KEY
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PREP_KEY -in build/prep-download/zeref-006-prep.tar.gz.enc | tar -xzf -
           chmod +x build/zeref-006/run-phase.sh
           test -s build/zeref-006/chat-mix.jsonl
