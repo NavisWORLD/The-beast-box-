@@ -656,8 +656,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   "rows_per_attempt_unchanged":True,"attempts_unchanged":UPDATES,"loss_weighting":LOSS_WEIGHTING}),flush=True)
  print("ZEREF_006_VARIANT_WORKLOAD="+json.dumps({"candidate":recovery_candidate,"role":"report_only_control" if recovery_candidate is None else "candidate",
   "parameters":model.parameter_count(),"layers":model.config.n_layers,"model_max_seq_len":model.config.max_seq_len,
-  "planned_batch_attempts":UPDATES,"batch":BATCH,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
-  "pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"torch_threads":torch.get_num_threads()}),flush=True)
+  "planned_batch_attempts":UPDATES,"batch":BATCH,"chat_per_batch":(CHAT_PER_BATCH if chat_per_batch is None else chat_per_batch) if chat_pool else 0,
+  "pretrain_per_batch":(PRETRAIN_PER_BATCH if pretrain_per_batch is None else pretrain_per_batch) if PRETRAIN_POOL else 0,"torch_threads":torch.get_num_threads()}),flush=True)
  gid=set()
  if GEAR_LR_MULT>0:
   bid={id(p) for p in base}
@@ -697,8 +697,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  ema={k:v.detach().clone() for k,v in model.state_dict().items()} if decay>0 else None  # 008 running average
  data_summary={"chat_rows":len(chat_pool),"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":sum(1 for r in chat_pool if r.get("fresh_tranche")),"chat_mix_sha256":hash_file(CHAT_MIX) if CHAT_MIX.is_file() else None,
   "pretrain_rows":len(PRETRAIN_POOL),"pretrain_sha256":hash_file(PRETRAIN) if PRETRAIN.is_file() else None,
-  "batch":BATCH,"chat_per_batch":CHAT_PER_BATCH if chat_pool else 0,
-  "pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL else 0,"game_pool_rows":len(pool)}
+  "batch":BATCH,"chat_per_batch":(CHAT_PER_BATCH if chat_per_batch is None else chat_per_batch) if chat_pool else 0,
+  "pretrain_per_batch":(PRETRAIN_PER_BATCH if pretrain_per_batch is None else pretrain_per_batch) if PRETRAIN_POOL else 0,"game_pool_rows":len(pool)}
  chat_pb=CHAT_PER_BATCH if chat_per_batch is None else chat_per_batch
  pre_pb=PRETRAIN_PER_BATCH if pretrain_per_batch is None else pretrain_per_batch
  eval_ev=EVAL_EVERY if eval_every is None else eval_every

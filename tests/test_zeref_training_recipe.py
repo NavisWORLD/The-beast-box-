@@ -1,25 +1,31 @@
 import math, random, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from zeref_training_recipe import (CAND_SPECS, DICTIONARY_WEIGHT, GATE_BARS,
-    dictionary_receipt, fresh_share, row_fresh_weight,
-    growth_dose_receipt, hebbian_lr, is_fresh_source, lr_dose, mix_pull,
-    select_candidate, selection_score, simulate)
+from zeref_training_recipe import (CAND_SPECS, DICTIONARY_WEIGHT,
+    DOSE_TOLERANCE, GATE_BARS, dictionary_receipt, effective_dose,
+    fresh_share, row_fresh_weight, growth_dose_receipt, hebbian_lr,
+    is_fresh_source, lr_dose, mix_pull, select_candidate,
+    selection_score, simulate, snapshot_replaces_kept)
 from zeref_growth_lattice import grow_depth, grow_vocab, manifest_v2
 
 def test_specs_shape_and_first_four_are_gentle():
     assert all(len(s) == 10 for s in CAND_SPECS)
     assert all(s[0] <= 0.6 for s in CAND_SPECS[:4])
     assert CAND_SPECS[0][3] == 15 and CAND_SPECS[0][4] == 0
-    # Absorption grid 2026-12-22: proven winner first unchanged, then
-    # paired EMA 0.90 and paired dose tolerance arms on the same seed
-    # and recipe, then anchor 40 diversity. Bars unchanged.
+    # Dose tolerance widened 2026-12-25 after cycles 111 and 112:
+    # every gentle slot carries it, slot 1 stays the paired EMA 0.90
+    # arm, slot 2 runs the proven recipe on its own seed, slot 3 is
+    # anchor 40 diversity. Hot slots keep strict minimum. Bars
+    # unchanged.
+    assert DOSE_TOLERANCE == 0.012
     assert CAND_SPECS[:4] == [
-        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.0, False),
-        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.0, True),
-        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.005, True),
-        (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.0, False),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.012, False),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.90, 0.012, True),
+        (0.15, 0.10, 20.0, 15, 0, 16, 20.0, 0.98, 0.012, False),
+        (0.25, 0.10, 40.0, 14, 0, 16, 20.0, 0.98, 0.012, False),
     ]
+    assert all(spec[8] == DOSE_TOLERANCE for spec in CAND_SPECS[:4])
+    assert all(spec[8] == 0.0 for spec in CAND_SPECS[4:])
 
 def test_fresh_share_math():
     assert abs(fresh_share(42, 10029, 1.0) - 42 / 10029) < 1e-12
@@ -250,3 +256,87 @@ def test_dictionary_rows_get_bounded_weight():
     receipt = dictionary_receipt([row, row, {"source": "chat"}])
     assert receipt == {"dictionary_rows": 2, "dictionary_weight": 3.0,
                        "dictionary_source": "zeref-dictionary-shelf"}
+
+
+def _replay_kept(evals, dose_tolerance, bar):
+    # Mirror trainer consider(): raw first, then EMA, min anchor
+    # updated before the replacement test at each eval.
+    best = None
+    min_score = None
+    for step, raw, ema in evals:
+        for score in (raw, ema):
+            if min_score is None or score < min_score:
+                min_score = score
+            if snapshot_replaces_kept(
+                    score, step, best[0] if best else None,
+                    best[1] if best else 0, min_score, dose_tolerance,
+                    bar):
+                best = (score, step)
+    return best
+
+
+def test_dose_tolerance_replay_cycle112_keeps_deeper_snapshot():
+    # Cycle 112 run 51722613702, candidate 0/2 trajectory, EMA 0.98.
+    # Step 0 parent scored 3.355121, beating every kept snapshot;
+    # tolerance 0.005 kept step 32 (applied 31, dose about 14.4).
+    evals = [
+        (16, 3.370472, 3.357516), (32, 3.363973, 3.359446),
+        (48, 3.379944, 3.362718), (64, 3.371830, 3.365788),
+        (80, 3.383475, 3.369390), (96, 3.367828, 3.370457),
+        (112, 3.372129, 3.369703), (128, 3.368341, 3.370304),
+        (144, 3.367610, 3.368709), (160, 3.376071, 3.370173),
+        (176, 3.367096, 3.370310), (192, 3.371567, 3.369903),
+        (208, 3.370272, 3.369951), (224, 3.368509, 3.369807),
+        (240, 3.367886, 3.369078), (256, 3.372815, 3.369384),
+        (272, 3.376637, 3.371155), (288, 3.373970, 3.372158),
+        (304, 3.375589, 3.372868), (320, 3.374603, 3.373448),
+    ]
+    bar = 3.3718966868788
+    assert _replay_kept(evals, 0.005, bar) == (3.359446, 32)
+    score, step = _replay_kept(evals, DOSE_TOLERANCE, bar)
+    assert (score, step) == (3.369384, 256)
+    assert score <= bar
+    # Applied about 253 after 3 spike skips: dose about 251, against
+    # about 14.4 at the old kept snapshot.
+    assert effective_dose(253, 0.98) > 250.0
+    assert effective_dose(31, 0.98) < 15.0
+    # Tolerance stays under the gate A allowance, 0.5 percent of the
+    # re-scored pin A, so dose preference cannot spend past the bar.
+    assert DOSE_TOLERANCE < 0.005 * 3.3551210814714434
+
+
+def test_dose_tolerance_replay_cycle111_and_gate_clean_selection():
+    # Cycle 111 candidate 0/2 trajectory: tolerance 0.005 kept step
+    # 32, widened tolerance keeps step 96, still under the bar.
+    evals = [
+        (16, 3.364510, 3.351943), (32, 3.365589, 3.355121),
+        (48, 3.372015, 3.358990), (64, 3.366009, 3.361594),
+        (80, 3.366288, 3.362206), (96, 3.367557, 3.362836),
+        (112, 3.370381, 3.364267), (128, 3.376373, 3.366599),
+        (144, 3.368694, 3.368486), (160, 3.372558, 3.368133),
+    ]
+    bar = 3.3672424149066207
+    assert _replay_kept(evals, 0.005, bar) == (3.355121, 32)
+    assert _replay_kept(evals, DOSE_TOLERANCE, bar) == (3.362836, 96)
+    # Cross-candidate: a deeper gate-clean challenger inside the
+    # tolerance wins on dose; one past the bar never does.
+    bars = {"chat_a": bar, "retention": 4.7526233196258545}
+    shallow = {"index": 0, "chat_a_nll": 3.351943,
+               "retention_nll": 4.3299, "effective_dose": 4.42}
+    deep = {"index": 1, "chat_a_nll": 3.362836,
+            "retention_nll": 4.3468, "effective_dose": 80.0}
+    assert select_candidate([shallow, deep], bars)["index"] == 1
+    past_bar = dict(deep, chat_a_nll=bar + 0.001)
+    assert select_candidate([shallow, past_bar], bars)["index"] == 0
+
+
+def test_workload_receipt_reports_candidate_recipe_not_globals():
+    src = (Path(__file__).resolve().parents[1]
+           / "scripts" / "zeref_continuation_006.py").read_text()
+    # Cycle 112 receipts said chat 12 pretrain 2 (the globals) while
+    # every candidate trained chat 15 pretrain 0 from its recipe.
+    assert '"chat_per_batch":CHAT_PER_BATCH if chat_pool' not in src
+    assert '"pretrain_per_batch":PRETRAIN_PER_BATCH if PRETRAIN_POOL' \
+        not in src
+    assert "chat_per_batch is None else chat_per_batch" in src
+    assert "pretrain_per_batch is None else pretrain_per_batch" in src

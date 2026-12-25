@@ -45,22 +45,25 @@ def test_ema_parent_weight_root_numbers():
 
 def test_paired_absorption_grid():
     proven, ema_arm, dose_arm, diversity = CAND_SPECS[:4]
-    # Candidate 0 is the proven recipe, strict minimum, EMA 0.98.
-    assert proven[7:] == (0.98, 0.0, False)
-    # Paired arms share every recipe field and the seed with
-    # candidate 0, so the raw trajectory is identical and only the
-    # EMA decay or the snapshot tolerance differs.
+    # Widened 2026-12-25: every gentle slot carries the dose
+    # tolerance after candidate 2 selected and passed the gate in
+    # cycles 111 and 112 at kept applied step about 31 of 320.
+    assert proven[7:] == (0.98, DOSE_TOLERANCE, False)
+    # EMA arm shares every recipe field and the seed with candidate
+    # 0, so the raw trajectory is identical and only decay differs.
+    # Slot 2 runs the proven recipe on its own seed.
     assert ema_arm[:7] == proven[:7] and dose_arm[:7] == proven[:7]
-    assert ema_arm[7:] == (0.90, 0.0, True)
-    assert dose_arm[7:] == (0.98, DOSE_TOLERANCE, True)
+    assert ema_arm[7:] == (0.90, DOSE_TOLERANCE, True)
+    assert dose_arm[7:] == (0.98, DOSE_TOLERANCE, False)
     assert diversity[2] == 40.0 and diversity[9] is False
+    assert diversity[8] == DOSE_TOLERANCE
     assert recipe_receipt(ema_arm)["ema_decay"] == 0.90
-    assert recipe_receipt(dose_arm)["dose_tolerance"] == 0.005
+    assert recipe_receipt(dose_arm)["dose_tolerance"] == 0.012
     # Bars never move.
     assert GATE_BARS == {"chat_a": 3.368182819703221,
                          "chat_b": 3.4995815868794913,
                          "retention": 4.549}
-    assert DOSE_TOLERANCE == 0.005
+    assert DOSE_TOLERANCE == 0.012
 
 
 def test_snapshot_dose_tolerance_anchored_at_true_minimum():
@@ -84,15 +87,15 @@ def test_selection_prefers_dose_only_when_gate_clean_within_epsilon():
     proven = _rec(0, 3.352, effective_dose(16, 0.98))
     ema_arm = _rec(1, 3.355, effective_dose(16, 0.90))
     dose_arm = _rec(2, 3.357, effective_dose(64, 0.98))
-    # Higher dose within 0.005 and gate-clean replaces the incumbent.
+    # Higher dose within tolerance and gate-clean replaces.
     assert challenger_replaces(proven, ema_arm)
     assert challenger_replaces(ema_arm, dose_arm)
     assert select_candidate([proven, ema_arm, dose_arm])["index"] == 2
     # Better by more than epsilon always wins, dose or not.
-    better = _rec(3, 3.345, effective_dose(16, 0.98))
+    better = _rec(3, 3.344, effective_dose(16, 0.98))
     assert challenger_replaces(dose_arm, better)
     # Worse by more than epsilon never wins on dose.
-    worse = _rec(3, 3.363, effective_dose(320, 0.98))
+    worse = _rec(3, 3.365, effective_dose(320, 0.98))
     assert not challenger_replaces(proven, worse)
     # No dose preference when either side is not gate-clean: score
     # past the chat A bar, or retention past the retention bar.
