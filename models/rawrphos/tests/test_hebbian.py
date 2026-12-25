@@ -62,3 +62,16 @@ def test_trains_end_to_end_and_fast_weights_bounded():
 
 def test_upgrade_refuses_non_hebbian_additions():
     up = upgrade_to_hebbian(_m(), 8); assert upgrade_to_hebbian(up) is up
+
+
+def test_generate_surfaces_hebbian_norm_receipt_without_changing_tokens():
+    m = _trained_hebbian(); ids = torch.randint(64, (1, 24))
+    plain = [t for t, _ in generate(m, ids, 8, temperature=0)]
+    receipt = {}
+    wired = [t for t, _ in generate(m, ids, 8, temperature=0, telemetry=receipt)]
+    assert plain == wired  # receipt only, no logit change
+    assert receipt['hebbian_applied'] is True
+    assert receipt['hebbian_decay'] == 0.9 and receipt['hebbian_dim'] == 8
+    assert 0.0 < receipt['hebbian_prefill_fast_weight_norm'] <= 1.0 + 1e-5
+    assert 0.0 < receipt['hebbian_fast_weight_norm'] <= 1.0 + 1e-5
+    assert 0.0 < receipt['hebbian_gate'] < 1.0
