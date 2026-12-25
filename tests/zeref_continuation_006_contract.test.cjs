@@ -203,3 +203,23 @@ test('2026-11-20 12D direct path ON in the 006 round (Cory yes 9:23 PM CT); code
  assert.match(w,/ZEREF_12D_MOUTH ZEREF_12D_DIRECT /);
  assert.ok(t.includes('DIRECT12=os.environ.get("ZEREF_12D_DIRECT","0")=="1"'));
 });
+
+test('2026-12-24 parallel legs keep the same round semantics and fail closed',()=>{
+ const w=read('.github/workflows/zeref-continuous-learning-006.yml');
+ const agg=read('scripts/zeref_parallel_aggregate.py');
+ assert.match(w,/prepare-zeref:/);
+ assert.match(w,/train-variant:/);
+ assert.match(w,/needs: \[prepare-zeref, train-variant\]/);
+ assert.match(w,/fail-fast: false/);
+ assert.equal((w.match(/runs-on: ubuntu-24\.04/g)||[]).length,5);
+ assert.doesNotMatch(w,/runs-on: (?!ubuntu-24\.04)/);
+ // Same variant budget, candidate count and step clock in every leg.
+ assert.match(w,/ZEREF_006_TIME_BUDGET_S: '4400'/);
+ assert.match(w,/ZEREF_006_CANDIDATES: '4'/);
+ assert.ok(w.includes("variant: candidate-3, phase: candidate, candidate: '3', job_deadline_s: '5900'"),'candidate 3 skip preserved');
+ // Aggregation is the only fold and it refuses partial rounds.
+ assert.ok(agg.includes('challenger_replaces'));
+ assert.ok(agg.includes('candidate 3 trained; dose and selection pool would change'));
+ assert.ok(agg.includes('Never leave a selectable state behind on a partial round'));
+ assert.ok(w.includes('Aggregate the legs fail-closed (no partial selection, ever)'));
+});
