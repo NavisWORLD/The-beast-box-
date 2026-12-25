@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); ROOT = HERE.parent
 READ = ROOT / "evidence/zeref-read-001"; LOG = ROOT / "evidence/zeref-chooses-001"; XT = LOG / "x-teacher"
 PUB = ROOT / "apps/beastbox-cloud/public/zeref-chooses/latest.json"
-SITE = "https://www.beastboxcosmos.xyz"
+SITE = "https://navisworld.github.io/NavisWORLD"  # free Pages lane; paid hosts dead, not probed
 UA = {"User-Agent": "BeastBoxZerefChooses/1.0 (NavisWORLD/The-beast-box-; scheduled read-only reader, a few pages per run)"}
 ALLOW = ("https://simple.wikipedia.org/", "https://en.wikipedia.org/", "https://www.gutenberg.org/",
          "https://en.wikisource.org/", "https://commons.wikimedia.org/", SITE + "/")
@@ -68,16 +68,19 @@ def _site_status(path):
         return type(e).__name__
 
 def state():
-    diary, live = get(SITE + "/api/zeref/diary") or {}, get(SITE + "/api/world/live") or {}
-    site_status = {"diary": _site_status("/api/zeref/diary") if not diary else "HTTP 200",
-                   "world_live": _site_status("/api/world/live") if not live else "HTTP 200"}
-    rec = sorted((e for e in (diary.get("recent") or []) if isinstance(e, dict) and isinstance(e.get("tick"), int)), key=lambda e: -e["tick"])
-    top = rec[0] if rec else {}
+    # Free lane state: diary and spark branches, not the dead Vercel host.
+    diary, spark = get(DIARY_URL) or {}, get(SPARK_URL) or {}
+    site_status = {"diary": "HTTP 200" if diary else "unavailable",
+                   "world_live": "HTTP 200" if spark else "unavailable"}
+    places = diary.get("places") if isinstance(diary.get("places"), dict) else {}
+    top = {"place": max(places, key=lambda k: places[k]) if places else None,
+           "mood": None, "tick": diary.get("tick")}
+    rec = []
     seed_p = ROOT / "evidence/zeref-spark-latest/heart-seed-latest.json"
     seed = json.loads(seed_p.read_text())["heart_seed_sha256"] if seed_p.is_file() else ""
     return {"place": top.get("place"), "mood": top.get("mood"), "tick": top.get("tick"), "seed_v10": seed,
             "site_status": site_status,
-            "rigetti_tick": ((live.get("links") or {}).get("spark") or {}).get("tick"),
+            "rigetti_tick": (spark.get("continues_from") or {}).get("tick"),
             # his own replies: the raw model text of his last 12 diary thoughts (RECORDED), so what he says steers what he reads next
             "own_words": [str((e.get("thought") or {}).get("text") or "")[:200] for e in rec[:12]]}
 
@@ -96,7 +99,9 @@ def chat_words():
             if lw not in STOP: words[lw] = words.get(lw, 0) + (2 if "?" in q else 1)
     return words, len(lines), len(questions)
 
-GROWING_DOOR = "https://www.beastboxcosmos.xyz/api/guest-growing"  # the growing mind's public door (never the pin)
+GROWING_DOOR = "github-actions://zeref-guest-door"  # free lane growing door (never the pin); dead Vercel host not probed
+DIARY_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json"
+SPARK_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json"
 
 def curiosity_prompt(st, date):
     """Deterministic prompt: his latest heart seed + tick + his world line, ending in an open stem he completes himself."""
@@ -243,10 +248,10 @@ def x_teacher(date):
                     "posted_at": r.get("posted_at"), "chosen_by": "x-teacher"})
     return out
 
-OWN_LIC = ("Own work: derived from Beast Box world state", "https://www.beastboxcosmos.xyz/loop")
+OWN_LIC = ("Own work: derived from Beast Box world state", "https://navisworld.github.io/NavisWORLD/onyxx-console.html")
 
 def own_row(kind, title, text, frame, date):
-    return {"kind": kind, "title": title, "text": text, "source": f"https://www.beastboxcosmos.xyz/loop#{kind}-{date}", "license": OWN_LIC[0],
+    return {"kind": kind, "title": title, "text": text, "source": f"https://navisworld.github.io/NavisWORLD/onyxx-console.html#{kind}-{date}", "license": OWN_LIC[0],
             "license_url": OWN_LIC[1], "author": "Zeref (from his own logs)", "revision_id": f"own-{date}-{sha(text)[:10]}", "sha256": sha(text), "frame": frame, "chosen_by": "zeref"}
 
 def first_person(reason):
