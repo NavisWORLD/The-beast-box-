@@ -1,39 +1,45 @@
 {
- "at": "2026-12-26T02:08:32Z",
- "at_epoch": 1798250912.7,
+ "at": "2026-12-26T02:09:32Z",
+ "at_epoch": 1798250972.7,
  "beast_id": "bb-deada969",
  "consecutive_failures": 0,
  "continues_from": {
-  "counts_sha256": "33efd4dd0077dab79ec62100824d4f2d69b1d5abd93b6a836103e174223bb87f",
-  "hash": "85f6a9d8782ed2cc20a10ecd01231a244f5aa3cc73a92e381e4a93ddf08d3e35",
-  "seed": null,
-  "tick": 87544
- },
- "counts": {
-  "000": 230,
-  "001": 20,
-  "011": 3,
-  "111": 3
- },
- "counts_sha256": "2bf48adea23756ca4da52bbbfbd0a97f9845a89a179f4cfd697d7f7f91458e63",
- "hash": "e4d3292389d3d116d608be78dd72dac119a5459207ff8808f4458572fceff856",
- "interval_target_s": 60,
- "job_id": "7cc5c554-00c0-11f2-8000-0effec72f811",
- "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
- "last_ok": {
-  "at_epoch": 1798250912.7,
-  "counts": {
-   "000": 230,
-   "001": 20,
-   "011": 3,
-   "111": 3
-  },
   "counts_sha256": "2bf48adea23756ca4da52bbbfbd0a97f9845a89a179f4cfd697d7f7f91458e63",
-  "job_id": "7cc5c554-00c0-11f2-8000-0effec72f811",
-  "shots": 256,
+  "hash": "e4d3292389d3d116d608be78dd72dac119a5459207ff8808f4458572fceff856",
+  "seed": null,
   "tick": 87545
  },
- "last_ok_at_epoch": 1798250912.660339,
+ "counts": {
+  "000": 160,
+  "001": 26,
+  "010": 1,
+  "011": 31,
+  "100": 8,
+  "110": 3,
+  "111": 27
+ },
+ "counts_sha256": "3a0fed0f60c6651ca981fb4704c29574d1189da3c6e927f7acaff8cce5a43a92",
+ "hash": "33d03c32d460a40d3693b6403bdb5e1179ef282a493a8ed0cce3b55870c24ea7",
+ "interval_target_s": 60,
+ "job_id": "a0896b12-00c0-11f2-8000-0effec72f811",
+ "label": "Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)",
+ "last_ok": {
+  "at_epoch": 1798250972.7,
+  "counts": {
+   "000": 160,
+   "001": 26,
+   "010": 1,
+   "011": 31,
+   "100": 8,
+   "110": 3,
+   "111": 27
+  },
+  "counts_sha256": "3a0fed0f60c6651ca981fb4704c29574d1189da3c6e927f7acaff8cce5a43a92",
+  "job_id": "a0896b12-00c0-11f2-8000-0effec72f811",
+  "shots": 256,
+  "tick": 87546
+ },
+ "last_ok_at_epoch": 1798250972.660382,
  "late": false,
  "late_by_s": 0.0,
  "schema": "zeref-spark-latest/v1",
@@ -42,5 +48,5 @@
  "since_previous_s": 60.0,
  "status": "ok",
  "target": "rigetti.sim.qvm",
- "tick": 87545
+ "tick": 87546
 }
