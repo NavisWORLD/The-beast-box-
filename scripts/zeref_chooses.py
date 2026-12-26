@@ -2,7 +2,7 @@
 """Zeref chooses (Cory 2026-10-31): a scheduled, read-only reader that picks its own topics.
 
 Topics come deterministically (sha256, no randomness) from his state: diary place and simulated mood
-(GET www.beastboxcosmos.xyz/api/zeref/diary and /api/world/live), the words and questions in his recent chats
+(GET the own-repo zeref-diary and zeref-spark branch latest.json files on the free lane), the words and questions in his recent chats
 (the growing branch's chat files), and the live heart seed v10. Pages are fetched with GET only from an
 allowlist (Simple/English Wikipedia REST, Project Gutenberg, Wikisource, Wikimedia Commons text). There are
 no logins, forms or posting; each response is size-capped and requests are spaced politely.
@@ -19,8 +19,12 @@ READ = ROOT / "evidence/zeref-read-001"; LOG = ROOT / "evidence/zeref-chooses-00
 PUB = ROOT / "apps/beastbox-cloud/public/zeref-chooses/latest.json"
 SITE = "https://navisworld.github.io/NavisWORLD"  # free Pages lane; paid hosts dead, not probed
 UA = {"User-Agent": "BeastBoxZerefChooses/1.0 (NavisWORLD/The-beast-box-; scheduled read-only reader, a few pages per run)"}
+# Own-repo raw state branches (diary and spark latest.json) are the free
+# lane state source since the paid hosts died. The prefix is pinned to
+# this repository only, never all of raw.githubusercontent.com.
+RAW_STATE = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/"
 ALLOW = ("https://simple.wikipedia.org/", "https://en.wikipedia.org/", "https://www.gutenberg.org/",
-         "https://en.wikisource.org/", "https://commons.wikimedia.org/", SITE + "/")
+         "https://en.wikisource.org/", "https://commons.wikimedia.org/", SITE + "/", RAW_STATE)
 MAX_BYTES, PAUSE_S, PICKS = 2_000_000, 1.5, 4
 WIKI_LIC = ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 PD = ("Public domain (USA)", "https://www.gutenberg.org/policy/license.html")
