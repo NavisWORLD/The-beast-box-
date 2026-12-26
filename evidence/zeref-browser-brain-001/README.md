@@ -1,9 +1,9 @@
-# Zeref's in-browser brain: export record (2026-12-25)
+# Zeref's in-browser brain: export record (2026-12-26)
 
 `manifest.json` is the manifest shipped with the in-browser brain at
 https://navisworld.github.io/NavisWORLD/zeref-brain/ (repo NavisWORLD/NavisWORLD, `docs/zeref-brain/`).
 
-- Source: the pinned checkpoint, step 54704, sha256 ade3a6f07cf0…, release zeref-006-cycle-114-ade3a6f07cf0.
+- Source: the pinned checkpoint, step 55024, sha256 2eda9299bc3d…, release zeref-006-cycle-115-2eda9299bc3d.
 - Exporter: `scripts/zeref_onnx_export.py`. It produces the fp32 per-token ONNX step graph. The Hebbian time loop is exported as an ONNX Loop. The graph is then slimmed with onnxslim and split into 3 chunks under 50 MB.
 - Python parity (ONNX Runtime CPU vs the torch Engine, greedy, 1.15 repetition penalty, no-repeat-3, EOS, 64 max): 9/9 token for token.
 - JS parity (`NavisWORLD/tools/zeref-brain-parity.mjs`, ONNX Runtime Web 1.31.1 WASM, box Node 24):
