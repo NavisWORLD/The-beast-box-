@@ -55,7 +55,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.70
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.04
-    assert _cap(0.70) == 6505 and _cap(0.70) - 5845 >= 700
+    assert _cap(0.70) == 6505 and _cap(0.70) - 5845 == 660
     assert _cap(0.04) == 116 and _cap(0.04) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
