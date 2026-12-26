@@ -280,6 +280,41 @@ def novelty_receipt(text: str, history: list[dict]) -> dict:
             "unseen_words": unseen, "formula": "coverage_gap / (1 + familiarity)"}
 
 
+_HEBBIAN_TELEMETRY_KEYS = (
+    "hebbian_applied", "hebbian_gate",
+    "hebbian_prefill_fast_weight_norm", "hebbian_fast_weight_norm",
+    "hebbian_decay", "hebbian_rate", "hebbian_dim", "hebbian_label",
+)
+
+
+def hebbian_telemetry_receipt(last_metrics) -> dict:
+    """PR #1439 fast-weight telemetry, carried into the Talk receipt.
+
+    The engine computes gate and fast-weight norm in forward and records
+    them in last_metrics["hebbian"]; Talk used to drop everything except
+    generated_tokens, so the serving receipt had no norm after prefill.
+    Receipt only: known keys, finite numbers only, absence named, never
+    a fabricated zero norm. Per-sequence fast weights reset each prompt;
+    this is not the carried Talk Hebbian state and not a weight write.
+    """
+    raw = last_metrics.get("hebbian") if isinstance(last_metrics, dict) else None
+    if not isinstance(raw, dict) or raw.get("hebbian_applied") is not True:
+        label = raw.get("hebbian_label") if isinstance(raw, dict) else None
+        return {"schema": "zeref-hebbian-fast-weight-telemetry/v1",
+                "hebbian_applied": False,
+                "hebbian_label": label if isinstance(label, str) and label
+                else "hebbian telemetry unavailable from engine last_metrics"}
+    out = {"schema": "zeref-hebbian-fast-weight-telemetry/v1"}
+    for key in _HEBBIAN_TELEMETRY_KEYS:
+        value = raw.get(key)
+        if isinstance(value, bool) or isinstance(value, str):
+            out[key] = value
+        elif isinstance(value, (int, float)) and math.isfinite(float(value)):
+            out[key] = value
+    out["condition54_applied"] = last_metrics.get("condition54_applied") is True
+    return out
+
+
 def tokenizer_fold_receipt(messages: list[dict], window: dict, tokenizer,
                            reply_cap: int, context_limit: int) -> dict:
     """Exact pinned-tokenizer counts for the folded resident prompt.
@@ -1188,6 +1223,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                            "seconds": cand_seconds,
                            "generated_tokens": engine.last_metrics.get(
                                "generated_tokens"),
+                           "hebbian_telemetry": hebbian_telemetry_receipt(
+                               engine.last_metrics),
                            **scored})
     attempts = len(candidates)
     generation_seconds = round(time.perf_counter() - generation_started, 3)
@@ -1263,6 +1300,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "pinned checkpoint does not declare cond54; not forced"),
         },
         "control12": control12_receipt,
+        "hebbian_fast_weight": selected.get("hebbian_telemetry"),
         "hebbian_carried": ({"step": carried["step"],
                              "weight_norm": carried["weight_norm"],
                              "state12_present": carried["state12"] is not None,

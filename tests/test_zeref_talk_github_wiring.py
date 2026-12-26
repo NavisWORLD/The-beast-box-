@@ -635,3 +635,26 @@ def test_door_ladder_drops_garbled_heat():
     assert [c["temperature"] for c in plan] == [0.6, 0.35, 0.8, 0.1, 0.6]
     steps = [talk.door_extension_step(i) for i in range(5, 11)]
     assert 1.0 not in [s["temperature"] for s in steps]
+
+
+def test_hebbian_fast_weight_telemetry_reaches_receipt():
+    receipt = talk.hebbian_telemetry_receipt({
+        "generated_tokens": 9, "condition54_applied": True,
+        "hebbian": {"hebbian_applied": True, "hebbian_gate": 0.25,
+                    "hebbian_prefill_fast_weight_norm": 0.01,
+                    "hebbian_fast_weight_norm": 0.027403,
+                    "hebbian_decay": 0.9, "hebbian_rate": 0.05,
+                    "hebbian_dim": 16, "hebbian_label": "per-sequence",
+                    "unrelated": "dropped"}})
+    assert receipt["hebbian_applied"] is True
+    assert receipt["hebbian_fast_weight_norm"] == 0.027403
+    assert receipt["hebbian_prefill_fast_weight_norm"] == 0.01
+    assert receipt["condition54_applied"] is True
+    assert "unrelated" not in receipt
+
+
+def test_hebbian_telemetry_absence_is_named_not_zero():
+    for metrics in (None, {}, {"hebbian": {"hebbian_applied": False}}):
+        receipt = talk.hebbian_telemetry_receipt(metrics)
+        assert receipt["hebbian_applied"] is False
+        assert "hebbian_fast_weight_norm" not in receipt
