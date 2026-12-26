@@ -714,6 +714,103 @@ def spark_signal_block(spark_ticks=None, spark_now=None) -> dict:
             "schema": sidecar["schema"]}
 
 
+def step_signal_block(pin=None, injector=None) -> dict:
+    """Published step signal for cond62 slots 54-61, additive.
+
+    Counters are public: pin step, DERIVED cycle and ledger lessons
+    from the pin, runner t from the injector attestation when fresh.
+    A stale attestation zeroes runner slots 56-58 labeled STALE,
+    never held last. Absent counters publish exact zeros for their
+    slots with mask False, never a fake measured zero and never a
+    broken cycle.
+    """
+    try:
+        from beastbox.step_signal import counters_from_pin, step_signal
+        counters = counters_from_pin(pin)
+        if isinstance(injector, dict) and isinstance(
+                injector.get("live_step"), int):
+            counters["runner_t"] = injector["live_step"]
+            if isinstance(injector.get("age_s"), (int, float)):
+                counters["runner_age_s"] = float(injector["age_s"])
+            counters["runner_fresh"] = injector.get("fresh") is True and not (
+                injector.get("stale") is True)
+        result = step_signal(**counters)
+    except Exception as exc:
+        from beastbox.step_signal import absent_step_signal
+        result = absent_step_signal(
+            "INVALID", f"step counters unreadable: {type(exc).__name__}")
+    sidecar = result["sidecar"]
+    # Tick synapse injection receipt: applied-delta state from the
+    # training round that produced the pin, carried on the pin
+    # promotion block when present. Absent means unavailable with
+    # null deltas, never stale zeros dressed as injection state.
+    tick_synapse = {"status": "unavailable", "applied": False,
+                    "spark_columns_18_53_delta_norm_total": None,
+                    "step_columns_54_61_delta_norm_total": None,
+                    "spark_columns_18_53_delta_norm_max": None,
+                    "step_columns_54_61_delta_norm_max": None,
+                    "updates": None, "absent_updates": None,
+                    "eta": None, "delta_norm_cap": None,
+                    "source": None,
+                    "label": "tick synapse receipt unavailable on pin"}
+    try:
+        promo = pin.get("promotion") if isinstance(pin, dict) else None
+        carried = None
+        for holder in (promo, pin):
+            if isinstance(holder, dict) and isinstance(
+                    holder.get("step_signal"), dict):
+                carried = holder["step_signal"].get("tick_synapse")
+                if isinstance(carried, dict):
+                    break
+        if isinstance(carried, dict):
+            def _num(key):
+                value = carried.get(key)
+                return float(value) if isinstance(value, (int, float)) \
+                    and not isinstance(value, bool) else None
+            tick_synapse = {
+                "status": "applied" if carried.get("updates") else "recorded",
+                "applied": bool(carried.get("updates")),
+                "spark_columns_18_53_delta_norm_total": _num(
+                    "spark_columns_18_53_delta_norm_total"),
+                "step_columns_54_61_delta_norm_total": _num(
+                    "step_columns_54_61_delta_norm_total"),
+                "spark_columns_18_53_delta_norm_max": _num(
+                    "spark_columns_18_53_delta_norm_max"),
+                "step_columns_54_61_delta_norm_max": _num(
+                    "step_columns_54_61_delta_norm_max"),
+                "updates": carried.get("updates"),
+                "absent_updates": carried.get("absent_updates"),
+                "eta": _num("eta"),
+                "delta_norm_cap": _num("delta_norm_cap"),
+                "source": "pin_promotion_step_signal_receipt",
+                "kappa_mean": _num("kappa_mean"),
+                "trace_norm_after": _num("trace_norm_after"),
+                "last_tick_id": carried.get("last_tick_id"),
+                "last_zero_reason": carried.get("last_zero_reason"),
+                "last_receipt": carried.get("last_receipt"),
+                "label": carried.get("label") or (
+                    "Hebbian outer delta into cond_in columns 18-53 "
+                    "and 54-61 during training"),
+            }
+    except Exception:
+        pass
+    return {"vector8": result["vector8"],
+            "tick_synapse": tick_synapse,
+            "slots": sidecar["slots"],
+            "applied": sidecar["applied"],
+            "presence": sidecar["presence"],
+            "mask8": sidecar["mask8"],
+            "slot_presence": sidecar["slot_presence"],
+            "labels": sidecar["labels"],
+            "slot_map": sidecar["slot_map"],
+            "counters": sidecar["counters"],
+            "runner_age_seconds": sidecar["runner_age_seconds"],
+            "norm": sidecar["norm"],
+            "label": sidecar["label"],
+            "transform": sidecar["transform"],
+            "schema": sidecar["schema"]}
+
+
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
@@ -957,6 +1054,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "spark_signal": spark_signal_block(spark_ticks, spark_now),
+        "step_signal": step_signal_block(pin, injector),
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,

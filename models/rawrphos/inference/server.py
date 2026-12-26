@@ -27,7 +27,8 @@ def create_app(checkpoint,api_key,max_new_tokens=256,threads=4,expected_sha256=N
     def health(): return {'status':'alive'}
     @app.get('/ready')
     def ready(): return {'ready':True,'model_id':'rawrphos-native','checkpoint_sha256':engine.metadata['checkpoint_sha256'],'hebbian':bool(engine.model.config.hebbian),'state_mode':engine.model.config.state_mode,
-                'cond54':bool(engine.model.config.cond54)}
+                'cond54':bool(engine.model.config.cond54),'state_width':engine.model.state_width,
+                'cond_extra_dim':engine.model.config.cond_extra_dim,'cond_width':engine.model.cond_width}
     @app.get('/model/info')
     def info(): return engine.info()
     @app.get('/v1/models')
@@ -51,7 +52,7 @@ def create_app(checkpoint,api_key,max_new_tokens=256,threads=4,expected_sha256=N
             if not isinstance(prompt,str) or len(prompt.encode())>65536: raise ValueError('invalid prompt')
             c54=body.get('condition54')
             if c54 is not None:
-                Engine.validate_condition54(c54)
+                Engine.validate_condition54(c54,engine.model.state_width,engine.model.config.cond_extra_dim)
                 if not engine.model.config.cond54: raise ValueError('this model does not declare cond54')
             if len(engine.tokenizer.encode(prompt,add_bos=True))+count>engine.model.config.max_seq_len: raise ValueError('context limit exceeded')
         except (ValueError,TypeError,KeyError,UnicodeError):

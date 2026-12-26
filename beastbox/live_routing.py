@@ -24,6 +24,7 @@ from . import spark_feed
 from .hashutil import sha256_obj
 from .routing import ROUTING_SHA256, route
 from .spark_signal import absent_signal, apply_to_cond54, spark_signal
+from .step_signal import counters_from_pin, step_signal
 
 SCHEMA = "beastbox-live-routing-v1"
 
@@ -32,7 +33,8 @@ class LiveRouter:
     def __init__(self, receipts_path: str | os.PathLike[str] | None = None, *, scope: str = "public",
                  store_dir: str | os.PathLike[str] | None = None,
                  fetch: Callable[[], dict[str, Any] | None] | None = None, ttl: float = 15.0,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time,
+                 step_counters: Callable[[], dict[str, Any]] | dict[str, Any] | None = None):
         if scope not in ("owner", "public"):
             raise ValueError("scope must be owner or public")
         self.scope, self.ttl, self.clock = scope, float(ttl), clock
@@ -52,6 +54,14 @@ class LiveRouter:
         # with the derivative block absent; the sidecar says so.
         self._spark_history: list[dict[str, Any]] = []
         self._lock = threading.Lock()
+        # Step counters for cond62 slots 54-61. Default reads the
+        # public pin (pin step, DERIVED cycle, ledger lessons), the
+        # same public counters for owner and guest scope. Runner t
+        # stays absent here: this router holds no fresh runner
+        # attestation, so slots 56-58 fail closed labeled ABSENT
+        # rather than holding a stale value. Inject step_counters to
+        # supply a fresh attestation.
+        self._step_counters = step_counters
 
     def _spark(self, now: float) -> dict[str, Any] | None:
         with self._lock:
@@ -91,6 +101,23 @@ class LiveRouter:
             return absent_signal("ABSENT", "no fresh Rigetti SIMULATED spark source")
         return spark_signal(self._spark_history, now=now)
 
+    def _step_signal(self) -> dict[str, Any]:
+        """Step signal for cond62 slots 54-61, both scopes, public counters."""
+        counters: dict[str, Any] = {}
+        try:
+            if callable(self._step_counters):
+                counters = dict(self._step_counters() or {})
+            elif isinstance(self._step_counters, dict):
+                counters = dict(self._step_counters)
+            else:
+                pin_path = (Path(__file__).resolve().parent.parent
+                            / "apps/beastbox-cloud/lib/rawrphos-public-pin.json")
+                counters = counters_from_pin(
+                    json.loads(pin_path.read_text(encoding="utf-8")))
+        except Exception:
+            counters = {}
+        return step_signal(**counters)
+
     def route_turn(self, turn: Any, now: float | None = None) -> dict[str, Any]:
         now = self.clock() if now is None else float(now)
         sources: dict[str, dict[str, Any]] = {}
@@ -105,6 +132,13 @@ class LiveRouter:
         signal = self._spark_signal(latest, spark_src, now)
         if self.scope == "public":
             condition54 = apply_to_cond54(condition54, signal)
+        # Step slots append in both scopes (guest parity on public
+        # counters). The condition54 key now carries the 62-wide
+        # vector; condition62 is the same list under its true name.
+        # Senders slice to 54 for a checkpoint without step slots.
+        step = self._step_signal()
+        condition62 = condition54 + list(step["vector8"])
+        condition54 = condition62
         receipt_sidecar = {k: v for k, v in signal["sidecar"].items()
                            if k not in ("alpha", "kappa", "eta", "blocks")}
         receipt_sidecar["blocks"] = {
@@ -115,7 +149,10 @@ class LiveRouter:
                   for name, src in sorted(sources.items())}
         summary = {"schema": SCHEMA, "scope": self.scope, "routing_sha256": ROUTING_SHA256,
                    "receipt_sha256": routed["receipt_sha256"], "tally": routed["tally"], "inputs": inputs,
-                   "condition54_sha256": sha256_obj(condition54), "spark": spark_status,
+                   "condition54_sha256": sha256_obj(condition54),
+                   "condition62_sha256": sha256_obj(condition62),
+                   "condition_width": len(condition62), "spark": spark_status,
+                   "step_signal": step["sidecar"],
                    # Receipt sidecar: presence, source labels, age, norm,
                    # saturation. Transform constants stay out of the
                    # hashes-only receipt log.
@@ -130,7 +167,8 @@ class LiveRouter:
                     fh.write(json.dumps(line, sort_keys=True) + "\n")
             except OSError:
                 summary["receipt_write_failed"] = True
-        return {"routed": routed, "summary": summary, "condition54": condition54}
+        return {"routed": routed, "summary": summary,
+                "condition54": condition54, "condition62": condition62}
 
 
 def from_env(data_dir: str | os.PathLike[str], *, scope: str = "owner") -> LiveRouter | None:

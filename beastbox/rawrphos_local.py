@@ -111,5 +111,5 @@ def status():
             or info.get("checkpoint_sha256") != SHA or info.get("serving_backend") != "pytorch-cpu"):
         result["readiness"] = "FAILED_CHECKPOINT_VERIFICATION"
         return result
-    result.update(readiness="INSTALLED_AND_READY", loaded_step=STEP, checkpoint_sha256=SHA, cond54=info.get("cond54") is True)
+    result.update(readiness="INSTALLED_AND_READY", loaded_step=STEP, checkpoint_sha256=SHA, cond54=info.get("cond54") is True, cond_extra_dim=info.get("cond_extra_dim") if type(info.get("cond_extra_dim")) is int else 0, cond_width=info.get("cond_width") if type(info.get("cond_width")) is int else 54)
     return result
