@@ -16,6 +16,15 @@ def test_allowlist_only():
     allow = re.search(r"ALLOW = \((.*?)\)\n", SRC, re.S).group(1)
     hosts = set(re.findall(r"https://([a-z.]+)/", allow))
     assert hosts <= {"simple.wikipedia.org", "en.wikipedia.org", "www.gutenberg.org", "en.wikisource.org", "commons.wikimedia.org"}
+    # Own-repo raw state prefix is pinned to this repository only, and
+    # both state URLs the reader fetches must pass the allowlist.
+    assert 'RAW_STATE = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/"' in SRC
+    assert "raw.githubusercontent.com/" not in allow
+    import sys; sys.path.insert(0, str(ROOT / "scripts"))
+    import zeref_chooses as z
+    assert z.DIARY_URL.startswith(z.ALLOW)
+    assert z.SPARK_URL.startswith(z.ALLOW)
+    assert not "https://raw.githubusercontent.com/someone/else/main/x.json".startswith(z.ALLOW)
 
 def test_x_teacher_strips_handles_and_links():
     import sys; sys.path.insert(0, str(ROOT / "scripts"))
