@@ -24,7 +24,9 @@ def test_public_router_routes_only_the_simulated_spark(tmp_path):
     r = LiveRouter(tmp_path / "r.jsonl", scope="public", fetch=lambda: latest(now), clock=lambda: now)
     out = r.route_turn("t1")
     assert out["summary"]["tally"]["simulated"] > 0 and out["summary"]["inputs"].keys() == {"quantum_rigetti"}
-    assert len(out["condition54"]) == 54
+    assert len(out["condition54"]) == 62 and out["condition62"] == out["condition54"]
+    # Slots 54-61 carry the step signal from public pin counters.
+    assert out["condition54"][54] > 0 and out["summary"]["step_signal"]["slots"] == "54-61"
     # Slots 18-53 carry the spark signal (state/derivative SIMULATED,
     # respark RECORDED-derived), never a private or world band.
     assert any(out["condition54"][18:54])
@@ -63,7 +65,11 @@ def test_stale_private_feature_is_masked_and_failed_spark_is_reported(tmp_path):
     assert out["routed"]["d12"][11] == 0.0 and out["summary"]["tally"].get("stale", 0) > 0
     assert out["summary"]["spark"]["state"] == "failed"
     r2 = LiveRouter(None, scope="public", fetch=lambda: None, clock=lambda: now)
-    assert r2.route_turn(1)["summary"]["spark"]["state"] == "missing" and not any(r2.route_turn(2)["condition54"])
+    missing = r2.route_turn(2)
+    assert r2.route_turn(1)["summary"]["spark"]["state"] == "missing"
+    assert not any(missing["condition54"][:54])  # spark slots fail closed
+    assert missing["condition54"][54] > 0  # step slots still read the pin
+    assert missing["summary"]["step_signal"]["slot_presence"][2] == "ABSENT"
 
 
 def test_spark_fetch_is_cached_and_failed_fetch_keeps_last_record(tmp_path):

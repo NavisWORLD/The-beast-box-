@@ -274,6 +274,24 @@ def pad_cond_rows(model,rows):
   if len(r)>width:raise ValueError(f"condition row {len(r)} wider than state_width {width}")
   out.append(r+[0.0]*(width-len(r)))
  return out
+def assemble_cond_rows(model,rows,step_vectors=None):
+ """State rows padded to state_width, step vector8 appended after.
+
+ Bank and state12 rows are 54 wide. The step slots sit past the state
+ width in the model (54-61 at body 42, later after body growth), so
+ padding to the state width must happen before appending step, never
+ after. step_vectors None appends exact zeros when the model declares
+ cond_extra_dim, which is the untrained-upgrade shape.
+ """
+ out=pad_cond_rows(model,rows)
+ extra=int(getattr(model.config,"cond_extra_dim",0) or 0)
+ if not extra:return out
+ if step_vectors is None:step_vectors=[[0.]*extra for _ in out]
+ if len(step_vectors)!=len(out):raise ValueError("step vector count must match cond rows")
+ for r,v in zip(out,step_vectors):
+  if len(v)!=extra:raise ValueError(f"step vector must have {extra} values")
+  r.extend(float(x) for x in v)
+ return out
 def cond54_bank():
  """Routed 54-vectors, one per recorded spark tick (oldest to newest). Empty = no conditioning this round."""
  if _COND_BANK or not (COND54 and COND54_TICKS):return _COND_BANK
@@ -346,12 +364,13 @@ def cond54_ab(model,rows):
   with torch.inference_mode():
    for i,r in enumerate(rows):
     x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]])
-    c=None if pick is None else torch.tensor(pad_cond_rows(model,[pick(i)]),dtype=torch.float32)
+    c=None if pick is None else torch.tensor(assemble_cond_rows(model,[pick(i)]),dtype=torch.float32)
     tot+=float(model(x,targets=y,**({} if c is None else {"condition54":c}))["loss"])
   return tot/len(rows)
  M=len(bank)
  res["unconditioned"]=run(None);res["zeros"]=run(lambda i:[0.]*54)
  res["state_width"]=model.state_width;res["padded_new_body_slots"]=max(0,model.state_width-54)
+ res["cond_width"]=model.cond_width;res["step_slots"]="54-61 zero in this report-only A/B"
  res["real_ticks"]=run(lambda i:bank[i%M]);res["mismatched_ticks"]=run(lambda i:bank[(i*7+M//2+1)%M])
  # report-only (additive): the content-keyed pairing vs its own shuffled control (key shifted by a fixed odd offset)
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
@@ -437,6 +456,60 @@ MOUTH12=M12.enabled();MOUTH12_INFO={}
 # ZEREF_12D_DIRECT=1 upgrades a cond54 parent to cond54_direct (zero-init cond_in: identical logits at upgrade;
 # unconditioned gate scoring is unaffected because cond_in(0)=0). cond_in joins the fresh, un-anchored group.
 DIRECT12=os.environ.get("ZEREF_12D_DIRECT","0")=="1"
+# 2026-12-25 step signal (Cory: plug sparks and steps into weights when she learns).
+# ZEREF_STEP_SIGNAL=1 widens cond_in by 8 zero columns (cond62 slots 54-61: pin step,
+# cycle, runner t and phase, round phase, lessons) and doses every conditioned row
+# with a virtual step vector sampled independent of its text. Default 0 = exact old
+# training. Gate scoring stays unconditioned; heldout untouched.
+STEP_SIGNAL=os.environ.get("ZEREF_STEP_SIGNAL","0")=="1"
+STEP_INFO={}
+def step_parent_counters(parent_meta):
+ """Parent counters for virtual step sampling, each labeled by source.
+
+ Pin step and cycle come from the parent checkpoint metadata. Lessons
+ come from the public pin ledger when the pin step matches the parent,
+ else ZEREF_STEP_PARENT_LESSONS, else the producer fallback ratio.
+ Current runner t comes from ZEREF_STEP_CURRENT_T, else an attested
+ receipt file at ZEREF_STEP_RUNNER_RECEIPT (HER54 spark_live_step or
+ normalized live_step), else 1.1e9 labeled unattested fallback.
+ """
+ parent_step=int(parent_meta.get("training_steps") or 14000)
+ parent_cycle=parent_meta.get("approved_cycle_count")
+ lessons=None;lessons_source="producer_fallback_ratio"
+ try:
+  _pin=json.loads(Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json").read_text())
+  if _pin.get("training_steps")==parent_step:
+   lessons=(_pin.get("promotion") or {}).get("ledger_accounting",{}).get("S_taught_lessons")
+   if lessons:lessons_source="public_pin_ledger"
+ except Exception:
+  lessons=None
+ if not lessons and os.environ.get("ZEREF_STEP_PARENT_LESSONS"):
+  lessons=int(os.environ["ZEREF_STEP_PARENT_LESSONS"]);lessons_source="env"
+ current_t=None;current_t_label="fallback_1.1e9_unattested"
+ if os.environ.get("ZEREF_STEP_CURRENT_T"):
+  current_t=float(os.environ["ZEREF_STEP_CURRENT_T"]);current_t_label="env"
+ elif os.environ.get("ZEREF_STEP_RUNNER_RECEIPT"):
+  try:
+   _r=json.loads(Path(os.environ["ZEREF_STEP_RUNNER_RECEIPT"]).read_text())
+   _t=_r.get("spark_live_step") or _r.get("live_step")
+   if isinstance(_t,(int,float)) and not isinstance(_t,bool) and _t>=1e8:
+    current_t=float(_t);current_t_label="attested_receipt"
+  except Exception:
+   current_t=None
+ if current_t is None:current_t=1.1e9
+ return {"parent_step":parent_step,"parent_cycle":parent_cycle,
+  "parent_lessons":lessons,"lessons_source":lessons_source,
+  "current_t":current_t,"current_t_label":current_t_label}
+def step_row_vector(u_step,u_runner,applied_in_round,counters):
+ """One virtual step vector8 for a training row (see beastbox.step_signal)."""
+ import sys;sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+ from beastbox.step_signal import sample_virtual_counters,step_signal as _step_fn
+ _c=sample_virtual_counters(u_step,u_runner,parent_step=counters["parent_step"],
+  current_t=counters["current_t"],applied_in_round=applied_in_round,
+  parent_cycle=counters["parent_cycle"],parent_lessons=counters["parent_lessons"])
+ _sig=_step_fn(pin_step=_c["pin_step"],cycle=_c["cycle"],runner_t=_c["runner_t"],
+  runner_fresh=True,applied_in_round=_c["applied_in_round"],lessons=_c["lessons"])
+ return _sig["vector8"],_c
 GEAR_PARAM_RE=re.compile(r"blocks\.\d+\.(attn\.(gate_logit|log_sigma)|transition\.(k|g12|gamma))")
 OPT_RESUME=[]
 def map_optimizer_state(sd,model,groups_now,meta,parent_model=None):
@@ -570,6 +643,27 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   from rawrphos.architecture.model import upgrade_to_cond54_direct
   model=upgrade_to_cond54_direct(model)  # zero cond_in: identical logits at upgrade
   print("ZEREF_12D_DIRECT="+json.dumps({"enabled":True,"upgraded":True,"cond_in_params":model.cond_in.weight.numel()}),flush=True)
+ step_counters=None
+ if STEP_SIGNAL and model.config.cond54_direct:
+  if not model.config.cond_extra_dim:
+   from rawrphos.architecture.model import upgrade_to_cond62
+   model=upgrade_to_cond62(model,8)  # zero cond_in columns 54-61: identical logits at upgrade
+  step_counters=step_parent_counters(parent["metadata"])
+  import sys;sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+  from beastbox.step_signal import SLOT_MAP as _STEP_SLOT_MAP
+  STEP_INFO.update({"enabled":True,"slots":"54-61","cond_width":model.cond_width,
+   "step_sample_range":[14000.0,step_counters["parent_step"]*4.0],
+   "runner_sample_range":[1e8,step_counters["current_t"]*4.0],
+   "current_t":step_counters["current_t"],"current_t_label":step_counters["current_t_label"],
+   "parent_step":step_counters["parent_step"],"parent_cycle":step_counters["parent_cycle"],
+   "parent_lessons":step_counters["parent_lessons"],"lessons_source":step_counters["lessons_source"],
+   "step_slots":_STEP_SLOT_MAP,
+   "labels":"pin step, cycle, round phase, lessons DERIVED; runner t and phase RECORDED-derived virtual draws",
+   "sampling":"per row virtual step log-uniform independent of text; cycle and lessons by parent empirical ratios; round phase from in-round applied index",
+   "drop":COND54_DROP})
+  COND_INFO.update({"step_signal":STEP_INFO,"step_sample_range":STEP_INFO["step_sample_range"],
+   "step_slots":"54-61","step_labels":STEP_INFO["labels"]})
+  print("ZEREF_STEP_SIGNAL="+json.dumps(STEP_INFO,sort_keys=True),flush=True)
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO.update({"enabled":True,"text_drop":M12.text_drop(),"gain_floor":M12.gain_floor(),
    "gain_slots0_11_parent":[round(float(x),6) for x in model.cond_gain.detach()[:12]],
@@ -689,6 +783,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  g=torch.Generator().manual_seed(seed)
  gc=torch.Generator().manual_seed(seed^0xC054)  # separate stream: data order (g) is unchanged by conditioning
  gm=torch.Generator().manual_seed(seed^0x12D0)  # 12D text-dropout stream (flag on only); g and gc unchanged
+ gs=torch.Generator().manual_seed(seed^0x57E9)  # step-signal virtual draw stream (flag on only); g, gc, gm unchanged
  logs=[];best=None;min_score=None;gnorms=[];SKIPPED.clear()
  # Absorption fix 2026-12-22: EMA decay is per candidate from the recipe
  # grid (candidate 1 paired at 0.90 against proven 0.98). The control
@@ -757,11 +852,27 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   x,y,m=collate(batch)
   cond=None
   if model.config.cond54 and _COND_BANK:
-   rowsc=[[0.]*54 if float(torch.rand(1,generator=gc))<COND54_DROP else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
-   if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])  # state rows: their own recorded state12
-   cond=torch.tensor(pad_cond_rows(model,rowsc),dtype=torch.float32)
+   dropped=[float(torch.rand(1,generator=gc))<COND54_DROP for _ in range(len(batch))]
+   rowsc=[[0.]*54 if dropped[j] else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
+   if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])  # state rows: their own recorded state12, spark slots zero
+   step_vecs=None
+   if step_counters is not None:
+    # Virtual step per row, independent of text. The 0.5 cond drop
+    # zeroes the step block on dropped bank rows; state12 rows keep
+    # their step vector (their cond row was never dropped).
+    step_vecs=[]
+    for j in range(len(batch)):
+     if dropped[j] and batch[j].get("state12") is None:
+      step_vecs.append([0.]*8)
+     else:
+      _v,_c=step_row_vector(float(torch.rand(1,generator=gs)),float(torch.rand(1,generator=gs)),applied,step_counters)
+      step_vecs.append(_v)
+   cond=torch.tensor(assemble_cond_rows(model,rowsc,step_vecs),dtype=torch.float32)
   elif m12_on and any(r.get("state12") is not None for r in batch):
-   cond=torch.tensor(pad_cond_rows(model,M12.condition_rows(batch,lambda j:[0.]*54)),dtype=torch.float32)
+   step_vecs=None
+   if step_counters is not None:
+    step_vecs=[step_row_vector(float(torch.rand(1,generator=gs)),float(torch.rand(1,generator=gs)),applied,step_counters)[0] for _ in range(len(batch))]
+   cond=torch.tensor(assemble_cond_rows(model,M12.condition_rows(batch,lambda j:[0.]*54),step_vecs),dtype=torch.float32)
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]
@@ -1264,6 +1375,9 @@ def main(recovery=False):
    +([{"add_hidden":GROW_WIDTH,"ffn_hidden":model.config.ffn_hidden,"method":"grow_width_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_WIDTH else [])
    +([{"add_rows":GROW_VOCAB,"vocab_size":model.config.vocab_size,"method":"grow_vocab_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_VOCAB else [])
    +([{"add_slots":GROW_BODY,"body_dim":model.config.body_dim,"method":"grow_body_function_preserving","parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}] if GROW_BODY else []),
+  "step_signal":{"trained":bool(STEP_SIGNAL or (parent["metadata"].get("step_signal") or {}).get("trained")),
+   "slots":"54-61","cond_extra_dim":model.config.cond_extra_dim,"cond_width":model.cond_width,
+   "receipt":STEP_INFO or (parent["metadata"].get("step_signal") or {}).get("receipt")},
   "growth_manifest_v2":__import__("zeref_growth_lattice").manifest_v2_from_shapes(
    {k:list(v.shape) for k,v in model.state_dict().items()},model.config.to_dict(),
    parent_sha256=parent["metadata"]["checkpoint_sha256"])}

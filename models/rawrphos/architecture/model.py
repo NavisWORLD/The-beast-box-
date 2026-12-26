@@ -51,6 +51,13 @@ class RawrphosConfig:
     # config bytes. No ceiling: grow_body raises it on candidate copies
     # only, the pin checkpoint is never widened in place.
     body_dim: int = 42
+    # 2026-12-25 additive: step-signal conditioning slots past the state
+    # width (cond62 slots 54-61 at body 42: pin step, cycle, runner t
+    # and phase, round phase, lessons). Only the cond_in input widens;
+    # cond_gain stays at the state width and the new cond_in columns
+    # start at zero, so logits are identical at upgrade. 0 = exact old
+    # model, shapes and config bytes.
+    cond_extra_dim: int = 0
 
     def __post_init__(self):
         if type(self.hebbian) is not bool or type(self.hebbian_dim) is not int or self.hebbian_dim<1:
@@ -69,6 +76,8 @@ class RawrphosConfig:
         if type(self.ffn_hidden) is not int or self.ffn_hidden<0: raise ValueError('invalid ffn_hidden')
         if type(self.body_dim) is not int or self.body_dim<42: raise ValueError('body_dim starts at 42 and only grows')
         if self.body_dim!=42 and self.state_mode!='tri': raise ValueError('body_dim growth needs state_mode tri')
+        if type(self.cond_extra_dim) is not int or self.cond_extra_dim<0: raise ValueError('invalid cond_extra_dim')
+        if self.cond_extra_dim and not self.cond54_direct: raise ValueError('cond_extra_dim needs cond54_direct')
         if self.attention_mode not in {'dyn12','standard','zero_gate','frozen_state','shuffled_state'}:
             raise ValueError('unsupported attention mode')
         if not 0 < self.gate_init < 1 or not math.isfinite(self.sigma_init) or self.sigma_init <= 0:
@@ -85,6 +94,7 @@ class RawrphosConfig:
         if not self.cond54_direct: d.pop('cond54_direct')  # byte-identical config.json without the direct path
         if not self.ffn_hidden: d.pop('ffn_hidden')  # byte-identical config.json at derived width
         if self.body_dim==42: d.pop('body_dim')  # byte-identical config.json at the starting body
+        if not self.cond_extra_dim: d.pop('cond_extra_dim')  # byte-identical config.json without step slots
         return d
     @classmethod
     def from_dict(cls, value): return cls(**value)
@@ -270,7 +280,7 @@ class RawrphosLM(nn.Module):
         if config.cond54:
             self.cond_gain=nn.Parameter(torch.zeros(12+config.body_dim))  # registered last: older optimizer indices unchanged
         if config.cond54_direct:
-            self.cond_in=nn.Linear(12+config.body_dim,config.d_model,bias=False)  # registered after cond_gain: older indices unchanged
+            self.cond_in=nn.Linear(12+config.body_dim+config.cond_extra_dim,config.d_model,bias=False)  # registered after cond_gain: older indices unchanged
             nn.init.zeros_(self.cond_in.weight)  # zero output at upgrade: identical logits
     @staticmethod
     def _init(m):
@@ -279,6 +289,8 @@ class RawrphosLM(nn.Module):
             if getattr(m,'bias',None) is not None: nn.init.zeros_(m.bias)
     @property
     def state_width(self): return 12+self.config.body_dim if self.config.state_mode=='tri' else 12
+    @property
+    def cond_width(self): return self.state_width+self.config.cond_extra_dim
     def parameter_count(self): return sum(p.numel() for p in self.parameters())
     def hebbian_parameters(self):
         out=list(self.hebbian.parameters()) if self.config.hebbian else []
@@ -326,14 +338,22 @@ class RawrphosLM(nn.Module):
             state=torch.tanh(state_logits+control_vector.to(state)[:,None,:])
         if condition54 is not None:
             if not c.cond54: raise ValueError('this model does not declare cond54')
-            if condition54.shape!=(b,self.state_width) or not bool(torch.isfinite(condition54).all()) or bool((condition54.abs()>1).any()):
-                raise ValueError(f'condition54 must be finite [batch,{self.state_width}] in [-1,1]')
+            # Width contract: the state width alone (54 at body 42) pads
+            # the step slots with exact zeros, or the full cond_width
+            # (62 with step slots). Anything else is refused, never
+            # truncated. cond_gain reads the state slots only; the step
+            # slots reach the token stream through cond_in alone.
+            if condition54.ndim!=2 or condition54.shape[0]!=b or condition54.shape[1] not in (self.state_width,self.cond_width) or not bool(torch.isfinite(condition54).all()) or bool((condition54.abs()>1).any()):
+                raise ValueError(f'condition54 must be finite [batch,{self.state_width}] or [batch,{self.cond_width}] in [-1,1]')
+            cond_full=condition54
+            if condition54.shape[1]<self.cond_width:
+                cond_full=torch.cat([condition54,condition54.new_zeros(b,self.cond_width-condition54.shape[1])],-1)
             # routed slots (masked slots are exactly 0.0 upstream) scaled by the learned per-slot gain
             ext=control_vector.to(state)[:,None,:] if control_vector is not None else 0.
-            state=torch.tanh(state_logits+ext+(self.cond_gain.to(state)*condition54.to(state))[:,None,:])
-            # direct path (cond54_direct): the same routed 54D vector into every position's token stream,
+            state=torch.tanh(state_logits+ext+(self.cond_gain.to(state)*cond_full[:,:self.state_width].to(state))[:,None,:])
+            # direct path (cond54_direct): the same routed vector into every position's token stream,
             # so the 12D reaches the mouth without passing the distance kernel (masked slots are 0.0).
-            if c.cond54_direct: x=x+self.cond_in(condition54.to(x))[:,None,:]
+            if c.cond54_direct: x=x+self.cond_in(cond_full.to(x))[:,None,:]
         if c.attention_mode=='frozen_state': state=state.detach()
         caches=[]; telemetry=[]
         for i,block in enumerate(self.blocks):
@@ -410,6 +430,31 @@ def upgrade_to_cond54_direct(model):
     if unexpected or missing!=['cond_in.weight']: raise ValueError('cond54_direct upgrade may only add cond_in')
     return new
 
+
+def upgrade_to_cond62(model,extra_dim=8):
+    """Return a step-slot copy of a cond54_direct model with IDENTICAL
+    outputs at upgrade: cond_in gains extra_dim zero columns past the
+    state slots, cond_gain keeps the state width, and every other
+    tensor is copied exactly. A 54-wide condition pads the new slots
+    with zeros; a 62-wide condition reads them through cond_in only.
+    Loads an old checkpoint (for example pin 55024) unchanged in
+    function until training moves the new columns."""
+    if type(extra_dim) is not int or extra_dim<1: raise ValueError('cond62 upgrade adds >=1 step slots')
+    if model.config.cond_extra_dim==extra_dim: return model
+    if model.config.cond_extra_dim: raise ValueError('cond62 upgrade from a different cond_extra_dim is refused')
+    if not model.config.cond54_direct: raise ValueError('cond62 upgrade needs cond54_direct')
+    new=RawrphosLM(RawrphosConfig.from_dict(dict(asdict(model.config),cond_extra_dim=extra_dim)))
+    ref=next(model.parameters()); new=new.to(device=ref.device,dtype=ref.dtype)
+    sd=model.state_dict(); tgt=new.state_dict()
+    for k,v in sd.items():
+        if k not in tgt: raise ValueError(f'unexpected key {k}')
+        if tgt[k].shape==v.shape:
+            tgt[k]=v.clone()
+        elif k=='cond_in.weight' and tgt[k].shape==(v.shape[0],v.shape[1]+extra_dim):
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:v.shape[1]]=v
+        else:
+            raise ValueError(f'cond62 upgrade may only widen cond_in ({k})')
+    new.load_state_dict(tgt); return new
 
 def grow_depth(model,add=2):
     """Function-preserving (Net2Net-style) depth growth for repeatable capacity expansion.
@@ -564,7 +609,10 @@ def grow_body(model,add=8):
         elif k=='cond_gain':
             tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:12+old]=v
         elif k=='cond_in.weight':
-            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:12+old]=v
+            # New body slots insert before any step slots, so the step
+            # columns keep their values at the end of the vector.
+            tgt[k]=torch.zeros_like(tgt[k]); tgt[k][:,:12+old]=v[:,:12+old]
+            if c.cond_extra_dim: tgt[k][:,12+new_body:]=v[:,12+old:]
         else:
             raise ValueError(f'unexpected body growth shape ({k})')
     new.load_state_dict(tgt)
@@ -606,7 +654,8 @@ def rollback_growth(grown,parent_config):
             or g.body_dim<p.body_dim:
         raise ValueError('rollback target is larger than the grown model')
     grown_cfg=dict(asdict(g),n_layers=p.n_layers,vocab_size=p.vocab_size,
-                   ffn_hidden=p.ffn_hidden,body_dim=p.body_dim)
+                   ffn_hidden=p.ffn_hidden,body_dim=p.body_dim,
+                   cond_extra_dim=p.cond_extra_dim)
     if grown_cfg!=asdict(p):
         raise ValueError('rollback may only undo depth, width, vocab and body growth')
     rolled=RawrphosLM(RawrphosConfig.from_dict(asdict(p)))
@@ -645,7 +694,10 @@ def rollback_growth(grown,parent_config):
         elif k=='cond_gain':
             tgt[k]=src[:12+p.body_dim].clone()
         elif k=='cond_in.weight' and src.shape[:1]==v.shape[:1]:
-            tgt[k]=src[:,:12+p.body_dim].clone()
+            if p.cond_extra_dim:
+                tgt[k]=torch.cat([src[:,:12+p.body_dim],src[:,src.shape[1]-p.cond_extra_dim:]],-1).clone()
+            else:
+                tgt[k]=src[:,:12+p.body_dim].clone()
         else:
             raise ValueError(f'unexpected rollback shape ({k})')
     rolled.load_state_dict(tgt)

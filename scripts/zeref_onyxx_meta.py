@@ -101,6 +101,29 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         if spark_signal.get("applied") is True and not any(
                 float(v) != 0.0 for v in vector36):
             raise ValueError("spark_signal applied true with an all-zero vector36")
+    # Step signal block, additive beside spark_signal: vector8 for
+    # cond62 slots 54-61 copied from the cycle record, with generated
+    # age so consumers can age the runner attestation honestly.
+    # Older records without the block report unavailable, never zeros
+    # dressed as a live signal.
+    step_signal = record.get("step_signal")
+    if step_signal is not None:
+        if not isinstance(step_signal, dict):
+            raise ValueError("step_signal block must be an object")
+        vector8 = step_signal.get("vector8")
+        if (not isinstance(vector8, list) or len(vector8) != 8
+                or not all(_finite(v) and -1.0 <= float(v) <= 1.0
+                           for v in vector8)):
+            raise ValueError("step_signal vector8 must hold 8 finite values in [-1, 1]")
+        step_signal = dict(step_signal)
+        step_signal["generated_at_utc"] = generated_at
+        try:
+            born = dt.datetime.fromisoformat(
+                generated_at.replace("Z", "+00:00"))
+            step_signal["generated_age_seconds"] = max(
+                0.0, (dt.datetime.now(dt.timezone.utc) - born).total_seconds())
+        except (ValueError, AttributeError):
+            step_signal["generated_age_seconds"] = None
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
@@ -181,6 +204,10 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             else "applied" if spark_signal.get("applied") is True
             else str(spark_signal.get("presence") or "absent").lower()),
         "spark_signal": spark_signal,
+        "step_signal_status": (
+            "unavailable" if not isinstance(step_signal, dict)
+            else str(step_signal.get("presence") or "absent").lower()),
+        "step_signal": step_signal,
     }
 
 

@@ -44,6 +44,9 @@ def save_checkpoint(path,model,tokenizer,metadata,state):
             checkpoint_sha256=hash_file(temp/'model.safetensors'))
         if model.config.body_dim!=42:  # default checkpoint bytes stay exact
             metadata=dict(metadata,body_dim=model.config.body_dim,max_body_dim=None)
+        if model.config.cond_extra_dim:  # step slots declared, never silent
+            metadata=dict(metadata,cond_extra_dim=model.config.cond_extra_dim,
+                          cond_width=model.cond_width)
         if tokenizer.vocab_size!=model.config.vocab_size:
             # Grown vocab rows are capacity with no token string assigned yet.
             # Record the split so serving can mask unassigned rows honestly.
@@ -83,6 +86,8 @@ def load_checkpoint(path,require_trained=True,expected_checkpoint_sha256=None,lo
     if metadata['checkpoint_sha256']!=manifest['files']['model.safetensors']: raise ValueError('checkpoint identity hash mismatch')
     if 'body_dim' in metadata and metadata['body_dim']!=c.body_dim: raise ValueError('body_dim metadata mismatch')
     if metadata.get('max_body_dim','absent') not in (None,'absent'): raise ValueError('body_dim ceiling must be null')
+    if 'cond_extra_dim' in metadata and metadata['cond_extra_dim']!=c.cond_extra_dim: raise ValueError('cond_extra_dim metadata mismatch')
+    if 'cond_width' in metadata and metadata['cond_width']!=12+c.body_dim+c.cond_extra_dim: raise ValueError('cond_width metadata mismatch')
     if expected_checkpoint_sha256 is not None and metadata['checkpoint_sha256']!=expected_checkpoint_sha256: raise ValueError('unexpected checkpoint hash')
     tokenizer=RawrphosTokenizer.load(p/'tokenizer')
     if tokenizer.sha256!=metadata['tokenizer_sha256'] or tokenizer.vocab_size>c.vocab_size: raise ValueError('tokenizer/model mismatch')

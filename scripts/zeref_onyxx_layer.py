@@ -714,6 +714,48 @@ def spark_signal_block(spark_ticks=None, spark_now=None) -> dict:
             "schema": sidecar["schema"]}
 
 
+def step_signal_block(pin=None, injector=None) -> dict:
+    """Published step signal for cond62 slots 54-61, additive.
+
+    Counters are public: pin step, DERIVED cycle and ledger lessons
+    from the pin, runner t from the injector attestation when fresh.
+    A stale attestation zeroes runner slots 56-58 labeled STALE,
+    never held last. Absent counters publish exact zeros for their
+    slots with mask False, never a fake measured zero and never a
+    broken cycle.
+    """
+    try:
+        from beastbox.step_signal import counters_from_pin, step_signal
+        counters = counters_from_pin(pin)
+        if isinstance(injector, dict) and isinstance(
+                injector.get("live_step"), int):
+            counters["runner_t"] = injector["live_step"]
+            if isinstance(injector.get("age_s"), (int, float)):
+                counters["runner_age_s"] = float(injector["age_s"])
+            counters["runner_fresh"] = injector.get("fresh") is True and not (
+                injector.get("stale") is True)
+        result = step_signal(**counters)
+    except Exception as exc:
+        from beastbox.step_signal import absent_step_signal
+        result = absent_step_signal(
+            "INVALID", f"step counters unreadable: {type(exc).__name__}")
+    sidecar = result["sidecar"]
+    return {"vector8": result["vector8"],
+            "slots": sidecar["slots"],
+            "applied": sidecar["applied"],
+            "presence": sidecar["presence"],
+            "mask8": sidecar["mask8"],
+            "slot_presence": sidecar["slot_presence"],
+            "labels": sidecar["labels"],
+            "slot_map": sidecar["slot_map"],
+            "counters": sidecar["counters"],
+            "runner_age_seconds": sidecar["runner_age_seconds"],
+            "norm": sidecar["norm"],
+            "label": sidecar["label"],
+            "transform": sidecar["transform"],
+            "schema": sidecar["schema"]}
+
+
 def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                     dice_table=None, pin: dict | None = None,
                     spark_live=None, injector_path=None,
@@ -957,6 +999,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "spark_signal": spark_signal_block(spark_ticks, spark_now),
+        "step_signal": step_signal_block(pin, injector),
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,

@@ -314,8 +314,15 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
                         "max_tokens": MAX_OUTPUT_TOKENS, "temperature": temperature,
                         "seed": _request_seed(payload["guest_identity"], payload["text"].strip()),
                         "stream": False}
+        cond_width_sent = None
         if routing is not None and ready.get("cond54") is True:  # only a model that declares cond54 is conditioned
-            request_body["condition54"] = routing["condition54"]
+            # Width negotiation: a checkpoint with step slots takes the
+            # full 62; an older 54-wide checkpoint takes slots 0-53 and
+            # the receipt names the step slots as not sent, never a
+            # silent truncation claim.
+            declared = ready.get("cond_width")
+            cond_width_sent = declared if type(declared) is int and declared >= 54 else 54
+            request_body["condition54"] = routing["condition54"][:cond_width_sent]
         body = json.dumps(request_body).encode()
         req = urllib.request.Request("http://127.0.0.1:8767/v1/chat/completions", data=body,
             method="POST", headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"})
@@ -341,7 +348,15 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
         public_routing = None if routing is None else {
             "receipt_sha256": routing["summary"]["receipt_sha256"], "tally": routing["summary"]["tally"],
             "spark": {k: routing["summary"]["spark"].get(k) for k in ("state", "tick", "late")},
-            "condition54_used": used, "label": routing["summary"]["label"], "private_signals": False}
+            "condition54_used": used, "label": routing["summary"]["label"], "private_signals": False,
+            "condition_width_sent": cond_width_sent,
+            "step_signal": ({"slots": "54-61",
+                             "sent": bool(cond_width_sent and cond_width_sent >= 62),
+                             "presence": (routing["summary"].get("step_signal") or {}).get("presence"),
+                             "labels": (routing["summary"].get("step_signal") or {}).get("labels"),
+                             "counters": (routing["summary"].get("step_signal") or {}).get("counters"),
+                             "runner_age_seconds": (routing["summary"].get("step_signal") or {}).get("runner_age_seconds")}
+                            if routing["summary"].get("step_signal") else None)}
         # The exchange joins the guest's own thread only after the reply has
         # passed every identity check above. A failed save never eats a good
         # reply; it only shows up as stored_turns not growing.
@@ -386,7 +401,9 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
                      # Conditioning receipt: what this reply was conditioned on (never owner state12).
                      # Only on the context or lived contract; the plain stateless body stays byte-identical.
                      **({"conditioning": mouth12.guest_receipt(messages, condition54_sent="condition54" in request_body,
-                                                               condition54_used=used, temperature=temperature)}
+                                                               condition54_used=used, temperature=temperature,
+                                                               step_signal=(routing["summary"].get("step_signal") if routing else None),
+                                                               condition_width_sent=cond_width_sent)}
                         if context is not None or lived_receipt is not None else {})}
     except (OSError, TimeoutError, ValueError, TypeError, KeyError, IndexError, urllib.error.HTTPError) as exc:
         from .reason_codes import reason_for

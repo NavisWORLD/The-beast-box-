@@ -23,7 +23,9 @@ def test_receipt_names_isolated_and_carries_no_owner_state(tmp_path, monkeypatch
     r = body["conditioning"]
     assert r["state12"] == "isolated" and r["owner_state_used"] is False
     assert r["descriptor_sha256"] == sha256_text(sent[0]["messages"][0]["content"])
-    assert r["condition54"] == {"source": None, "sent": False, "used_by_server": False}
+    assert r["condition54"] == {"source": None, "sent": False,
+                                 "used_by_server": False, "width_sent": None}
+    assert r["step_signal"] is None
     assert r["temperature"] == sent[0]["temperature"]
     blob = json.dumps(body) + json.dumps(sent[0])
     assert snap["state_sha256"] not in blob

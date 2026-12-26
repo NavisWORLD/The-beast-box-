@@ -145,11 +145,34 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
         return float(gain[lo:hi].abs().sum().item())
 
     spark_range_norm = _range_norm(18, 54)
+    step_range_norm = _range_norm(54, 62)
+    cond_extra_dim = int(getattr(cfg, "cond_extra_dim", 0) or 0)
+    cond_width = int(weight.shape[1])
+    # Step-slot gate: a trained candidate (metadata step_signal
+    # trained true) must show nonzero cond_in columns 54-61 or the
+    # export fails. An untrained zero-init upgrade export is allowed
+    # for continuity and labeled step_slots_54_61_live false, never
+    # silently shipped as live.
+    step_meta = metadata.get("step_signal") if isinstance(
+        metadata.get("step_signal"), dict) else {}
+    step_trained = step_meta.get("trained") is True
+    if step_trained and not step_range_norm > 0.0:
+        raise RuntimeError(
+            "step_signal trained candidate has zero cond_in columns 54-61; "
+            "refusing to export dead step slots as trained")
+    try:
+        from beastbox.step_signal import SLOT_MAP as _step_slot_map
+        step_slot_map = [dict(entry) for entry in _step_slot_map]
+    except Exception:
+        step_slot_map = []
     return {
+        "cond_width": cond_width,
+        "cond_extra_dim": cond_extra_dim,
         "cond_in_column_norms": {
             "slots_0_11": _range_norm(0, 12),
             "slots_12_17": _range_norm(12, 18),
             "slots_18_53": spark_range_norm,
+            "slots_54_61": step_range_norm,
         },
         "cond_gain_abs_sums": {
             "slots_0_11": _gain_range(0, 12),
@@ -157,6 +180,9 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
             "slots_18_53": _gain_range(18, 54),
         },
         "spark_slots_18_53_live": bool(spark_range_norm > 0.0),
+        "step_slots_54_61_live": bool(step_range_norm > 0.0),
+        "step_signal_trained": step_trained,
+        "step_slot_map": step_slot_map,
         "trained_steps": trained_steps,
         "direct_optimizer_member": "cond_in.weight",
         "direct_cycle_optimizer_updates": cycle_updates,
@@ -174,13 +200,13 @@ class Step(torch.nn.Module):
         super().__init__(); self.m = model; self.L = model.config.n_layers
         self.has_condition54 = bool(model.config.cond54)
 
-    def forward(self, ids, pk, pv, ps, fast, condition54=None):
+    def forward(self, ids, pk, pv, ps, fast, condition=None):
         mask = torch.ones((1, pk.shape[3]), dtype=torch.bool)
         past = [{"key": pk[i], "value": pv[i], "state": ps[i], "key_mask": mask} for i in range(self.L)]
         past[-1]["hebbian_fast"] = fast
         kwargs = {"past_key_values": past, "use_cache": True}
         if self.has_condition54:
-            kwargs["condition54"] = condition54
+            kwargs["condition54"] = condition
         out = self.m(ids, **kwargs)
         c = out["past_key_values"]
         return (out["logits"][:, -1].float(), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
@@ -201,11 +227,12 @@ def apply_rules(logits: np.ndarray, gen: list[int]) -> np.ndarray:
     return lg
 
 
-def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4):
+def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4,
+                              input_name="condition54"):
     """Compare conditioned and zero-state ONNX passes at prefill and each decode step."""
     L, H, Dh, W, n = (dims[k] for k in ("n_layers", "n_heads", "head_dim", "state_width", "hebbian_dim"))
-    condition54 = np.asarray(condition54, dtype=np.float32).reshape(1, 54)
-    zero = np.zeros((1, 54), dtype=np.float32)
+    condition54 = np.asarray(condition54, dtype=np.float32).reshape(1, -1)
+    zero = np.zeros_like(condition54)
     state_hash = sha256_bytes(condition54.tobytes())
 
     def fresh():
@@ -214,7 +241,7 @@ def condition54_step_receipts(sess, dims, ids, condition54, eos_id, max_decode=4
                 "fast": np.zeros((1, n, n), np.float32)}
 
     def feed(cache, token_ids, condition):
-        inputs = {"ids": np.asarray([token_ids], dtype=np.int64), **cache, "condition54": condition}
+        inputs = {"ids": np.asarray([token_ids], dtype=np.int64), **cache, input_name: condition}
         logits, nk, nv, ns, nf = sess.run(None, inputs)
         cache.update({"pk": nk, "pv": nv, "ps": ns, "fast": nf})
         if logits.ndim != 2 or logits.shape[0] != 1:
@@ -262,11 +289,14 @@ def main(argv=None) -> int:
         ex = (torch.tensor([[7, 8, 9, 10]]), torch.stack([x["key"] for x in c]), torch.stack([x["value"] for x in c]),
               torch.stack([x["state"] for x in c]), c[-1]["hebbian_fast"])
         condition54_weights = condition54_weight_receipt(m, Path(a.checkpoint))
-        ex = (*ex, torch.zeros((1, 54), dtype=torch.float32))
+        cond_width = int(m.cond_width)
+        cond_input_name = "condition62" if cfg.cond_extra_dim else "condition54"
+        cond_path = "cond62_direct" if cfg.cond_extra_dim else "cond54_direct"
+        ex = (*ex, torch.zeros((1, cond_width), dtype=torch.float32))
         original = rawrphos_model.HebbianFastWeights.forward
         rawrphos_model.HebbianFastWeights.forward = _hebbian_forward_for_export
         try:
-            input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]
+            input_names = ["ids", "pk", "pv", "ps", "fast", cond_input_name]
             dynamic_axes = {"ids": {1: "T"}, "pk": {3: "S"}, "pv": {3: "S"}, "ps": {2: "S"},
                             "nk": {3: "S1"}, "nv": {3: "S1"}, "ns": {2: "S1"}}
             torch.onnx.export(Step(m).eval(), ex, str(onnx_path), input_names=input_names,
@@ -283,21 +313,22 @@ def main(argv=None) -> int:
     blob = onnx_path.read_bytes()
     dims = {"n_layers": cfg.n_layers, "n_heads": cfg.n_heads, "head_dim": cfg.d_model // cfg.n_heads,
             "state_width": int(ex[3].shape[-1]), "hebbian_dim": int(ex[4].shape[-1]), "vocab_size": cfg.vocab_size,
-            "max_seq_len": cfg.max_seq_len, "bos_id": tok.bos_id, "eos_id": tok.eos_id}
+            "max_seq_len": cfg.max_seq_len, "bos_id": tok.bos_id, "eos_id": tok.eos_id,
+            "cond_width": cond_width, "cond_extra_dim": int(cfg.cond_extra_dim)}
 
     import onnxruntime as ort
     so = ort.SessionOptions(); so.intra_op_num_threads = 1
     sess = ort.InferenceSession(str(onnx_path), so, providers=["CPUExecutionProvider"])
     L, H, Dh, W, n = dims["n_layers"], dims["n_heads"], dims["head_dim"], dims["state_width"], dims["hebbian_dim"]
 
-    zero_condition54 = np.zeros((1, 54), np.float32)
+    zero_condition54 = np.zeros((1, cond_width), np.float32)
 
     def ort_greedy(ids, condition54=zero_condition54):
         k = np.zeros((L, 1, H, 0, Dh), np.float32); v = k.copy(); st = np.zeros((L, 1, 0, W), np.float32)
         f = np.zeros((1, n, n), np.float32); gen = []
         def feed(t):
             inputs = {"ids": np.array([t], np.int64), "pk": k, "pv": v, "ps": st, "fast": f,
-                      "condition54": condition54}
+                      cond_input_name: condition54}
             return sess.run(None, inputs)
         lo, k, v, st, f = feed(list(ids))  # whole-prompt prefill, as the server
         for _ in range(gl.MAX_OUTPUT_TOKENS):
@@ -307,13 +338,14 @@ def main(argv=None) -> int:
             lo, k, v, st, f = feed([t])
         return gen
 
-    # Prove that a nonzero 54D input reaches the exported graph and matches PyTorch.
-    probe_condition54 = np.linspace(-0.5, 0.5, 54, dtype=np.float32)[None, :]
+    # Prove that a nonzero conditioning input reaches the exported graph and matches PyTorch.
+    # At cond62 the probe is nonzero in the step slots 54-61 too.
+    probe_condition54 = np.linspace(-0.5, 0.5, cond_width, dtype=np.float32)[None, :]
     probe_ids = np.array([tok.encode("condition54 browser injection probe", add_bos=True)], dtype=np.int64)
     torch_probe = m(torch.from_numpy(probe_ids), condition54=torch.from_numpy(probe_condition54))["logits"][:, -1, :].detach().cpu().numpy()
     onnx_probe_inputs = {"ids": probe_ids, "pk": np.zeros((L, 1, H, 0, Dh), np.float32),
                          "pv": np.zeros((L, 1, H, 0, Dh), np.float32), "ps": np.zeros((L, 1, 0, W), np.float32),
-                         "fast": np.zeros((1, n, n), np.float32), "condition54": probe_condition54}
+                         "fast": np.zeros((1, n, n), np.float32), cond_input_name: probe_condition54}
     onnx_probe = sess.run(None, onnx_probe_inputs)[0]
     if onnx_probe.shape != torch_probe.shape:
         raise RuntimeError(f"condition54 ONNX/PyTorch logit shape mismatch: onnx={onnx_probe.shape}, torch={torch_probe.shape}")
@@ -369,11 +401,11 @@ def main(argv=None) -> int:
         "tokenizer": {"file": "tokenizer.json", "sha256": sha256_bytes(tok_src.read_bytes()),
                       "metadata_sha256": tok.sha256, "type": "byte-level BPE", "special_ids": [0, 1, 2, 3]},
         "dims": dims,
-        "conditioning": {"input": "condition54", "dimensions": 54, "path": "cond54_direct",
+        "conditioning": {"input": cond_input_name, "dimensions": cond_width, "path": cond_path,
                          **condition54_weights,
                          "nonzero_input_logit_max_abs_delta": conditioned_logit_delta,
                          "onnx_vs_torch_nonzero_input_max_abs_diff": conditioned_onnx_max_abs_diff,
-                         "step_receipts": condition54_step_receipts(sess, dims, probe_ids[0], probe_condition54, tok.eos_id),
+                         "step_receipts": condition54_step_receipts(sess, dims, probe_ids[0], probe_condition54, tok.eos_id, input_name=cond_input_name),
                          "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
                          "per_token_dynamic": True,
                          "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",

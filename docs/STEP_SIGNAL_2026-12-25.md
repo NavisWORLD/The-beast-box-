@@ -1,0 +1,135 @@
+# Step signal: cond62 slots 54-61 (2026-12-25)
+
+Cory order: plug sparks and steps into weights when she learns.
+Spark slots 18-53 already train and serve through
+`beastbox/spark_signal.py`. The step counters were receipts only:
+pin step, cycle, forever runner t, round phase, and lessons never
+reached the conditioning vector, so the cond_in columns that could
+read them did not exist. This change widens the conditioning input
+only, from 54 to 62, and fills the eight new slots from one shared
+producer, `beastbox/step_signal.py`.
+
+## Geometry
+
+- Config `cond_extra_dim=8` (default 0, so old checkpoints load with
+  byte-identical config and strict shapes).
+- `cond_in` becomes Linear(62, d_model) at body 42. `cond_gain`
+  stays 54 wide: the step slots reach the token stream through the
+  direct path only, never through the state gain.
+- `upgrade_to_cond62` copies every tensor exactly and zero-fills the
+  new cond_in columns. Logits are bit-identical at upgrade (proof
+  test asserts max abs diff 0.0), so candidate 55,024 loads and
+  upgrades with no function change.
+- Forward accepts width 54 (step slots pad exact zeros) or width 62.
+  Anything else is refused, never truncated. Engine validation
+  mirrors this: a 62-wide vector sent to a 54-wide checkpoint fails
+  closed instead of being silently cut.
+
+## Slots
+
+| Slot | Name | Transform | Label |
+| --- | --- | --- | --- |
+| 54 | pin_step | tanh(log10(max(step,1)/14000)) | DERIVED |
+| 55 | cycle | tanh(log10(max(cycle,1)/10)) | DERIVED |
+| 56 | runner_t | tanh((log10(max(t,1))-9)/2) | RECORDED-derived |
+| 57 | runner_phase_sin | 0.5 sin(2 pi (t mod 1000000)/1000000) | RECORDED-derived |
+| 58 | runner_phase_cos | 0.5 cos(2 pi (t mod 1000000)/1000000) | RECORDED-derived |
+| 59 | round_phase_sin | 0.5 sin(2 pi (applied mod 320)/320) | DERIVED |
+| 60 | round_phase_cos | 0.5 cos(2 pi (applied mod 320)/320) | DERIVED |
+| 61 | lessons | tanh(log10(max(lessons,1)/1000)) | DERIVED |
+
+Known values: pin step 54704 gives 0.531254, cycle 114 gives
+0.784476, runner t 1.1e9 gives 0.020693, lessons 5749 gives
+0.640837. Every value is bounded in (-1, 1); phase values sit in
+[-0.5, 0.5]. Cycle derives from the training-step lineage contract
+(54704 is cycle 114, 55024 is cycle 115).
+
+Runner slots 56-58 are present only with a fresh attestation
+(explicit fresh flag, or age within 1800 seconds, matching the spark
+receipt bridge). Stale or unattested runner counters zero those
+slots labeled STALE or ABSENT. A held-last value is never dressed as
+fresh. Presence, labels, raw counters, and ages travel in the
+sidecar, never encoded as cond magnitudes.
+
+## Training
+
+Flag `ZEREF_STEP_SIGNAL=1` in the 006 workflow. Per conditioned row,
+a virtual step vector is sampled independent of the row text:
+
+- virtual pin step log-uniform on [14000, parent_step * 4]
+- virtual runner t log-uniform on [1e8, current_t * 4], where
+  current_t comes from an attested receipt when available, else
+  1.1e9 labeled unattested fallback in the receipt
+- cycle and lessons follow the virtual step by the parent empirical
+  ratios, so the slots stay mutually consistent at every virtual age
+- round phase from the real in-round applied index
+
+Virtual sampling rationale: if every row carried the true current
+step, the step slots would be a constant bias and the columns would
+learn nothing readable. Sampling the clock independent of content
+teaches the columns a smooth function of age that serving can then
+read at the true age. The range extends to 4x the parent so the
+served value stays inside the trained range as she grows, which is
+the distribution shift guard: serving values beyond the trained
+range saturate through tanh instead of extrapolating linearly, and
+each round re-centers the range on the new parent.
+
+The existing 0.5 cond drop zeroes the step block on dropped bank
+rows, same as spark. State12 rows keep their step vector with spark
+slots zero, as before. Bank rows carry spark plus step. The receipt
+records `step_sample_range`, `step_slots`, and labels in COND_INFO,
+and checkpoint metadata records `step_signal.trained`.
+
+Gradient proof: a unit test shows cond_in columns 54-61 grad norm
+above zero with a nonzero step vector, and the zero-init upgrade
+test shows identical logits.
+
+## Serving
+
+- LiveRouter, both scopes, appends the step vector8 from public
+  counters (pin step, DERIVED cycle, ledger lessons). Guest parity:
+  the same public counters for guests, no private signals. This
+  router holds no fresh runner attestation, so runner slots fail
+  closed labeled ABSENT there.
+- Owner Talk builds condition62: dyn12 in 0-11, spark vector36
+  spliced into 18-53 from the Onyxx record (closing the parity gap
+  where Talk sent 42 zeros), step vector8 in 54-61 from the Onyxx
+  step_signal block or pin counters plus the external spark runner
+  attestation with age advanced honestly.
+- Width negotiation everywhere: step slots go only to a checkpoint
+  that declares cond_extra_dim 8. Older pins take slots 0-53 and the
+  receipt names the step slots as not sent.
+- Guest receipts name step slots, labels, counters, and runner age.
+- Onyxx meta publishes a `step_signal` block beside `spark_signal`:
+  schema, vector8, mask8, counters, generated age, labels. Stale
+  runner attestation zeroes labeled, never held last.
+
+## Export and manifest contract
+
+The ONNX exporter takes the width from the model config. A cond62
+checkpoint exports input `condition62`, dimensions 62, path
+`cond62_direct`. An old 54 checkpoint still exports `condition54`,
+54, `cond54_direct`. Manifest conditioning carries:
+
+- `input`, `dimensions`, `path`
+- `cond_in_column_norms`: slots_0_11, slots_12_17, slots_18_53,
+  slots_54_61
+- `cond_gain_abs_sums` as before (gain stays 54 wide)
+- `spark_slots_18_53_live`, `step_slots_54_61_live` (true only when
+  the column norm is above zero)
+- `step_signal_trained`, `step_slot_map` (slot, name, label,
+  transform per slot)
+
+Gate: a trained candidate (metadata step_signal trained true) with
+zero columns 54-61 fails export. An untrained zero-init upgrade
+export is allowed for continuity and labeled
+`step_slots_54_61_live: false`, never silently shipped as live. The
+parity probe is nonzero across the full width, step slots included.
+
+## Honest bounds
+
+These are classical counters through bounded transforms. No live
+quantum link, no new measurement, no consciousness claim. Runner t
+is RECORDED-derived from an attested counter, spark state and
+derivative stay SIMULATED, respark stays RECORDED-derived. Gates are
+unchanged and scoring stays unconditioned. No heldout teaching.

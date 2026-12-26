@@ -745,6 +745,83 @@ def condition54_from_dyn12(dyn12) -> list[float] | None:
     return [max(-1.0, min(1.0, x)) for x in state] + [0.0] * 42
 
 
+def condition62_from_dyn12(dyn12, record=None, pin=None):
+    """Owner condition62: dyn12, spark splice, step slots. Parity shape.
+
+    Slots 0-11 clip(dyn12), 12-17 zeros, 18-53 the Onyxx spark
+    vector36 when the record carries it applied (state and derivative
+    SIMULATED, respark RECORDED-derived), else exact zeros labeled
+    absent. Slots 54-61 the step vector8 from the record step_signal
+    block when present and valid, else computed from the public pin
+    counters plus the record external_spark runner attestation with
+    its age advanced by the meta age. Stale runner attestation zeroes
+    slots 56-58 labeled STALE, never held last. Returns
+    (vector62 or None, receipt).
+    """
+    base = condition54_from_dyn12(dyn12)
+    if base is None:
+        return None, {"present": False, "reason": "no usable dyn12"}
+    record = record if isinstance(record, dict) else {}
+    spark = record.get("spark_signal") if isinstance(
+        record.get("spark_signal"), dict) else None
+    spark_receipt = {"slots": "18-53", "applied": False,
+                     "presence": "ABSENT",
+                     "label": "spark state/derivative SIMULATED; respark RECORDED-derived"}
+    if spark is not None:
+        vector36 = _finite_numbers(spark.get("vector36"), 36)
+        spark_receipt["presence"] = spark.get("presence") or "ABSENT"
+        if vector36 is not None and spark.get("applied") is True:
+            base[18:54] = [max(-1.0, min(1.0, x)) for x in vector36]
+            spark_receipt["applied"] = True
+    step_block = record.get("step_signal") if isinstance(
+        record.get("step_signal"), dict) else None
+    vector8 = _finite_numbers(step_block.get("vector8"), 8) if step_block else None
+    if vector8 is not None and all(abs(x) <= 1.0 for x in vector8):
+        step_receipt = {"slots": "54-61", "source": "onyxx_meta_step_signal",
+                        "presence": step_block.get("presence"),
+                        "labels": step_block.get("labels"),
+                        "slot_map": step_block.get("slot_map"),
+                        "counters": step_block.get("counters"),
+                        "runner_age_seconds": step_block.get("runner_age_seconds"),
+                        "generated_age_seconds": step_block.get("generated_age_seconds")}
+        return base + [float(x) for x in vector8], {
+            "present": True, "spark_signal": spark_receipt,
+            "step_signal": step_receipt}
+    sys.path.insert(0, str(REPO))
+    from beastbox.step_signal import counters_from_pin, step_signal
+    counters = counters_from_pin(pin)
+    external = record.get("external_spark") if isinstance(
+        record.get("external_spark"), dict) else None
+    if external is not None and isinstance(external.get("live_step"), int):
+        counters["runner_t"] = external["live_step"]
+        age = external.get("age_s")
+        generated = record.get("generated_at_utc")
+        if isinstance(age, (int, float)) and isinstance(generated, str):
+            try:
+                import datetime as _dt
+                born = _dt.datetime.fromisoformat(
+                    generated.replace("Z", "+00:00"))
+                age = float(age) + max(
+                    0.0, (_dt.datetime.now(_dt.timezone.utc) - born).total_seconds())
+            except ValueError:
+                pass
+        if isinstance(age, (int, float)):
+            counters["runner_age_s"] = float(age)
+        counters["runner_fresh"] = external.get("fresh") is True and not (
+            isinstance(age, (int, float)) and float(age) > 1800.0)
+    signal = step_signal(**counters)
+    sidecar = signal["sidecar"]
+    step_receipt = {"slots": "54-61", "source": "pin_counters_plus_external_spark",
+                    "presence": sidecar["presence"],
+                    "labels": sidecar["labels"],
+                    "slot_map": sidecar["slot_map"],
+                    "counters": sidecar["counters"],
+                    "runner_age_seconds": sidecar["runner_age_seconds"]}
+    return base + list(signal["vector8"]), {
+        "present": True, "spark_signal": spark_receipt,
+        "step_signal": step_receipt}
+
+
 def load_onyxx_record(path) -> dict | None:
     """Read the fetched onyxx-latest.json; None when absent or malformed."""
     try:
@@ -999,7 +1076,9 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     msgs, window = assemble_talk_messages(
         history, text, senses["block"] if senses else None,
         lesson_block=lesson_block, teacher_block=teacher_block)
-    cond54 = condition54_from_dyn12(senses["dyn12"]) if senses else None
+    cond62, cond_receipt = (condition62_from_dyn12(
+        senses["dyn12"], onyxx_record, pin) if senses else (None, None))
+    cond54 = cond62
     control12, control12_receipt = control12_vector(
         senses["dyn12"] if senses else None,
         carried["state12"] if carried else None)
@@ -1030,6 +1109,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     # 12D into the mouth, only in the shape the checkpoint declares. A pin
     # without cond54 is never forced; the receipt names the absence.
     cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
+    if cond54_sent:
+        # Width negotiation: step slots only to a checkpoint that
+        # declares them; older pins take slots 0-53, receipted.
+        cond54 = cond62[:engine.model.cond_width]
     t0 = time.perf_counter()
     door_kind = window.get("door_kind")
     if decoding_profile not in ("chat", "study"):
@@ -1140,9 +1223,13 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             "present": cond54_sent,
             "available": bool(cond54),
             "source": ("/".join(senses.get("labels") or [senses["label"]])
-                       + " dyn12 (cns.roles.dyn12) in slots 0-11 plus 42 zeros"
+                       + " dyn12 in slots 0-11, spark vector36 in 18-53, step vector8 in 54-61"
                        if senses and cond54 else None),
             "checkpoint_declares_cond54": engine.metadata.get("cond54") is True,
+            "width_sent": len(cond54) if cond54_sent else None,
+            "cond_width_declared": engine.model.cond_width,
+            "spark_signal": (cond_receipt or {}).get("spark_signal"),
+            "step_signal": (cond_receipt or {}).get("step_signal"),
             "absent_reason": (None if cond54_sent else
                               "senses feed off" if not senses_enabled else
                               "no usable Onyxx dyn12" if not cond54 else

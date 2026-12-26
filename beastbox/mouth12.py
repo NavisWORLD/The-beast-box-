@@ -22,7 +22,8 @@ LABEL = ("Guest conditioning: the isolated lived descriptor (no owner state) and
 
 
 def guest_receipt(messages: list[Mapping[str, Any]], *, condition54_sent: bool, condition54_used: bool,
-                  temperature: float) -> dict[str, Any]:
+                  temperature: float, step_signal: Mapping[str, Any] | None = None,
+                  condition_width_sent: int | None = None) -> dict[str, Any]:
     descriptor = next((m.get("content") for m in messages if m.get("role") == "system"
                        and "lived-state-descriptor-v1" in str(m.get("content") or "")), None)
     return {
@@ -31,7 +32,16 @@ def guest_receipt(messages: list[Mapping[str, Any]], *, condition54_sent: bool, 
         "owner_state_used": False,
         "descriptor_sha256": sha256_text(descriptor) if isinstance(descriptor, str) else None,
         "condition54": {"source": "spark SIMULATED" if condition54_sent else None,
-                        "sent": bool(condition54_sent), "used_by_server": bool(condition54_used)},
+                        "sent": bool(condition54_sent), "used_by_server": bool(condition54_used),
+                        "width_sent": condition_width_sent},
+        "step_signal": ({"slots": "54-61",
+                         "sent": bool(condition54_sent and (condition_width_sent or 0) >= 62),
+                         "presence": step_signal.get("presence"),
+                         "labels": step_signal.get("labels"),
+                         "slot_map": step_signal.get("slot_map"),
+                         "counters": step_signal.get("counters"),
+                         "runner_age_seconds": step_signal.get("runner_age_seconds")}
+                        if isinstance(step_signal, Mapping) else None),
         "temperature": temperature,
         "label": LABEL,
         "same_pinned_brain": True,

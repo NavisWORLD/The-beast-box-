@@ -330,4 +330,6 @@ def test_export_receipt_per_range_column_norms(tmp_path):
     assert live["cond_in_column_norms"]["slots_18_53"] > 0.0
     assert live["spark_slots_18_53_live"] is True
     assert set(live["cond_in_column_norms"]) == {
-        "slots_0_11", "slots_12_17", "slots_18_53"}
+        "slots_0_11", "slots_12_17", "slots_18_53", "slots_54_61"}
+    assert live["cond_in_column_norms"]["slots_54_61"] == 0.0
+    assert live["step_slots_54_61_live"] is False

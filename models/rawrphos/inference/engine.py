@@ -40,7 +40,7 @@ class Engine:
     def info(self):
         m=self.metadata
         return {'model_id':'rawrphos-native','display_name':'RAWRPHØS','family':'RAWRPHOS',
-            'architecture':self.model.config.to_dict(),'hebbian':bool(self.model.config.hebbian),'state_mode':self.model.config.state_mode,'cond54':bool(self.model.config.cond54),'body_dim':self.model.config.body_dim,'state_width':self.model.state_width,'tokenizer_vocab_size':self.tokenizer.vocab_size,'unassigned_vocab_rows':self.model.config.vocab_size-self.tokenizer.vocab_size,'parameter_count':self.model.parameter_count(),
+            'architecture':self.model.config.to_dict(),'hebbian':bool(self.model.config.hebbian),'state_mode':self.model.config.state_mode,'cond54':bool(self.model.config.cond54),'body_dim':self.model.config.body_dim,'state_width':self.model.state_width,'cond_extra_dim':self.model.config.cond_extra_dim,'cond_width':self.model.cond_width,'tokenizer_vocab_size':self.tokenizer.vocab_size,'unassigned_vocab_rows':self.model.config.vocab_size-self.tokenizer.vocab_size,'parameter_count':self.model.parameter_count(),
             'checkpoint_sha256':m['checkpoint_sha256'],'tokenizer_sha256':m['tokenizer_sha256'],
             'context_limit':self.model.config.max_seq_len,'training_seq_len':m.get('training_seq_len'),
             'context_extrapolation_validated':False,'training_steps':m['training_steps'],
@@ -54,7 +54,7 @@ class Engine:
         if not isinstance(prompt,str) or len(prompt.encode('utf-8'))>65536: raise ValueError('invalid or oversized prompt')
         if type(max_tokens) is not int or not 1<=max_tokens<=self.max_new_tokens: raise ValueError('token budget exceeds host limit')
         cv=None if control_vector is None else torch.tensor([self.validate_control(control_vector)],dtype=torch.float32,device=self.device)
-        c54=None if condition54 is None else torch.tensor([self.validate_condition54(condition54,self.model.state_width)],dtype=torch.float32,device=self.device)
+        c54=None if condition54 is None else torch.tensor([self.validate_condition54(condition54,self.model.state_width,self.model.config.cond_extra_dim)],dtype=torch.float32,device=self.device)
         if c54 is not None and not self.model.config.cond54: raise ValueError('this model does not declare cond54')
         t0=time.perf_counter(); ids=self.tokenizer.encode(prompt,add_bos=True); tokenize=time.perf_counter()-t0
         if len(ids)+max_tokens>self.model.config.max_seq_len: raise ValueError('prompt plus output exceeds context limit')
@@ -80,24 +80,29 @@ class Engine:
             self.last_success=time.time()
         finally: self.lock.release()
     @staticmethod
-    def validate_condition54(value,state_width=54):
-        """Routed 12D+42D producer state, widened for a grown body.
+    def validate_condition54(value,state_width=54,cond_extra_dim=0):
+        """Routed producer state, widened for a grown body and step slots.
 
-        Producers emit 54 slots (12 + body 42). A grown body serves at
-        state_width 12 + body_dim (62 at body 50): the extra slots are
-        DERIVED zeros, never invented signal, matching
-        beastbox.sensor_registry.widen_condition54. A producer may also
-        send the full state_width directly. Anything else is rejected;
-        producer slots are never truncated.
+        Producers emit 54 slots (12 + body 42), the full state_width
+        (12 + body_dim), or the full cond_width (state_width plus the
+        step slots, 62 at body 42 with cond_extra_dim 8). Shorter
+        forms pad with DERIVED zeros, never invented signal, matching
+        beastbox.sensor_registry.widen_condition54. Anything else is
+        rejected; producer slots are never truncated, so a 62-wide
+        step vector sent to a 54-wide checkpoint fails closed here
+        instead of being silently cut.
         """
         if type(state_width) is not int or state_width<54:
             raise ValueError('state_width must be an integer at least 54')
-        if (not isinstance(value,list) or len(value) not in (54,state_width) or
+        if type(cond_extra_dim) is not int or cond_extra_dim<0:
+            raise ValueError('cond_extra_dim must be a non-negative integer')
+        cond_width=state_width+cond_extra_dim
+        if (not isinstance(value,list) or len(value) not in (54,state_width,cond_width) or
             any(type(x) not in (int,float) or not math.isfinite(x) or abs(x)>1 for x in value)):
             raise ValueError(
-                f'condition54 must be 54 or {state_width} finite values in [-1,1]')
+                f'condition54 must be 54, {state_width} or {cond_width} finite values in [-1,1]')
         values=[float(x) for x in value]
-        return values+[0.0]*(state_width-len(values))
+        return values+[0.0]*(cond_width-len(values))
     @staticmethod
     def validate_control(value):
         """External numeric controls are data, never model tools or authority."""
