@@ -138,6 +138,32 @@ class OnyxxMetaTests(unittest.TestCase):
         self.assertEqual(meta["sensor_status"], "hybrid")
 
 
+    def test_hebbian_cycle_block_is_carried_into_meta(self):
+        record = sample_record()
+        record["hebbian"] = {
+            "applied": True, "rule": "outer-product eta 0.01",
+            "weights_sha256": "f" * 64, "tick": 34, "factor": 0.5,
+            "dt_eff": 1.0, "weight_delta_norm": 0.0123,
+        }
+        meta = self.build(record)
+        self.assertEqual(meta["hebbian_status"], "applied")
+        self.assertEqual(meta["hebbian"]["weight_delta_norm"], 0.0123)
+        self.assertEqual(meta["hebbian"]["weights_sha256"], "f" * 64)
+        self.assertIn("heartbeat is never learning", meta["hebbian"]["label"])
+
+    def test_hebbian_absent_on_heartbeat_cycle_is_unavailable(self):
+        meta = self.build()
+        self.assertEqual(meta["hebbian_status"], "unavailable")
+        self.assertIsNone(meta["hebbian"])
+
+    def test_hebbian_invalid_delta_norm_is_rejected(self):
+        record = sample_record()
+        record["hebbian"] = {"applied": True, "weight_delta_norm": -1.0}
+        with self.assertRaises(ValueError):
+            self.build(record)
+
+
+
 
 if __name__ == "__main__":
     unittest.main()
