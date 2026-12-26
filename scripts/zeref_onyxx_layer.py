@@ -740,7 +740,62 @@ def step_signal_block(pin=None, injector=None) -> dict:
         result = absent_step_signal(
             "INVALID", f"step counters unreadable: {type(exc).__name__}")
     sidecar = result["sidecar"]
+    # Tick synapse injection receipt: applied-delta state from the
+    # training round that produced the pin, carried on the pin
+    # promotion block when present. Absent means unavailable with
+    # null deltas, never stale zeros dressed as injection state.
+    tick_synapse = {"status": "unavailable", "applied": False,
+                    "spark_columns_18_53_delta_norm_total": None,
+                    "step_columns_54_61_delta_norm_total": None,
+                    "spark_columns_18_53_delta_norm_max": None,
+                    "step_columns_54_61_delta_norm_max": None,
+                    "updates": None, "absent_updates": None,
+                    "eta": None, "delta_norm_cap": None,
+                    "source": None,
+                    "label": "tick synapse receipt unavailable on pin"}
+    try:
+        promo = pin.get("promotion") if isinstance(pin, dict) else None
+        carried = None
+        for holder in (promo, pin):
+            if isinstance(holder, dict) and isinstance(
+                    holder.get("step_signal"), dict):
+                carried = holder["step_signal"].get("tick_synapse")
+                if isinstance(carried, dict):
+                    break
+        if isinstance(carried, dict):
+            def _num(key):
+                value = carried.get(key)
+                return float(value) if isinstance(value, (int, float)) \
+                    and not isinstance(value, bool) else None
+            tick_synapse = {
+                "status": "applied" if carried.get("updates") else "recorded",
+                "applied": bool(carried.get("updates")),
+                "spark_columns_18_53_delta_norm_total": _num(
+                    "spark_columns_18_53_delta_norm_total"),
+                "step_columns_54_61_delta_norm_total": _num(
+                    "step_columns_54_61_delta_norm_total"),
+                "spark_columns_18_53_delta_norm_max": _num(
+                    "spark_columns_18_53_delta_norm_max"),
+                "step_columns_54_61_delta_norm_max": _num(
+                    "step_columns_54_61_delta_norm_max"),
+                "updates": carried.get("updates"),
+                "absent_updates": carried.get("absent_updates"),
+                "eta": _num("eta"),
+                "delta_norm_cap": _num("delta_norm_cap"),
+                "source": "pin_promotion_step_signal_receipt",
+                "kappa_mean": _num("kappa_mean"),
+                "trace_norm_after": _num("trace_norm_after"),
+                "last_tick_id": carried.get("last_tick_id"),
+                "last_zero_reason": carried.get("last_zero_reason"),
+                "last_receipt": carried.get("last_receipt"),
+                "label": carried.get("label") or (
+                    "Hebbian outer delta into cond_in columns 18-53 "
+                    "and 54-61 during training"),
+            }
+    except Exception:
+        pass
     return {"vector8": result["vector8"],
+            "tick_synapse": tick_synapse,
             "slots": sidecar["slots"],
             "applied": sidecar["applied"],
             "presence": sidecar["presence"],

@@ -370,8 +370,30 @@ def cond54_ab(model,rows):
  M=len(bank)
  res["unconditioned"]=run(None);res["zeros"]=run(lambda i:[0.]*54)
  res["state_width"]=model.state_width;res["padded_new_body_slots"]=max(0,model.state_width-54)
- res["cond_width"]=model.cond_width;res["step_slots"]="54-61 zero in this report-only A/B"
+ res["cond_width"]=model.cond_width;res["step_slots"]="54-61 tick A/B below; bank arms zero step"
  res["real_ticks"]=run(lambda i:bank[i%M]);res["mismatched_ticks"]=run(lambda i:bank[(i*7+M//2+1)%M])
+ # Conditioned heldout tick A/B, report-only: real step tick vs zero
+ # tick vs mismatched (rotated) tick on the same bank rows. Gate
+ # scoring above stays unconditioned and unchanged.
+ def run_tick(step_vec):
+  tot=0.
+  with torch.inference_mode():
+   for i,r in enumerate(rows):
+    x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]])
+    c=torch.tensor(assemble_cond_rows(model,[bank[i%M]],[step_vec]),dtype=torch.float32)
+    tot+=float(model(x,targets=y,condition54=c)["loss"])
+  return tot/len(rows)
+ if model.config.cond_extra_dim:
+  import sys;sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+  from beastbox.step_signal import step_signal as _step_fn
+  _real=_step_fn(pin_step=STEP_INFO.get("parent_step") or 54704,
+   cycle=STEP_INFO.get("parent_cycle") or 114,runner_t=1.1e9,
+   runner_fresh=True,applied_in_round=160,
+   lessons=STEP_INFO.get("parent_lessons") or 5749)["vector8"]
+  _mismatch=_real[3:]+_real[:3]
+  res["tick_ab"]={"real_tick":run_tick(_real),"zero_tick":run_tick([0.]*8),
+   "mismatched_tick":run_tick(_mismatch),
+   "label":"conditioned heldout A/B report-only; gate unconditioned unchanged"}
  # report-only (additive): the content-keyed pairing vs its own shuffled control (key shifted by a fixed odd offset)
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
  res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks + RECORDED-derived/SIMULATED-respark vectors; report-only; gate scoring unconditioned";res["respark"]=COND_INFO.get("respark")
@@ -462,6 +484,14 @@ DIRECT12=os.environ.get("ZEREF_12D_DIRECT","0")=="1"
 # with a virtual step vector sampled independent of its text. Default 0 = exact old
 # training. Gate scoring stays unconditioned; heldout untouched.
 STEP_SIGNAL=os.environ.get("ZEREF_STEP_SIGNAL","0")=="1"
+# Tick synapse (Cory 2026-12-25: sparks and ticks inject into the weights as she
+# learns, like synapses). Bounded Hebbian outer delta into cond_in columns
+# 18-53 and 54-61 after each applied optimizer step, eta 2e-4, per-step
+# delta cap 0.002, per-round net cap 0.02 per block, block norm caps
+# 0.25 spark and 0.15 step, decay 1e-3, eligibility trace rho 0.98.
+# Active only with STEP_SIGNAL. One-line
+# revert: ZEREF_TICK_SYNAPSE=0 (input conditioning only, exact prior math).
+TICK_SYNAPSE=os.environ.get("ZEREF_TICK_SYNAPSE","1")=="1"
 STEP_INFO={}
 def step_parent_counters(parent_meta):
  """Parent counters for virtual step sampling, each labeled by source.
@@ -643,7 +673,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   from rawrphos.architecture.model import upgrade_to_cond54_direct
   model=upgrade_to_cond54_direct(model)  # zero cond_in: identical logits at upgrade
   print("ZEREF_12D_DIRECT="+json.dumps({"enabled":True,"upgraded":True,"cond_in_params":model.cond_in.weight.numel()}),flush=True)
- step_counters=None
+ step_counters=None;tick_trace_state={}
  if STEP_SIGNAL and model.config.cond54_direct:
   if not model.config.cond_extra_dim:
    from rawrphos.architecture.model import upgrade_to_cond62
@@ -660,7 +690,19 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    "step_slots":_STEP_SLOT_MAP,
    "labels":"pin step, cycle, round phase, lessons DERIVED; runner t and phase RECORDED-derived virtual draws",
    "sampling":"per row virtual step log-uniform independent of text; cycle and lessons by parent empirical ratios; round phase from in-round applied index",
-   "drop":COND54_DROP})
+   "drop":COND54_DROP,
+   "tick_synapse":{"enabled":bool(TICK_SYNAPSE),"eta":2e-4,"decay":1e-3,
+    "delta_norm_cap":0.002,"round_net_cap":0.02,
+    "block_norm_caps":[0.25,0.15],"updates":0,"absent_updates":0,
+    "dropped_rows":0,"kappa_mean_total":0.0,
+    "spark_columns_18_53_delta_norm_total":0.0,
+    "step_columns_54_61_delta_norm_total":0.0,
+    "spark_columns_18_53_delta_norm_max":0.0,
+    "step_columns_54_61_delta_norm_max":0.0,
+    "spark_columns_18_53_intended_delta_norm_total":0.0,
+    "step_columns_54_61_intended_delta_norm_total":0.0,
+    "trace_norm_after":0.0,"last_tick_id":None,"last_zero_reason":None,
+    "label":"Hebbian per-row covariance plus eligibility trace delta, spark SIMULATED plus respark RECORDED-derived pre, step DERIVED and RECORDED-derived pre, post is hidden at cond_in injection centered unit-normalized"}})
   COND_INFO.update({"step_signal":STEP_INFO,"step_sample_range":STEP_INFO["step_sample_range"],
    "step_slots":"54-61","step_labels":STEP_INFO["labels"]})
   print("ZEREF_STEP_SIGNAL="+json.dumps(STEP_INFO,sort_keys=True),flush=True)
@@ -850,7 +892,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   m12_on=MOUTH12 and model.config.cond54
   if m12_on:batch=M12.apply_dropout(batch,gm,M12.text_drop(),MOUTH12_INFO.setdefault("tally",{}))
   x,y,m=collate(batch)
-  cond=None
+  cond=None;dropped=[False]*len(batch)
   if model.config.cond54 and _COND_BANK:
    dropped=[float(torch.rand(1,generator=gc))<COND54_DROP for _ in range(len(batch))]
    rowsc=[[0.]*54 if dropped[j] else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
@@ -908,6 +950,31 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    opt.zero_grad(set_to_none=True);continue
   gnorms.append(gn)
   opt.step();applied+=1
+  if TICK_SYNAPSE and step_counters is not None and cond is not None:
+   # Tick synapse injection: per-row covariance delta into cond_in
+   # columns 18-53 and 54-61, kappa from runner phase slots 57-58
+   # against round phase slots 59-60, eligibility trace armed by
+   # this tick and spent by this learning event. Post rows are the
+   # hidden activity at the cond_in injection point (token stream
+   # mean per row), centered and unit-normalized in the update.
+   # Dropped rows are exact zero and counted. Spark bank ticks are
+   # historical training rows, runner draws are virtual fresh.
+   from rawrphos.architecture.model import tick_synapse_update
+   with torch.no_grad():_post_rows=model.token(x).detach().mean(1)
+   _syn=tick_synapse_update(model,cond[:,18:54],
+    cond[:,model.state_width:model.state_width+8],_post_rows,
+    trace_state=tick_trace_state,tick_id=f"applied-{applied}",
+    runner_age_s=0.0,learning_event=True,dropped=dropped)
+   _acc=STEP_INFO["tick_synapse"];_acc["updates"]+=1
+   if not _syn["applied"]:_acc["absent_updates"]+=1
+   _acc["dropped_rows"]+=_syn["dropped_rows"]
+   _acc["kappa_mean_total"]+=_syn["kappa_mean"] or 0.0
+   _acc["trace_norm_after"]=_syn["trace_norm_after"]
+   _acc["last_tick_id"]=_syn["tick_id"];_acc["last_zero_reason"]=_syn["zero_reason"]
+   _acc["last_receipt"]=_syn
+   for _k in ("spark_columns_18_53_delta_norm","step_columns_54_61_delta_norm"):
+    _acc[_k+"_total"]+=_syn[_k];_acc[_k+"_max"]=max(_acc[_k+"_max"],_syn[_k])
+    _acc[_k.replace("_delta_norm","_intended_delta_norm")+"_total"]+=_syn[_k.replace("_delta_norm","_intended_delta_norm")]
   if MOUTH12 and model.config.cond54:M12.floor_gain(model,M12.gain_floor())
   if ema is not None:
    with torch.no_grad():

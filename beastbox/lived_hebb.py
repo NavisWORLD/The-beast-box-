@@ -181,3 +181,51 @@ def replay_weights(initial_state: Sequence[float], events: Sequence[Mapping[str,
                 {"state12": state}, body["sample"], step=int(body["sequence"]),
             )
     return weights
+
+
+def tick_trace_spend(weights, pre, post, spark_factor: float = 1.0,
+                     eta: float = 0.005, cap: float = 0.01):
+    """Spend a tick trace into carried 12x12 lived weights, bounded.
+
+    delta = eta * spark_factor * outer(post_centered_unit, pre_centered),
+    delta norm capped at cap, weights clipped to [0, 1] as lived-hebb-v1.
+    Returns (new_weights, receipt). This is the carried lived matrix
+    only; it never writes pinned serving weights.
+    """
+    factor = clamp_factor(spark_factor)
+    pre_c = [float(v) for v in pre]
+    post_c = [float(v) for v in post]
+    if len(pre_c) != 12 or len(post_c) != 12:
+        raise ValueError("tick trace spend needs 12-wide pre and post")
+    pre_mean = sum(pre_c) / 12.0
+    post_mean = sum(post_c) / 12.0
+    pre_c = [v - pre_mean for v in pre_c]
+    post_c = [v - post_mean for v in post_c]
+    post_norm = math.sqrt(sum(v * v for v in post_c))
+    receipt = {"schema": "zeref-tick-synapse-carried/v1", "eta": eta,
+               "cap": cap, "spark_factor": factor, "applied": False,
+               "delta_norm": 0.0, "intended_delta_norm": 0.0,
+               "pinned_serving_write": False,
+               "label": "carried lived 12x12 only, never pinned serving weights"}
+    if post_norm == 0.0 or all(v == 0.0 for v in pre_c):
+        receipt["zero_reason"] = "absent_or_stale_tick"
+        return [list(row) for row in weights], receipt
+    post_unit = [v / post_norm for v in post_c]
+    delta = [[eta * factor * post_unit[i] * pre_c[j] for j in range(12)]
+             for i in range(12)]
+    intended = math.sqrt(sum(v * v for row in delta for v in row))
+    receipt["intended_delta_norm"] = intended
+    scale = cap / intended if intended > cap else 1.0
+    out = []
+    applied_sq = 0.0
+    for i in range(12):
+        row = []
+        for j in range(12):
+            current = float(weights[i][j])
+            nxt = min(1.0, max(0.0, current + delta[i][j] * scale))
+            applied_sq += (nxt - current) ** 2
+            row.append(nxt)
+        out.append(row)
+    receipt["delta_norm"] = math.sqrt(applied_sq)
+    receipt["applied"] = receipt["delta_norm"] > 0.0
+    return out, receipt

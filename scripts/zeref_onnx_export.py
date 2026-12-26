@@ -182,6 +182,8 @@ def condition54_weight_receipt(model, checkpoint: Path) -> dict:
         "spark_slots_18_53_live": bool(spark_range_norm > 0.0),
         "step_slots_54_61_live": bool(step_range_norm > 0.0),
         "step_signal_trained": step_trained,
+        "tick_synapse": ((step_meta.get("receipt") or {}).get("tick_synapse")
+                         if isinstance(step_meta.get("receipt"), dict) else None),
         "step_slot_map": step_slot_map,
         "trained_steps": trained_steps,
         "direct_optimizer_member": "cond_in.weight",

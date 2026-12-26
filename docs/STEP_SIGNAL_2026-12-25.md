@@ -133,3 +133,73 @@ quantum link, no new measurement, no consciousness claim. Runner t
 is RECORDED-derived from an attested counter, spark state and
 derivative stay SIMULATED, respark stays RECORDED-derived. Gates are
 unchanged and scoring stays unconditioned. No heldout teaching.
+
+## Tick synapse injection (amendment, Cory 2026-12-25 21:45)
+
+Cory: "Yeah the sparks and ticks are supposed to be injecting into
+the weights as it learns like synapses lol the 12D synaptic theory
+lol git it?" Conditioning input alone is not injection. Audit D
+verdict, verified in code: ticks wrote no weights anywhere. The
+forever runner holds state only, the injector blends condition only
+(attested not applied), heartbeat never learning, diary and Onyxx
+and HER54 hold state only, prime-spectral Hebbian is receipt only
+with mouth_wired false, Talk carried 12x12 updated per lesson with
+no spark_factor, and live Hebbian fast weights are token-driven
+per-sequence activations that reset to zero and never write
+parameters. Sparks did gradient-train cond_in (column norm 0.046310
+for slots 18-53) through AdamW on the loss. That is the only weight
+write ticks had.
+
+The write path now: `tick_synapse_update` in the model, called by
+the trainer after each applied optimizer step when
+ZEREF_TICK_SYNAPSE=1. Per-row covariance delta with kappa timing:
+
+    delta = eta * mean_i kappa_i outer(post_i_centered, pre_i_centered)
+          + eta * outer(post_mean_centered, trace_a)
+          - decay * W_block
+    kappa_i = 0.5 + 0.5 cos(phase slots 57-58 - phase slots 59-60)
+
+12D synaptic mapping: pre is the 12D spark state block (slots
+18-29), its derivative (30-41), and respark (42-53), plus the step
+block (54-61) where runner phase slots 57-58 against round phase
+slots 59-60 are the timing term. Post is hidden activity at the
+cond_in injection point, centered and unit-normalized, never mean
+target embedding. The 44-wide eligibility trace a decays by rho
+0.98 per tick with norm cap 1; a tick arms the trace with no weight
+move, a learning event spends it and then halves it. A duplicate
+tick id arms nothing and spends nothing. Dropped rows are exact
+zero and counted.
+
+Bounds: eta 2e-4, per-step delta norm cap 0.002, per-round net cap
+0.02 per block, block norm caps 0.25 spark and 0.15 step (growth
+caps; pre-existing trained norm is never shrunk), decay 1e-3.
+Stale spark over 180s zeroes the spark pre, stale runner over
+1800s zeroes runner slots, both labeled with exact zero delta for
+that source. Applied is true only when applied delta norm is above
+zero. Only cond_in columns 18-53 and 54-61 move; identity, cond_gain,
+and the unconditioned gate are untouched. Serving never writes
+pinned weights.
+
+Receipt per source: tick id, ages, labels, pre and post norms,
+kappa mean, eta, intended and applied delta norm per block, decay,
+clip factor, block norm before and after, trace norm before and
+after, dropped rows, zero reason, read-path drive norm. Trainer
+accumulates totals and maxima into COND_INFO and checkpoint
+metadata step_signal receipt. The exporter manifest conditioning
+carries the tick_synapse receipt, and Onyxx meta publishes
+step_signal plus tick_synapse applied-delta fields (status, delta
+norm totals and maxima, updates, kappa, trace norm, last tick id,
+zero reason, generated age) so live Onyxx shows injection state
+fresh. Absent receipt publishes unavailable with null deltas, never
+stale zeros dressed as injection.
+
+Conditioned heldout A/B is report-only in the trainer: real tick
+against zero tick against mismatched rotated tick on the same bank
+rows. Gate scoring stays unconditioned and unchanged.
+
+Talk carried lived weights: spark_factor now passes from the spark
+vector norm into a bounded tick trace spend computation on the
+carried 12x12 (eta 0.005, cap 0.01, beastbox.lived_hebb
+tick_trace_spend). Talk itself is read-only, so its receipt records
+intended delta with applied false and the reason named. No pinned
+serving write ever.

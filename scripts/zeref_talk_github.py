@@ -878,6 +878,7 @@ def load_hebbian_carried(path) -> dict | None:
         return None
     return {"step": state.get("step") if isinstance(state.get("step"), int) else None,
             "weight_norm": norm, "state12": state12,
+            "weights": weights if norm is not None else None,
             "last_lesson_hash": state.get("last_lesson_hash")}
 
 
@@ -1193,6 +1194,32 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     selected_index = select_candidate(candidates)
     selected = candidates[selected_index]
     reply = selected["reply"]
+    # Carried lived tick synapse receipt: spark_factor from the spark
+    # vector norm, intended delta into the carried 12x12 at eta 0.005
+    # cap 0.01. Talk is read-only here, so applied stays False with
+    # the reason named; pinned serving weights are never written.
+    carried_tick = None
+    if carried and carried.get("weights") and senses and senses.get("dyn12"):
+        sys.path.insert(0, str(REPO))
+        from beastbox.lived_hebb import tick_trace_spend
+        from beastbox.spark_hebb import spark_rate_factor
+        spark_block = (cond_receipt or {}).get("spark_signal") or {}
+        spark_vec = []
+        if isinstance(onyxx_record, dict) and isinstance(
+                onyxx_record.get("spark_signal"), dict):
+            spark_vec = _finite_numbers(
+                onyxx_record["spark_signal"].get("vector36"), 36) or []
+        amplitude = (math.sqrt(sum(v * v for v in spark_vec)) / 6.0
+                     if spark_vec and spark_block.get("applied") else None)
+        factor = spark_rate_factor(amplitude)
+        pre12 = spark_vec[:12] if len(spark_vec) == 36 else [0.0] * 12
+        _new_weights, carried_tick = tick_trace_spend(
+            carried["weights"], pre12, senses["dyn12"], spark_factor=factor)
+        carried_tick = dict(carried_tick)
+        carried_tick["intended_delta_norm"] = carried_tick["delta_norm"]
+        carried_tick["delta_norm"] = 0.0
+        carried_tick["applied"] = False
+        carried_tick["zero_reason"] = "talk_read_only_carried_state_no_write"
     fold_receipt = tokenizer_fold_receipt(
         msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
     return {
@@ -1239,7 +1266,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "hebbian_carried": ({"step": carried["step"],
                              "weight_norm": carried["weight_norm"],
                              "state12_present": carried["state12"] is not None,
-                             "last_lesson_hash": carried["last_lesson_hash"]}
+                             "last_lesson_hash": carried["last_lesson_hash"],
+                             "tick_synapse": carried_tick}
                             if carried else None),
         "teacher_lesson_context": lesson,
         "teacher_connecting": teacher_connecting,

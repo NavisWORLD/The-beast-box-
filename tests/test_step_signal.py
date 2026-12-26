@@ -344,3 +344,139 @@ def test_export_receipt_step_norm_and_gate(tmp_path):
     assert live["cond_in_column_norms"]["slots_54_61"] > 0.0
     assert live["step_slots_54_61_live"] is True
     assert live["spark_slots_18_53_live"] is True
+
+
+def test_tick_synapse_applied_delta_proof():
+    torch = pytest.importorskip("torch")
+    from rawrphos.architecture.model import tick_synapse_update, upgrade_to_cond62
+    torch.manual_seed(3)
+    model = upgrade_to_cond62(_small_cond54(torch)).eval()
+    before = {k: v.detach().clone() for k, v in model.state_dict().items()}
+    spark = step_signal(pin_step=54704, cycle=114, runner_t=1100000000,
+                        runner_age_s=30, applied_in_round=37, lessons=5749)
+    pre_spark = [[0.4 + 0.01 * i for i in range(36)],
+                 [0.2 - 0.01 * i for i in range(36)],
+                 [0.3] * 36, [-0.1] * 36]
+    pre_step = [spark["vector8"]] * 4
+    post = torch.randn(4, 32)
+    state = {}
+    # Tick arms the trace with no weight move.
+    armed = tick_synapse_update(model, pre_spark, pre_step, post,
+                                trace_state=state, tick_id="t1",
+                                learning_event=False)
+    assert armed["applied"] is False
+    assert armed["zero_reason"] == "tick_armed_no_learning_event"
+    assert armed["trace_norm_after"] > 0.0
+    assert torch.equal(model.cond_in.weight.detach(), before["cond_in.weight"])
+    receipt = tick_synapse_update(model, pre_spark, pre_step, post,
+                                  trace_state=state, tick_id="t2",
+                                  spark_age_s=30, runner_age_s=30,
+                                  dropped=[False, False, False, True])
+    assert receipt["applied"] is True
+    assert receipt["eta"] == 2e-4 and receipt["decay"] == 1e-3
+    assert receipt["spark_columns_18_53_delta_norm"] - 1e-9 > 0.0
+    assert receipt["step_columns_54_61_delta_norm"] > 0.0
+    assert receipt["spark_columns_18_53_intended_delta_norm"] >= receipt[
+        "spark_columns_18_53_delta_norm"] - 1e-9
+    total = math.hypot(receipt["spark_columns_18_53_delta_norm"] - 1e-9,
+                       receipt["step_columns_54_61_delta_norm"])
+    assert total <= 0.002 + 1e-9
+    assert receipt["kappa_mean"] is not None
+    assert 0.0 <= receipt["kappa_mean"] <= 1.0
+    assert receipt["dropped_rows"] == 1
+    assert receipt["trace_norm_after"] == pytest.approx(
+        receipt["trace_norm_before"] * 0.5, rel=0.2)
+    assert receipt["read_path_drive_norm"] > 0.0
+    after = model.state_dict()
+    for name, tensor in after.items():
+        if name == "cond_in.weight":
+            assert torch.equal(tensor[:, :18], before[name][:, :18])
+            assert not torch.equal(tensor[:, 18:54], before[name][:, 18:54])
+        else:
+            assert torch.equal(tensor, before[name]), name
+    # Duplicate tick id: no new event, exact zero.
+    snapshot = model.cond_in.weight.detach().clone()
+    dup = tick_synapse_update(model, pre_spark, pre_step, post,
+                              trace_state=state, tick_id="t2")
+    assert dup["applied"] is False and dup["zero_reason"] == "duplicate_tick"
+    assert torch.equal(model.cond_in.weight.detach(), snapshot)
+    # Stale spark and runner: zero delta for those sources, labeled.
+    stale = tick_synapse_update(model, pre_spark, pre_step, post,
+                                trace_state={}, tick_id="t3",
+                                spark_age_s=9999, runner_age_s=99999)
+    assert stale["spark_columns_18_53_delta_norm"] == 0.0
+    assert "spark_stale" in stale["zero_reason"]
+    assert "runner_stale" in stale["zero_reason"]
+    # Absent tick: exact zero, applied false.
+    absent = tick_synapse_update(model, [0.0] * 36, [0.0] * 8,
+                                 torch.randn(32), trace_state={},
+                                 tick_id="t4")
+    assert absent["applied"] is False
+    assert absent["spark_columns_18_53_delta_norm"] == 0.0
+    # Caps hold under a huge eta request and round net cap binds.
+    capped_state = {"round_net_spark": 0.02, "round_net_step": 0.02}
+    capped = tick_synapse_update(model, pre_spark, pre_step, post,
+                                 eta=10.0, trace_state=capped_state,
+                                 tick_id="t5")
+    assert capped["applied"] is False
+    assert "round_net_cap" in capped["zero_reason"]
+    # Block caps bound growth; pre-existing trained norm is never shrunk.
+    assert model.cond_in.weight[:, 54:62].norm().item() <= 0.15 + 1e-6
+    with pytest.raises(ValueError):
+        tick_synapse_update(model, [2.0] * 36, [0.0] * 8, torch.randn(32))
+
+
+def test_carried_tick_trace_spend_bounded():
+    from beastbox.lived_hebb import tick_trace_spend
+    weights = [[0.5] * 12 for _ in range(12)]
+    out, receipt = tick_trace_spend(
+        weights, [0.8, -0.4] * 6, [0.6, -0.2] * 6, spark_factor=2.0)
+    assert receipt["applied"] is True
+    assert receipt["delta_norm"] <= 0.01 + 1e-9
+    assert receipt["eta"] == 0.005 and receipt["cap"] == 0.01
+    assert receipt["pinned_serving_write"] is False
+    assert out != weights
+    same, absent = tick_trace_spend(weights, [0.0] * 12, [0.5] * 12)
+    assert same == weights and absent["applied"] is False
+
+
+def test_onyxx_tick_synapse_receipt_fresh_not_stale_zeros():
+    import zeref_onyxx_layer as layer
+    import zeref_onyxx_meta as meta
+    pin = dict(PIN)
+    pin["promotion"] = {"ledger_accounting": {"S_taught_lessons": 5749},
+                        "step_signal": {"tick_synapse": {
+                            "updates": 320, "absent_updates": 4,
+                            "spark_columns_18_53_delta_norm_total": 1.25,
+                            "step_columns_54_61_delta_norm_total": 0.5,
+                            "spark_columns_18_53_delta_norm_max": 0.008,
+                            "step_columns_54_61_delta_norm_max": 0.004,
+                            "eta": 0.001, "delta_norm_cap": 0.01}}}
+    block = layer.step_signal_block(pin, None)
+    syn = block["tick_synapse"]
+    assert syn["status"] == "applied" and syn["applied"] is True
+    assert syn["spark_columns_18_53_delta_norm_total"] == 1.25
+    assert syn["step_columns_54_61_delta_norm_total"] == 0.5
+    assert syn["source"] == "pin_promotion_step_signal_receipt"
+    bare = layer.step_signal_block(PIN, None)["tick_synapse"]
+    assert bare["status"] == "unavailable"
+    assert bare["spark_columns_18_53_delta_norm_total"] is None
+    record = {
+        "schema": "zeref-onyxx-layer-cycle/v1", "tick": 34,
+        "chain_verified": True, "mode": "heartbeat", "chain_seq": 33,
+        "chain_head": "a" * 64, "appetite": {"spark_live": None},
+        "world_spark": {"state12": [0.1] * 12, "condition54": [0.2] * 54,
+                        "state_sha256": "b" * 64,
+                        "info": {"steps": 34, "p": 0.92, "activity": 0.04,
+                                 "spark_max_abs": 0.18}},
+        "her54": {"energy_measured": 1.2, "energy_deterministic": 1.19,
+                  "entropy54": 3.4, "polarity_entropy8": 2.0,
+                  "output_condition54": [0.25] * 54, "simulated": True},
+        "onyxx_sensors": None, "injector": None, "step_signal": block,
+    }
+    built = meta.build_meta(record, "1", "owner/repo", "c" * 40,
+                            "d" * 64, "e" * 64,
+                            generated_at="2026-12-25T00:00:00Z")
+    assert built["tick_synapse_status"] == "applied"
+    assert built["tick_synapse"]["updates"] == 320
+    assert built["step_signal"]["tick_synapse"]["eta"] == 0.001

@@ -470,6 +470,7 @@ jobs:
           ZEREF_12D_DIRECT: '1'
           # Step signal ON (2026-12-25): cond62 slots 54-61 train on virtual step draws independent of text; zero-init upgrade, gate unconditioned. One-line revert: '0'.
           ZEREF_STEP_SIGNAL: '1'
+          ZEREF_TICK_SYNAPSE: '1'  # bounded Hebbian tick delta into cond_in columns 18-53 and 54-61 as she learns
           ZEREF_GROW_LAYERS: ${{ steps.growth.outputs.add_layers || '0' }}
           # Width/vocab growth (2026-12-20): dispatch inputs only, schedule runs stay 0 (off).
           # Function preserving zero-init expansion in the trainer; same gate bars decide.
@@ -517,7 +518,7 @@ jobs:
           {
             printf 'export ZEREF_006_JOB_T0_UNIX=%q\n' "${ZEREF_006_JOB_T0_UNIX:-0}"
             for k in ZEREF_COND54 ZEREF_SPARK_TICKS ZEREF_006_PUBLIC_REF_DIR ZEREF_HEBBIAN ZEREF_TRINITY ZEREF_006_LR ZEREF_GEAR_LR_MULT \
-                     ZEREF_12D_MOUTH ZEREF_12D_DIRECT ZEREF_STEP_SIGNAL ZEREF_GROW_LAYERS ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN ZEREF_GROWTH_WIP_OUT ZEREF_006_CANDIDATES ZEREF_006_CANDIDATE_BUDGET_S \
+                     ZEREF_12D_MOUTH ZEREF_12D_DIRECT ZEREF_STEP_SIGNAL ZEREF_TICK_SYNAPSE ZEREF_GROW_LAYERS ZEREF_GROW_WIDTH ZEREF_GROW_VOCAB ZEREF_GROW_BODY ZEREF_GROWTH_WIP_IN ZEREF_GROWTH_WIP_OUT ZEREF_006_CANDIDATES ZEREF_006_CANDIDATE_BUDGET_S \
                      ZEREF_006_TIME_BUDGET_S ZEREF_006_GRAD_CKPT_EVERY ZEREF_006_LENGTH_GROUPING ZEREF_006_GROUP_MAX_TOKENS ZEREF_006_LOSS_WEIGHTING \
                      ZEREF_006_JOB_DEADLINE_S ZEREF_006_FINAL_RESERVE_S ZEREF_006_VARIANT_SLACK_S ZEREF_006_PHASE_TIMEOUT_S; do
               printf 'export %s=%q\n' "$k" "${!k}"

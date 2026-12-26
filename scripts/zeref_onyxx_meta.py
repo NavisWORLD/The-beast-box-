@@ -116,6 +116,17 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                            for v in vector8)):
             raise ValueError("step_signal vector8 must hold 8 finite values in [-1, 1]")
         step_signal = dict(step_signal)
+        tick_synapse = step_signal.get("tick_synapse")
+        if tick_synapse is not None and not isinstance(tick_synapse, dict):
+            raise ValueError("step_signal tick_synapse must be an object")
+        if isinstance(tick_synapse, dict):
+            for key in ("spark_columns_18_53_delta_norm_total",
+                        "step_columns_54_61_delta_norm_total",
+                        "spark_columns_18_53_delta_norm_max",
+                        "step_columns_54_61_delta_norm_max"):
+                value = tick_synapse.get(key)
+                if value is not None and not (_finite(value) and float(value) >= 0):
+                    raise ValueError(f"tick_synapse {key} must be a non-negative number or null")
         step_signal["generated_at_utc"] = generated_at
         try:
             born = dt.datetime.fromisoformat(
@@ -208,6 +219,12 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             "unavailable" if not isinstance(step_signal, dict)
             else str(step_signal.get("presence") or "absent").lower()),
         "step_signal": step_signal,
+        "tick_synapse_status": (
+            "unavailable" if not isinstance(step_signal, dict)
+            or not isinstance(step_signal.get("tick_synapse"), dict)
+            else str(step_signal["tick_synapse"].get("status") or "unavailable")),
+        "tick_synapse": (step_signal.get("tick_synapse")
+                         if isinstance(step_signal, dict) else None),
     }
 
 
