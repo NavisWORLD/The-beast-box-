@@ -1,29 +1,29 @@
 {
- "disk_free_mb": 79625,
+ "disk_free_mb": 79623,
  "last_batch": {
-  "grad_norm": 13.769697189331055,
+  "grad_norm": 7.77681303024292,
   "sources": {
-   "dolly-15k-cc-by-sa-3.0": 1,
+   "dolly-15k-cc-by-sa-3.0": 3,
    "game": 1,
-   "zeref-identity-001": 1,
-   "zeref-knowledge-002": 1,
-   "zeref-lessons-003": 2,
+   "talk006-alien-authored": 1,
    "zeref-lessons-004": 2,
-   "zeref-lessons-006": 6,
-   "zeref-qa-001": 1,
+   "zeref-lessons-006": 4,
+   "zeref-music-001": 1,
+   "zeref-talk-teacher": 2,
+   "zeref-warm-001": 1,
    "zeref-world-001": 1
   },
-  "step": 320
+  "step": 309
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 115, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"ade3a6f07cf0f77958d959fbaf67201375db26f07c08e1692fad70aaf06c7df4\", \"candidate\": \"2eda9299bc3d2dcf1876acec45b906b474098a07adbbf42277f9aaeb7d02",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 7, \"B\": 11, \"DOWN\": 9, \"LEFT\": 14, \"RIGHT\": 10, \"UP\": 5}, \"unique_before_frame_summaries\": 31, \"unique_after_frame_summaries\": 32, \"different_before_after_summarie",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 311, \"attempted_updates\": 320, \"checkpoint_preserved\": true}"
+  "ZEREF_006_SELECTION_BARS={\"chat_a\": 3.395237930989265, \"pin_chat_a\": 3.378346199989319, \"pin_retention\": 4.433866024017334, \"retention\": 4.877252626419068, \"source\": \"public_pin\"}",
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 312, \"best_in_cycle_min_selection_score\": 3.377818618118763, \"best_in_cycle_selection_score\": 3.381203903257847, \"best_in_cycle_skipped_before_kept\": 8, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 1, \"chat_a_nll\": 3.381203903257847, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
  ],
- "log_bytes": 462905,
- "mem_available_mb": 15011,
- "run_id": "51829037975",
+ "log_bytes": 438287,
+ "mem_available_mb": 13880,
+ "run_id": "51905467430",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798227521.5549119
+ "trainer_rss_mb": 1276,
+ "ts": 1798269430.1211085
 }
