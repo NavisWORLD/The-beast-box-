@@ -54,9 +54,9 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
 
 def test_recorded_manifest_provenance():
     p = MANIFEST["provenance"]
-    assert p["training_steps"] == 55344
-    assert p["checkpoint_sha256"].startswith("f2b7286a5c85")
-    assert p["release_tag"] == "zeref-006-cycle-116-f2b7286a5c85"
+    assert p["training_steps"] == 55664
+    assert p["checkpoint_sha256"].startswith("3b75250d0746")
+    assert p["release_tag"] == "zeref-006-cycle-117-3b75250d0746"
     assert MANIFEST["parity"]["onnxruntime_python_vs_torch_greedy"] == "9/9"
     assert all(c["bytes"] < 50_000_000 for c in MANIFEST["onnx"]["chunks"])
     assert sum(c["bytes"] for c in MANIFEST["onnx"]["chunks"]) == MANIFEST["onnx"]["bytes"]
