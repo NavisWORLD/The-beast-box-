@@ -64,14 +64,29 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
-          RUN_ID=$(gh api "repos/${{ github.repository }}/actions/workflows/zeref-browser-brain-export.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
-          [ -n "$RUN_ID" ] && [ "$RUN_ID" != "null" ] || { echo "no successful export run found"; exit 1; }
+          # A no-op export run (pin already matches the landed manifest, or
+          # an export PR is already open) succeeds with a manifest-only
+          # artifact of a few KB. Picking simply the latest successful run
+          # then fails verification against a manifest whose release does
+          # not exist yet (run 52028278090, 2026-12-26, after no-op export
+          # 52028150902). Scan recent successful export runs and pick the
+          # first whose artifact is large enough to carry the ONNX chunks.
+          # The verify step below still fails closed against the manifest
+          # on main, so an older or unmerged export cannot publish.
+          RUN_ID=""
+          ART_NAME=""
+          for CANDIDATE in $(gh api "repos/${{ github.repository }}/actions/workflows/zeref-browser-brain-export.yml/runs?status=success&per_page=20" --jq '.workflow_runs[].id'); do
+            CANDIDATE_ART=$(gh api "repos/${{ github.repository }}/actions/runs/$CANDIDATE/artifacts?per_page=100" --jq "[.artifacts[] | select(.name | startswith(\"zeref-browser-brain-export-$CANDIDATE\")) | select(.size_in_bytes > 1000000)][0].name // empty")
+            if [ -n "$CANDIDATE_ART" ]; then
+              RUN_ID="$CANDIDATE"
+              ART_NAME="$CANDIDATE_ART"
+              break
+            fi
+            echo "skipping export run $CANDIDATE: no chunk-carrying artifact (no-op export)"
+          done
+          [ -n "$RUN_ID" ] || { echo "no successful export run with chunks found"; exit 1; }
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "latest successful export run: $RUN_ID"
-          # The export artifact name carries the run attempt suffix
-          # (zeref-browser-brain-export-<run-id>-<attempt>), so resolve the
-          # exact name from the API instead of guessing it.
-          ART_NAME=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq "[.artifacts[] | select(.name | startswith(\"zeref-browser-brain-export-$RUN_ID\"))][0].name // empty")
+          echo "latest chunk-carrying successful export run: $RUN_ID"
           [ -n "$ART_NAME" ] || { echo "no export artifact found for run $RUN_ID"; exit 1; }
           echo "artifact_name=$ART_NAME" >> "$GITHUB_OUTPUT"
           echo "export artifact: $ART_NAME"
