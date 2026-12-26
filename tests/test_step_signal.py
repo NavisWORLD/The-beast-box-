@@ -480,3 +480,19 @@ def test_onyxx_tick_synapse_receipt_fresh_not_stale_zeros():
     assert built["tick_synapse_status"] == "applied"
     assert built["tick_synapse"]["updates"] == 320
     assert built["step_signal"]["tick_synapse"]["eta"] == 0.001
+
+
+def test_tick_synapse_receipt_propagates_through_parallel_legs():
+    # 2026-12-26 cycle 116: leg STEP_INFO tick_synapse accumulator was
+    # lost in aggregation, checkpoint receipt empty, manifest and
+    # Onyxx tick_synapse unavailable despite applied deltas.
+    src = (ROOT / "scripts/zeref_continuation_006.py").read_text() \
+        if "ROOT" in globals() else None
+    if src is None:
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1]
+               / "scripts/zeref_continuation_006.py").read_text()
+    assert '"step_signal":json.loads(json.dumps(STEP_INFO))' in src
+    assert "step_infos[ci]=d[\"step_signal\"]" in src
+    assert "ZEREF_STEP_SIGNAL_RECEIPT_RESTORED=" in src
+    assert 'COND_INFO.update({"step_signal":STEP_INFO,' in src

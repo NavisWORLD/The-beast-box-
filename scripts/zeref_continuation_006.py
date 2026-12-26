@@ -1137,6 +1137,13 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
   "skipped_batches":len(SKIPPED),"elapsed_s":round(time.perf_counter()-t_c,1)}
  print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
  save_json(CYCLE_DIR/f"candidate-{ci}.json",{"rec":rec,"limits_hit":list(LIMITS_HIT),"mouth12":MOUTH12_INFO,
+  # Step signal receipt propagation (2026-12-26): the leg process owns
+  # STEP_INFO with the tick_synapse accumulator. Without carrying it in
+  # the candidate receipt, the aggregate final process writes an empty
+  # receipt into checkpoint metadata and the report, so the exporter
+  # manifest and Onyxx publish tick_synapse unavailable even though
+  # the leg applied deltas. Deep copy: STEP_INFO keeps mutating.
+  "step_signal":json.loads(json.dumps(STEP_INFO)),
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]})
  best_p=CYCLE_DIR/"best.json"
  best=json.loads(best_p.read_text()) if best_p.is_file() else None
@@ -1159,6 +1166,7 @@ def split_final_state(parent,selection_bars_actual=None):
  cstate=json.loads(cp.read_text()) if cp.is_file() else None
  control=cstate["control"] if cstate else {"unavailable_in_split_round":True,"not_fabricated":True}
  cands=[];infos=[cstate.get("mouth12") if cstate else None];LIMITS_HIT[:]=list(cstate.get("limits_hit",[])) if cstate else []
+ step_infos={}
  for ci in range(N_CANDIDATES):
   f=CYCLE_DIR/f"candidate-{ci}.json"
   if not f.is_file():
@@ -1167,6 +1175,7 @@ def split_final_state(parent,selection_bars_actual=None):
   if "rec" not in d:continue  # skipped by the budget/job clock (its own receipt was printed in its step)
   if d.get("parent_checkpoint_sha256")!=parent["metadata"]["checkpoint_sha256"]:raise ValueError("cycle receipt from a different training parent")
   cands.append(d["rec"]);infos.append(d.get("mouth12"));LIMITS_HIT.extend(d.get("limits_hit",[]))
+  if isinstance(d.get("step_signal"),dict):step_infos[ci]=d["step_signal"]
  if not cands:raise RuntimeError("No candidate finished in this split round; nothing to score")
  st=torch.load(CYCLE_DIR/"best-state.pt",map_location="cpu",weights_only=False)
  best=json.loads((CYCLE_DIR/"best.json").read_text())
@@ -1178,6 +1187,19 @@ def split_final_state(parent,selection_bars_actual=None):
  opt.load_state_dict(st["optimizer"])
  gen=torch.Generator();gen.set_state(st["data_rng"])
  MOUTH12_INFO.clear();MOUTH12_INFO.update(_merge_mouth12(infos))
+ # Restore the selected candidate leg STEP_INFO so checkpoint metadata,
+ # the report bank, the exporter manifest and Onyxx carry the real
+ # tick_synapse applied delta receipt. Absent stays absent.
+ _sel_step=step_infos.get(best["index"])
+ if isinstance(_sel_step,dict) and _sel_step:
+  STEP_INFO.clear();STEP_INFO.update(json.loads(json.dumps(_sel_step)))
+  COND_INFO.update({"step_signal":STEP_INFO,
+   "step_sample_range":STEP_INFO.get("step_sample_range"),
+   "step_slots":"54-61","step_labels":STEP_INFO.get("labels")})
+  print("ZEREF_STEP_SIGNAL_RECEIPT_RESTORED="+json.dumps(
+   {"candidate":best["index"],
+    "tick_synapse_updates":(STEP_INFO.get("tick_synapse") or {}).get("updates")},
+   sort_keys=True),flush=True)
  print("ZEREF_006_SPLIT_ROUND="+json.dumps({"control":"finished" if cstate else "missing","candidates_finished":[c["index"] for c in cands],
   "best_in_cycle":best},sort_keys=True),flush=True)
  return control,cands,(best["selection_score"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
