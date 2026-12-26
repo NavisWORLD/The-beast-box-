@@ -27,9 +27,9 @@
       },
       "fingerprint": "31eee9a66068c1e1",
       "state": "proposed",
-      "count": 19,
-      "last_seen": "2026-12-21T21:50:39Z",
-      "last_run_id": 50907560238
+      "count": 20,
+      "last_seen": "2026-12-26T03:32:22Z",
+      "last_run_id": 51890894096
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -43,9 +43,9 @@
       },
       "fingerprint": "c5c8e98d0e666ae9",
       "state": "proposed",
-      "count": 13,
-      "last_seen": "2026-12-21T21:50:39Z",
-      "last_run_id": 50907560240
+      "count": 14,
+      "last_seen": "2026-12-26T03:32:21Z",
+      "last_run_id": 51890894050
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -87,7 +87,9 @@
       },
       "fingerprint": "0b02e6e7c039c515",
       "state": "proposed",
-      "count": 2
+      "count": 3,
+      "last_seen": "2026-12-25T23:55:30Z",
+      "last_run_id": 51867278548
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -144,7 +146,7 @@
         "ts": "2026-12-19T20:48:13Z"
       },
       "fingerprint": "186258102e749e40",
-      "state": "queued",
+      "state": "rejected",
       "count": 1
     },
     {
@@ -158,7 +160,7 @@
         "ts": "2026-12-19T20:48:13Z"
       },
       "fingerprint": "5099203afea7d53f",
-      "state": "queued",
+      "state": "proposed",
       "count": 1
     },
     {
@@ -172,7 +174,7 @@
         "ts": "2026-12-19T20:48:12Z"
       },
       "fingerprint": "ea3f1c6fd5a1a97f",
-      "state": "queued",
+      "state": "rejected",
       "count": 1
     },
     {
@@ -247,7 +249,9 @@
       },
       "fingerprint": "de31639de20bdca0",
       "state": "queued",
-      "count": 3
+      "count": 4,
+      "last_seen": "2026-12-26T11:01:06Z",
+      "last_run_id": 51938213307
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -289,9 +293,9 @@
       },
       "fingerprint": "f6d70778fef9d377",
       "state": "queued",
-      "count": 2,
-      "last_seen": "2026-12-21T21:50:39Z",
-      "last_run_id": 50907560527
+      "count": 3,
+      "last_seen": "2026-12-26T06:10:42Z",
+      "last_run_id": 51907406621
     },
     {
       "schema": "zeref-self-repair/v1",
@@ -436,44 +440,163 @@
       "count": 1,
       "last_seen": "2026-12-21T16:15:57Z",
       "last_run_id": 50843785682
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "MAGMASCALE - Final production birth, real game, FIVE model replies (replugged free lane)",
+        "run_id": 51929364294,
+        "ts": "2026-12-26T09:38:42Z"
+      },
+      "fingerprint": "7e974f637143de1a",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T09:38:42Z",
+      "last_run_id": 51929364294
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Production birth recordings - both live dragon game conversations (replugged free lane)",
+        "run_id": 51929364345,
+        "ts": "2026-12-26T09:38:42Z"
+      },
+      "fingerprint": "038543c3eb351315",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T09:38:42Z",
+      "last_run_id": 51929364345
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "UMBRALET - Final production birth, real game, FIVE model replies (replugged free lane)",
+        "run_id": 51929364445,
+        "ts": "2026-12-26T09:38:42Z"
+      },
+      "fingerprint": "a2ad3d0c7984c68e",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T09:38:42Z",
+      "last_run_id": 51929364445
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Zeref chooses (scheduled read-only reader)",
+        "run_id": 51910204509,
+        "ts": "2026-12-26T06:37:11Z"
+      },
+      "fingerprint": "db4393890518c628",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T06:37:11Z",
+      "last_run_id": 51910204509
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Zeref Pages manifest pin sync check (live served brain must match the public pin)",
+        "run_id": 51892834739,
+        "ts": "2026-12-26T03:50:55Z"
+      },
+      "fingerprint": "319a4b4acf27b087",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T03:50:55Z",
+      "last_run_id": 51892834739
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "Zeref guest door (free lane, actual reply)",
+        "run_id": 51870410588,
+        "ts": "2026-12-26T00:24:01Z"
+      },
+      "fingerprint": "23fb061285b2a09c",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-26T00:24:01Z",
+      "last_run_id": 51870410588
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "HER54 receipt freshness watchdog",
+        "run_id": 51792691890,
+        "ts": "2026-12-25T13:30:47Z"
+      },
+      "fingerprint": "eb3a30d6deaa19a0",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-25T13:30:47Z",
+      "last_run_id": 51792691890
+    },
+    {
+      "schema": "zeref-self-repair/v1",
+      "class": "workflow_failure",
+      "reason": "workflow run did not succeed",
+      "evidence": {
+        "status": "failure",
+        "workflow": "UMBRALET - Final production birth, real game, FIVE model replies",
+        "run_id": 51695278899,
+        "ts": "2026-12-25T00:37:30Z"
+      },
+      "fingerprint": "50434fa350d0f200",
+      "state": "queued",
+      "count": 1,
+      "last_seen": "2026-12-25T00:37:30Z",
+      "last_run_id": 51695278899
     }
   ],
   "proposals": [
     {
       "schema": "zeref-self-repair/v1",
       "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-e140dd5eb2d3f518.md",
-      "body": "# Repair proposal workflow_failure-e140dd5eb2d3f518\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50546688758,\"status\":\"failure\",\"ts\":\"2026-12-19T22:15:59Z\",\"workflow\":\"Opt-in bounded private Cosmos growth\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n\"Bounded fix: Reorganize workflow so that it can run only if the task is completed. This will prevent the failure and allow the task to run again.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
+      "path": "docs/repair-proposals/workflow_failure-5099203afea7d53f.md",
+      "body": "# Repair proposal workflow_failure-5099203afea7d53f\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50537927355,\"status\":\"failure\",\"ts\":\"2026-12-19T20:48:13Z\",\"workflow\":\"Owner chat, HF catalog and native tiny-batch integration\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n1. **Add an error report and explain what's going on**: Add an error report and explain what's going on with the workflow. This will let the owner know that the workflow is failing and provide guidance on how to fix it.\n\n2. **Update the workflow to include a pre-check before run**: Update the workflow to include a pre-check before run, where the owner must provide necessary input to ensure the workflow is successful.\n\n3. **Increase the batch size**: Increase the batch size to reduce the load on the system and prevent further failures.\n\n4. **Implement a retry mechanism**: Implement a retry mechanism to quickly retry the workflow, if the owner is unable to complete the workflow before the retry.\n\n5. **Implement a system audit**: Implement a system audit to track the workflow history, and identify any issues that may have caused the failure.\n\n6. **Provide additional support**: Provide additional support to the owner, such as creating a dashboard or setting up a ticket system, to help them troubleshoot the issue.\n\nRemember to always respect the owner's workflow and system settings.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
       "provenance": "TEACHER",
       "teacher_model": "smollm2:360m",
       "teacher_license": "Apache-2.0",
-      "fingerprint": "e140dd5eb2d3f518",
-      "merges_own_code": false
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-80c7f68fa03da0ca.md",
-      "body": "# Repair proposal workflow_failure-80c7f68fa03da0ca\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50543535612,\"status\":\"failure\",\"ts\":\"2026-12-19T21:44:22Z\",\"workflow\":\"CHSH game (Bell nonlocality) - small daily IBM batch, self-publishing (owner-authorized 2026-10-15)\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\nIn the workflow failure class, the system failed due to a non-authorized game run on the Bell nonlocality network. The workflow failed with status \"failure\", and the run ID is 50543535612. There is a problem with the workflow that can be addressed through a bounded fix.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
-      "provenance": "TEACHER",
-      "teacher_model": "smollm2:360m",
-      "teacher_license": "Apache-2.0",
-      "fingerprint": "80c7f68fa03da0ca",
-      "merges_own_code": false
-    },
-    {
-      "schema": "zeref-self-repair/v1",
-      "kind": "repair_proposal",
-      "path": "docs/repair-proposals/workflow_failure-03bd0b238cede419.md",
-      "body": "# Repair proposal workflow_failure-03bd0b238cede419\n\nClass: workflow_failure\nReason: workflow run did not succeed\nEvidence: {\"run_id\":50538618376,\"status\":\"failure\",\"ts\":\"2026-12-19T20:55:19Z\",\"workflow\":\"Zeref self-study loop\"}\n\nTeacher proposal (smollm2:360m, Apache-2.0, provenance TEACHER, not Beast voice):\n\n1. Identify the workflow run failed\n2. Investigate the reason for the run failure (e.g., error code, resource issue, etc.)\n3. Document the workflow run's status\n4. Review the workflow's dependencies and requirements\n5. Identify the cause of the run failure and correct the issue\n6. Re-run the workflow with the corrected issue resolved\n\nProposed solution: Update the workflow's dependencies and requirements to ensure the desired workflow is executed successfully. This will prevent future run failures.\n\nMerge belongs to Emeth merge-watch on a green board. Cory keeps veto. Gates, pin, diary, and identity untouched.\n",
-      "provenance": "TEACHER",
-      "teacher_model": "smollm2:360m",
-      "teacher_license": "Apache-2.0",
-      "fingerprint": "03bd0b238cede419",
+      "fingerprint": "5099203afea7d53f",
       "merges_own_code": false
     }
   ],
-  "rejected": [],
+  "rejected": [
+    {
+      "fingerprint": "186258102e749e40",
+      "reasons": [
+        "proposal body instructs touching gates, pin, diary, identity, or workflows"
+      ]
+    },
+    {
+      "fingerprint": "ea3f1c6fd5a1a97f",
+      "reasons": [
+        "proposal body instructs touching gates, pin, diary, identity, or workflows"
+      ]
+    }
+  ],
   "curriculum_candidates": [],
   "chain": [
     {
@@ -2431,6 +2554,206 @@
         "last_run_id": 50843785682
       },
       "hash": "a141bfbe8c77e9a3821f4e35ac36e88c1d59ab22e222633f56713ef43f6f655b"
+    },
+    {
+      "stage": "proposal_rejected",
+      "prev": "a141bfbe8c77e9a3821f4e35ac36e88c1d59ab22e222633f56713ef43f6f655b",
+      "payload": {
+        "fingerprint": "186258102e749e40",
+        "reasons": [
+          "proposal body instructs touching gates, pin, diary, identity, or workflows"
+        ]
+      },
+      "hash": "a51f48228b2285cb73062958ad0df84e2724b8fea05d1109f825fba5414cf189"
+    },
+    {
+      "stage": "proposal",
+      "prev": "a51f48228b2285cb73062958ad0df84e2724b8fea05d1109f825fba5414cf189",
+      "payload": {
+        "path": "docs/repair-proposals/workflow_failure-5099203afea7d53f.md",
+        "fingerprint": "5099203afea7d53f",
+        "provenance": "TEACHER"
+      },
+      "hash": "357504140cd563a764be652d2916c9853a9e127c4e224edddba7e84230a7d068"
+    },
+    {
+      "stage": "proposal_rejected",
+      "prev": "357504140cd563a764be652d2916c9853a9e127c4e224edddba7e84230a7d068",
+      "payload": {
+        "fingerprint": "ea3f1c6fd5a1a97f",
+        "reasons": [
+          "proposal body instructs touching gates, pin, diary, identity, or workflows"
+        ]
+      },
+      "hash": "09ac16e77c2c275c220c1d2b7c4af566015d58f404dac1f3dd67e78744566d5d"
+    },
+    {
+      "stage": "failure",
+      "prev": "09ac16e77c2c275c220c1d2b7c4af566015d58f404dac1f3dd67e78744566d5d",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "MAGMASCALE - Final production birth, real game, FIVE model replies (replugged free lane)",
+          "run_id": 51929364294,
+          "ts": "2026-12-26T09:38:42Z"
+        },
+        "fingerprint": "7e974f637143de1a",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T09:38:42Z",
+        "last_run_id": 51929364294
+      },
+      "hash": "ebbff3301325b899a8088902e2788e9f9df5516f8ffcaeab2fcd198af9eb8939"
+    },
+    {
+      "stage": "failure",
+      "prev": "ebbff3301325b899a8088902e2788e9f9df5516f8ffcaeab2fcd198af9eb8939",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Production birth recordings - both live dragon game conversations (replugged free lane)",
+          "run_id": 51929364345,
+          "ts": "2026-12-26T09:38:42Z"
+        },
+        "fingerprint": "038543c3eb351315",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T09:38:42Z",
+        "last_run_id": 51929364345
+      },
+      "hash": "012d1394f95fb88138c60081dedc07f59068b1b6b2677937424c07191d202ea0"
+    },
+    {
+      "stage": "failure",
+      "prev": "012d1394f95fb88138c60081dedc07f59068b1b6b2677937424c07191d202ea0",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "UMBRALET - Final production birth, real game, FIVE model replies (replugged free lane)",
+          "run_id": 51929364445,
+          "ts": "2026-12-26T09:38:42Z"
+        },
+        "fingerprint": "a2ad3d0c7984c68e",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T09:38:42Z",
+        "last_run_id": 51929364445
+      },
+      "hash": "eb44fa63b85bcad83ce5511b836006af4d7142c94b23867417b76553e0eac791"
+    },
+    {
+      "stage": "failure",
+      "prev": "eb44fa63b85bcad83ce5511b836006af4d7142c94b23867417b76553e0eac791",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Zeref chooses (scheduled read-only reader)",
+          "run_id": 51910204509,
+          "ts": "2026-12-26T06:37:11Z"
+        },
+        "fingerprint": "db4393890518c628",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T06:37:11Z",
+        "last_run_id": 51910204509
+      },
+      "hash": "fd83c0108925f49ccff96326ef1ce4e4c4fbcec28a3e15be99bd24b011a630d5"
+    },
+    {
+      "stage": "failure",
+      "prev": "fd83c0108925f49ccff96326ef1ce4e4c4fbcec28a3e15be99bd24b011a630d5",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Zeref Pages manifest pin sync check (live served brain must match the public pin)",
+          "run_id": 51892834739,
+          "ts": "2026-12-26T03:50:55Z"
+        },
+        "fingerprint": "319a4b4acf27b087",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T03:50:55Z",
+        "last_run_id": 51892834739
+      },
+      "hash": "f13df5308034cdf6ccc9c06a2dda02dc02895d28c695997acdfab18c0f81d77e"
+    },
+    {
+      "stage": "failure",
+      "prev": "f13df5308034cdf6ccc9c06a2dda02dc02895d28c695997acdfab18c0f81d77e",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "Zeref guest door (free lane, actual reply)",
+          "run_id": 51870410588,
+          "ts": "2026-12-26T00:24:01Z"
+        },
+        "fingerprint": "23fb061285b2a09c",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-26T00:24:01Z",
+        "last_run_id": 51870410588
+      },
+      "hash": "9901a04b424a47fcf0deba47bf8518cbd8c0a6ef7b9198326209fe4c636c4ec1"
+    },
+    {
+      "stage": "failure",
+      "prev": "9901a04b424a47fcf0deba47bf8518cbd8c0a6ef7b9198326209fe4c636c4ec1",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "HER54 receipt freshness watchdog",
+          "run_id": 51792691890,
+          "ts": "2026-12-25T13:30:47Z"
+        },
+        "fingerprint": "eb3a30d6deaa19a0",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-25T13:30:47Z",
+        "last_run_id": 51792691890
+      },
+      "hash": "f81d794a5b581f7f701ef10d193344ac509f03e9dcea6ada99cf068a375e87a9"
+    },
+    {
+      "stage": "failure",
+      "prev": "f81d794a5b581f7f701ef10d193344ac509f03e9dcea6ada99cf068a375e87a9",
+      "payload": {
+        "schema": "zeref-self-repair/v1",
+        "class": "workflow_failure",
+        "reason": "workflow run did not succeed",
+        "evidence": {
+          "status": "failure",
+          "workflow": "UMBRALET - Final production birth, real game, FIVE model replies",
+          "run_id": 51695278899,
+          "ts": "2026-12-25T00:37:30Z"
+        },
+        "fingerprint": "50434fa350d0f200",
+        "state": "queued",
+        "count": 1,
+        "last_seen": "2026-12-25T00:37:30Z",
+        "last_run_id": 51695278899
+      },
+      "hash": "144f399f91049881893da7076309b3da055a3950b2611ce6ec451bbbc78c83f5"
     }
   ],
   "chain_verified": true,
