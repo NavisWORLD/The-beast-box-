@@ -353,7 +353,16 @@ class RawrphosLM(nn.Module):
             state=torch.tanh(state_logits+ext+(self.cond_gain.to(state)*cond_full[:,:self.state_width].to(state))[:,None,:])
             # direct path (cond54_direct): the same routed vector into every position's token stream,
             # so the 12D reaches the mouth without passing the distance kernel (masked slots are 0.0).
-            if c.cond54_direct: x=x+self.cond_in(cond_full.to(x))[:,None,:]
+            if c.cond54_direct:
+                if c.cond_extra_dim:
+                    # Split matmul: the state slice keeps the exact old
+                    # Linear shape, so a zero-init step upgrade is
+                    # bit-identical (a single 62-wide matmul changes
+                    # float reduction order and moves logits ~1e-8).
+                    x=x+F.linear(cond_full[:,:self.state_width].to(x),self.cond_in.weight[:,:self.state_width])[:,None,:]
+                    x=x+F.linear(cond_full[:,self.state_width:].to(x),self.cond_in.weight[:,self.state_width:])[:,None,:]
+                else:
+                    x=x+self.cond_in(cond_full.to(x))[:,None,:]
         if c.attention_mode=='frozen_state': state=state.detach()
         caches=[]; telemetry=[]
         for i,block in enumerate(self.blocks):

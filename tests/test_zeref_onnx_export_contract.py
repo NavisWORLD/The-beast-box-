@@ -23,14 +23,17 @@ def test_exporter_proves_parity_and_chunks_under_github_limits():
     assert "CHUNK = 45 * 1024 * 1024" in SRC
     assert "return 0 if ok == len(GREEDY_CASES) else 1" in SRC
     assert "REPETITION_PENALTY" in SRC and "NO_REPEAT_NGRAM" in SRC
-    assert 'input_names = ["ids", "pk", "pv", "ps", "fast", "condition54"]' in SRC
-    assert 'kwargs["condition54"] = condition54' in SRC
+    assert 'input_names = ["ids", "pk", "pv", "ps", "fast", cond_input_name]' in SRC
+    assert '"condition62" if cfg.cond_extra_dim else "condition54"' in SRC
+    assert 'kwargs["condition54"] = condition' in SRC
     assert "conditioned_logit_delta <= 0" in SRC
     assert "onnx_probe = sess.run(None, onnx_probe_inputs)[0]" in SRC
     assert "onnx_probe.shape != torch_probe.shape" in SRC
     assert "logits.ndim != 2" in SRC
     assert "return logits.astype(np.float32)" in SRC
-    assert '"path": "cond54_direct"' in SRC
+    assert '"cond62_direct" if cfg.cond_extra_dim else "cond54_direct"' in SRC
+    assert '"slots_54_61"' in SRC and '"step_slots_54_61_live"' in SRC
+    assert '"step_slot_map"' in SRC
     assert "condition54_weight_receipt" in SRC
     assert "direct_weight_std" in SRC
     assert "direct_weight_spectral_norm" in SRC
