@@ -135,6 +135,37 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                 0.0, (dt.datetime.now(dt.timezone.utc) - born).total_seconds())
         except (ValueError, AttributeError):
             step_signal["generated_age_seconds"] = None
+
+    # Hebbian cycle block, additive: the study-cycle plasticity receipt
+    # the record already carries (applied, rule, weights hash, tick,
+    # factor, dt_eff, delta norm). Heartbeat cycles carry no hebbian
+    # block; meta then says unavailable, never a zero delta dressed as
+    # learning. This is the Onyxx cycle Hebbian, not Talk fast weights.
+    hebbian_raw = record.get("hebbian")
+    hebbian = None
+    if hebbian_raw is not None:
+        if not isinstance(hebbian_raw, dict):
+            raise ValueError("hebbian block must be an object or null")
+        hebbian = {"applied": hebbian_raw.get("applied") is True}
+        for key in ("rule", "weights_sha256"):
+            value = hebbian_raw.get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"hebbian {key} must be a string or null")
+            hebbian[key] = value
+        tick_value = hebbian_raw.get("tick")
+        if tick_value is not None and (isinstance(tick_value, bool)
+                                       or not isinstance(tick_value, int)
+                                       or tick_value < 0):
+            raise ValueError("hebbian tick must be a nonnegative integer or null")
+        hebbian["tick"] = tick_value
+        for key in ("factor", "dt_eff", "weight_delta_norm"):
+            value = hebbian_raw.get(key)
+            if value is not None and not (_finite(value) and float(value) >= 0):
+                raise ValueError(f"hebbian {key} must be a non-negative number or null")
+            hebbian[key] = value
+        hebbian["label"] = ("Onyxx cycle Hebbian plasticity receipt; "
+                            "heartbeat is never learning")
+
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
@@ -225,6 +256,10 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             else str(step_signal["tick_synapse"].get("status") or "unavailable")),
         "tick_synapse": (step_signal.get("tick_synapse")
                          if isinstance(step_signal, dict) else None),
+        "hebbian_status": ("unavailable" if hebbian is None
+                           else "applied" if hebbian["applied"]
+                           else "not_applied"),
+        "hebbian": hebbian,
     }
 
 
