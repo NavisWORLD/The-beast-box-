@@ -32,15 +32,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Ingest next whole-set tranche
+      - name: Refuse duplicate audit tranche
+        id: duplicate
+        env:
+GH_TOKEN: ${{ github.token }}
         run: |
+          set -Eeuo pipefail
+          open=$(gh pr list --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("zeref/dictionary-ingest-"))] | length')
+          echo "open_dictionary_audit_prs=$open"
+          if [ "$open" != "0" ]; then
+            echo "duplicate=true" >> "$GITHUB_OUTPUT"
+            echo "An audited dictionary tranche is already open. Refusing to stack a duplicate from the same main."
+          else
+            echo "duplicate=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Ingest next whole-set tranche
+        if: steps.duplicate.outputs.duplicate != 'true'
+        run: |
+          mkdir -p evidence/zeref-dictionary-shelf/receipts
           python3 scripts/zeref_dictionary_shelf.py \
             --candidates-from-whole-set \
             --ingest-cap "${{ inputs.ingest_cap || '500' }}" \
             --attempt-cap "${{ inputs.attempt_cap || '900' }}" \
-            --out dictionary-ingest-receipt.json
-          cat dictionary-ingest-receipt.json
+            --out "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json"
+          cat "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json"
       - name: Open audit PR
+        if: steps.duplicate.outputs.duplicate != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
