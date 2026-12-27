@@ -21,6 +21,7 @@ RECEIPT_URL = (
     "docs/live/zeref_pin_weights.json"
 )
 DEFAULT_MAX_AGE_S = 90 * 60
+RUNNER_SERVING_MAX_AGE_S = 480
 
 
 def parse_ts(value: str) -> datetime:
@@ -51,8 +52,26 @@ def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE
         problems.append("missing spark_live_step")
     elif isinstance(prev, (int, float)) and step <= prev:
         problems.append(f"spark step not advancing: prev {prev} live {step}")
+    # HER54 verification cadence is separate from the trained cond62
+    # runner cutoff. Never label an old step as serving-fresh merely
+    # because its carrier measurement has not reached 90 minutes.
+    runner_age = None
+    try:
+        step_at = datetime.fromisoformat(receipt["spark_live_step_at"].replace("Z", "+00:00"))
+        generated_at = datetime.fromisoformat(str(generated).replace("Z", "+00:00"))
+        if step_at.tzinfo and generated_at.tzinfo and step_at <= generated_at <= now:
+            runner_age = (now - step_at).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        pass
+    runner_fresh = (phase2 == "PASS" and type(step) is int and step > 0
+                    and runner_age is not None and 0 <= runner_age <= RUNNER_SERVING_MAX_AGE_S
+                    and (not isinstance(prev, (int, float)) or step > prev))
     return {
         "schema": "her54-receipt-freshness/v1",
+        "runner_serving_age_s": runner_age,
+        "runner_serving_max_age_s": RUNNER_SERVING_MAX_AGE_S,
+        "runner_serving_fresh": runner_fresh,
+        "runner_serving_status": ("FRESH" if runner_fresh else "ABSENT" if runner_age is None and not receipt.get("spark_live_step_at") else "INVALID" if runner_age is None or phase2 != "PASS" or type(step) is not int or step <= 0 else "STALE"),
         "ok": not problems,
         "age_s": None if age_s is None else round(age_s, 1),
         "max_age_s": max_age_s,
@@ -69,13 +88,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=RECEIPT_URL)
     parser.add_argument("--max-age-s", type=int, default=DEFAULT_MAX_AGE_S)
+    parser.add_argument("--require-runner-serving", action="store_true")
     args = parser.parse_args(argv)
     request = urllib.request.Request(args.url, headers={"Cache-Control": "no-cache"})
     with urllib.request.urlopen(request, timeout=30) as response:
         receipt = json.load(response)
     result = check_receipt(receipt, datetime.now(timezone.utc), args.max_age_s)
     print(json.dumps(result, indent=1, sort_keys=True))
-    return 0 if result["ok"] else 1
+    return 0 if result["ok"] and (not args.require_runner_serving or result["runner_serving_fresh"]) else 1
 
 
 if __name__ == "__main__":

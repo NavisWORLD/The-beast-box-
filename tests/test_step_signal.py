@@ -605,3 +605,22 @@ def test_tick_synapse_exact_destination_caps_and_stale_columns():
             assert torch.count_nonzero(state["trace"][38:41]).item() == 0
     assert state["round_net_step"] > 0.01
     assert state["round_net_spark"] > 0.01
+
+
+def test_onyxx_publication_uses_original_runner_clock_and_serving_bound():
+    import zeref_onyxx_layer as layer
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 27, 9, 30, tzinfo=timezone.utc).timestamp()
+    receipt = {"live_step": 1199050000, "age_s": 30, "fresh": True,
+               "step_at": "2026-12-27T09:21:59Z",
+               "transport": {"method": "github_immutable_commit_blob_verified"}}
+    expired = layer.step_signal_block(PIN, receipt, now=now)
+    assert expired["runner_age_seconds"] == 481
+    assert expired["mask8"] == [True, True, False, False, False, True, True, True]
+    assert expired["vector8"][2:5] == [0.0]*3
+    assert expired["slot_presence"][2:5] == ["STALE"]*3
+    fresh = layer.step_signal_block(PIN, receipt, now=now-1)
+    assert fresh["runner_age_seconds"] == 480
+    assert fresh["mask8"] == [True]*8
+    assert expired["runner_transport"] == receipt["transport"]
+    assert fresh["runner_step_at"] == receipt["step_at"]

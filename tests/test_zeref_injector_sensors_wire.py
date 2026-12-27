@@ -93,3 +93,57 @@ def test_sensor_inbox_rejects_strings_and_consent_off():
     assert I.build_inbox(bad, now=NOW) is None
     off = summary_body().replace('"sight": true', '"sight": false')
     assert I.build_inbox(off, now=NOW) is None
+
+
+def test_public_runner_fetch_verifies_commit_blob_and_preserves_original_age(tmp_path):
+    import base64
+    import hashlib
+    import io
+    commit = "a"*40
+    raw = json.dumps(her54()).encode()
+    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+    def opener(req, timeout):
+        if req.full_url.endswith("/git/ref/heads/main"):
+            return io.BytesIO(json.dumps({"object": {"sha": commit, "type": "commit"}}).encode())
+        assert req.full_url.endswith("?ref="+commit)
+        assert req.headers["Authorization"] == "Bearer test-token"
+        return io.BytesIO(json.dumps({"type": "file", "encoding": "base64",
+            "size": len(raw), "sha": blob, "content": base64.b64encode(raw).decode()}).encode())
+    result = B.fetch_public_receipt(now=NOW, opener=opener, token="test-token")
+    assert result["transport"]["source_commit"] == commit
+    assert result["transport"]["source_blob_sha"] == blob
+    assert result["transport"]["source_bytes_sha256"] == hashlib.sha256(raw).hexdigest()
+    path = tmp_path / "receipt.json"
+    path.write_text(json.dumps(result))
+    later = B.read_spark_receipt(path, now=NOW + timedelta(seconds=200))
+    assert later["age_s"] == result["age_s"] + 200
+    assert later["transport"] == result["transport"]
+    direct = B.fetch_public_receipt(now=NOW, opener=opener, token="test-token", raw_receipt=True)
+    assert direct["spark_live_step_at"] == her54()["spark_live_step_at"]
+    assert direct["transport"] == result["transport"]
+
+
+def test_corrupt_immutable_blob_can_only_fall_back_to_honestly_old_branch():
+    import base64
+    import io
+    raw = json.dumps(her54(at="2026-12-19T18:00:00Z")).encode()
+    def opener(req, timeout):
+        if req.full_url.endswith("/git/ref/heads/main"):
+            return io.BytesIO(json.dumps({"object": {"sha": "a"*40, "type": "commit"}}).encode())
+        if "api.github.com" in req.full_url:
+            return io.BytesIO(json.dumps({"type": "file", "encoding": "base64",
+                "size": len(raw), "sha": "b"*40, "content": base64.b64encode(raw).decode()}).encode())
+        assert "Authorization" not in req.headers
+        return io.BytesIO(raw)
+    result = B.fetch_public_receipt(now=NOW, opener=opener, token="test-token")
+    assert result["transport"]["method"] == "raw_branch_fallback_unpinned"
+    assert result["transport"]["source_commit"] is None
+    assert result["stale"] is True
+    assert result["live_step"] == her54()["spark_live_step"]
+
+
+def test_future_and_invalid_runner_clocks_never_become_fresh():
+    future = her54(at="2026-12-19T20:16:00Z")
+    assert B.spark_receipt_from_her54(future, now=NOW) is None
+    assert B.spark_receipt_from_her54({**her54(), "generated_at_utc": "2026-12-19T20:00:00Z"}, now=NOW) is None
+    assert B.spark_receipt_from_her54(her54(at="2026-12-19T20:09:21"), now=NOW) is None

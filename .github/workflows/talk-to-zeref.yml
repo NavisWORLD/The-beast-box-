@@ -202,12 +202,11 @@ jobs:
           # generation, not before checkpoint setup. The shared builder
           # validates original timestamps at use; a failed fetch is absent.
           rm -f build/zeref-talk/runner-receipt.json
-          if curl --fail --silent --show-error --location --max-time 15 --max-filesize 262144 \
-              "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json" \
-              -o build/zeref-talk/runner-receipt.json; then
+          GH_TOKEN="${{ github.token }}" python scripts/zeref_spark_receipt_bridge.py \
+            --fetch-public --raw --out build/zeref-talk/runner-receipt.json
+          if [ -s build/zeref-talk/runner-receipt.json ]; then
             args+=(--runner-receipt build/zeref-talk/runner-receipt.json)
           else
-            rm -f build/zeref-talk/runner-receipt.json
             echo "Independent runner transport unavailable; shared builder keeps honest carrier masks."
           fi
           if [ -s build/zeref-talk/spark-ticks.jsonl ]; then

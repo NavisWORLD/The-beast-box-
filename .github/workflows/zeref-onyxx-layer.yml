@@ -79,7 +79,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -187,10 +187,7 @@ jobs:
           if [ -f onyxx-data/zeref/onyxx-state.json ]; then
             python3 scripts/zeref_state_sync.py --a onyxx-data/zeref/onyxx-state.json --b build/onyxx/appetite-state.json --out build/onyxx/merged-state.json || true
           fi
-          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/onyxx/her54-receipt.json || true
-          if [ -s build/onyxx/her54-receipt.json ]; then
-            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/onyxx/her54-receipt.json --out build/onyxx/spark-receipt.json || true
-          fi
+          GH_TOKEN="${{ github.token }}" python3 scripts/zeref_spark_receipt_bridge.py --fetch-public --out build/onyxx/spark-receipt.json
           args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/onyxx/quantum-dice-table.bin)
           if [ -s build/onyxx/merged-state.json ]; then args+=(--state-in build/onyxx/merged-state.json);
           elif [ -f onyxx-data/zeref/onyxx-state.json ]; then args+=(--state-in onyxx-data/zeref/onyxx-state.json); fi
