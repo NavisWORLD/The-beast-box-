@@ -14,6 +14,8 @@ def proof(row):
         "schema": "zeref-recorded-talk-condition/v1", "label": "RECORDED",
         "present": True, "source": SOURCE, "source_labels": ["SIMULATED", "DERIVED"],
         "tick": 1, "checkpoint_sha256": "a"*64,
+        "slots_12_17_semantics": "her54_body_derived",
+        "slots_12_17_semantics_contract": "beastbox-cond62-slots12-17/v1",
         "question_sha256": hashlib.sha256(row["user"].strip().encode()).hexdigest(),
         "vector_sha256": hashlib.sha256(struct.pack("<62f", *row["recorded_cond62"])).hexdigest(),
         "mask_sha256": hashlib.sha256(bytes(row["recorded_cond62_mask"])).hexdigest(),
@@ -126,3 +128,17 @@ def test_new_source_requires_proof_but_legacy_unconditioned_still_works():
     raw.pop("recorded_cond_proof")
     assert recorded_cond62(raw) is None
     assert override_recorded({}, [0.2]*54, [0.3]*8, False)[0] == [0.2]*54
+
+
+def test_recorded_semantics_strict():
+    for sem in (None, "mystery", "quantum_band_simulated",
+                "routed_band_derived"):
+        r = row()
+        if sem is None:
+            r["recorded_cond_proof"].pop("slots_12_17_semantics")
+        else:
+            r["recorded_cond_proof"]["slots_12_17_semantics"] = sem
+        assert recorded_cond62(r) is None
+        state, steps, rec = override_recorded(r, [0.9]*54, [0.8]*8, False)
+        assert rec["status"] == "invalid"
+        assert state == [0.0]*54 and steps == [0.0]*8

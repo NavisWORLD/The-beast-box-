@@ -367,7 +367,7 @@ def cond54_bank():
    "first_draw":_respark_rows[0]["draw"] if _respark_rows else None}
  except Exception as _e:
   _respark_rows=[];_respark_info={"label":"RECORDED-derived/SIMULATED-respark","error":type(_e).__name__}
- _bank=[];_spark_signal_rows=0;_cond62_present=[0]*62;_cond62_rows=0
+ _bank=[];_spark_signal_rows=0;_cond62_present=[0]*62;_cond62_rows=0;_cond62_failed=[0]
  def _canonical(_vec,_dosed,_i=None):
   # One shared cond62 builder canonicalizes every bank row to
   # float32 with a present mask, same contract as serving. Values
@@ -381,14 +381,15 @@ def cond54_bank():
    _cond62_rows+=1
    return _built["vector62"][:54]
   except Exception:
-   return _vec
+   _cond62_failed[0]+=1
+   _zeroed=list(_vec);_zeroed[12:18]=[0.0]*6;return _zeroed
  for _i,_r in enumerate(rows):
   _vec,_dosed=_with_spark(_r["cond54"],_i);_bank.append(_canonical(_vec,_dosed,_i));_spark_signal_rows+=_dosed
   if (_i+1)%_stride==0 and _respark_rows:
    _vec,_dosed=_with_spark(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"],_i)
    _bank.append(_canonical(_vec,_dosed,_i));_spark_signal_rows+=_dosed
  _spark_info["rows"]=_spark_signal_rows
- _spark_info["cond62_builder"]={"schema":"beastbox-cond62/v1","rows":_cond62_rows,"present_counts":_cond62_present,"label":"bank rows canonicalized through the shared cond62 builder; present mask counts per slot"}
+ _spark_info["cond62_builder"]={"schema":"beastbox-cond62/v1","rows":_cond62_rows,"present_counts":_cond62_present,"slots_12_17_semantics":"quantum_band_simulated","slots_12_17_semantics_contract":"beastbox-cond62-slots12-17/v1","builder_failed_rows":_cond62_failed[0],"label":"bank rows canonicalized through the shared cond62 builder; slots 12-17 quantum band SIMULATED; builder failures zero slots 12-17 and count, never train unvalidated"}
  _COND_BANK.extend(_bank)
  COND_INFO.update({"respark":_respark_info,"spark_signal":_spark_info,"spark_signal_rows":_spark_signal_rows,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
@@ -482,7 +483,9 @@ def cond_cluster_ab(model,rows):
   "promotion_input":False,"blocker":False,
   "corrective_action":("none; keep measuring" if res["real"]<res["shuffled"] else
    "real not below shuffled: raise cluster/recorded dose, lower ZEREF_COND54_DROP for paired rows, verify cond_in gradient norms; do not block growth or promotion on this measurement"),
-  "label":"conditioned heldout measurement; cluster pairing DERIVED deterministic assignment; actual recorded pairs measured separately; gate scoring unconditioned unchanged"})
+  "slots_12_17_semantics":"quantum_band_simulated",
+  "slots_12_17_semantics_contract":"beastbox-cond62-slots12-17/v1",
+  "label":"conditioned heldout measurement; cluster pairing DERIVED deterministic assignment; bank slots 12-17 quantum band SIMULATED; actual recorded pairs measured separately; gate scoring unconditioned unchanged"})
  model.train();return res
 def recorded_cond62_ab(model,rows):
  """Report on actual recorded training-pool pairs, never label them heldout."""
@@ -495,7 +498,9 @@ def recorded_cond62_ab(model,rows):
   seen.add(key);valid.append((r,rec))
   if len(valid)>=32:break
  out={"schema":"recorded-cond62-ab/v1","cohort":"training_pool_not_heldout",
-      "report_only":True,"gate_input":False,"selection_input":False,"rows":len(valid)}
+      "report_only":True,"gate_input":False,"selection_input":False,"rows":len(valid),
+      "slots_12_17_semantics":"her54_body_derived",
+      "slots_12_17_semantics_contract":"beastbox-cond62-slots12-17/v1"}
  if not valid or not model.config.cond54 or model.config.cond_extra_dim!=8:
   return {**out,"status":"unmeasured","reason":"no actual recorded cond62 rows or model not cond62"}
  distinct=len({tuple(rec[0]) for _,rec in valid})

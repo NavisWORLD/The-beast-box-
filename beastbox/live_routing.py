@@ -167,6 +167,10 @@ class LiveRouter:
             "present_mask": her54_present,
             "dyn12": cond_blocks["dyn12"],
             "her54_body": cond_blocks["her54_body"],
+            "slots_12_17_semantics": built["receipt"].get(
+                "slots_12_17_semantics"),
+            "slots_12_17_semantics_contract": built["receipt"].get(
+                "slots_12_17_semantics_contract"),
             "label": ("HER54/dyn12 DERIVED from routed Rigetti SIMULATED "
                       "quantum band (rigetti.sim.qvm, not a QPU); masked "
                       "slots exact zeros with mask False" if self.scope == "public" else

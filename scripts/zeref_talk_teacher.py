@@ -48,9 +48,11 @@ from pathlib import Path
 
 try:
     from zeref_recorded_talk_condition import (attach as attach_recorded_condition,
+                                               preservable_exact_question,
                                                valid_row as valid_recorded_condition_row)
 except ModuleNotFoundError:
     from scripts.zeref_recorded_talk_condition import (attach as attach_recorded_condition,
+                                                       preservable_exact_question,
                                                        valid_row as valid_recorded_condition_row)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -769,6 +771,35 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         receipt.update(status="skipped:planetary_shadow", teacher_attempts=0,
                        gate_verdict="shadow only", lesson_source="PLANETARY")
         return receipt
+    # Recorded cond62 pairs only with the exact Cory question. When a
+    # valid recorded proof exists, pin that question before quality,
+    # grounded repair, exactly-once, and PASS review. Canonical
+    # substitution after review is the bug that kept recorded rows 0.
+    exact_question = preservable_exact_question(result)
+    receipt["question_source"] = ("exact_cory_recorded" if exact_question
+                                  else "teacher_canonical")
+    receipt["recorded_question_preserved"] = bool(exact_question)
+    receipt["teacher_question_sha256"] = None
+    if exact_question:
+        try:
+            heldout = heldout_prompt_hashes()
+        except Exception:
+            receipt.update(status="rejected:heldout_exact_question",
+                           gate_verdict="heldout screen missing or empty",
+                           teacher_attempts=0)
+            return receipt
+        if prompt_is_heldout(exact_question, heldout):
+            receipt.update(status="rejected:heldout_exact_question",
+                           gate_verdict="exact question is heldout",
+                           teacher_attempts=0)
+            return receipt
+    def _pin_exact(candidate):
+        if candidate is not None and exact_question:
+            if receipt["teacher_question_sha256"] is None:
+                receipt["teacher_question_sha256"] = _sha(
+                    str(candidate.get("question") or ""))
+            candidate = {**candidate, "question": exact_question}
+        return candidate
     call = teacher or (lambda prompt: ollama_teacher(prompt, model, timeout_s))
     lesson = None
     raw = ""
@@ -801,8 +832,8 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
         except Exception as exc:  # timeout, ollama down, empty: honest skip
             receipt["teacher_error"] = type(exc).__name__ + ":" + str(exc)[:160]
             return receipt
-        candidate = parse_lesson(raw) or fallback_lesson(
-            raw, built["door_failures"], str(result.get("zeref") or ""))
+        candidate = _pin_exact(parse_lesson(raw) or fallback_lesson(
+            raw, built["door_failures"], str(result.get("zeref") or "")))
         if candidate is not None:
             ok_try, _ = lesson_quality_ok(
                 candidate, str(result.get("cory") or ""),
@@ -825,7 +856,8 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             zeref_reply=str(result.get("zeref") or ""),
             existing_lesson_texts=recent_lessons)
     if not _ok and _reason != "duplicate_lesson_text":
-        grounded = grounded_lesson(result, built["facts"], built["door_failures"])
+        grounded = _pin_exact(grounded_lesson(
+            result, built["facts"], built["door_failures"]))
         if grounded is not None:
             g_ok, _ = lesson_quality_ok(
                 grounded, str(result.get("cory") or ""), facts=built["facts"],

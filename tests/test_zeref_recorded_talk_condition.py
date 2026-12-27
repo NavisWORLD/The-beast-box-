@@ -5,7 +5,8 @@ from copy import deepcopy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from zeref_recorded_talk_condition import capture, attach, valid_row
+from zeref_recorded_talk_condition import (
+    capture, attach, preservable_exact_question, valid_row)
 
 
 def fixture():
@@ -17,7 +18,15 @@ def fixture():
     decision = {"vector": vector, "present": True, "width_sent": 62}
     receipt = {"cond62": {"schema": "beastbox-cond62/v1", "scope": "owner",
                           "width": 62, "present_mask": mask, "vector_sha256": digest,
-                          "blocks": {"dyn12": {"source": "owner:onyxx_cns_dyn12"}}}}
+                          "slots_12_17_semantics": "her54_body_derived",
+                          "slots_12_17_semantics_contract":
+                              "beastbox-cond62-slots12-17/v1",
+                          "blocks": {
+                              "dyn12": {"source": "owner:onyxx_cns_dyn12"},
+                              "her54_body": {
+                                  "source":
+                                      "owner:onyxx_her54_output_condition54_12_17",
+                                  "semantics": "her54_body_derived"}}}}
     senses = {"labels": ["SIMULATED", "DERIVED"], "tick": 123}
     question, checkpoint = "What does a leaf do?", "a" * 64
     result = {"cory": question, "checkpoint_sha256": checkpoint,
@@ -81,7 +90,7 @@ def test_shared_builder_receipt_produces_recorded_condition():
                "source": "owner:onyxx_cns_dyn12", "label": "DERIVED"},
         her54_body={"values": [0.0]*6, "mask": [True]*6, "age_s": 1,
                     "source": "owner:onyxx_her54_output_condition54_12_17",
-                    "label": "DERIVED"})
+                    "label": "DERIVED", "semantics": "her54_body_derived"})
     d["vector"] = built["vector62"]
     r["cond62"] = built["receipt"]
     result["recorded_condition"] = capture(d, r, s, result["cory"],
@@ -91,3 +100,22 @@ def test_shared_builder_receipt_produces_recorded_condition():
     assert row["recorded_cond62_mask"] == built["present_mask"]
     assert row["recorded_cond62"] == built["vector62"]
     assert sum(row["recorded_cond62_mask"]) == 18
+
+
+def test_capture_rejects_wrong_semantics_and_preservable_exact():
+    d, r, s, result, row = fixture()
+    for sem in ("quantum_band_simulated", "routed_band_derived",
+                "mystery", None):
+        bad = deepcopy(r)
+        bad["cond62"]["slots_12_17_semantics"] = sem
+        assert not capture(d, bad, s, result["cory"],
+                           result["checkpoint_sha256"], "chat")["present"]
+    result["recorded_condition"] = capture(
+        d, r, s, result["cory"], result["checkpoint_sha256"], "chat")
+    assert result["recorded_condition"]["slots_12_17_semantics"] == \
+        "her54_body_derived"
+    assert preservable_exact_question(result) == result["cory"]
+    forged = deepcopy(result)
+    forged["recorded_condition"]["slots_12_17_semantics"] = \
+        "quantum_band_simulated"
+    assert preservable_exact_question(forged) is None

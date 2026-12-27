@@ -978,7 +978,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
         and len(condition) == 54 else None
     body_block = {"values": body_values, "age_s": record_age,
                   "source": "owner:onyxx_her54_output_condition54_12_17",
-                  "label": "DERIVED (HER54 body state)"}
+                  "label": "DERIVED (HER54 body state)",
+                  "semantics": "her54_body_derived"}
     if isinstance(spark_block, dict):
         spark, spark_source = spark_block, "fresh_spark_block"
     elif isinstance(record.get("spark_signal"), dict):
@@ -1019,6 +1020,10 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
         "max_abs": round(max((abs(v) for v in her54_block), default=0.0), 6),
         "slots_12_17": ("present HER54 body" if body_receipt["applied"]
                         else "exact zeros labelled " + body_receipt["presence"]),
+        "slots_12_17_semantics": built["receipt"].get(
+            "slots_12_17_semantics"),
+        "slots_12_17_semantics_contract": built["receipt"].get(
+            "slots_12_17_semantics_contract"),
     }
     spark_blocks = {name: blocks[name] for name in
                     ("spark_state", "spark_derivative", "respark")}
