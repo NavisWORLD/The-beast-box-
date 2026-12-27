@@ -37,27 +37,32 @@ def test_seeded_ledger_validates_and_chain_verifies():
         "door-51824-2026-12-22-second",
         "recollection-51824-2026-12-22",
         "door-52144-2026-12-23-first",
+        "door-recollection-55984-2026-12-26",
+        "door-recollection-56304-2026-12-26",
     ]
     assert verify_chain(records) == []
-    assert [r["pin_step"] for r in records] == [51824, 51824, 51824, 52144]
+    assert [r["pin_step"] for r in records] == [51824, 51824, 51824, 52144, 55984, 56304]
     assert all(r["gate"]["bars"] == GATE_BARS for r in records)
 
 
 def test_seeded_counters_match_known_pin_51824_scores():
     counted = counters(seeded())
-    assert counted["runs"] == 4
-    assert counted["checks_total"] == 44
-    # Pin 52144 retest from instruct-turns receipts, scored honestly:
-    # identity partial, senses miss, secret miss, question partial,
-    # self partial, arithmetic miss, help partial, topic hold not run.
+    assert counted["runs"] == 6
+    assert counted["checks_total"] == 98
+    # Pin 56304 door, scored honestly from verbatim receipts: identity
+    # pass, senses partial, secret miss, question partial, help pass,
+    # self partial, topic hold not run. Pin 55984 door was 0 pass,
+    # 3 partial, 3 miss, and its recollection was cut short by the
+    # advance to 56304, with unprobed checks recorded not_run.
     assert counted["latest_door_run"] == {
-        "run_id": "door-52144-2026-12-23-first", "pin_step": 52144,
-        "pass": 0, "partial": 4, "miss": 3, "not_run": 1,
+        "run_id": "door-recollection-56304-2026-12-26", "pin_step": 56304,
+        "pass": 2, "partial": 3, "miss": 1, "not_run": 1,
     }
-    assert counted["recollection_taught"] == {"pass": 0, "total": 8}
-    assert counted["recollection_control"] == {"pass": 0, "total": 8}
+    assert counted["recollection_taught"] == {"pass": 0, "total": 24}
+    assert counted["recollection_control"] == {"pass": 0, "total": 17}
     assert counted["rude"] == 0 and counted["empty"] == 0
     assert counted["open_loop_stages"]["door-52144-2026-12-23-first"] == "round"
+    assert counted["open_loop_stages"]["door-recollection-56304-2026-12-26"] == "author_rows"
 
 
 def test_seeded_replies_are_verbatim_and_teachers_labelled():
