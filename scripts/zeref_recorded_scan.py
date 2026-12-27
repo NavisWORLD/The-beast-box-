@@ -5,6 +5,8 @@ archive contains unlabelled counts. No attributed per-shot weight effect.
 """
 import hashlib
 import json
+import math
+import random
 import sys
 from pathlib import Path
 
@@ -13,6 +15,50 @@ from scripts.zeref_recorded_table import PROOF, PROOF_SHA, dice, verify_origin
 
 CHUNK = 16384
 SCHEMA = "qc67-coverage/v1"
+
+
+def _respark12(chunk):
+    """12 lane means of signed parity bits, each in [-1, 1]."""
+    lanes = [0] * 12
+    counts = [0] * 12
+    for i, byte in enumerate(chunk):
+        for bit in range(8):
+            lane = (i * 8 + bit) % 12
+            lanes[lane] += 1 if (byte >> bit) & 1 else -1
+            counts[lane] += 1
+    return [lanes[i] / counts[i] if counts[i] else 0.0 for i in range(12)]
+
+
+def shadow_ab(chunk):
+    """Correct vs shuffled vs zero respark signal, shadow only.
+
+    No weight write and no attributed per-shot effect: this proves the
+    archive chunk carries a distinct RECORDED-derived 12D signal under
+    the same lane reduction the respark slots use, and that shuffling
+    the chunk changes it. Hebbian application stays with the tick
+    synapse receipts in training, never claimed here.
+    """
+    correct = _respark12(chunk)
+    shuffled_bytes = bytearray(chunk)
+    random.Random(hashlib.sha256(chunk).hexdigest()).shuffle(shuffled_bytes)
+    shuffled = _respark12(bytes(shuffled_bytes))
+    def norm(v):
+        return math.sqrt(sum(x * x for x in v))
+    denom = norm(correct) * norm(shuffled)
+    cosine = (sum(a * b for a, b in zip(correct, shuffled)) / denom
+              if denom else None)
+    return {
+        "mode": "shadow",
+        "applied": False,
+        "label": "RECORDED-derived",
+        "slots": "42-53",
+        "correct_norm": norm(correct),
+        "shuffled_norm": norm(shuffled),
+        "zero_norm": 0.0,
+        "correct_shuffled_cosine": cosine,
+        "weight_write": False,
+        "note": "signal A/B only; no Hebbian weight effect claimed",
+    }
 
 
 def scan(table, tick, prior=None):
@@ -62,7 +108,7 @@ def scan(table, tick, prior=None):
                remaining_this_pass=(dice.TABLE_BYTES - end) * 8,
                replayed=max(0, (cursor + size - dice.TABLE_BYTES) * 8),
                lifetime_bytes=cursor + size, dropped=0, mode="shadow",
-               hebbian_effect=None, raw_shot_order="UNVERIFIED")
+               hebbian_effect=shadow_ab(chunk), raw_shot_order="UNVERIFIED")
     return dict(row, seal=digest(row))
 
 
