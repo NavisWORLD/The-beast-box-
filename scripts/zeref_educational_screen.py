@@ -123,7 +123,14 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
             oracle_rows += bool(oracle_hit)
             gate_rows += bool(gate_hit)
             excluded_hashes.update(oracle_hit | gate_hit)
-            excluded_by_source[str(row.get("source") or "UNLABELLED")] += 1
+            source = str(row.get("source") or "UNLABELLED")
+            # World raw rows use URLs as source IDs. A public exclusion
+            # receipt reports the lane, never URL/title-level oracle matches.
+            if source.startswith(("https://", "http://")):
+                source = "zeref-world-001" if row.get("split") == "bank" else "URL_SOURCE"
+            elif not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", source):
+                source = "UNLABELLED"
+            excluded_by_source[source] += 1
             continue
         kept.append(row)
     return kept, {

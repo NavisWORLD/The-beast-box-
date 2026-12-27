@@ -448,6 +448,9 @@ def test_final_mix_oracle_and_gate_screen_all_original_user_turns(tmp_path):
     assert receipt["oracle_collision_rows"] == 2
     assert receipt["gate_collision_rows"] == 1
     assert receipt["excluded_by_source"] == {"gate": 1, "history": 1, "prior": 1}
+    _none, url_receipt = screen_mix_rows([dict(forbidden_turn, source="https://example.test/private-title", split="bank")], oracle=oracle, gate_prompts=["gate question"])
+    assert url_receipt["excluded_by_source"] == {"zeref-world-001": 1}
+    assert "private-title" not in json.dumps(url_receipt)
     assert receipt["heldout_collisions_after"] == receipt["gate_collisions_after"] == 0
     with pytest.raises(ValueError, match="actual educational mix contains"):
         verify_mix_rows(rows, oracle=oracle, gate_prompts=["gate question"])
