@@ -14,8 +14,9 @@ def test_empty_prompt_row_is_excluded_with_receipt_not_crash():
     kept, receipt = S.screen_mix_rows(
         [{"user": "?!?", "assistant": "x", "source": "fixture"},
          {"user": "What is a caterpillar?", "assistant": "y", "source": "fixture"}],
-        oracle=oracle, gate_prompts=["unrelated gate prompt"])
+        oracle=oracle, gate_prompts=["unrelated gate prompt"],
+        exclude_unhashable_candidates=True)
     assert [row["user"] for row in kept] == ["What is a caterpillar?"]
     assert receipt["invalid_rows"] == 1
     assert receipt["excluded_rows"] == 1
-    assert receipt["excluded_by_source"] == {"fixture": 1}
+    assert receipt["invalid_excluded_by_source"] == {"fixture": 1}
