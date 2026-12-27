@@ -900,6 +900,65 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
             "cap": cap, "counts": shelf_counts(list(existing) + added)}
 
 
+CONTINUATION_ENTRY_FIELDS = (
+    "word", "part_of_speech", "definition", "example", "related_words",
+    "source", "source_url", "license", "sense_index", "fetched_utc",
+    "definition_sha256")
+
+
+def consume_audited_continuation(rows, existing, skipped_words,
+                                 heldout_hashes=None, cap=DEFAULT_INGEST_CAP):
+    """Consume audited beyond-cap rows exactly once, bounded by cap.
+
+    Row shape is a validate_entry-clean entry plus audit_tranche,
+    audit_decision, auditor_lane, and deferred reasons. Keep rows
+    that fail validation or the heldout screen move to skipped with
+    a reason. Rows beyond cap remain for the next reviewed tranche.
+    Nothing audited is silently dropped, and unaudited rows never
+    land through this lane.
+    """
+    have = {e["word"] for e in existing if validate_entry(e)}
+    skipped = {str(w).strip().lower() for w in (skipped_words or [])}
+    added, no_fit, remaining, deferred = [], [], [], []
+    consumed = 0
+    for row in rows or []:
+        if consumed >= cap:
+            remaining.append(row)
+            continue
+        word = str((row or {}).get("word") or "").strip().lower()
+        decision = str((row or {}).get("audit_decision") or "")
+        deferred.extend({"word": word, **d}
+                        for d in (row.get("deferred") or [])
+                        if isinstance(d, dict))
+        if decision == "skip_no_fit":
+            if word and word not in have and word not in skipped:
+                no_fit.append(word)
+                skipped.add(word)
+            consumed += 1
+            continue
+        entry = {key: row[key] for key in CONTINUATION_ENTRY_FIELDS
+                 if key in row}
+        heldout = False
+        if heldout_hashes and word:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from zeref_talk_teacher import prompt_is_heldout
+            heldout = prompt_is_heldout(
+                f"What does {word} mean?", heldout_hashes)
+        if (decision != "keep" or not validate_entry(entry)
+                or word in have or word in skipped or heldout):
+            if word and word not in have and word not in skipped:
+                no_fit.append(word)
+                skipped.add(word)
+            consumed += 1
+            continue
+        added.append(entry)
+        have.add(word)
+        consumed += 1
+    return {"added": added, "no_fit": no_fit, "remaining": remaining,
+            "deferred": deferred, "consumed": consumed,
+            "kept": len(added)}
+
+
 def _is_inflection(word: str, whole: set) -> bool:
     """Obvious inflection of another whole-set word, not a headword."""
     stems = set()
