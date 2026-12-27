@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 55664,
-  "checkpoint_sha256": "3b75250d07468304d5cf381378abb938e65593878e414d4ed472be97bb56ae21",
-  "release_tag": "zeref-006-cycle-117-3b75250d0746",
-  "release_asset_sha256": "fd49840b29224af397eddd301970e6fc77d070bc5f606d435e4809426d1bb736",
+  "training_steps": 56304,
+  "checkpoint_sha256": "070d08e336832becf0821f09cdedb74483e24646b64bf4412ec49a16cdf0944f",
+  "release_tag": "zeref-006-cycle-119-070d08e33683",
+  "release_asset_sha256": "00f409e18ce74f570773ec3a316111de7c275d74c107b626755abbb59399e87b",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-26T09:40:06+0000"
+  "exported_at": "2026-12-27T01:56:19+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 100849358,
-  "sha256": "b81a8aeda4b48d3d6ce5073b3f8afd35c8ed5cb0d26e5c02e6b5b4cba77d8fdd",
+  "sha256": "5e3d06d42d9e23895dd99f6d00cfeeef3a93960a8c866a4a858e841900cc9648",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "b642b0f930c49a56b3dbfd6ee430bd9898d1d823f8e84f5f42a4ee06a2ed005b"
+    "sha256": "079d2b18af4e2dad61e23fe78ce4ea07ccb234e675893ea602280d9d48f67da4"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "5ad39e9c33b4d473d0e910b12ffb3856c8f4c60d650b95da0f44a2bc41f7a479"
+    "sha256": "81584e39e2ebb458df3266671baf177f9987a62e40a43fe487dd09a41850176b"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 6477518,
-    "sha256": "412208597c94217ae3aa9d79194dd877d02f23ea9a51dd12585aa7de8e008fb3"
+    "sha256": "661c41ae6ef7511c2d46f981ba7d9be76760e93d0d8fa3b2c3e22994bbc38aa9"
    }
   ]
  },
@@ -71,31 +71,31 @@
   "cond_width": 62,
   "cond_extra_dim": 8,
   "cond_in_column_norms": {
-   "slots_0_11": 0.24294710159301758,
-   "slots_12_17": 0.05106973648071289,
-   "slots_18_53": 0.035547371953725815,
-   "slots_54_61": 0.027656055986881256
+   "slots_0_11": 0.24338924884796143,
+   "slots_12_17": 0.05261993408203125,
+   "slots_18_53": 0.05370981618762016,
+   "slots_54_61": 0.033682286739349365
   },
   "cond_gain_abs_sums": {
-   "slots_0_11": 4.072442054748535,
-   "slots_12_17": 0.5791903734207153,
-   "slots_18_53": 0.04563094303011894
+   "slots_0_11": 4.080417633056641,
+   "slots_12_17": 0.5588531494140625,
+   "slots_18_53": 0.07469426840543747
   },
   "spark_slots_18_53_live": true,
   "step_slots_54_61_live": true,
   "step_signal_trained": true,
   "tick_synapse": {
-   "absent_updates": 123,
+   "absent_updates": 153,
    "block_norm_caps": [
     0.25,
     0.15
    ],
    "decay": 0.001,
    "delta_norm_cap": 0.002,
-   "dropped_rows": 2451,
+   "dropped_rows": 2502,
    "enabled": true,
    "eta": 0.0002,
-   "kappa_mean_total": 159.5627058595419,
+   "kappa_mean_total": 157.84174525737762,
    "label": "Hebbian per-row covariance plus eligibility trace delta, spark SIMULATED plus respark RECORDED-derived pre, step DERIVED and RECORDED-derived pre, post is hidden at cond_in injection centered unit-normalized",
    "last_receipt": {
     "applied": false,
@@ -106,44 +106,44 @@
     "clip_factor": 1.0,
     "decay": 0.001,
     "delta_norm_cap": 0.002,
-    "dropped_rows": 7,
+    "dropped_rows": 9,
     "eta": 0.0002,
-    "kappa_mean": 0.4272078275680542,
+    "kappa_mean": 0.7963147759437561,
     "label": "ABSENT",
-    "post_norm": 0.40022552013397217,
-    "pre_norm": 0.8453378081321716,
-    "read_path_drive_norm": 0.010551589541137218,
+    "post_norm": 0.33426976203918457,
+    "pre_norm": 0.7517656683921814,
+    "read_path_drive_norm": 0.01197102852165699,
     "round_net_cap": 0.02,
     "rows": 16,
     "runner_age_seconds": 0.0,
     "schema": "zeref-tick-synapse/v1",
     "spark_age_seconds": null,
-    "spark_block_norm_after": 0.035547371953725815,
-    "spark_block_norm_before": 0.035547371953725815,
+    "spark_block_norm_after": 0.05370981618762016,
+    "spark_block_norm_before": 0.05370981618762016,
     "spark_columns_18_53_delta_norm": 0.0,
-    "spark_columns_18_53_intended_delta_norm": 9.806298476178199e-05,
+    "spark_columns_18_53_intended_delta_norm": 0.00016082536603789777,
     "spark_label": "SIMULATED state/derivative, RECORDED-derived respark",
-    "step_block_norm_after": 0.027656055986881256,
-    "step_block_norm_before": 0.027656055986881256,
+    "step_block_norm_after": 0.033682286739349365,
+    "step_block_norm_before": 0.033682286739349365,
     "step_columns_54_61_delta_norm": 0.0,
-    "step_columns_54_61_intended_delta_norm": 0.00021739688236266375,
+    "step_columns_54_61_intended_delta_norm": 0.00023122128914110363,
     "step_label": "DERIVED pin/cycle/round/lessons, RECORDED-derived runner",
-    "tick_id": "applied-314",
+    "tick_id": "applied-315",
     "trace_norm_after": 0.5,
-    "trace_norm_before": 0.5,
+    "trace_norm_before": 0.4999999701976776,
     "zero_reason": "spark_round_net_cap"
    },
-   "last_tick_id": "applied-314",
+   "last_tick_id": "applied-315",
    "last_zero_reason": "spark_round_net_cap",
    "round_net_cap": 0.02,
-   "spark_columns_18_53_delta_norm_max": 0.0004004845686722547,
-   "spark_columns_18_53_delta_norm_total": 0.020000000000777618,
-   "spark_columns_18_53_intended_delta_norm_total": 0.0443755070118641,
-   "step_columns_54_61_delta_norm_max": 0.0002806787961162627,
-   "step_columns_54_61_delta_norm_total": 0.019999999999880988,
-   "step_columns_54_61_intended_delta_norm_total": 0.05933882572571747,
+   "spark_columns_18_53_delta_norm_max": 0.00035361762274987996,
+   "spark_columns_18_53_delta_norm_total": 0.020000000029540388,
+   "spark_columns_18_53_intended_delta_norm_total": 0.04552229090768378,
+   "step_columns_54_61_delta_norm_max": 0.00028012070106342435,
+   "step_columns_54_61_delta_norm_total": 0.019999999999945905,
+   "step_columns_54_61_intended_delta_norm_total": 0.059249533085676376,
    "trace_norm_after": 0.5,
-   "updates": 314
+   "updates": 315
   },
   "step_slot_map": [
    {
@@ -195,27 +195,27 @@
     "transform": "tanh(log10(max(lessons,1)/1000))"
    }
   ],
-  "trained_steps": 55664,
+  "trained_steps": 56304,
   "direct_optimizer_member": "cond_in.weight",
-  "direct_cycle_optimizer_updates": 314,
-  "direct_kept_training_steps_total": 5835,
+  "direct_cycle_optimizer_updates": 315,
+  "direct_kept_training_steps_total": 6463,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.25230926275253296,
-  "direct_weight_std": 0.002002662979066372,
-  "direct_weight_spectral_norm": 0.15515974164009094,
+  "direct_weight_l2": 0.2569561004638672,
+  "direct_weight_std": 0.002039567567408085,
+  "direct_weight_spectral_norm": 0.15355569124221802,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 1.938967227935791,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.3828277587890625e-05,
+  "nonzero_input_logit_max_abs_delta": 1.4384266138076782,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.049041748046875e-05,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 1.9389667510986328
+    "max_logit_shift": 1.4384257793426514
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 0.8842136859893799
+    "max_logit_shift": 0.716926097869873
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -249,11 +249,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 6133,
+  "S_taught_lessons": 6229,
   "S_taught_self_study": 1,
-  "R_pin": 55664,
-  "S_world_ticks": 379,
-  "world_chain_tail_sha256": "ec4e70052579e19d8ebd86029b8a84a4b20a7bc64dd03d4ccc7812634e4747f3"
+  "R_pin": 56304,
+  "S_world_ticks": 401,
+  "world_chain_tail_sha256": "5373b533f4ebfd61e30cdc27c4c62f5bf60c45d80e55decf73bf1664a338380f"
  },
- "ledger_sha256": "f647837b2272c5b4978c8948e017e0cfebd06dab5872ed9b17cca453fa1f627e"
+ "ledger_sha256": "4549e5a7ce962574edd0ee9b870944415269260a54b7534f47b1ac2119165f06"
 }
