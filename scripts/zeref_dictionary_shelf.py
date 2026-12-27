@@ -35,6 +35,7 @@ import json
 import re
 import sys
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA = "zeref-dictionary-shelf/v1"
@@ -93,6 +94,18 @@ def validate_entry(entry: dict) -> bool:
                or not re.fullmatch(r"[a-z][a-z'-]{1,30}", w)
                for w in related):
             return False
+    sense_index = entry.get("sense_index")
+    if sense_index is not None and (
+            not isinstance(sense_index, int) or isinstance(sense_index, bool)
+            or sense_index < 0):
+        return False
+    fetched_utc = entry.get("fetched_utc")
+    if fetched_utc is not None and not isinstance(fetched_utc, str):
+        return False
+    definition_sha = entry.get("definition_sha256")
+    if definition_sha is not None and definition_sha != hashlib.sha256(
+            definition.encode("utf-8")).hexdigest():
+        return False
     if entry.get("license") not in ENTRY_LICENSES:
         return False
     if entry.get("source") == "wiktionary":
@@ -117,7 +130,8 @@ def shelf_counts(entries: list) -> dict:
 
 
 def whole_set_coverage(entries: list, whole_words: list,
-                       skipped_no_fit: list | None = None) -> dict:
+                       skipped_no_fit: list | None = None,
+                       heldout_hashes=None) -> dict:
     """Coverage counter against the named whole set, receipt shaped.
 
     Landed means a valid shelf entry whose word is in the whole set.
@@ -133,6 +147,28 @@ def whole_set_coverage(entries: list, whole_words: list,
                if validate_entry(e) and e["word"] not in whole}
     skipped = {str(w) for w in (skipped_no_fit or [])} & whole
     skipped -= landed
+    # Candidate generation permanently excludes three classes. Count
+    # them disjointly or remaining_unaccounted can never reach zero
+    # and whole_dictionary_ingested is unreachable by construction.
+    unaccounted = whole - landed - skipped
+    heldout_words = set()
+    if heldout_hashes:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import prompt_is_heldout
+        heldout_words = {w for w in unaccounted
+                         if prompt_is_heldout(f"What does {w} mean?",
+                                              heldout_hashes)}
+    shape_words = {w for w in unaccounted - heldout_words
+                   if not 3 <= len(w) <= 12 or "'" in w or "-" in w
+                   or not re.search(r"[aeiouy]", w)}
+    inflection_words = {w for w in unaccounted - heldout_words - shape_words
+                        if _is_inflection(w, whole)}
+    exclusions = {
+        "heldout_prompt": len(heldout_words),
+        "shape_excluded": len(shape_words),
+        "inflection_of_headword": len(inflection_words),
+    }
+    excluded_total = sum(exclusions.values())
     total = len(whole)
     return {
         "whole_set": WHOLE_SET_NAME,
@@ -141,10 +177,13 @@ def whole_set_coverage(entries: list, whole_words: list,
         "coverage_percent": round(100.0 * len(landed) / total, 4)
         if total else 0.0,
         "skipped_no_fit_accounted": len(skipped),
-        "remaining_unaccounted": total - len(landed) - len(skipped),
+        "accounted_exclusions": exclusions,
+        "accounted_exclusions_total": excluded_total,
+        "remaining_unaccounted": total - len(landed) - len(skipped)
+        - excluded_total,
         "shelf_words_outside_whole_set": len(outside),
         "whole_dictionary_ingested": bool(
-            total and len(landed) + len(skipped) >= total),
+            total and len(landed) + len(skipped) + excluded_total >= total),
         "lifetime_ceiling": None,
     }
 
@@ -663,6 +702,14 @@ def _clip_definition(text: str) -> str:
     return text
 
 
+def _marker_in(text: str, marker: str) -> bool:
+    """Word-boundary marker match. Substring hits inside longer words
+    must not satisfy an everyday-sense marker or trigger niche deferral."""
+    pattern = r"(?<![a-z0-9])" + re.escape(marker.lower()).replace(
+        r"\ ", r"\s+") + r"(?![a-z0-9])"
+    return re.search(pattern, text.lower()) is not None
+
+
 def select_wiktionary_sense(word: str, payload: dict) -> dict:
     """Choose the everyday sense, deferring wrong senses with reasons.
 
@@ -672,6 +719,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     """
     deferred = []
     candidates = []
+    sense_index = -1
     for sense in payload.get("en") or []:
         if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
             for item in sense.get("definitions") or []:
@@ -684,6 +732,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                         "reason": "symbol_or_proper_noun_sense"})
             continue
         for item in sense.get("definitions") or []:
+            sense_index += 1
             raw = re.sub(r"<[^>]+>", "", item.get("definition") or "")
             raw = html.unescape(raw)
             raw = " ".join(raw.split()).strip()
@@ -708,15 +757,19 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                      "part_of_speech": sense.get("partOfSpeech") or "",
                      "definition": text,
                      "source": "wiktionary",
-                     "source_url": "https://en.wiktionary.org/wiki/" + word,
-                     "license": "CC-BY-SA-4.0"}
+                     "source_url": "https://en.wiktionary.org/wiki/"
+                     + urllib.request.quote(word),
+                     "license": "CC-BY-SA-4.0",
+                     "sense_index": sense_index,
+                     "definition_sha256": hashlib.sha256(
+                         text.encode("utf-8")).hexdigest()}
             # Example sentence from the same licensed sense, only
             # when clean enough for her voice shape: short, contains
             # the word, no third-person self reference screen trip.
             for raw_example in item.get("examples") or []:
                 example = re.sub(r"<[^>]+>", "", str(raw_example))
                 example = " ".join(html.unescape(example).split())
-                if (word in example.lower()
+                if (_marker_in(example, word)
                         and 3 <= len(example.split()) <= 16
                         and len(example) <= 160
                         and not re.search(r"\b(she|her|hers)\b",
@@ -735,7 +788,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     if markers:
         for entry in candidates:
             lowered = entry["definition"].lower()
-            if all(any(m in lowered for m in group)
+            if all(any(_marker_in(lowered, m) for m in group)
                    for group in markers):
                 for other in candidates:
                     if other is not entry:
@@ -750,7 +803,8 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     everyday = []
     for entry in candidates:
         lowered = entry["definition"].lower()
-        niche = [m for m in NICHE_SENSE_MARKERS if m in lowered]
+        niche = [m for m in NICHE_SENSE_MARKERS
+                 if _marker_in(lowered, m)]
         if niche:
             deferred.append({
                 "definition": entry["definition"],
@@ -783,7 +837,11 @@ def fetch_wiktionary_result(word: str, opener=None) -> dict:
     open_fn = opener or urllib.request.urlopen
     with open_fn(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    return select_wiktionary_sense(word, payload)
+    result = select_wiktionary_sense(word, payload)
+    if result.get("entry") is not None:
+        result["entry"]["fetched_utc"] = datetime.now(
+            timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return result
 
 
 def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
@@ -840,6 +898,65 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
             "no_fit": no_fit, "deferred": deferred,
             "attempts": attempts, "attempt_cap": attempt_cap,
             "cap": cap, "counts": shelf_counts(list(existing) + added)}
+
+
+CONTINUATION_ENTRY_FIELDS = (
+    "word", "part_of_speech", "definition", "example", "related_words",
+    "source", "source_url", "license", "sense_index", "fetched_utc",
+    "definition_sha256")
+
+
+def consume_audited_continuation(rows, existing, skipped_words,
+                                 heldout_hashes=None, cap=DEFAULT_INGEST_CAP):
+    """Consume audited beyond-cap rows exactly once, bounded by cap.
+
+    Row shape is a validate_entry-clean entry plus audit_tranche,
+    audit_decision, auditor_lane, and deferred reasons. Keep rows
+    that fail validation or the heldout screen move to skipped with
+    a reason. Rows beyond cap remain for the next reviewed tranche.
+    Nothing audited is silently dropped, and unaudited rows never
+    land through this lane.
+    """
+    have = {e["word"] for e in existing if validate_entry(e)}
+    skipped = {str(w).strip().lower() for w in (skipped_words or [])}
+    added, no_fit, remaining, deferred = [], [], [], []
+    consumed = 0
+    for row in rows or []:
+        if consumed >= cap:
+            remaining.append(row)
+            continue
+        word = str((row or {}).get("word") or "").strip().lower()
+        decision = str((row or {}).get("audit_decision") or "")
+        deferred.extend({"word": word, **d}
+                        for d in (row.get("deferred") or [])
+                        if isinstance(d, dict))
+        if decision == "skip_no_fit":
+            if word and word not in have and word not in skipped:
+                no_fit.append(word)
+                skipped.add(word)
+            consumed += 1
+            continue
+        entry = {key: row[key] for key in CONTINUATION_ENTRY_FIELDS
+                 if key in row}
+        heldout = False
+        if heldout_hashes and word:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from zeref_talk_teacher import prompt_is_heldout
+            heldout = prompt_is_heldout(
+                f"What does {word} mean?", heldout_hashes)
+        if (decision != "keep" or not validate_entry(entry)
+                or word in have or word in skipped or heldout):
+            if word and word not in have and word not in skipped:
+                no_fit.append(word)
+                skipped.add(word)
+            consumed += 1
+            continue
+        added.append(entry)
+        have.add(word)
+        consumed += 1
+    return {"added": added, "no_fit": no_fit, "remaining": remaining,
+            "deferred": deferred, "consumed": consumed,
+            "kept": len(added)}
 
 
 def _is_inflection(word: str, whole: set) -> bool:
@@ -907,7 +1024,8 @@ def candidate_words(whole_words, existing, skipped_words,
 
 def update_manifest_counts(manifest: dict, entries: list,
                            whole_words: list, skipped_words: list,
-                           tranche: int, skipped_added: int) -> dict:
+                           tranche: int, skipped_added: int,
+                           heldout_hashes=None) -> dict:
     """Recount manifest totals from the files, preserving prose.
 
     Counts are derived, never hand typed: entries, license and source
@@ -922,7 +1040,8 @@ def update_manifest_counts(manifest: dict, entries: list,
     manifest["by_license"] = counts["by_license"]
     manifest["by_source"] = counts["by_source"]
     manifest["coverage"] = whole_set_coverage(
-        entries, whole_words, skipped_no_fit=skipped_words)
+        entries, whole_words, skipped_no_fit=skipped_words,
+        heldout_hashes=heldout_hashes)
     manifest[f"skipped_no_fit_tranche_{tranche}"] = skipped_added
     return manifest
 
@@ -951,6 +1070,9 @@ def main(argv=None) -> int:
                             "skipped-no-fit.jsonl")
     ap.add_argument("--manifest",
                     default="evidence/zeref-dictionary-shelf/manifest.json")
+    ap.add_argument("--continuation",
+                    default="evidence/zeref-dictionary-shelf/"
+                            "audited-continuation.jsonl")
     ap.add_argument("--tranche", type=int, default=None,
                     help="tranche number for skipped rows and manifest")
     ap.add_argument("--candidates-from-whole-set", action="store_true",
@@ -980,25 +1102,48 @@ def main(argv=None) -> int:
             encoding="utf-8").split() if Path(args.whole_set).is_file() else []
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from zeref_talk_teacher import heldout_prompt_hashes
+        heldout_hashes = heldout_prompt_hashes()
+        continuation_path = Path(args.continuation)
+        continuation_rows = load_entries(continuation_path)
+        continuation = consume_audited_continuation(
+            continuation_rows, entries, skipped_words,
+            heldout_hashes=heldout_hashes, cap=args.ingest_cap)
+        candidate_order_source = "ingest_words"
         if args.candidates_from_whole_set:
             frequency = None
             if args.frequency_file:
                 frequency = Path(args.frequency_file).read_text(
                     encoding="utf-8").split()
+                candidate_order_source = "frequency_file"
+            else:
+                candidate_order_source = "whole_set_order"
             words = candidate_words(
-                whole_words, entries, skipped_words,
-                heldout_hashes=heldout_prompt_hashes(),
+                whole_words, entries + continuation["added"],
+                skipped_words + continuation["no_fit"],
+                heldout_hashes=heldout_hashes,
                 frequency_words=frequency)
         else:
             words = Path(args.ingest_words).read_text(
                 encoding="utf-8").splitlines()
+        remaining_cap = max(0, args.ingest_cap - continuation["consumed"])
         result = ingest_wordlist(
-            words, entries, cap=args.ingest_cap,
-            excluded=skipped_words, attempt_cap=args.attempt_cap)
+            words, entries + continuation["added"], cap=remaining_cap,
+            excluded=skipped_words + continuation["no_fit"],
+            attempt_cap=args.attempt_cap)
+        result["added"] = continuation["added"] + result["added"]
+        result["no_fit"] = continuation["no_fit"] + result["no_fit"]
+        result["deferred"] = continuation["deferred"] + result["deferred"]
+        result["counts"] = shelf_counts(entries + result["added"])
         entries_path.parent.mkdir(parents=True, exist_ok=True)
         with entries_path.open("a", encoding="utf-8") as fh:
             for entry in result["added"]:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        if continuation_rows:
+            continuation_path.parent.mkdir(parents=True, exist_ok=True)
+            continuation_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n"
+                        for row in continuation["remaining"]),
+                encoding="utf-8")
         tranche = args.tranche
         if tranche is None and Path(args.manifest).is_file():
             tranche = int(json.loads(Path(args.manifest).read_text(
@@ -1020,17 +1165,30 @@ def main(argv=None) -> int:
                 encoding="utf-8"))
             manifest = update_manifest_counts(
                 manifest, entries + result["added"], whole_words,
-                skipped_words + result["no_fit"], tranche, skipped_added)
+                skipped_words + result["no_fit"], tranche, skipped_added,
+                heldout_hashes=heldout_hashes)
             Path(args.manifest).write_text(
                 json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8")
+        coverage_after = whole_set_coverage(
+            entries + result["added"], whole_words,
+            skipped_no_fit=skipped_words + result["no_fit"],
+            heldout_hashes=heldout_hashes) if whole_words else None
         receipt = {"ingested": len(result["added"]),
                    "skipped": result["skipped"],
                    "no_fit": result["no_fit"],
                    "failed": result["failed"],
+                   "deferred": result["deferred"],
                    "attempts": result["attempts"],
                    "attempt_cap": result["attempt_cap"],
                    "tranche": tranche,
+                   "candidate_order_source": candidate_order_source,
+                   "continuation": {
+                       "rows_before": len(continuation_rows),
+                       "consumed": continuation["consumed"],
+                       "kept": continuation["kept"],
+                       "remaining": len(continuation["remaining"])},
+                   "coverage_after": coverage_after,
                    "counts": result["counts"]}
         print("ZEREF_DICTIONARY_INGEST " + json.dumps(receipt))
         if args.out:
