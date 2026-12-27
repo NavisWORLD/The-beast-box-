@@ -70,9 +70,16 @@ def test_lessons_enter_whole_and_regex_survives_transform(monkeypatch):
     pool = corpus.extra_slice(
         "evidence/zeref-lessons-006/dialogue.jsonl", 0.78, 1,
         BASE, corpus.held)
-    assert len(pool) == 6485
+    # The append-only source remains 6,485; exact oracle overlap is not
+    # a valid training row. Keep all 6,289 noncolliding source rows.
+    from zeref_talk_teacher import heldout_prompt_hashes, prompt_is_heldout
+    hashes = heldout_prompt_hashes()
+    screened = [r for r in rows if not prompt_is_heldout(r["user"], hashes)]
+    assert len(screened) == len(pool) == 6289
+    assert corpus.EDUCATIONAL_SCREEN_BY_SOURCE[
+        "evidence/zeref-lessons-006/dialogue.jsonl"]["oracle_collision_rows"] == 196
     by_user = {r["user"]: r["assistant"] for r in pool}
-    for row in rows:
+    for row in screened:
         assert by_user[row["user"]] == row["assistant"].strip()
         assert re.search(row["expect_regex"], by_user[row["user"]],
                          re.I)

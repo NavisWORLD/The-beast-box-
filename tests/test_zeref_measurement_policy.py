@@ -192,6 +192,10 @@ class CurrentPolicy(unittest.TestCase):
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_text('{"label":"TAUGHT"}\n')
             before=pin.read_bytes()
+            legacy=copy.deepcopy(r);legacy.pop("round_policy")
+            with self.assertRaisesRegex(p.PromotePinError,"legacy report refused"):
+                p.promote(tag,root,fetch=make_tar(legacy))
+            self.assertEqual(before,pin.read_bytes())
             bad=copy.deepcopy(r);bad["technical_gate"]["rollback_verified"]=False
             with self.assertRaises(p.PromotePinError):
                 p.promote(tag,root,fetch=make_tar(bad))
@@ -203,6 +207,13 @@ class CurrentPolicy(unittest.TestCase):
             self.assertEqual(updated["promotion"]["rollback"]["checkpoint_sha256"],PARENT)
             self.assertEqual(updated["gate_v2"],current["gate_v2"])
             p.files_agree(root)
+            updated["promotion"].pop("promotion_rule")
+            updated["promotion"]["chat_not_worse"]=True
+            pin.write_text(json.dumps(updated))
+            with self.assertRaisesRegex(p.PromotePinError,"post-cycle-120"):
+                p.files_agree(root)
+            from beastbox.rawrphos_local import _promotion_rule_passed
+            self.assertFalse(_promotion_rule_passed(updated["promotion"]))
 
 
     def test_actual_educational_verifier_dependency_and_known_public_collision(self):

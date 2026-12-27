@@ -163,8 +163,8 @@ def verify_measurement_policy_release(root, extracted, step, model_sha, tag, ass
     report=json.loads(report_path.read_bytes())
     is_new=report.get("round_policy")==MEASURE_2026_12_27
     if not is_new:
-        if (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
-            raise PromotePinError("legacy report cannot replace a new-policy pin")
+        if int(tag.split("-")[3]) > 120 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
+            raise PromotePinError("cycle after 120 requires current technical screening; legacy report refused")
         # An intact historical release still follows its historical predicate.
         return None
     eval_path=extracted/"chat-eval.json"
@@ -383,6 +383,11 @@ def files_agree(root: Path) -> None:
     promotion = pin.get("promotion")
     if isinstance(promotion, dict) and promotion.get("candidate_sha256") != sha:
         raise PromotePinError("pin candidate_sha256 disagrees with checkpoint_sha256")
+    if isinstance(promotion,dict):
+        tag = str(promotion.get("release_tag",""))
+        match = re.fullmatch(r"zeref-006-cycle-(\d+)-[0-9a-f]{12}",tag)
+        if match and int(match.group(1))>120 and promotion.get("promotion_rule")!=MEASURE_2026_12_27:
+            raise PromotePinError("post-cycle-120 pin lacks current technical proof")
     if isinstance(promotion,dict) and promotion.get("promotion_rule")==MEASURE_2026_12_27:
         if (not current_pin_policy_passed(promotion) or promotion["rollback"]["training_steps"]>=step
                 or not str(promotion.get("release_tag")).endswith(sha[:12])):

@@ -8,7 +8,12 @@ on:
       - 'scripts/zeref_chat_corpus.py'
       - 'scripts/zeref_pin_preflight.py'
       - 'scripts/zeref_training_recipe.py'
+      - 'scripts/zeref_self_study_join.py'
+      - 'tests/test_zeref_self_study_join.py'
       - 'scripts/zeref_served_shape.py'
+      - 'scripts/zeref_recorded_cond62_train.py'
+      - 'tests/test_recorded_cond62_training.py'
+      - 'tests/test_cond_cluster_pairing.py'
       - 'scripts/zeref_resume_parent.py'
       - 'tests/test_zeref_resume_parent.py'
       - 'tests/test_zeref_served_shape.py'
@@ -25,6 +30,9 @@ on:
       - 'tests/zeref_recovery_decision_contract.test.cjs'
       - 'scripts/zeref_english_mix.py'
       - 'scripts/zeref_english_clarity.py'
+      - 'scripts/zeref_study_recollection.py'
+      - 'tests/test_zeref_study_recollection.py'
+      - 'evidence/zeref-self-study/historical-exclusions-032164860882.json'
       - 'scripts/zeref_english_corpus_build.py'
       - 'tests/test_zeref_english_corpus.py'
       - 'evidence/zeref-english-001/**'
@@ -384,6 +392,36 @@ jobs:
             --branch-url "https://raw.githubusercontent.com/${{ github.repository }}/zeref-self-learn/candidates.jsonl" \
             --export-url "${ZEREF_SELF_LEARN_EXPORT_URL:-}" \
             --receipt build/zeref-006/self-learn-join.json || echo 'ZEREF_SELF_LEARN_JOIN_UNAVAILABLE (continuing without it)'
+          # Screen legacy appenders before the strict study join can bind the mix hash.
+          python scripts/zeref_educational_screen.py --screen-final-mix build/zeref-006/chat-mix.jsonl --receipt build/zeref-006/chat-mix.prejoin-heldout-screen.json
+      - name: Join immutable screened self-study TAUGHT and corrective copy rows
+        run: |
+          set -Eeuo pipefail
+          out=build/zeref-006
+          receipt="$out/self-study-join.json"
+          # One read of the existing public data branch. No new writer or dispatch.
+          # Fetch the exact observed commit, not a mutable raw URL or a stale cache.
+          if commit="$(gh api "repos/${{ github.repository }}/git/ref/heads/zeref-self-study" --jq .object.sha)" \
+            && [[ "$commit" =~ ^[0-9a-f]{40}$ ]] \
+            && git fetch --depth=1 --no-tags origin "$commit" \
+            && blob="$(git rev-parse "$commit:zeref/self-study-rows.jsonl")" \
+            && git show "$commit:zeref/self-study-rows.jsonl" > "$out/self-study-source.jsonl"; then
+            python scripts/zeref_self_study_join.py \
+              --mix "$out/chat-mix.jsonl" --source "$out/self-study-source.jsonl" \
+              --main evidence/zeref-growing-self-study/dialogue.jsonl \
+              --oracle evidence/zeref-self-study/heldout-hashes.json \
+              --gate apps/beastbox-cloud/lib/zeref/heldout-screen.json \
+              --commit "$commit" --blob "$blob" --receipt "$receipt" \
+              || {
+                # A malformed/missing screen is an honest rejection. An
+                # unexpected write failure is technical and must fail closed.
+                python -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="rejected"' "$receipt"
+                echo 'ZEREF_SELF_STUDY_JOIN_REJECTED (no new branch rows admitted)'
+              }
+          else
+            printf '%s\n' '{"schema":"zeref-006-self-study-join/v1","status":"transport_unavailable","rows":[]}' > "$receipt"
+            echo 'ZEREF_SELF_STUDY_TRANSPORT_UNAVAILABLE (existing training continues)'
+          fi
       - name: Free pretraining slice (TinyStories past the first 50k, CDLA-Sharing-1.0, rotated per run)
         run: |
           set -Eeuo pipefail
@@ -568,6 +606,19 @@ jobs:
           # runner. Teacher pairs and experiences stay out; the mix built
           # from them is already inside.
           test -s build/zeref-006/chat-mix.jsonl
+          # One prepare writer: final actual bytes are independently verified by training legs.
+          python scripts/zeref_educational_screen.py --screen-final-mix build/zeref-006/chat-mix.jsonl --receipt build/zeref-006/chat-mix.heldout-screen.json
+          test -s build/zeref-006/chat-mix.heldout-screen.json
+          # A screened join binds the exact mix bytes. Never train against a stale join receipt.
+          python - <<'PYCODE'
+          import json
+          from pathlib import Path
+          root = Path("build/zeref-006")
+          join = json.loads((root / "self-study-join.json").read_text())
+          final = json.loads((root / "chat-mix.heldout-screen.json").read_text())
+          if join.get("status") == "screened" and join.get("mix_after_sha256") != final.get("output_mix_sha256"):
+              raise ValueError("final screen changed immutable self-study join bytes")
+          PYCODE
           test -s build/zeref-006/inputs/native-evidence-manifest.json
           test -s build/zeref-006/train-env.sh
           test -s build/zeref-006/run-phase.sh
@@ -584,8 +635,10 @@ jobs:
           paths=""
           for p in build/zeref-006/inputs build/zeref-006/replay \
                    build/zeref-006/chat-mix.jsonl build/zeref-006/chat-mix.manifest.json \
+                   build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json \
                    build/zeref-006/pretrain-slice.jsonl build/zeref-006/spark-ticks.jsonl \
                    build/zeref-006/english-mix.json build/zeref-006/self-learn-join.json \
+                   build/zeref-006/self-study-join.json \
                    build/zeref-006/public-14k-receipt.json build/zeref-006/train-env.sh \
                    build/zeref-006/run-phase.sh build/zeref-006/trainer.log \
                    build/zeref-006/growth build/public-14k \
@@ -869,6 +922,9 @@ jobs:
             build/zeref-006/rejected.json
             build/zeref-006/failure.json
             build/zeref-006/chat-mix.manifest.json
+            build/zeref-006/chat-mix.prejoin-heldout-screen.json
+            build/zeref-006/chat-mix.heldout-screen.json
+            build/zeref-006/self-study-join.json
             build/zeref-006/chat-eval.json
             build/zeref-006/promotion-decision.json
             build/zeref-006/character-check.json
@@ -963,6 +1019,33 @@ jobs:
             build/zeref-006/english-mix.json
           if-no-files-found: warn
 
+      - name: Measure paired study recollection after the round (report-only)
+        if: always() && hashFiles('build/zeref-006/report.json') != ''
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          set -Eeuo pipefail
+          cand=build/zeref-006/accepted-checkpoint
+          [ -s "$cand/model.safetensors" ] || cand=build/zeref-006/unreviewed-candidate
+          python -u scripts/zeref_study_recollection.py \
+            --join build/zeref-006/self-study-join.json \
+            --report build/zeref-006/report.json \
+            --mix build/zeref-006/chat-mix.jsonl \
+            --screen evidence/zeref-self-study/heldout-hashes.json \
+            --historical evidence/zeref-self-study/historical-exclusions-032164860882.json \
+            --shelf evidence/zeref-dictionary-shelf/entries.jsonl \
+            --pin-manifest apps/beastbox-cloud/lib/rawrphos-public-pin.json \
+            --pin "${ZEREF_006_PIN_DIR:-build/no-pin}" --candidate "$cand" \
+            --out "build/zeref-006/recollection-${GITHUB_RUN_ATTEMPT}.json"
+      - name: Persist append-only recollection measurement (no gate input)
+        if: always() && hashFiles('build/zeref-006/recollection-*.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-recollection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/zeref-006/recollection-*.json
+          if-no-files-found: error
+          retention-days: 90
+
   recovery-contract:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -988,9 +1071,12 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_parallel_aggregate.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
+          python -m unittest discover -s tests -p test_zeref_self_study_join.py
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
           python -m pytest tests/test_zeref_growth_torch.py -q
+          python -m pytest tests/test_recorded_cond62_training.py tests/test_cond_cluster_pairing.py -q
+      - run: python -m unittest discover -s tests -p test_zeref_study_recollection.py
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.

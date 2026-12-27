@@ -64,7 +64,10 @@ def _gate_hashes(gate_prompts=None):
         except ImportError:
             from scripts.zeref_chat_corpus import held
         gate_prompts = held
-    return frozenset(prompt_hash(prompt) for prompt in gate_prompts)
+    gate = frozenset(prompt_hash(prompt) for prompt in gate_prompts)
+    if not gate:
+        raise ValueError("gate hash screen is empty")
+    return gate
 
 
 def _user_hashes(row):
@@ -120,7 +123,14 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
             oracle_rows += bool(oracle_hit)
             gate_rows += bool(gate_hit)
             excluded_hashes.update(oracle_hit | gate_hit)
-            excluded_by_source[str(row.get("source") or "UNLABELLED")] += 1
+            source = str(row.get("source") or "UNLABELLED")
+            # World raw rows use URLs as source IDs. A public exclusion
+            # receipt reports the lane, never URL/title-level oracle matches.
+            if source.startswith(("https://", "http://")):
+                source = "zeref-world-001" if row.get("split") == "bank" else "URL_SOURCE"
+            elif not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", source):
+                source = "UNLABELLED"
+            excluded_by_source[source] += 1
             continue
         kept.append(row)
     return kept, {
@@ -169,6 +179,12 @@ def main(argv=None):
         raise ValueError("mix and receipt paths must be separate")
     if any((ROOT / "evidence").resolve() in p.parents for p in (target, receipt_path)):
         raise ValueError("refusing to rewrite a source archive")
+    manifest_path = target.with_suffix(".manifest.json")
+    if not manifest_path.is_file():
+        raise ValueError("actual mix manifest is missing")
+    manifest = json.loads(manifest_path.read_bytes())
+    if not isinstance(manifest, dict):
+        raise ValueError("actual mix manifest must be an object")
     raw = target.read_bytes()
     rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
     kept, receipt = screen_mix_rows(rows)
@@ -182,27 +198,28 @@ def main(argv=None):
         "output_mix_sha256": hashlib.sha256(clean).hexdigest(),
         "verified_final": verified,
     })
-    if clean != raw:
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+    def atomic_write(path, data):
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
             temporary = stream.name
             try:
-                stream.write(clean)
+                stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
             except BaseException:
                 os.unlink(temporary)
                 raise
         try:
-            os.replace(temporary, target)
+            os.replace(temporary, path)
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
+
+    if clean != raw:
+        atomic_write(target, clean)
+    if hashlib.sha256(target.read_bytes()).hexdigest() != receipt["output_mix_sha256"]:
+        raise ValueError("actual post-screen mix bytes changed")
     receipt_bytes = (json.dumps(receipt, sort_keys=True, indent=2) + "\n").encode("utf-8")
-    receipt_path.write_bytes(receipt_bytes)
-    manifest_path = target.with_suffix(".manifest.json")
-    if not manifest_path.is_file():
-        raise ValueError("actual mix manifest is missing")
-    manifest = json.loads(manifest_path.read_bytes())
+    atomic_write(receipt_path, receipt_bytes)
     manifest.setdefault("educational_final_screen_history", []).append({
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "receipt_file": receipt_path.name,
@@ -218,8 +235,7 @@ def main(argv=None):
     manifest["educational_screen_accounting"] = (
         "source counts from original intake; rows and jsonl_sha256 are actual "
         "post-screen values; prior stages preserved in educational_final_screen_history")
-    manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n",
-                             encoding="utf-8")
+    atomic_write(manifest_path, (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8"))
     print("ZEREF_EDUCATIONAL_HELDOUT_SCREEN=" + json.dumps(receipt, sort_keys=True))
     return 0
 

@@ -29,8 +29,8 @@ class CopyMeasure(unittest.TestCase):
         self.assertEqual(result['positive']['hits'], 0)
         self.assertEqual(result['conditioned']['positive']['hits'], 0)
         self.assertEqual(result['conditioned']['positive']['draws'], 18)
-        self.assertEqual(len(calls), 48)
-        for (q1,a), (q2,b) in zip(calls[:24], calls[24:]):
+        self.assertEqual(len(calls), 64)
+        for (q1,a), (q2,b) in zip(calls[:24], calls[24:48]):
             self.assertEqual(q1,q2)
             self.assertEqual(b.pop('condition54'), replay_condition()[0])
             self.assertEqual(a,b)

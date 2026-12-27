@@ -13,12 +13,18 @@ import zeref_talk_teacher as tt
 import zeref_teacher_connecting as tc
 
 
+def _oracle_doc(hashes):
+    return {"format": "zeref-self-study-heldout-hashes-v1",
+            "oracle_unique_normalized": len(hashes),
+            "oracle_sha256": "e" * 64, "hashes": hashes}
+
+
 def _shelf_root(tmp_path):
     dict_dir = tmp_path / "evidence/zeref-dictionary-shelf"
     dict_dir.mkdir(parents=True)
     screen_dir = tmp_path / "evidence/zeref-self-study"
     screen_dir.mkdir(parents=True)
-    (screen_dir / "heldout-hashes.json").write_text(json.dumps({"hashes": ["f" * 64]}))
+    (screen_dir / "heldout-hashes.json").write_text(json.dumps(_oracle_doc(["f" * 64])))
     (dict_dir / "entries.jsonl").write_text(json.dumps({
         "word": "lantern", "part_of_speech": "Noun",
         "definition": "A case made to protect a flame, used to "
@@ -281,7 +287,7 @@ def test_heldout_prompt_never_reaches_scaffold_and_missing_screen_fails_closed(t
     root = _shelf_root(tmp_path)
     screen = root / "evidence/zeref-self-study/heldout-hashes.json"
     held = hashlib.sha256(b"what does lantern mean").hexdigest()
-    screen.write_text(json.dumps({"hashes": [held]}))
+    screen.write_text(json.dumps(_oracle_doc([held])))
     assert tc.retrieve_shelves("What does lantern mean?", root=root) == []
     # Alternate phrasing still cannot retrieve the held-out source row.
     assert tc.retrieve_shelves("define lantern", root=root) == []
@@ -418,3 +424,115 @@ def test_exact_arithmetic_lookup_does_not_mix_another_number_problem(tmp_path):
     (d / "dialogue.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
     items = tc.retrieve_shelves(rows[0]["user"], root=root)
     assert [item["text"] for item in items] == [rows[0]["assistant"]]
+
+
+def test_final_mix_oracle_and_gate_screen_all_original_user_turns(tmp_path):
+    import pytest
+    from zeref_educational_screen import load_oracle, prompt_hash, screen_mix_rows, verify_mix_rows
+    screen_path = tmp_path / "oracle.json"
+    collision = prompt_hash("A forbidden question?")
+    screen_path.write_text(json.dumps(_oracle_doc([collision])))
+    oracle = load_oracle(screen_path)
+    clean = {"source": "clean", "user": "A new lesson?", "assistant": "A new answer."}
+    forbidden_turn = {"source": "prior", "user": "A new lesson?",
+                      "assistant": "Answer.",
+                      "messages": [{"role": "user", "content": "A FORBIDDEN question!"}]}
+    forbidden_history = {"source": "history", "user": "Another new lesson?",
+                         "assistant": "Answer.", "talk_inputs":
+                         {"history": [{"user": "A forbidden question?", "assistant": "old"}]}}
+    gate = {"source": "gate", "user": "Gate question?", "assistant": "Answer."}
+    rows = [clean, forbidden_turn, forbidden_history, gate]
+    kept, receipt = screen_mix_rows(rows, oracle=oracle, gate_prompts=["gate question"])
+    assert kept == [clean]
+    assert receipt["excluded_rows"] == 3
+    assert receipt["oracle_collision_rows"] == 2
+    assert receipt["gate_collision_rows"] == 1
+    assert receipt["excluded_by_source"] == {"gate": 1, "history": 1, "prior": 1}
+    _none, url_receipt = screen_mix_rows([dict(forbidden_turn, source="https://example.test/private-title", split="bank")], oracle=oracle, gate_prompts=["gate question"])
+    assert url_receipt["excluded_by_source"] == {"zeref-world-001": 1}
+    assert "private-title" not in json.dumps(url_receipt)
+    assert receipt["heldout_collisions_after"] == receipt["gate_collisions_after"] == 0
+    with pytest.raises(ValueError, match="actual educational mix contains"):
+        verify_mix_rows(rows, oracle=oracle, gate_prompts=["gate question"])
+    with pytest.raises(ValueError, match="gate hash screen is empty"):
+        verify_mix_rows(kept, oracle=oracle, gate_prompts=[])
+    verified = verify_mix_rows(kept, oracle=oracle, gate_prompts=["gate question"])
+    assert verified["excluded_rows"] == 0
+    assert verified["oracle_file_sha256"] == receipt["oracle_file_sha256"]
+    screen_path.write_text(json.dumps(dict(_oracle_doc([collision]), oracle_unique_normalized=2)))
+    with pytest.raises(ValueError, match="oracle hash list"):
+        load_oracle(screen_path)
+
+
+def test_existing_knowledge_oracle_overlap_is_screened_without_deleting_source(monkeypatch):
+    import importlib.util
+    import types
+    eval_stub = types.ModuleType("rawrphos_chat_eval")
+    eval_stub.PAIRS, eval_stub.CHAT = [], []
+    char_stub = types.ModuleType("zeref_character_check")
+    char_stub.CHARACTER_PROMPTS = []
+    monkeypatch.setitem(sys.modules, "rawrphos_chat_eval", eval_stub)
+    monkeypatch.setitem(sys.modules, "zeref_character_check", char_stub)
+    spec = importlib.util.spec_from_file_location(
+        "knowledge_screen_contract", ROOT / "scripts/zeref_chat_corpus.py")
+    corpus = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(corpus)
+    monkeypatch.chdir(ROOT)
+    path = "evidence/zeref-knowledge-003/dialogue.jsonl"
+    before = (ROOT / path).read_bytes()
+    assert corpus.extra_slice(path, 0.05, 2, 2788, {"synthetic unrelated gate prompt"}) == []
+    receipt = corpus.EDUCATIONAL_SCREEN_BY_SOURCE[path]
+    assert receipt["input_rows"] == receipt["excluded_rows"] == 31
+    assert receipt["oracle_collision_rows"] == 31
+    assert receipt["kept_rows"] == 0
+    assert (ROOT / path).read_bytes() == before
+
+
+def test_cli_single_prepare_writer_records_hash_chain_and_byte_stable_second_pass(tmp_path, monkeypatch):
+    import zeref_educational_screen as screen
+    oracle_path = tmp_path / "oracle.json"
+    oracle_path.write_text(json.dumps(_oracle_doc([screen.prompt_hash("Unsafe old query?")])))
+    oracle = screen.load_oracle(oracle_path)
+    monkeypatch.setattr(screen, "load_oracle", lambda: oracle)
+    monkeypatch.setattr(screen, "_gate_hashes", lambda gate_prompts=None: frozenset({screen.prompt_hash("synthetic gate question")}))
+    mix = tmp_path / "chat-mix.jsonl"
+    clean = {"source": "clean", "user": "Valid question?", "assistant": "Valid answer."}
+    old = {"source": "old", "user": "Unsafe old query?", "assistant": "Old answer."}
+    original = ("\n".join(map(json.dumps, [old, clean])) + "\n").encode()
+    mix.write_bytes(original)
+    manifest = mix.with_suffix(".manifest.json")
+    manifest.write_text(json.dumps({"rows": 2, "jsonl_sha256": hashlib.sha256(original).hexdigest(),
+                                    "extra_sources": {"rows_by_source": {"old": 1, "clean": 1}}}))
+    pre = tmp_path / "chat-mix.prejoin-heldout-screen.json"
+    final = tmp_path / "chat-mix.heldout-screen.json"
+    assert screen.main(["--screen-final-mix", str(mix), "--receipt", str(pre)]) == 0
+    pre_receipt = json.loads(pre.read_text())
+    assert pre_receipt["excluded_rows"] == 1
+    assert pre_receipt["input_mix_sha256"] == hashlib.sha256(original).hexdigest()
+    assert [json.loads(line) for line in mix.read_bytes().splitlines()] == [clean]
+    first_clean = mix.read_bytes()
+    assert screen.main(["--screen-final-mix", str(mix), "--receipt", str(final)]) == 0
+    assert mix.read_bytes() == first_clean
+    final_receipt = json.loads(final.read_text())
+    assert final_receipt["excluded_rows"] == 0
+    assert final_receipt["input_mix_sha256"] == final_receipt["output_mix_sha256"]
+    assert final_receipt["output_mix_sha256"] == pre_receipt["output_mix_sha256"]
+    m = json.loads(manifest.read_text())
+    assert m["rows"] == 1
+    assert m["jsonl_sha256"] == final_receipt["output_mix_sha256"]
+    assert m["extra_sources"]["rows_by_source"] == {"old": 1, "clean": 1}
+    assert len(m["educational_final_screen_history"]) == 2
+    assert m["educational_final_screen_history"][-1]["receipt_sha256"] == hashlib.sha256(final.read_bytes()).hexdigest()
+
+
+def test_prepare_workflow_screens_after_legacy_appenders_and_packs_final_receipt():
+    workflow = (ROOT / ".github/workflows/zeref-continuous-learning-006.yml").read_text()
+    legacy = workflow.index("python scripts/zeref_self_learn_join.py")
+    pre = workflow.index("--receipt build/zeref-006/chat-mix.prejoin-heldout-screen.json")
+    pack = workflow.index("Pack the shared round inputs")
+    final = workflow.index("--receipt build/zeref-006/chat-mix.heldout-screen.json")
+    join = workflow.index("Join immutable screened self-study")
+    assert legacy < pre < join < pack < final
+    assert "final screen changed immutable self-study join bytes" in workflow
+    assert "build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json" in workflow
+    assert "            build/zeref-006/chat-mix.heldout-screen.json\n" in workflow

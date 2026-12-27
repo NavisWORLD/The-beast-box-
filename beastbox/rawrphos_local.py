@@ -1,6 +1,7 @@
 """Pinned RAWRPHØS checkpoint readiness, without downloads or inference."""
 import json
 import os
+import re
 from pathlib import Path
 import urllib.request
 
@@ -23,6 +24,10 @@ LOOSE_PROMOTION_RULE = "loose-2026-11-12"
 
 def _promotion_rule_passed(promo):
     if not isinstance(promo,dict):
+        return False
+    tag = str(promo.get("release_tag",""))
+    match = re.fullmatch(r"zeref-006-cycle-(\d+)-[0-9a-f]{12}",tag)
+    if match and int(match.group(1))>120 and promo.get("promotion_rule")!=MEASURE_2026_12_27:
         return False
     if promo.get("promotion_rule")==MEASURE_2026_12_27:
         return current_pin_policy_passed(promo)

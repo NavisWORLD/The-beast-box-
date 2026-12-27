@@ -46,6 +46,13 @@ import sys
 import urllib.request
 from pathlib import Path
 
+try:
+    from zeref_recorded_talk_condition import (attach as attach_recorded_condition,
+                                               valid_row as valid_recorded_condition_row)
+except ModuleNotFoundError:
+    from scripts.zeref_recorded_talk_condition import (attach as attach_recorded_condition,
+                                                       valid_row as valid_recorded_condition_row)
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "zeref-talk-teacher/v1"
 DEFAULT_MODEL = "smollm2:360m"
@@ -599,7 +606,7 @@ def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
         lesson, facts=facts,
         zeref_reply=str(prov.get("zeref_reply") or ""),
         existing_lesson_texts=existing_lesson_texts)
-    return ok
+    return ok and valid_recorded_condition_row(row)
 
 
 def _norm(weights) -> float:
@@ -902,6 +909,7 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
             "lesson_source": receipt.get("lesson_source"),
         },
     }
+    receipt["recorded_condition"] = attach_recorded_condition(result, receipt["row"])
     # Fast weights grow on the admitted lesson, receipted before/after.
     senses = result.get("senses_detail") or {}
     state = dict(hebbian_state or {})

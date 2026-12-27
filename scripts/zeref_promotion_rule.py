@@ -182,7 +182,10 @@ def decision_from_files(pin, report_path, eval_path, checkpoint_dir, approval_pa
         approval_sha=hashlib.sha256(approval_bytes).hexdigest()
         meta=json.loads((Path(checkpoint_dir)/"metadata.json").read_text())
         with (Path(checkpoint_dir)/"model.safetensors").open("rb") as handle:
-            actual=hashlib.file_digest(handle,"sha256").hexdigest()
+            digest=hashlib.sha256()
+            for chunk in iter(lambda:handle.read(1024*1024),b""):
+                digest.update(chunk)
+            actual=digest.hexdigest()
         if meta.get("checkpoint_sha256")==actual:
             model_sha=actual;step=meta.get("training_steps")
         if (meta.get("parent_checkpoint_sha256")!=report.get("parent_checkpoint_sha256")

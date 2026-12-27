@@ -107,3 +107,25 @@ later valid row. Caps, rotation, weights and held-out screens are
 unchanged. The tranche-15 shelf is still partial: 2,353 of the
 38,757 named words landed. A shelf hit is not evidence of recollection
 or a training step.
+
+
+## 2026-12-27 exact educational oracle screen
+
+A first-hand audit at main 032164860882 found 31/31 knowledge-003
+prompts, 196/6485 authored lessons-006 prompts and 21/2500 world-001
+bank prompts intersected the current exact heldout oracle. The older
+completed run 52047079102 included 62 knowledge-003 rows (31 repeats
+twice). This proves historical pool exposure, not that every row was
+drawn. Source archives remain intact. Such prompts cannot serve as
+clean evaluation controls on the existing trajectory.
+
+The educational source adapters, pre-shape and post-shape chat mix
+now use one strict normalized hash oracle. The existing prepare job
+screens after legacy appenders and once more before packing. Both
+receipts carry actual input/output bytes, counts, source-specific
+excluded counts, oracle and gate identities, and independent final
+verification. A no-filter pass preserves the exact input bytes, so
+a screened study join's hash remains valid. The mix manifest retains
+prior stage accounting and identifies the actual post-screen rows.
+No extra writer, raw heldout text, private source content or new
+training job is added.
