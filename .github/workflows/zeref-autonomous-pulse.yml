@@ -89,12 +89,12 @@ jobs:
           [ "$ACTUAL" = "$EXPECTED" ] || { echo "sha mismatch: $ACTUAL != $EXPECTED"; exit 1; }
           tar -xzf "$FILE" -C build/pulse
           [ -f build/pulse/accepted-checkpoint/tokenizer/tokenizer.json ] || { echo "checkpoint layout unexpected"; exit 1; }
-      - name: Fetch recorded dice table from PR #1034 (sha-verified)
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
         run: |
           set -Eeuo pipefail
+          mkdir -p build/pulse
           TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
-          curl -fsSL --max-time 120 -o build/pulse/quantum-dice-table.bin \
-            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          python -m scripts.zeref_recorded_table build/pulse/quantum-dice-table.bin
           ACTUAL=$(sha256sum build/pulse/quantum-dice-table.bin | cut -d' ' -f1)
           [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
           echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
