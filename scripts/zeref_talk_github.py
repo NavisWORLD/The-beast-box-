@@ -827,10 +827,13 @@ def condition62_from_dyn12(dyn12, record=None, pin=None):
     vector36 when the record carries it applied (state and derivative
     SIMULATED, respark RECORDED-derived), else exact zeros labeled
     absent. Slots 54-61 the step vector8 from the record step_signal
-    block when present and valid, else computed from the public pin
-    counters plus the record external_spark runner attestation with
-    its age advanced by the meta age. Stale runner attestation zeroes
-    slots 56-58 labeled STALE, never held last. Returns
+    block when present, valid, and not stale by its own ages, else
+    computed from the public pin counters plus the record
+    external_spark runner attestation with its age advanced by the
+    meta age. Round phase outside training is the pin cycle position
+    equivalent from counters_from_pin, labeled in the receipt
+    counters. Stale runner attestation zeroes slots 56-58 labeled
+    STALE, never held last. Returns
     (vector62 or None, receipt).
     """
     base = condition54_from_dyn12(dyn12)
@@ -851,9 +854,25 @@ def condition62_from_dyn12(dyn12, record=None, pin=None):
     step_block = record.get("step_signal") if isinstance(
         record.get("step_signal"), dict) else None
     vector8 = _finite_numbers(step_block.get("vector8"), 8) if step_block else None
-    if vector8 is not None and all(abs(x) <= 1.0 for x in vector8):
+    # A spliced Onyxx vector whose runner age plus generated age is
+    # past the stale bound is not spliced: fall through to the pin
+    # counters recompute, which zeroes stale runner slots labeled.
+    splice_stale = False
+    if step_block:
+        _runner_age = step_block.get("runner_age_seconds")
+        _generated_age = step_block.get("generated_age_seconds")
+        if (isinstance(_runner_age, (int, float))
+                and not isinstance(_runner_age, bool)
+                and isinstance(_generated_age, (int, float))
+                and not isinstance(_generated_age, bool)
+                and float(_runner_age) + float(_generated_age) > 1800.0):
+            splice_stale = True
+    if (vector8 is not None and not splice_stale
+            and all(abs(x) <= 1.0 for x in vector8)):
         step_receipt = {"slots": "54-61", "source": "onyxx_meta_step_signal",
                         "presence": step_block.get("presence"),
+                        "mask8": step_block.get("mask8"),
+                        "slot_presence": step_block.get("slot_presence"),
                         "labels": step_block.get("labels"),
                         "slot_map": step_block.get("slot_map"),
                         "counters": step_block.get("counters"),
@@ -888,6 +907,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None):
     sidecar = signal["sidecar"]
     step_receipt = {"slots": "54-61", "source": "pin_counters_plus_external_spark",
                     "presence": sidecar["presence"],
+                    "mask8": sidecar["mask8"],
+                    "slot_presence": sidecar["slot_presence"],
                     "labels": sidecar["labels"],
                     "slot_map": sidecar["slot_map"],
                     "counters": sidecar["counters"],
