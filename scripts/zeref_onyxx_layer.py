@@ -698,20 +698,15 @@ def spark_signal_block(spark_ticks=None, spark_now=None) -> dict:
         from beastbox.spark_signal import absent_signal
         result = absent_signal(
             "INVALID", f"spark ticks unreadable: {type(exc).__name__}")
-    sidecar = result["sidecar"]
-    return {"vector36": result["vector36"],
-            "slots": sidecar["slots"],
-            "applied": sidecar["applied"],
-            "presence": sidecar["presence"],
-            "norm": sidecar["norm"],
-            "saturation_fraction": sidecar["saturation_fraction"],
-            "tick": sidecar["tick"],
-            "tick_age_seconds": sidecar["age_seconds"],
-            "mask36": sidecar["mask36"],
-            "blocks": sidecar["blocks"],
-            "label": sidecar["label"],
-            "transform": sidecar["transform"],
-            "schema": sidecar["schema"]}
+    # Published shape carries tick_at_epoch and stale_after_s so a
+    # consumer reading this record later can age the block exactly
+    # and fail closed. The Onyxx cadence (300 to 600 s) exceeds the
+    # 180 s spark bound, so this copy is a ledger receipt, not the
+    # fresh transport; consumers fetch the producer tail at use time.
+    from beastbox.spark_signal import published_block
+    block = published_block(result)
+    block["source"] = "onyxx_cycle"
+    return block
 
 
 def step_signal_block(pin=None, injector=None) -> dict:
