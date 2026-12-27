@@ -92,19 +92,19 @@ function contextText(variant, i) {
   const teacherSuggestion = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic teacher note ' + i + '.\n'
     + 'Teacher suggestion: Answer from the notes you can see, and say you '
-    + 'do not know when the word is not there.', variant === 'allocation' ? 300 : 110);
+    + 'do not know when the word is not there.', variant === 'allocation' ? 240 : 80);
   const teacher = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic background note ' + i
-    + ': quiet gardens and bright stars are calm.', variant === 'allocation' ? 190 : 75);
+    + ': quiet gardens and bright stars are calm.', variant === 'allocation' ? 150 : 55);
   const memory = pad(
     'Retrieved persistent memory: synthetic garden note ' + i
-    + ' about quiet stars.', variant === 'allocation' ? 110 : 65);
+    + ' about quiet stars.', variant === 'allocation' ? 90 : 50);
   if (variant === 'allocation') return [memory, teacher, teacherSuggestion].join('\n\n');
-  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', 55);
+  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', 45);
   const skill = pad('Conversation skill: synthetic note ' + i
-    + ' about answering in your own words.', 60);
-  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', 70);
-  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', 55);
+    + ' about answering in your own words.', 50);
+  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', 55);
+  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', 45);
   return [feed, bank, skill, physics, memory, teacher, teacherSuggestion].join('\n\n');
 }
 
@@ -124,7 +124,7 @@ if (!systemHeader.startsWith('Reference notes,')) throw Error('system header pro
 // from a longer digest), memory 140, plus 3 separators. Control arm grants
 // the same shared sections whole and leaves the rest unused, so removing
 // the digest section from the positive arm yields the control sections.
-const allocationContextCharBudget = 943 + systemHeader.length + 1;
+const allocationContextCharBudget = 723 + systemHeader.length + 1;
 
 const contains = (s, word) => new RegExp('\\b' + word + '\\b', 'i').test(s);
 const slimSections = (allocation) => allocation.kept.map((unit) => ({
@@ -230,7 +230,7 @@ function validateEntry(item) {
   if (item.variant === 'allocation') {
     if (!foldedSections[0].truncated) fail('allocation variant digest was not truncated');
     if (positiveShared.some((s) => s.truncated)) fail('allocation variant truncated a shared section');
-    if (foldedSections[0].chars < 300) fail('allocation digest grant too small to keep the secret');
+    if (foldedSections[0].chars < 200) fail('allocation digest grant too small to keep the secret');
     if (!Number.isInteger(item.context_char_budget)) fail('allocation budget not recorded');
   } else if (item.positive_sections.some((s) => s.truncated)
       || item.control_sections.some((s) => s.truncated)) {
