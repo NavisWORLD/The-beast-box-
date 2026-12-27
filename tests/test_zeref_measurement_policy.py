@@ -210,7 +210,12 @@ class CurrentPolicy(unittest.TestCase):
             updated["promotion"].pop("promotion_rule")
             updated["promotion"]["chat_not_worse"]=True
             pin.write_text(json.dumps(updated))
-            with self.assertRaisesRegex(p.PromotePinError,"post-cycle-120"):
+            # Cycle 121 was trained and promoted before this policy merged;
+            # its existing legacy pin is grandfathered, cycle 122 is not.
+            p.files_agree(root)
+            updated["promotion"]["release_tag"]="zeref-006-cycle-122-"+CANDIDATE[:12]
+            pin.write_text(json.dumps(updated))
+            with self.assertRaisesRegex(p.PromotePinError,"post-cycle-121"):
                 p.files_agree(root)
             from beastbox.rawrphos_local import _promotion_rule_passed
             self.assertFalse(_promotion_rule_passed(updated["promotion"]))
