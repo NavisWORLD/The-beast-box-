@@ -13,7 +13,9 @@ def canonical_sha256(v):
     return hashlib.sha256(json.dumps(v,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
 # HER54: N(t+1)=sin(P N(t)+b), |N|<=1 always. rho(P)=1 is the edge:
-# below it contraction to a fixed point, at it neither explodes nor dies.
+# for symmetric P and zero bias the origin still attracts at this edge.
+# Persistent motion needs more, e.g. separated periodic forcing. See
+# docs/HER54_MOTION.md. The power iteration below is only an estimate.
 def her54_step(state, matrix, bias):
     n=len(state)
     return [math.sin(sum(matrix[i][j]*state[j] for j in range(n))+bias[i]) for i in range(n)]
