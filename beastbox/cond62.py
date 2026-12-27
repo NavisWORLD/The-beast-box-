@@ -432,7 +432,8 @@ def from_onyxx_record(record, *, now, pin=None, spark_block=None,
     step = record.get("step_signal")
     if isinstance(step, Mapping):
         step = {**step, "source": step.get("source") or "onyxx_record_step_signal",
-                "generated_age_seconds": age}
+                "generated_age_seconds": age if age is not None
+                else step.get("generated_age_seconds")}
         # A spliced step block whose round slots are past the round
         # bound keeps slow and runner slots through the builder; the
         # builder ages each slot class itself.
