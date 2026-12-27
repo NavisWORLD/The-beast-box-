@@ -80,8 +80,26 @@ def test_historical_recovery_rejects_heldout_or_failed_review(tmp_path, monkeypa
     assert S.recover_historical_study([old], [], [], screen, datetime.now(timezone.utc),
                                       reviewer=lambda _: (_ for _ in ()).throw(AssertionError("must not review heldout"))) is None
     screen = _screen(tmp_path)
-    assert S.recover_historical_study([old], [], [], screen, datetime.now(timezone.utc),
-                                      reviewer=lambda _: "FAIL\nNot supported.") is None
+    calls = []
+    def reject(prompt):
+        calls.append(prompt)
+        assert "Teacher notes:" not in prompt
+        assert old["narration_provenance"]["source_excerpt"] in prompt
+        assert "Definition: The caterpillar is the larva of a butterfly or moth." in prompt
+        return "FAIL\nNot supported."
+    rejected = S.recover_historical_study([old], [], [], screen, datetime.now(timezone.utc), reviewer=reject)
+    assert len(calls) == 1
+    assert rejected["row"] is None
+    entry = rejected["entry"]
+    assert entry["status"] == "historical_recovery_failed"
+    recovery = entry["narration_provenance"]["recovery"]
+    assert recovery["teacher_review"] == "FAIL\nNot supported."
+    assert recovery["candidate_admitted"] is False
+    assert recovery["review_prompt_version"] == "source-definition-entailment/v2"
+    assert recovery["review_prompt_sha256"] == hashlib.sha256(calls[0].encode()).hexdigest()
+    assert S.verify_ledger([old, entry]) == (True, 2)
+    assert S.recover_historical_study([old, entry], [], [], screen, datetime.now(timezone.utc), reviewer=reject) is None
+    assert len(calls) == 1
 
 
 def test_spain_gets_fresh_paraphrase_without_copy_screen_relaxation(tmp_path, monkeypatch):
@@ -118,3 +136,72 @@ def test_run_uses_existing_writer_and_preserves_full_ledger(tmp_path, monkeypatc
     assert S.verify_ledger(entries) == (True, 2)
     assert len(S._load_jsonl(rows)) == 1
     assert entries[1]["hash"] == receipt["new_ledger_sha256"]
+
+
+def test_failed_historical_review_never_tries_same_lesson_again_in_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "ROOT", tmp_path)
+    calls = []
+    def reject(*args, **kwargs):
+        calls.append(args[0])
+        return "FAIL"
+    monkeypatch.setattr(S, "_smollm_teacher", reject)
+    old = _old()
+    _screen(tmp_path)
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    lessons = tmp_path / "lessons.jsonl"
+    ledger.write_text(S._canonical(old) + "\n")
+    lessons.write_text("")
+    receipt = S.run(ledger, rows, [], lessons, tmp_path / "screen.json",
+                    now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+                    forced_topic="caterpillar", recover_history=True)
+    assert receipt["status"] == "historical_recovery_failed"
+    assert receipt["events"] == 0
+    assert receipt["teacher_review"] == "FAIL"
+    assert receipt["teacher_review_passed"] is False
+    assert len(calls) == 1
+    assert not rows.exists()
+    entries = S._load_jsonl(ledger)
+    assert entries[0] == old
+    assert S.verify_ledger(entries) == (True, 2)
+
+
+def test_live_narration_recovery_uses_same_prompt_and_keeps_explicit_fail(monkeypatch):
+    import types
+    from unittest.mock import patch
+    fake = types.ModuleType("zeref_talk_github")
+    fake.load_pin = lambda: {}
+    fake.verify_and_extract = lambda asset, pin, dest: dest
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, **kwargs):
+        return {"zeref": " Here is when the other.", "step": 56624,
+                "checkpoint_sha256": "a" * 64,
+                "release_tag": "zeref-006-cycle-120-430222b06b82",
+                "release_asset_sha256": "b" * 64,
+                "release_asset_verified": True, "decoding": {"seed": seed},
+                "prompt_sha256": "c" * 64, "generated_tokens": 8,
+                "seconds": 0.1, "edited": False}
+    fake.talk = fake_talk
+    calls = []
+    def teacher(prompt, *args, **kwargs):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return "Caterpillar: The larva of a butterfly or moth, feeding on leaves."
+        assert prompt == S.recovery_review_prompt(
+            "caterpillar",
+            "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+            "The caterpillar is the larva of a butterfly or moth.")
+        return "FAIL"
+    monkeypatch.setattr(S, "_smollm_teacher", teacher)
+    with patch.dict(sys.modules, {"zeref_talk_github": fake}):
+        out = S.narrate_with_pinned_zeref(
+            "caterpillar",
+            "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+            "What does caterpillar mean?", Path("asset.tar.gz"))
+    assert len(calls) == 2  # initial tutoring request, one explicit FAIL review
+    assert out["text"] == " Here is when the other."
+    assert out["narrator"] == "pinned-rawrphos"
+    assert out["recovery"]["candidate_admitted"] is False
+    assert out["recovery"]["teacher_review"] == "FAIL"
+    assert out["recovery"]["teacher_review_attempts"] == 1
+    assert out["recovery"]["review_prompt_version"] == "source-definition-entailment/v2"
+    assert len(out["narration_attempts"]) == 12
