@@ -762,6 +762,7 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                     "spark_columns_18_53_delta_norm_max": None,
                     "step_columns_54_61_delta_norm_max": None,
                     "updates": None, "absent_updates": None,
+                    "applied_updates": None, "attempted_updates": None,
                     "eta": None, "delta_norm_cap": None,
                     "source": None,
                     "label": "tick synapse receipt unavailable on pin"}
@@ -779,9 +780,16 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                 value = carried.get(key)
                 return float(value) if isinstance(value, (int, float)) \
                     and not isinstance(value, bool) else None
+            # Historical "updates" counted attempts, including zeros.
+            # Only positive measured movement qualifies as applied.
+            maxima = (_num("spark_columns_18_53_delta_norm_max") or 0.0,
+                      _num("step_columns_54_61_delta_norm_max") or 0.0)
+            applied = max(maxima)>1e-9
+            if carried.get("updates_semantics")=="applied_delta_norm_strictly_above_threshold":
+                applied = applied and bool(carried.get("applied_updates"))
             tick_synapse = {
-                "status": "applied" if carried.get("updates") else "recorded",
-                "applied": bool(carried.get("updates")),
+                "status": "applied" if applied else "recorded",
+                "applied": applied,
                 "spark_columns_18_53_delta_norm_total": _num(
                     "spark_columns_18_53_delta_norm_total"),
                 "step_columns_54_61_delta_norm_total": _num(
@@ -792,6 +800,14 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                     "step_columns_54_61_delta_norm_max"),
                 "updates": carried.get("updates"),
                 "absent_updates": carried.get("absent_updates"),
+                "applied_updates": carried.get("applied_updates"),
+                "attempted_updates": carried.get("attempted_updates"),
+                "applied_threshold": _num("applied_threshold"),
+                "spark_round_tick_displacement_norm": _num("spark_round_tick_displacement_norm"),
+                "step_round_tick_displacement_norm": _num("step_round_tick_displacement_norm"),
+                "kept_checkpoint": carried.get("kept_checkpoint"),
+                "kept_checkpoint_restore": carried.get("kept_checkpoint_restore"),
+                "split_checkpoint_restore": carried.get("split_checkpoint_restore"),
                 "eta": _num("eta"),
                 "delta_norm_cap": _num("delta_norm_cap"),
                 "source": "pin_promotion_step_signal_receipt",
