@@ -285,6 +285,7 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
         "confusion": entry.get("confusion_before"),
         "novelty": entry.get("novelty"),
         "narrator": row.get("narrator"),
+        "speaker_label": row.get("speaker_label"),
         "teacher_review_passed": (entry.get("narration_provenance") or {}).get(
             "teacher_review_passed"),
         "source_excerpt": (entry.get("narration_provenance") or {}).get(
@@ -355,6 +356,15 @@ def validate_study_event(event: dict) -> dict:
                 raise ValueError("pinned narration needs teacher PASS")
             valid = bool(topic) and is_valid_zeref_narration(
                 topic, narration, str(event.get("source_excerpt") or ""))
+        elif event.get("narrator") == "teacher-recovery":
+            if event.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE":
+                raise ValueError("teacher recovery needs TEACHER_NOT_BEAST_VOICE label")
+            if event.get("teacher_review_passed") is not True:
+                raise ValueError("teacher recovery needs teacher PASS")
+            valid = bool(topic) and (
+                is_valid_narration(topic, narration)
+                or is_valid_zeref_narration(
+                    topic, narration, str(event.get("source_excerpt") or "")))
         elif event.get("narrator") is None:
             valid = bool(topic) and is_valid_narration(topic, narration)
         else:
