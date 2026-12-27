@@ -30,7 +30,8 @@ def golden_inputs(scope="owner"):
         dyn12={"values": DYN12, "age_s": 10.0, "source": prefix + "test",
                "label": "DERIVED"},
         her54_body={"values": BODY, "age_s": 10.0,
-                    "source": prefix + "test", "label": "DERIVED"},
+                    "source": "owner:onyxx_her54_output_condition54_12_17",
+                    "label": "DERIVED", "semantics": "her54_body_derived"},
         spark={"vector36": SPARK, "mask36": [True] * 36, "applied": True,
                "presence": "PRESENT", "tick": 42,
                "tick_at_epoch": NOW - 10.0, "source": "test"},
@@ -58,8 +59,10 @@ def test_golden_vector_float32_parity():
 
 def test_absent_and_stale_zero_mask_false_labelled():
     inputs = golden_inputs()
-    inputs["her54_body"] = {"values": BODY, "age_s": 901.0,
-                            "source": "owner:test", "label": "DERIVED"}
+    inputs["her54_body"] = {
+        "values": BODY, "age_s": 901.0,
+        "source": "owner:onyxx_her54_output_condition54_12_17",
+        "label": "DERIVED", "semantics": "her54_body_derived"}
     inputs["spark"] = {**inputs["spark"], "tick_at_epoch": NOW - 481.0}
     built = build_cond62(**inputs)
     assert built["vector62"][12:18] == [0.0] * 6
@@ -123,13 +126,16 @@ def test_guest_isolation_rejects_owner_sources():
     inputs["dyn12"] = guest_block(values=DYN12, age_s=10.0,
                                   producer="guest_routed_d12",
                                   label="DERIVED")
-    inputs["her54_body"] = guest_block(values=BODY, age_s=10.0,
-                                       producer="routed_quantum_band",
-                                       label="DERIVED")
+    inputs["her54_body"] = guest_block(
+        values=BODY, age_s=10.0, producer="routed_quantum_band",
+        semantics="quantum_band_simulated", label="SIMULATED")
     guest = build_cond62(**inputs)
     owner = build_cond62(**golden_inputs(scope="owner"))
     assert guest["vector62"] == owner["vector62"]
     assert guest["present_mask"] == owner["present_mask"]
+    assert guest["receipt"]["slots_12_17_semantics"] == \
+        "quantum_band_simulated"
+    assert owner["receipt"]["slots_12_17_semantics"] == "her54_body_derived"
     # Routed owner state with private receipts cannot become guest.
     routed = {"d12": DYN12, "d42": BODY + [0.0] * 36,
               "mask12": [True] * 12, "mask42": [True] * 42,
@@ -315,3 +321,54 @@ def test_talk_workflow_fetches_runner_attestation_at_generation():
     assert "--fetch-public --raw" in serve
     assert "args+=(--runner-receipt build/zeref-talk/runner-receipt.json)" in serve
     assert serve.index("--runner-receipt") < serve.index("python scripts/zeref_talk_github.py")
+
+
+def test_slots_12_17_semantics_contract_fail_closed():
+    built = build_cond62(**golden_inputs())
+    receipt = built["receipt"]
+    assert receipt["slots_12_17_semantics"] == "her54_body_derived"
+    assert receipt["slots_12_17_semantics_contract"] == \
+        "beastbox-cond62-slots12-17/v1"
+    assert receipt["blocks"]["her54_body"]["semantics"] == \
+        receipt["slots_12_17_semantics"]
+    for mutate, reason in (
+            (lambda b: b.pop("semantics"),
+             "slots_12_17_semantics_unknown"),
+            (lambda b: b.update(semantics="mystery"),
+             "slots_12_17_semantics_unknown"),
+            (lambda b: b.update(semantics="quantum_band_simulated"),
+             "slots_12_17_semantics_mismatch"),
+            (lambda b: b.update(label="SIMULATED"),
+             "slots_12_17_semantics_mismatch")):
+        inputs = golden_inputs()
+        mutate(inputs["her54_body"])
+        bad = build_cond62(**inputs)
+        assert bad["vector62"][12:18] == [0.0] * 6
+        assert bad["present_mask"][12:18] == [False] * 6
+        block = bad["receipt"]["blocks"]["her54_body"]
+        assert block["presence"] == "INVALID"
+        assert block["reason"] == reason
+        assert bad["vector62"][:12] == built["vector62"][:12]
+    absent = build_cond62(scope="owner", now=NOW)
+    assert absent["receipt"]["slots_12_17_semantics"] == "absent"
+    assert absent["present_mask"][12:18] == [False] * 6
+    # Declared valid semantics with absent values keeps the name,
+    # never a present mask.
+    inputs = golden_inputs()
+    inputs["her54_body"] = {**inputs["her54_body"], "values": None}
+    declared = build_cond62(**inputs)
+    assert declared["receipt"]["slots_12_17_semantics"] == \
+        "her54_body_derived"
+    assert declared["present_mask"][12:18] == [False] * 6
+    # Guest producer pairing: quantum producer with HER54 semantics
+    # fails closed, provenance still authorizes the block shape.
+    inputs = golden_inputs(scope="guest")
+    inputs["dyn12"] = guest_block(values=DYN12, age_s=10.0,
+                                  producer="guest_routed_d12",
+                                  label="DERIVED")
+    inputs["her54_body"] = guest_block(
+        values=BODY, age_s=10.0, producer="routed_quantum_band",
+        semantics="her54_body_derived", label="DERIVED")
+    guest = build_cond62(**inputs)
+    assert guest["vector62"][12:18] == [0.0] * 6
+    assert guest["receipt"]["blocks"]["her54_body"]["presence"] == "INVALID"
