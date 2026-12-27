@@ -237,16 +237,17 @@ def _verify_segmented(d, st, kind):
     prev, n = anchor_hash, anchor_tick
     lp = Path(d) / "ticks.jsonl"
     if lp.exists():
-        for line in lp.read_text().splitlines():
-            if not line.strip():
-                continue
-            e = json.loads(line)
-            body = {k: v for k, v in e.items() if k != "hash"}
-            if kind == "local" and (e.get("backend") != LOCAL_BACKEND or e.get("label") != LOCAL_LABEL):
-                raise SystemExit("local chain entry is not labeled local-sim")
-            if e["prev_hash"] != prev or sha(body) != e["hash"] or e["tick"] != n + 1:
-                raise SystemExit(f"{kind} spark chain invalid at tick {e.get('tick')}")
-            prev, n = e["hash"], n + 1
+        with lp.open("r", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                e = json.loads(line)
+                body = {k: v for k, v in e.items() if k != "hash"}
+                if kind == "local" and (e.get("backend") != LOCAL_BACKEND or e.get("label") != LOCAL_LABEL):
+                    raise SystemExit("local chain entry is not labeled local-sim")
+                if e["prev_hash"] != prev or sha(body) != e["hash"] or e["tick"] != n + 1:
+                    raise SystemExit(f"{kind} spark chain invalid at tick {e.get('tick')}")
+                prev, n = e["hash"], n + 1
     if st["tick"] != n or st["last_hash"] != prev:
         raise SystemExit("state.json does not match the tick log head")
 
@@ -289,6 +290,55 @@ def plan(d, out, now):
         doc["reseed"] = reseed
     Path(out).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     print(f"ZEREF_SPARK_PLAN tick={tick} angles={st['angles']}")
+
+
+def publish_cond62_spark(d, entry, now):
+    """Single-writer public signal pointer alongside the matching spark tick.
+
+    No new simulator job and no second writer. Only the last 600
+    committed lines are resident, with a 2 MiB byte cap per segment.
+    The exact trained producer, provenance and original clock are used.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from beastbox.spark_feed import parse_ticks, fresh_spark_block
+    from beastbox.spark_signal import absent_signal, published_block
+    d = Path(d)
+    cap = 2 * 1024 * 1024
+    files = [d / "ticks.jsonl", *reversed(_archive_segments(d))]
+    lines = []
+    try:
+        for path in files:
+            if len(lines) >= 600:
+                break
+            with path.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                start = max(0, size-cap)
+                stream.seek(start)
+                raw = stream.read(cap)
+            if start:
+                raw = raw.split(b"\n", 1)[1] if b"\n" in raw else b""
+            lines = (raw.splitlines() + lines)[-600:]
+        rows = parse_ticks(b"\n".join(lines).decode("utf-8"), 600)
+        block = fresh_spark_block(now=now, ticks=rows)
+        last_good = rows[-1] if rows else {}
+        # Every contributing row is hash-checked, even across rotation.
+        if any(row.get("hash") != sha({k:v for k,v in row.items() if k!="hash"})
+               for row in rows):
+            raise ValueError("spark signal input hash mismatch")
+        block.update(source="rigetti_producer_direct", source_head_tick=entry["tick"],
+                     source_head_sha256=entry["hash"],
+                     source_tick_sha256=last_good.get("hash"),
+                     source_tail_sha256=sha([row["hash"] for row in rows]),
+                     source_tail_rows=len(rows))
+    except (OSError, ValueError, KeyError, TypeError):
+        block = published_block(absent_signal("INVALID", "producer tail could not be verified"))
+        block.update(source="rigetti_producer_direct", source_head_tick=entry["tick"],
+                     source_head_sha256=entry["hash"], source_tick_sha256=None,
+                     source_tail_sha256=None, source_tail_rows=0)
+    tmp = d / "cond62-spark.json.tmp"
+    tmp.write_text(json.dumps(block, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(d / "cond62-spark.json")
+    return block
 
 
 def apply(d, plan_path, receipt_path, now):
@@ -355,6 +405,17 @@ def apply(d, plan_path, receipt_path, now):
               "shots": entry["growth_source"].get("shots"), "counts": entry["growth_source"].get("counts"),
               "counts_sha256": entry["growth_source"].get("counts_sha256"), "continues_from": entry["continues_from"]}
     (d / "latest.json").write_text(json.dumps(latest, indent=1, sort_keys=True) + "\n")
+    try:
+        signal = publish_cond62_spark(d, entry, now)
+        print("ZEREF_SPARK_DIRECT=" + json.dumps({
+            "tick": signal.get("tick"), "head": entry["tick"],
+            "mask": sum(signal.get("mask36", [])), "source": signal.get("source"),
+            "age": signal.get("tick_age_seconds")}, sort_keys=True))
+    except Exception as exc:
+        # Optional transport must never stop or fake the original tick.
+        (d / "cond62-spark.json").unlink(missing_ok=True)
+        (d / "cond62-spark.json.tmp").unlink(missing_ok=True)
+        print("ZEREF_SPARK_DIRECT_UNAVAILABLE=" + type(exc).__name__)
     print("ZEREF_SPARK_TICK=" + json.dumps({k: latest[k] for k in ("tick", "status", "late", "late_by_s", "since_previous_s")}))
 
 

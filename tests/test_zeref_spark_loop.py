@@ -449,3 +449,26 @@ def test_segment_rotation_tamper_in_active_segment_still_fails(tmp_path, monkeyp
     (d / "ticks.jsonl").write_text("\n".join(lines) + "\n")
     with pytest.raises(SystemExit):
         spark.verify_chain(str(d))
+
+
+def test_producer_direct_signal_real_tick_hash_and_failure_expiry(tmp_path):
+    from beastbox.spark_feed import load_ticks, fresh_spark_block
+    for i in range(52):
+        tick(tmp_path, 1000.0 + 60*i)
+    d = tmp_path / "zeref"
+    state = json.loads((d / "state.json").read_text())
+    direct = json.loads((d / "cond62-spark.json").read_text())
+    expected = fresh_spark_block(now=4060.0, ticks=load_ticks(str(d / "ticks.jsonl"), 600))
+    assert direct["vector36"] == expected["vector36"]
+    assert direct["mask36"] == expected["mask36"] == [True]*36
+    assert direct["source_head_sha256"] == state["last_hash"]
+    assert direct["source_head_tick"] == direct["tick"] == 52
+    assert direct["source_tick_sha256"] == state["last_hash"]
+    assert len(direct["source_tail_sha256"]) == 64
+    assert direct["source_tail_rows"] == 52
+    bad = tick(tmp_path, 4060.0 + 181, receipt(ok=False))
+    stale = json.loads((d / "cond62-spark.json").read_text())
+    assert stale["tick"] == 52 and stale["source_head_tick"] == bad["tick"]
+    assert stale["presence"] == "STALE"
+    assert stale["vector36"] == [0.0]*36 and stale["mask36"] == [False]*36
+    assert stale["source_tick_sha256"] == direct["source_tick_sha256"]
