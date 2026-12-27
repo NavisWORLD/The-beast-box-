@@ -45,6 +45,33 @@ def validate_self_study_row(row: dict) -> bool:
     if not 3 <= len(prompt_words) <= 80 or not 6 <= len(answer_words) <= 40:
         return False
     topic = topic_from_prompt(prompt) or topic_from_answer(answer)
+    if row.get("narrator") == "teacher-recovery":
+        provenance = row.get("narration_provenance")
+        if not isinstance(provenance, dict):
+            return False
+        recovery = provenance.get("recovery")
+        if not isinstance(recovery, dict):
+            return False
+        candidate_sha = hashlib.sha256(answer.encode("utf-8")).hexdigest()
+        if (row.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
+                or provenance.get("narrator") != "teacher-recovery"
+                or provenance.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
+                or provenance.get("teacher_model") != "smollm2:360m"
+                or provenance.get("teacher_review_passed") is not True
+                or not str(provenance.get("teacher_reply") or "").strip()
+                or not str(provenance.get("teacher_review") or "").strip()
+                or not isinstance(provenance.get("source_excerpt"), str)
+                or not provenance.get("source_excerpt")
+                or not isinstance(provenance.get("narration_attempts"), list)
+                or recovery.get("candidate_admitted") is not True
+                or recovery.get("candidate") != answer
+                or recovery.get("candidate_sha256") != candidate_sha
+                or recovery.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"):
+            return False
+        return bool(topic and (
+            is_valid_narration(topic, answer)
+            or is_valid_zeref_narration(
+                topic, answer, provenance["source_excerpt"])))
     if row.get("narrator") == "pinned-rawrphos":
         provenance = row.get("narration_provenance")
         if not isinstance(provenance, dict):
