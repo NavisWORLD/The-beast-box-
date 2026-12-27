@@ -55,7 +55,7 @@ def test_pool_caps_admit_lessons_and_talk_with_headroom():
     caps = {p: f for p, f, _ in corpus.EXTRA}
     assert caps["evidence/zeref-lessons-006/dialogue.jsonl"] == 0.78
     assert caps["evidence/zeref-talk-lessons/dialogue.jsonl"] == 0.08
-    assert _cap(0.78) == 9886 and _cap(0.78) - 6485 == 3401
+    assert _cap(0.78) == 9884 and _cap(0.78) - 6485 == 3399
     assert _cap(0.08) == 242 and _cap(0.08) > 103
     assert GATE_BARS["chat_a"] < 3.369
     assert GATE_BARS["retention"] == 4.549
@@ -215,7 +215,7 @@ def test_fresh_tranche_survives_encode_and_pool_both_lanes():
     for pool in (plain_pool, mouth_pool):
         assert len(pool) == 700
         assert sum(1 for r in pool if r.get("fresh_tranche")) == 700
-        assert {row_fresh_weight(r, 20.0) for r in pool} == {3.0}
+        assert {row_fresh_weight(r, 20.0) for r in pool} == {6.0}
         receipt = fresh_tranche_guard(pool, 20.0)
         assert receipt["lessons_006_rows"] == 700
         assert receipt["fresh_tranche_rows"] == 700

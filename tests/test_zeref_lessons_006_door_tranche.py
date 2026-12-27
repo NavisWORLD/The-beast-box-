@@ -17,13 +17,13 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 6325
+    assert manifest["train_rows"] == len(rows) == 6485
     assert manifest["train_by_subject"] == {
         "animals": 19,
         "art": 16,
         "body": 17,
         "cooking": 16,
-        "door_topics": 1950,
+        "door_topics": 1962,
         "english": 749,
         "family": 17,
         "feelings": 22,
@@ -54,7 +54,7 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 1950
+    assert len(rows) == 1962
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
