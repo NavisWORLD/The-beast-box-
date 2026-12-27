@@ -474,7 +474,8 @@ def cond_cluster_ab(model,rows):
  res["unconditioned"]=run(None);res["zeros"]=run(lambda r:[0.]*54)
  res["real"]=run(real);res["shuffled"]=run(shuffled)
  res.update({"rows":len(usable),"clusters":clusters,
-  "recorded_rows":sum(1 for r in usable if cond54_recorded(r) is not None),
+  "recorded_rows":sum(1 for r in rows if cond54_recorded(r) is not None),
+  "recorded_rows_in_cluster_cohort":0,
   "real_minus_shuffled_nats":res["real"]-res["shuffled"],
   "real_below_shuffled":res["real"]<res["shuffled"],
   "report_only":True,"gate_input":False,"selection_input":False,
