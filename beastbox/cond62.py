@@ -4,8 +4,10 @@ Geometry, fixed for training, browser Talk, server Talk, guest, and
 Onyxx/live-math:
 
     slots 0-11   dyn12 state
-    slots 12-17  HER54 body (or the public quantum band on guest and
-                 training routes, named in the receipt source)
+    slots 12-17  versioned semantics contract
+                 beastbox-cond62-slots12-17/v1: HER54 body derived,
+                 routed band derived, or quantum band simulated,
+                 named by slots_12_17_semantics in every receipt
     slots 18-29  spark state, SIMULATED
     slots 30-41  spark derivative, SIMULATED
     slots 42-53  respark, RECORDED-derived
@@ -55,6 +57,33 @@ from typing import Any, Mapping, Sequence
 
 SCHEMA = "beastbox-cond62/v1"
 WIDTH = 62
+SLOTS_12_17_CONTRACT = "beastbox-cond62-slots12-17/v1"
+SLOTS_12_17_SEMANTICS = frozenset({
+    "quantum_band_simulated", "routed_band_derived",
+    "her54_body_derived", "absent"})
+_SLOTS_12_17_PAIRINGS = {
+    "training": {"training:routed_quantum_band_12_17":
+                 "quantum_band_simulated"},
+    "guest": {"guest:routed_quantum_band": "quantum_band_simulated"},
+    "owner": {"owner:routed_band_12_17": "routed_band_derived",
+              "owner:onyxx_her54_output_condition54_12_17":
+              "her54_body_derived"},
+    "onyxx": {"owner:onyxx_her54_output_condition54_12_17":
+              "her54_body_derived"},
+    "browser": {"browser:local_her54_runtime_body_12_17":
+                "her54_body_derived"},
+}
+_SLOTS_12_17_LABEL_PREFIX = {
+    "quantum_band_simulated": "SIMULATED",
+    "routed_band_derived": "DERIVED",
+    "her54_body_derived": "DERIVED",
+}
+_SLOTS_12_17_LABEL = {
+    "quantum_band_simulated": "slots 12-17 quantum band SIMULATED",
+    "routed_band_derived": "slots 12-17 routed band DERIVED",
+    "her54_body_derived": "slots 12-17 HER54 body DERIVED",
+    "absent": "slots 12-17 absent exact zeros",
+}
 
 DYN12_STALE_AFTER_S = 900.0
 HER54_BODY_STALE_AFTER_S = 900.0
@@ -87,7 +116,8 @@ PUBLIC_GUEST_PRODUCERS = frozenset({
 })
 
 
-def guest_block(*, values, age_s, producer, label=None, mask=None):
+def guest_block(*, values, age_s, producer, label=None, mask=None,
+                semantics=None):
     """Mint a guest cond62 block at a public producer boundary.
 
     Provenance is the authorization: data_scope guest,
@@ -100,6 +130,7 @@ def guest_block(*, values, age_s, producer, label=None, mask=None):
             f"guest producer {producer!r} is not on the public allowlist")
     return {"values": values, "mask": mask, "age_s": age_s,
             "source": f"guest:{producer}", "label": label,
+            "semantics": semantics,
             "provenance": {"data_scope": "guest",
                            "private_signals": False,
                            "producer": producer,
@@ -163,7 +194,8 @@ def parse_epoch(value: Any) -> float | None:
 
 
 def _block_receipt(name, start, width, label, source, presence, mask,
-                   values, age_s, stale_after_s, reason=None):
+                   values, age_s, stale_after_s, reason=None,
+                   semantics=None):
     receipt = {
         "slots": f"{start}-{start + width - 1}",
         "presence": presence,
@@ -177,6 +209,8 @@ def _block_receipt(name, start, width, label, source, presence, mask,
         "nonzero": sum(1 for v in values if v != 0.0),
         "present_count": sum(1 for v in mask if v),
     }
+    if semantics is not None:
+        receipt["semantics"] = semantics
     if reason:
         receipt["reason"] = reason
     return receipt
@@ -189,6 +223,46 @@ def _place(vector, mask62, presence62, start, values, mask, presence):
         presence62[slot] = presence if present else (
             presence if presence in ("STALE", "INVALID") else "ABSENT")
         vector[slot] = float32(max(-1.0, min(1.0, value))) if present else 0.0
+
+
+def _her54_semantics(scope, block):
+    """(receipt semantics, error reason or None) for slots 12-17.
+
+    Pairing is scope plus source plus declared semantics, with label
+    prefix checked when a label is supplied. Guest provenance remains
+    the authorization; this pairing is an accidental-mismatch guard
+    that fails closed to exact zeros, never a forgery proof.
+    """
+    if not isinstance(block, Mapping):
+        return "absent", None
+    declared = block.get("semantics")
+    values_present = block.get("values") is not None
+    if declared is None:
+        if values_present:
+            return "unknown", "slots_12_17_semantics_unknown"
+        return "absent", None
+    if declared not in SLOTS_12_17_SEMANTICS:
+        return (declared if isinstance(declared, str) else "unknown",
+                "slots_12_17_semantics_unknown")
+    if declared == "absent":
+        if values_present:
+            return declared, "slots_12_17_semantics_mismatch"
+        return "absent", None
+    source = str(block.get("source") or "unnamed")
+    expected = _SLOTS_12_17_PAIRINGS.get(scope, {}).get(source)
+    if expected != declared:
+        return declared, "slots_12_17_semantics_mismatch"
+    body_semantics = "quantum_band_simulated"
+    if scope == "guest":
+        prov = block.get("provenance")
+        producer = prov.get("producer") if isinstance(prov, Mapping) else None
+        if producer != "routed_quantum_band":
+            return declared, "slots_12_17_semantics_mismatch"
+    label = block.get("label")
+    if label is not None and not str(label).startswith(
+            _SLOTS_12_17_LABEL_PREFIX[declared]):
+        return declared, "slots_12_17_semantics_mismatch"
+    return declared, None
 
 
 def _simple_block(block, width, stale_after_s):
@@ -397,16 +471,36 @@ def build_cond62(*, scope: str, now: float | None = None,
     presence62 = ["ABSENT"] * WIDTH
     blocks: dict[str, Any] = {}
 
+    slots_semantics = "absent"
     for name, start, width, label, bound, block in (
             ("dyn12", 0, 12, "DERIVED", DYN12_STALE_AFTER_S, dyn12),
             ("her54_body", 12, 6, "DERIVED", HER54_BODY_STALE_AFTER_S,
              her54_body)):
+        semantics = None
+        if name == "her54_body":
+            semantics, sem_error = _her54_semantics(scope, block)
+            slots_semantics = semantics
+            if sem_error is not None:
+                source = (str(block.get("source") or "unnamed")
+                          if isinstance(block, Mapping) else "NONE")
+                block_label = (block.get("label")
+                               if isinstance(block, Mapping) else None)
+                values = [0.0] * width
+                mask = [False] * width
+                _place(vector, mask62, presence62, start, values, mask,
+                       "INVALID")
+                blocks[name] = _block_receipt(
+                    name, start, width, block_label or label, source,
+                    "INVALID", mask, vector[start:start + width], None,
+                    bound, sem_error, semantics=semantics)
+                continue
         values, mask, presence, age, source, block_label, reason = \
             _simple_block(block, width, bound)
         _place(vector, mask62, presence62, start, values, mask, presence)
         blocks[name] = _block_receipt(
             name, start, width, block_label or label, source, presence,
-            mask, vector[start:start + width], age, bound, reason)
+            mask, vector[start:start + width], age, bound, reason,
+            semantics=semantics)
 
     s_values, s_mask, s_presence, s_age, s_source, _l, s_reason, s_tick = \
         _spark_parts(spark, now)
@@ -484,10 +578,15 @@ def build_cond62(*, scope: str, now: float | None = None,
         "slot_presence": list(presence62),
         "blocks": blocks,
         "vector_sha256": vector_sha256(vector),
-        "label": ("cond62: dyn12 DERIVED, HER54 body DERIVED, spark "
-                  "state/derivative SIMULATED, respark RECORDED-derived, "
-                  "step DERIVED/RECORDED-derived per slot; absent or "
-                  "stale slots exact zeros with mask False"),
+        "slots_12_17_semantics": slots_semantics,
+        "slots_12_17_semantics_contract": SLOTS_12_17_CONTRACT,
+        "label": ("cond62: dyn12 DERIVED, "
+                  + _SLOTS_12_17_LABEL.get(
+                      slots_semantics, "slots 12-17 semantics unknown")
+                  + ", spark state/derivative SIMULATED, respark "
+                  "RECORDED-derived, step DERIVED/RECORDED-derived per "
+                  "slot; absent or stale slots exact zeros with mask "
+                  "False"),
     }
     return {"vector62": vector, "present_mask": mask62,
             "slot_presence": presence62, "receipt": receipt}
@@ -547,7 +646,8 @@ def from_onyxx_record(record, *, now, pin=None, spark_block=None,
                "label": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)"},
         her54_body={"values": body_values, "age_s": age,
                     "source": "owner:onyxx_her54_output_condition54_12_17",
-                    "label": "DERIVED (HER54 body state)"},
+                    "label": "DERIVED (HER54 body state)",
+                    "semantics": "her54_body_derived"},
         spark=spark, step=step)
 
 
@@ -615,6 +715,7 @@ def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
             her54_body=guest_block(
                 values=body, mask=body_mask, age_s=age_s,
                 producer="routed_quantum_band",
+                semantics="quantum_band_simulated",
                 label="SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"),
             spark=_published(spark_result, "vector36"),
             step=_published(step_result, "vector8"))
@@ -628,12 +729,14 @@ def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
         body_source = body_source or "owner:routed_band_12_17"
         dyn12_label = "DERIVED (owner routed feature summaries)"
         body_label = "DERIVED (owner routed band 12-17)"
+        body_semantics = "routed_band_derived"
     return build_cond62(
         scope=scope, now=now,
         dyn12={"values": d12, "mask": mask12, "age_s": age_s,
                "source": dyn12_source, "label": dyn12_label},
         her54_body={"values": body, "mask": body_mask, "age_s": age_s,
-                    "source": body_source, "label": body_label},
+                    "source": body_source, "label": body_label,
+                    "semantics": body_semantics},
         spark=_published(spark_result, "vector36"),
         step=_published(step_result, "vector8"))
 
@@ -697,5 +800,6 @@ def from_training_row(cond54_row, *, step_vector8=None, step_mask8=None,
         her54_body={"values": row[12:18], "mask": [True] * 6,
                     "age_s": 0.0,
                     "source": "training:routed_quantum_band_12_17",
+                    "semantics": "quantum_band_simulated",
                     "label": "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"},
         spark=spark_block, step=step_block)
