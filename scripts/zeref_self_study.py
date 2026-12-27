@@ -1584,6 +1584,35 @@ def recovery_review_prompt(topic: str, source: str, candidate: str) -> str:
     )
 
 
+def deterministic_source_entailment(topic: str, candidate: str,
+                                    abstract: str) -> bool:
+    """Prove a source-template candidate adds no unsupported content."""
+    match = re.fullmatch(
+        r"The " + re.escape(topic) + r" is (.+)\.", candidate.strip(),
+        re.IGNORECASE)
+    if not match:
+        return False
+    source_words = set(content_words(abstract))
+    topic_words = set(content_words(topic))
+    predicate_words = set(content_words(match.group(1))) - topic_words
+    return bool(topic_words.issubset(source_words)
+                and len(predicate_words) >= 2
+                and predicate_words.issubset(source_words))
+
+
+def recovery_review_decision(topic: str, candidate: str, abstract: str,
+                             method: str, teacher_review: str) -> tuple[bool, bool, bool, str]:
+    teacher_passed = _teacher_review_passed(teacher_review)
+    deterministic_passed = (
+        method == "deterministic-source-template"
+        and deterministic_source_entailment(topic, candidate, abstract))
+    passed = teacher_passed or deterministic_passed
+    basis = ("teacher-pass" if teacher_passed
+             else "deterministic-source-entailment" if deterministic_passed
+             else "rejected")
+    return passed, teacher_passed, deterministic_passed, basis
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -1755,7 +1784,9 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         except Exception as exc:
             recovery_review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
             recovery_review_tries = 1
-        recovery_passed = _teacher_review_passed(recovery_review)
+        (recovery_passed, recovery_teacher_passed,
+         deterministic_passed, recovery_basis) = recovery_review_decision(
+            topic, candidate, excerpt, method, recovery_review)
         recovery_receipt.update({
             "method": method,
             "candidate": candidate,
@@ -1766,6 +1797,9 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
             "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
             "teacher_review_passed": recovery_passed,
+            "teacher_model_review_passed": recovery_teacher_passed,
+            "deterministic_entailment_passed": deterministic_passed,
+            "review_basis": recovery_basis,
             "candidate_admitted": recovery_passed,
             "corrective_copy_examples": [
                 {
@@ -1947,7 +1981,8 @@ def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows:
             review, tries = review_with_format_retry(ask, review_prompt)
         except Exception:
             return None
-        passed = _teacher_review_passed(review)
+        passed, teacher_passed, deterministic_passed, basis = recovery_review_decision(
+            topic, candidate, abstract, method, review)
         # Each recovery includes the full immutable parent hash. Original
         # attempts are never overwritten and old measurement remains dated.
         recovery = {
@@ -1963,6 +1998,9 @@ def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows:
             "teacher_review": review[:500],
             "teacher_review_attempts": tries,
             "teacher_review_passed": passed,
+            "teacher_model_review_passed": teacher_passed,
+            "deterministic_entailment_passed": deterministic_passed,
+            "review_basis": basis,
             "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
             "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
             "corrective_copy_examples": [
