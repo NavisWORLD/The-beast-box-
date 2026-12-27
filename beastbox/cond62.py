@@ -25,9 +25,20 @@ browser Talk already used for both). Slow step counters (pin, cycle,
 lessons) stay present with their age shown; they are never dressed
 as fresh runner data.
 
-Guest isolation is enforced by source naming: in guest scope the
-dyn12 and body sources must be named guest or public. An owner or
-private source raises instead of leaking into a guest vector.
+Guest isolation is enforced by data provenance, not source names:
+guest dyn12 and body blocks must carry provenance minted by
+guest_block() at a public producer boundary (data_scope guest,
+private_signals False, producer on the public allowlist, token
+checked by identity). A hand-made block with a guest-looking
+source name raises. The routed adapter also rejects routed state
+carrying private source receipts.
+
+Spark bound contract: the producer mints applied at 180 s. The
+consumer bound is 480 s, producer bound plus 300 s transport
+slack, because the Onyxx meta transport cadence is 300 to 600 s
+and browser Talk already contracted 480 s with age receipted.
+Age is always shown in the block receipt; past 480 s slots are
+exact zeros mask False labelled STALE. One bound every route.
 
 Values are clipped to [-1, 1] and rounded to float32, so the same
 inputs give a bit-identical vector in Python and in the JavaScript
@@ -47,7 +58,9 @@ WIDTH = 62
 
 DYN12_STALE_AFTER_S = 900.0
 HER54_BODY_STALE_AFTER_S = 900.0
-SPARK_STALE_AFTER_S = 480.0
+SPARK_PRODUCER_STALE_AFTER_S = 180.0
+SPARK_TRANSPORT_SLACK_S = 300.0
+SPARK_STALE_AFTER_S = SPARK_PRODUCER_STALE_AFTER_S + SPARK_TRANSPORT_SLACK_S
 STEP_RUNNER_STALE_AFTER_S = 480.0
 STEP_ROUND_STALE_AFTER_S = 480.0
 
@@ -68,7 +81,30 @@ STEP_SLOT_NAMES = ("pin_step", "cycle", "runner_t", "runner_phase_sin",
                    "runner_phase_cos", "round_phase_sin",
                    "round_phase_cos", "lessons")
 
-_GUEST_OK_PREFIXES = ("guest:", "public:", "guest/", "public/")
+_GUEST_PROVENANCE_TOKEN = object()
+PUBLIC_GUEST_PRODUCERS = frozenset({
+    "live_routing_public", "routed_quantum_band", "guest_routed_d12",
+})
+
+
+def guest_block(*, values, age_s, producer, label=None, mask=None):
+    """Mint a guest cond62 block at a public producer boundary.
+
+    Provenance is the authorization: data_scope guest,
+    private_signals False, producer on the public allowlist. The
+    builder checks the token by identity, so a caller cannot pass
+    owner values with a guest-looking source name.
+    """
+    if producer not in PUBLIC_GUEST_PRODUCERS:
+        raise ValueError(
+            f"guest producer {producer!r} is not on the public allowlist")
+    return {"values": values, "mask": mask, "age_s": age_s,
+            "source": f"guest:{producer}", "label": label,
+            "provenance": {"data_scope": "guest",
+                           "private_signals": False,
+                           "producer": producer,
+                           "authorization": "public_route_no_private_store",
+                           "_token": _GUEST_PROVENANCE_TOKEN}}
 
 
 def float32(value: float) -> float:
@@ -309,12 +345,18 @@ def build_cond62(*, scope: str, now: float | None = None,
     if scope == "guest":
         for name, block in (("dyn12", dyn12), ("her54_body", her54_body)):
             if isinstance(block, Mapping) and block.get("values") is not None:
-                source = str(block.get("source") or "")
-                if not source.startswith(_GUEST_OK_PREFIXES):
+                prov = block.get("provenance")
+                ok = (isinstance(prov, Mapping)
+                      and prov.get("_token") is _GUEST_PROVENANCE_TOKEN
+                      and prov.get("data_scope") == "guest"
+                      and prov.get("private_signals") is False
+                      and prov.get("producer") in PUBLIC_GUEST_PRODUCERS)
+                if not ok:
                     raise ValueError(
-                        f"guest cond62 {name} source {source!r} is not a "
-                        "named guest or public source; owner signals "
-                        "never enter a guest vector")
+                        f"guest cond62 {name} lacks public data "
+                        "provenance; source names do not authorize "
+                        "guest data and owner signals never enter a "
+                        "guest vector")
     vector = [0.0] * WIDTH
     mask62 = [False] * WIDTH
     presence62 = ["ABSENT"] * WIDTH
@@ -496,10 +538,27 @@ def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
     body_mask = mask42[0:6] if isinstance(mask42, (list, tuple)) \
         and len(mask42) == 42 else None
     if scope == "guest":
-        dyn12_source = dyn12_source or "guest:routed_public_d12"
-        body_source = body_source or "public:routed_quantum_band_12_17"
-        dyn12_label = "DERIVED (guest public routing, SIMULATED quantum band)"
-        body_label = "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"
+        receipts = routed.get("receipts") or []
+        private = {"audio", "voice", "music", "light", "heart", "eeg_muse"}
+        leaked = [r.get("source") for r in receipts
+                  if isinstance(r, Mapping) and r.get("source") in private
+                  and not r.get("masked")]
+        if leaked:
+            raise ValueError(
+                f"guest routed state carries private sources {leaked}; "
+                "refusing to build a guest vector from owner data")
+        return build_cond62(
+            scope="guest", now=now,
+            dyn12=guest_block(
+                values=d12, mask=mask12, age_s=age_s,
+                producer="guest_routed_d12",
+                label="DERIVED (guest public routing, SIMULATED quantum band)"),
+            her54_body=guest_block(
+                values=body, mask=body_mask, age_s=age_s,
+                producer="routed_quantum_band",
+                label="SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"),
+            spark=_published(spark_result, "vector36"),
+            step=_published(step_result, "vector8"))
     elif scope == "training":
         dyn12_source = dyn12_source or "training:routed_tick_d12"
         body_source = body_source or "training:routed_quantum_band_12_17"
