@@ -68,7 +68,32 @@ def _valid_taught_entry(entry):
     if is_ambiguous_topic(topic):
         return False
     narrator = row.get("narrator")
-    if narrator == "pinned-rawrphos":
+    if narrator == "teacher-recovery":
+        provenance = entry.get("narration_provenance")
+        if not isinstance(provenance, dict) or row.get("narration_provenance") != provenance:
+            return False
+        recovery = provenance.get("recovery")
+        if not isinstance(recovery, dict):
+            return False
+        candidate_sha = hashlib.sha256(answer.encode("utf-8")).hexdigest()
+        if (row.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
+                or provenance.get("narrator") != "teacher-recovery"
+                or provenance.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
+                or provenance.get("teacher_review_passed") is not True
+                or provenance.get("teacher_model") != "smollm2:360m"
+                or not isinstance(provenance.get("source_excerpt"), str)
+                or not provenance.get("source_excerpt")
+                or not isinstance(provenance.get("narration_attempts"), list)
+                or recovery.get("candidate_admitted") is not True
+                or recovery.get("candidate") != answer
+                or recovery.get("candidate_sha256") != candidate_sha
+                or recovery.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"):
+            return False
+        if not (is_valid_narration(topic, answer)
+                or is_valid_zeref_narration(
+                    topic, answer, provenance["source_excerpt"])):
+            return False
+    elif narrator == "pinned-rawrphos":
         provenance = entry.get("narration_provenance")
         if not isinstance(provenance, dict) or row.get("narration_provenance") != provenance:
             return False
@@ -129,9 +154,11 @@ def _event_for_entry(entry):
         event["novelty"] = entry["novelty"]
     # Carry narrator provenance so Appetite applies the pinned narration
     # screen, not the legacy template screen that rejects her own words.
-    if row.get("narrator") == "pinned-rawrphos":
+    if row.get("narrator") in ("pinned-rawrphos", "teacher-recovery"):
         provenance = entry.get("narration_provenance") or {}
-        event["narrator"] = "pinned-rawrphos"
+        event["narrator"] = row["narrator"]
+        if row.get("speaker_label"):
+            event["speaker_label"] = row["speaker_label"]
         event["teacher_review_passed"] = provenance.get(
             "teacher_review_passed")
         event["source_excerpt"] = provenance.get("source_excerpt") or ""
