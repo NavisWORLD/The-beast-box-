@@ -198,7 +198,7 @@ def _turn_excerpt(content: str, cap: int) -> tuple[str, int]:
     # often sit at the tail; head-only excerpts silently cut them.
     if cap < 16:
         return text[:cap].rstrip() + " [...]", len(text) - cap
-    head = max(6, (cap - 7) // 2)
+    head = max(12, (cap - 7) * 2 // 3)
     tail = max(6, cap - 7 - head)
     return text[:head].rstrip() + " [...] " + text[-tail:].lstrip(), len(text) - cap
 
