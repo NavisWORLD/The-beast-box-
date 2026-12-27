@@ -92,19 +92,19 @@ function contextText(variant, i) {
   const teacherSuggestion = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic teacher note ' + i + '.\n'
     + 'Teacher suggestion: Answer from the notes you can see, and say you '
-    + 'do not know when the word is not there.', variant === 'allocation' ? 380 : 210);
+    + 'do not know when the word is not there.', variant === 'allocation' ? 380 : 150);
   const teacher = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic background note ' + i
-    + ': quiet gardens and bright stars are calm.', variant === 'allocation' ? 240 : 140);
+    + ': quiet gardens and bright stars are calm.', variant === 'allocation' ? 240 : 100);
   const memory = pad(
     'Retrieved persistent memory: synthetic garden note ' + i
-    + ' about quiet stars.', variant === 'allocation' ? 140 : 120);
+    + ' about quiet stars.', variant === 'allocation' ? 140 : 90);
   if (variant === 'allocation') return [memory, teacher, teacherSuggestion].join('\n\n');
-  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', 90);
+  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', 70);
   const skill = pad('Conversation skill: synthetic note ' + i
-    + ' about answering in your own words.', 100);
-  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', 120);
-  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', 90);
+    + ' about answering in your own words.', 80);
+  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', 90);
+  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', 70);
   return [feed, bank, skill, physics, memory, teacher, teacherSuggestion].join('\n\n');
 }
 
