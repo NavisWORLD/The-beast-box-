@@ -10,7 +10,6 @@
   "chat_eval_schema": "rawrphos-chat-eval-v2",
   "chat_eval_sha256": "51eb9181a46d554d0a016b6418a811b0378b3222e58c996a8bbe82787292b700",
   "chat_not_worse": true,
-  "promotion_policy": "measure-2026-12-27",
   "behavioral_measurements": {
    "all_14_actions_valid": true,
    "character_no_rude_or_unsafe_regression": true,
@@ -40,7 +39,13 @@
    "repetition_penalty": 1.15,
    "same_for_baseline_and_candidate": true
   },
-  "rollback": "set promotion to the previous block and training_steps/checkpoint_sha256 back to 56944 / b706acf6d45ff1d9fd671b56ccbc1dbc5952d68e9bfc194445203f5c72ecc694",
+  "rollback": {
+   "training_steps": 56944,
+   "checkpoint_sha256": "b706acf6d45ff1d9fd671b56ccbc1dbc5952d68e9bfc194445203f5c72ecc694",
+   "previous_pin_sha256": "55b2fa4fc09087fc141ec111391d2361e1b322be2906a085a41b900ef77ee7d3",
+   "release_tag": "zeref-006-cycle-121-b706acf6d45f",
+   "release_asset_sha256": "1b12a522c0dae061a0d2e40f9663e37a25e3bcb372c9ead0a8d25d6d6ef4d99b"
+  },
   "step_signal": {
    "trained": true,
    "slots": "54-61",
@@ -194,9 +199,66 @@
    "S_taught_self_study": 2,
    "R_pin": 57264
   },
-  "ledger_accounting_note": "Counts at promotion time, cycle 122. Live taught counts derive from evidence files through scripts/zeref_ledger_guard.py sync-manifest into evidence/zeref-browser-brain-001/manifest.json. Pin ledger lagging live lessons is promotion history, not a live counter."
+  "ledger_accounting_note": "Counts at promotion time, cycle 122. Live taught counts derive from evidence files through scripts/zeref_ledger_guard.py sync-manifest into evidence/zeref-browser-brain-001/manifest.json. Pin ledger lagging live lessons is promotion history, not a live counter.",
+  "promotion_rule": "measure-2026-12-27",
+  "promote": true,
+  "promotion_decision": {
+   "schema": "zeref-promotion-decision-v2",
+   "promotion_rule": "measure-2026-12-27",
+   "rule": "mandatory technical integrity and complete finite receipts; behavior, NLL and action-protocol reply leaks measured for corrective education",
+   "candidate_ref_nll": 3.4105006515979768,
+   "pin_ref_nll_bar": 3.400584799051285,
+   "delta_vs_pin_nats": 0.009915852546691806,
+   "tolerance": {
+    "absolute_nats": 0.02,
+    "report_only": true
+   },
+   "nll_within_tolerance": true,
+   "candidate_action_leaks": 0,
+   "leak_screen_hard_zero": null,
+   "chat_not_worse_vs_14000": true,
+   "chat_not_worse_blocking": false,
+   "chat_gate_detail_report_only": {
+    "no_more_game_action_leaks": true,
+    "ok_replies_not_fewer": true,
+    "ref_nll_not_worse": true
+   },
+   "owner_decision": {
+    "by": "Cory (NavisWORLD)",
+    "at": "2026-12-27T04:35:09-06:00",
+    "words": "Behavioral failures trigger corrective education, never block growth/live Hebbian/promotion/export/deploy/live upgrade/wake authorization.",
+    "technical_integrity_mandatory": true
+   },
+   "promote": true,
+   "policy": "measure-2026-12-27",
+   "report_only": false,
+   "technical_gate": {
+    "behavior_measurements_complete": true,
+    "candidate_hash_verified": true,
+    "chat_mix_heldout_verified": true,
+    "dataset_provenance_verified": true,
+    "finite_model_and_optimizer": true,
+    "heldout_split_verified": true,
+    "measurements_finite": true,
+    "no_new_qpu": true,
+    "optimizer_steps_verified": true,
+    "parent_hash_verified": true,
+    "rollback_verified": true
+   },
+   "candidate_checkpoint_sha256": "bf302b5db9cf01701ab4c56b972f92742584dd38236059f0f80cbcbd599b1809",
+   "parent_checkpoint_sha256": "b706acf6d45ff1d9fd671b56ccbc1dbc5952d68e9bfc194445203f5c72ecc694",
+   "canonical_lineage_root_sha256": "37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48",
+   "technical_integrity": true,
+   "behavioral_qualification_blockers": false,
+   "corrective_education": [],
+   "pin_checkpoint_sha256": "b706acf6d45ff1d9fd671b56ccbc1dbc5952d68e9bfc194445203f5c72ecc694",
+   "pin_measurement_verified": true,
+   "report_sha256": "75750346b3866e4155a73f786efee2018fc2942d9aa2b36ffc42e0a482ea6f42",
+   "approval_sha256": "37fddf4b911707f791a158f7b2e87338e80c7c64c5e43c2c9c5bbd58c3fe1d8d",
+   "chat_eval_sha256": "51eb9181a46d554d0a016b6418a811b0378b3222e58c996a8bbe82787292b700"
+  }
  },
- "rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays.",
+ "rule": "Changes only through a reviewed, hash-verified release with mandatory technical integrity and measured behavior; corrective education is not a behavioral veto.",
  "gate_v2": {
   "schema": "zeref-gate-v2",
   "sets": "scripts/zeref_gate_sets_v2.json",
@@ -207,5 +269,6 @@
   "set_a_tolerance": 0.005,
   "set_b_tolerance": 0.0,
   "note": "pin 7ebc9cb2 re-scored on the 100-item sets (same pair_nll formula); every run re-scores the pin again and uses that as the bar"
- }
+ },
+ "legacy_rule": "Changes ONLY through a reviewed PR whose promotion block cites an approved checkpoint release and a rawrphos-chat-eval-v1/v2 report with chat_not_worse=true versus 14000. Otherwise the 14000 pin stays."
 }
