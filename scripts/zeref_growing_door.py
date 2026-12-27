@@ -128,14 +128,55 @@ def _local_reply(prompt):
         if engine.metadata.get("checkpoint_sha256") != info["checkpoint_sha256"]:
             raise RuntimeError("local growing checkpoint sha mismatch")
         _local_engine, _local_info = engine, info
+    # Fresh spark transport: slots 18-53 from the producer tick tail,
+    # aged at use time (state and derivative SIMULATED, respark
+    # RECORDED-derived). The Onyxx cycle copy cannot be fresh here:
+    # its cadence exceeds the 180 s spark bound. Guest scope carries
+    # no owner dyn12, so slots 0-17 and step slots 54-61 stay exact
+    # zeros. The condition vector
+    # is sent only when the loaded checkpoint declares cond54; the
+    # receipt names the spark presence and age either way, and stale
+    # or absent spark is exact zeros labelled as such.
+    spark_block = None
+    condition = None
+    try:
+        from beastbox.spark_feed import fresh_spark_block
+        spark_block = fresh_spark_block()
+        # Step slots 54-61 stay exact zeros in guest scope: their
+        # counters are pin counters, and the guest door never reads
+        # the pin. The receipt names them absent, never held last.
+        vector62 = [0.0] * 18 + list(spark_block["vector36"]) + [0.0] * 8
+        config = getattr(getattr(_local_engine, "model", None),
+                         "config", None)
+        declares = bool(getattr(config, "cond54", False))
+        width = getattr(getattr(_local_engine, "model", None),
+                        "cond_width", None)
+        if declares:
+            condition = vector62[:width] if isinstance(width, int) \
+                and 54 <= width <= 62 else vector62
+        spark_block = {**spark_block,
+                       "condition_sent": condition is not None,
+                       "condition_width": len(condition) if condition else None,
+                       "checkpoint_declares_cond54": declares,
+                       "step_slots_54_61": "ABSENT exact zeros in guest scope; pin counters never read"}
+    except Exception as exc:
+        spark_block = {"applied": False, "presence": "ABSENT",
+                       "slots": "18-53", "condition_sent": False,
+                       "label": "spark state/derivative SIMULATED; "
+                                "respark RECORDED-derived",
+                       "reason": f"spark fetch failed: {type(exc).__name__}"}
+        condition = None
     # Same chat shape and sampling the bridge growing door uses
     # (beastbox/growing.py: one user message, temperature 0.3, 64 tokens).
+    kwargs = {"condition54": condition} if condition is not None else {}
     text = _local_engine.complete(f"user: {prompt}\nassistant:",
-                                  max_tokens=64, temperature=0.3, seed=67)
+                                  max_tokens=64, temperature=0.3, seed=67,
+                                  **kwargs)
     if not isinstance(text, str) or not text.strip():
         raise RuntimeError("local growing checkpoint returned an empty reply")
     return {"reply": text, "tag": _local_info["tag"], "step": _local_info["step"],
             "checkpoint_sha256": _local_info["checkpoint_sha256"],
+            "spark_signal": spark_block,
             "lane": "github_actions_local_growing", "door": "github-actions://zeref-guest-door"}
 
 

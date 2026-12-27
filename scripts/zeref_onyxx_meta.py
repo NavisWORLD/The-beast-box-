@@ -101,6 +101,16 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         if spark_signal.get("applied") is True and not any(
                 float(v) != 0.0 for v in vector36):
             raise ValueError("spark_signal applied true with an all-zero vector36")
+        # Age fields ride along so page consumers age the block at
+        # read time. The meta cadence exceeds the 180 s spark bound;
+        # spark_signal_status is the status at generation, and the
+        # block itself says when its tick happened.
+        spark_signal = dict(spark_signal)
+        for key in ("tick_at_epoch", "tick_age_seconds", "stale_after_s"):
+            value = spark_signal.get(key)
+            if value is not None and not _finite(value):
+                raise ValueError(f"spark_signal {key} must be finite or null")
+        spark_signal["generated_at_utc"] = generated_at
     # Step signal block, additive beside spark_signal: vector8 for
     # cond62 slots 54-61 copied from the cycle record, with generated
     # age so consumers can age the runner attestation honestly.

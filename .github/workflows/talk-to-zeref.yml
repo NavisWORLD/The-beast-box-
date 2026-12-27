@@ -156,6 +156,15 @@ jobs:
             rm -f build/zeref-talk/onyxx-latest.json.tmp
             echo "Onyxx latest unavailable; talk proceeds with no senses block and the receipt says so."
           fi
+      - name: Fetch the producer spark tick tail (fresh slots 18-53)
+        run: |
+          set -uo pipefail
+          mkdir -p build/zeref-talk
+          : > build/zeref-talk/spark-ticks.jsonl
+          if git fetch --quiet --depth 1 origin zeref-spark; then
+            git show origin/zeref-spark:zeref/ticks.jsonl | tail -n 600 > build/zeref-talk/spark-ticks.jsonl || true
+          fi
+          echo "spark tick bytes: $(wc -c < build/zeref-talk/spark-ticks.jsonl) (SIMULATED state/derivative, RECORDED-derived respark; aged at reply time, bound 180s)"
       - name: Check out talk-lessons data branch before Talk (carried Hebbian state and clean lessons reach her mouth)
         continue-on-error: true
         env:
@@ -188,6 +197,9 @@ jobs:
                 --senses "$ZEREF_TALK_SENSES")
           if [ -f build/zeref-talk/onyxx-latest.json ]; then
             args+=(--onyxx-latest build/zeref-talk/onyxx-latest.json)
+          fi
+          if [ -s build/zeref-talk/spark-ticks.jsonl ]; then
+            args+=(--spark-ticks build/zeref-talk/spark-ticks.jsonl)
           fi
           if [ -f talk-data/zeref/talk-hebbian-state.json ]; then
             args+=(--hebbian-state talk-data/zeref/talk-hebbian-state.json)

@@ -820,37 +820,96 @@ def condition54_from_dyn12(dyn12) -> list[float] | None:
     return [max(-1.0, min(1.0, x)) for x in state] + [0.0] * 42
 
 
-def condition62_from_dyn12(dyn12, record=None, pin=None):
+SPARK_STALE_AFTER_S = 180.0  # beastbox.spark_signal.STALE_AFTER_S
+
+
+def _spark_block_age(block, record, now):
+    """Exact age of a published spark block at use time, or None.
+
+    Preferred: now minus tick_at_epoch. Legacy blocks without the
+    epoch fall back to tick_age_seconds advanced by the record age
+    when the record carries generated_at_utc. An applied block that
+    cannot be aged is not fresh and must fail closed.
+    """
+    epoch = block.get("tick_at_epoch")
+    if isinstance(epoch, (int, float)) and not isinstance(epoch, bool) \
+            and math.isfinite(float(epoch)):
+        return max(0.0, float(now) - float(epoch))
+    age = block.get("tick_age_seconds")
+    generated = (record or {}).get("generated_at_utc") or block.get(
+        "generated_at_utc")
+    if isinstance(age, (int, float)) and isinstance(generated, str):
+        try:
+            import datetime as _dt
+            born = _dt.datetime.fromisoformat(
+                generated.replace("Z", "+00:00"))
+            return float(age) + max(
+                0.0, (float(now) - born.timestamp()))
+        except ValueError:
+            return None
+    return None
+
+
+def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
+                           now=None):
     """Owner condition62: dyn12, spark splice, step slots. Parity shape.
 
-    Slots 0-11 clip(dyn12), 12-17 zeros, 18-53 the Onyxx spark
-    vector36 when the record carries it applied (state and derivative
-    SIMULATED, respark RECORDED-derived), else exact zeros labeled
-    absent. Slots 54-61 the step vector8 from the record step_signal
-    block when present, valid, and not stale by its own ages, else
-    computed from the public pin counters plus the record
-    external_spark runner attestation with its age advanced by the
-    meta age. Round phase outside training is the pin cycle position
-    equivalent from counters_from_pin, labeled in the receipt
-    counters. Stale runner attestation zeroes slots 56-58 labeled
-    STALE, never held last. Returns
+    Slots 0-11 clip(dyn12), 12-17 zeros, 18-53 the spark vector36
+    (state and derivative SIMULATED, respark RECORDED-derived) when
+    it is fresh at use time, else exact zeros labeled STALE or
+    ABSENT. Freshness is aged here, never trusted from an applied
+    flag minted earlier: the Onyxx cycle cadence (300 to 600 s)
+    exceeds the 180 s spark bound, so a block copied through Onyxx
+    is stale for most of its life. A spark_block fetched from the
+    producer tail at use time wins over the record copy. Slots
+    54-61 the step vector8 from the record step_signal block when
+    present, valid, and not stale by its own ages, else computed
+    from the public pin counters plus the record external_spark
+    runner attestation with its age advanced by the meta age. Round
+    phase outside training is the pin cycle position equivalent
+    from counters_from_pin, labeled in the receipt counters. Stale
+    runner attestation zeroes slots 56-58 labeled STALE, never held
+    last. Returns
     (vector62 or None, receipt).
     """
     base = condition54_from_dyn12(dyn12)
     if base is None:
         return None, {"present": False, "reason": "no usable dyn12"}
     record = record if isinstance(record, dict) else {}
-    spark = record.get("spark_signal") if isinstance(
-        record.get("spark_signal"), dict) else None
+    at = time.time() if now is None else float(now)
+    if isinstance(spark_block, dict):
+        spark, spark_source = spark_block, "fresh_spark_block"
+    elif isinstance(record.get("spark_signal"), dict):
+        spark, spark_source = record["spark_signal"], "onyxx_record"
+    else:
+        spark, spark_source = None, None
     spark_receipt = {"slots": "18-53", "applied": False,
-                     "presence": "ABSENT",
+                     "presence": "ABSENT", "source": spark_source,
+                     "tick": None, "tick_age_seconds": None,
+                     "stale_after_s": SPARK_STALE_AFTER_S,
                      "label": "spark state/derivative SIMULATED; respark RECORDED-derived"}
     if spark is not None:
         vector36 = _finite_numbers(spark.get("vector36"), 36)
+        age = _spark_block_age(spark, record, at)
+        bound = spark.get("stale_after_s")
+        bound = float(bound) if isinstance(bound, (int, float)) \
+            and not isinstance(bound, bool) and float(bound) > 0 \
+            else SPARK_STALE_AFTER_S
+        spark_receipt["tick"] = spark.get("tick")
+        spark_receipt["tick_age_seconds"] = age
+        spark_receipt["stale_after_s"] = bound
         spark_receipt["presence"] = spark.get("presence") or "ABSENT"
         if vector36 is not None and spark.get("applied") is True:
-            base[18:54] = [max(-1.0, min(1.0, x)) for x in vector36]
-            spark_receipt["applied"] = True
+            if age is not None and age <= bound:
+                base[18:54] = [max(-1.0, min(1.0, x)) for x in vector36]
+                spark_receipt["applied"] = True
+            else:
+                # Stale or unageable: exact zeros stay in slots 18-53.
+                spark_receipt["presence"] = "STALE"
+                spark_receipt["reason"] = (
+                    "spark tick age exceeds the freshness bound"
+                    if age is not None else
+                    "spark block carries no tick epoch; age unprovable")
     step_block = record.get("step_signal") if isinstance(
         record.get("step_signal"), dict) else None
     vector8 = _finite_numbers(step_block.get("vector8"), 8) if step_block else None
@@ -1180,6 +1239,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
          seed: int | None = None, threads: int = 4, asset_verified: bool = False,
          onyxx_record: dict | None = None, senses_enabled: bool = True,
          hebbian_state_path=None, talk_rows_path=None,
+         spark_ticks_path=None,
          decoding_profile: str = "chat",
          temperature_override: float | None = None,
          teacher_block: str | None = None) -> dict:
@@ -1224,8 +1284,21 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     msgs, window = assemble_talk_messages(
         history, text, senses["block"] if senses else None,
         lesson_block=lesson_block, teacher_block=teacher_block)
+    spark_block = None
+    if senses and spark_ticks_path:
+        # Fresh transport: compute the block from the producer tick
+        # tail at reply time. The Onyxx copy is the fallback and is
+        # re-aged inside condition62_from_dyn12 either way.
+        try:
+            sys.path.insert(0, str(REPO))
+            from beastbox.spark_feed import fresh_spark_block, load_ticks
+            spark_block = fresh_spark_block(
+                ticks=load_ticks(str(spark_ticks_path), 600))
+        except Exception:
+            spark_block = None
     cond62, cond_receipt = (condition62_from_dyn12(
-        senses["dyn12"], onyxx_record, pin) if senses else (None, None))
+        senses["dyn12"], onyxx_record, pin, spark_block=spark_block)
+        if senses else (None, None))
     cond54 = cond62
     control12, control12_receipt = control12_vector(
         senses["dyn12"] if senses else None,
@@ -1356,11 +1429,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         from beastbox.lived_hebb import tick_trace_spend
         from beastbox.spark_hebb import spark_rate_factor
         spark_block = (cond_receipt or {}).get("spark_signal") or {}
-        spark_vec = []
-        if isinstance(onyxx_record, dict) and isinstance(
-                onyxx_record.get("spark_signal"), dict):
-            spark_vec = _finite_numbers(
-                onyxx_record["spark_signal"].get("vector36"), 36) or []
+        spark_vec = list(cond62[18:54]) if cond62 else []
         amplitude = (math.sqrt(sum(v * v for v in spark_vec)) / 6.0
                      if spark_vec and spark_block.get("applied") else None)
         factor = spark_rate_factor(amplitude)
@@ -1506,6 +1575,7 @@ def main(argv=None) -> int:
     ap.add_argument("--issue-comments", help="JSON file of issue comments (issue trigger)")
     ap.add_argument("--current-comment-id", type=int, default=0)
     ap.add_argument("--onyxx-latest", help="fetched onyxx-latest.json (senses + dyn12 source)")
+    ap.add_argument("--spark-ticks", help="producer spark ticks JSONL tail (fresh slots 18-53 source)")
     ap.add_argument("--hebbian-state", help="carried talk Hebbian state json from the data branch")
     ap.add_argument("--talk-rows", help="admitted talk lesson rows jsonl from the data branch")
     ap.add_argument("--senses", choices=("on", "off"),
@@ -1535,7 +1605,8 @@ def main(argv=None) -> int:
                   asset_verified=bool(a.asset), onyxx_record=record,
                   senses_enabled=a.senses == "on",
                   hebbian_state_path=a.hebbian_state,
-                  talk_rows_path=a.talk_rows)
+                  talk_rows_path=a.talk_rows,
+                  spark_ticks_path=a.spark_ticks)
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))
