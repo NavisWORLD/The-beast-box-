@@ -160,9 +160,17 @@ def newer_checkpoint(her, heartbeat):
     if not heartbeat:
         return her
     # A later observation of the same state is not a new checkpoint.
-    # Keep the independently verified clock even if it is stale; the
-    # HER54 carrier's newer observation must not renew the runner's TTL.
-    if her and her["live_step"] > heartbeat["live_step"]:
+    # At equal step keep the independently verified clock even if it
+    # is stale; the HER54 carrier's newer observation must not renew
+    # the runner's TTL. A stale checkpoint at a different step does
+    # not supersede the carrier: the 480s boundary still governs.
+    if her and her["live_step"] == heartbeat["live_step"]:
+        return heartbeat
+    if not heartbeat["fresh"]:
+        return her
+    # A new independent observation must not move step or time backwards.
+    if her and (her["live_step"] > heartbeat["live_step"]
+                or _parse_ts(her["step_at"]) > _parse_ts(heartbeat.get("observed_checkpoint_at", heartbeat["step_at"]))):
         return her
     return heartbeat
 
