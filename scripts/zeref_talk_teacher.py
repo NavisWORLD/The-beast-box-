@@ -109,10 +109,13 @@ def grounded_facts(cory: str, result: dict, thread: str = "") -> dict:
     if m:
         a, b = int(m.group(1)), int(m.group(2))
         facts["arithmetic"] = f"{a} + {b} = {a + b}"
-    m = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)",
-                  (thread or "") + "\n" + (cory or ""), re.I)
-    if m:
-        facts["secret_word"] = m.group(1)
+    if __package__:
+        from .zeref_talk_github import _secret_word, parse_thread
+    else:
+        from zeref_talk_github import _secret_word, parse_thread
+    word = _secret_word(parse_thread(thread), cory)
+    if word:
+        facts["secret_word"] = word
     # Teacher connecting rule: memory retrieved to help with the
     # answer also grounds the post-turn lesson, labelled, so a word
     # like lantern teaches from its shelf definition, not invention.
@@ -126,9 +129,18 @@ def grounded_facts(cory: str, result: dict, thread: str = "") -> dict:
     if connecting.get("meaning_word"):
         facts["meaning_word"] = connecting["meaning_word"]
     senses = result.get("senses_detail") or {}
-    if senses.get("label") in ("SIMULATED", "MEASURED") and senses.get("values"):
+    # values belongs to the simulator even when a higher-priority
+    # device or world channel supplied the leading label.
+    label = senses.get("label")
+    if label == "MEASURED" and senses.get("measured_values"):
+        facts["senses"] = "senses are MEASURED device numbers (private values withheld)"
+    elif label == "DERIVED" and senses.get("derived_values"):
+        facts["senses"] = "senses are DERIVED world numbers"
+    elif label == "CARRIED":
+        facts["senses"] = "senses are CARRIED state, no fresh device numbers"
+    elif label == "SIMULATED" and senses.get("values"):
         facts["senses"] = (
-            f"senses are {senses['label']} numbers from the latest Onyxx "
+            f"senses are SIMULATED numbers from the latest Onyxx "
             f"cycle tick {senses.get('tick')}: " +
             ", ".join(f"{k} {v}" for k, v in sorted(senses["values"].items())))
     return facts
@@ -664,7 +676,7 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
                             "question": f"What does {word} mean?",
                             "lesson": lesson[:220]}
     senses_label = ""
-    m = re.search(r"senses are (SIMULATED|MEASURED)", str(facts.get("senses") or ""))
+    m = re.search(r"senses are (SIMULATED|MEASURED|DERIVED|CARRIED)", str(facts.get("senses") or ""))
     if m:
         senses_label = m.group(1).lower()
     table = {
@@ -673,10 +685,11 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
         "knows_cory": ("Cory and Emeth", "Who is Cory?",
                        "Cory made me and Cory is my person. Emeth teaches me kindly."),
         "answers_senses": ("sensing light sound", "What do you sense right now?",
-                           "I sense light and sound as numbers. "
-                           + (f"{senses_label.capitalize()} is labeled {senses_label} honestly."
-                              if senses_label else
-                              "Simulated is labeled simulated honestly.")),
+                           {"derived": "I label computed world numbers DERIVED.",
+                            "carried": "I label older state CARRIED when no fresh reading arrives.",
+                            "measured": "I label fresh device numbers MEASURED only with permission.",
+                            "simulated": "I sense light and sound as numbers. Simulated is labeled simulated honestly."}.get(
+                                senses_label, "I need a source before I can label my senses.")),
         "asks_question_back": ("asking questions back", "Ask me a question back.",
                                "I can ask Cory a kind question back and listen."),
         "says_what_she_is": ("what I am", "What are you?",
@@ -733,6 +746,13 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
                              if isinstance(item, dict) and item.get("hash")],
         "lesson_source": "teacher_model",
     }
+    # Shadow comparisons must never become owner lessons or fast weights.
+    if (result.get("planetary_shadow") is True
+            or re.search(r"\bPLANETARY\b", str(result.get("cory") or "")
+                         + "\n" + (thread or ""), re.I)):
+        receipt.update(status="skipped:planetary_shadow", teacher_attempts=0,
+                       gate_verdict="shadow only", lesson_source="PLANETARY")
+        return receipt
     call = teacher or (lambda prompt: ollama_teacher(prompt, model, timeout_s))
     lesson = None
     raw = ""
