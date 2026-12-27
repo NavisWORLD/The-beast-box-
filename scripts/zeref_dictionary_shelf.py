@@ -1068,6 +1068,9 @@ def main(argv=None) -> int:
                             "skipped-no-fit.jsonl")
     ap.add_argument("--manifest",
                     default="evidence/zeref-dictionary-shelf/manifest.json")
+    ap.add_argument("--continuation",
+                    default="evidence/zeref-dictionary-shelf/"
+                            "audited-continuation.jsonl")
     ap.add_argument("--tranche", type=int, default=None,
                     help="tranche number for skipped rows and manifest")
     ap.add_argument("--candidates-from-whole-set", action="store_true",
@@ -1097,25 +1100,48 @@ def main(argv=None) -> int:
             encoding="utf-8").split() if Path(args.whole_set).is_file() else []
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from zeref_talk_teacher import heldout_prompt_hashes
+        heldout_hashes = heldout_prompt_hashes()
+        continuation_path = Path(args.continuation)
+        continuation_rows = load_entries(continuation_path)
+        continuation = consume_audited_continuation(
+            continuation_rows, entries, skipped_words,
+            heldout_hashes=heldout_hashes, cap=args.ingest_cap)
+        candidate_order_source = "ingest_words"
         if args.candidates_from_whole_set:
             frequency = None
             if args.frequency_file:
                 frequency = Path(args.frequency_file).read_text(
                     encoding="utf-8").split()
+                candidate_order_source = "frequency_file"
+            else:
+                candidate_order_source = "whole_set_order"
             words = candidate_words(
-                whole_words, entries, skipped_words,
-                heldout_hashes=heldout_prompt_hashes(),
+                whole_words, entries + continuation["added"],
+                skipped_words + continuation["no_fit"],
+                heldout_hashes=heldout_hashes,
                 frequency_words=frequency)
         else:
             words = Path(args.ingest_words).read_text(
                 encoding="utf-8").splitlines()
+        remaining_cap = max(0, args.ingest_cap - continuation["consumed"])
         result = ingest_wordlist(
-            words, entries, cap=args.ingest_cap,
-            excluded=skipped_words, attempt_cap=args.attempt_cap)
+            words, entries + continuation["added"], cap=remaining_cap,
+            excluded=skipped_words + continuation["no_fit"],
+            attempt_cap=args.attempt_cap)
+        result["added"] = continuation["added"] + result["added"]
+        result["no_fit"] = continuation["no_fit"] + result["no_fit"]
+        result["deferred"] = continuation["deferred"] + result["deferred"]
+        result["counts"] = shelf_counts(entries + result["added"])
         entries_path.parent.mkdir(parents=True, exist_ok=True)
         with entries_path.open("a", encoding="utf-8") as fh:
             for entry in result["added"]:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        if continuation_rows:
+            continuation_path.parent.mkdir(parents=True, exist_ok=True)
+            continuation_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n"
+                        for row in continuation["remaining"]),
+                encoding="utf-8")
         tranche = args.tranche
         if tranche is None and Path(args.manifest).is_file():
             tranche = int(json.loads(Path(args.manifest).read_text(
@@ -1141,13 +1167,25 @@ def main(argv=None) -> int:
             Path(args.manifest).write_text(
                 json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8")
+        coverage_after = whole_set_coverage(
+            entries + result["added"], whole_words,
+            skipped_no_fit=skipped_words + result["no_fit"],
+            heldout_hashes=heldout_hashes) if whole_words else None
         receipt = {"ingested": len(result["added"]),
                    "skipped": result["skipped"],
                    "no_fit": result["no_fit"],
                    "failed": result["failed"],
+                   "deferred": result["deferred"],
                    "attempts": result["attempts"],
                    "attempt_cap": result["attempt_cap"],
                    "tranche": tranche,
+                   "candidate_order_source": candidate_order_source,
+                   "continuation": {
+                       "rows_before": len(continuation_rows),
+                       "consumed": continuation["consumed"],
+                       "kept": continuation["kept"],
+                       "remaining": len(continuation["remaining"])},
+                   "coverage_after": coverage_after,
                    "counts": result["counts"]}
         print("ZEREF_DICTIONARY_INGEST " + json.dumps(receipt))
         if args.out:
