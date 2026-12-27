@@ -35,7 +35,12 @@ class Coverage(unittest.TestCase):
         self.assertEqual((c["epoch"], c["start_bit"], c["replayed"]), (1, 0, q.CHUNK*8))
         self.assertEqual(c["unique_processed"], q.dice.TABLE_BITS)
         self.assertEqual(c["previous"], b["seal"])
-        self.assertIsNone(c["hebbian_effect"])
+        effect = c["hebbian_effect"]
+        self.assertEqual(effect["mode"], "shadow")
+        self.assertFalse(effect["applied"])
+        self.assertFalse(effect["weight_write"])
+        self.assertEqual(effect["zero_norm"], 0.0)
+        self.assertGreaterEqual(effect["correct_norm"], 0.0)
         self.assertEqual(c["dropped"], 0)
         for row in (a, dict(a, lifetime_bytes=0)):
             with self.assertRaises(ValueError):
