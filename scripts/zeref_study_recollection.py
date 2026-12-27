@@ -25,6 +25,13 @@ from zeref_study_quality import topic_from_prompt, topic_from_answer
 SCHEMA = "zeref-round-recollection/v1"
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
+HISTORICAL_SOURCE_COMMIT = "0321648608829a1f1213c83c83b2d5a2d6cfbee5"
+HISTORICAL_SCREEN_SHA256 = "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+HISTORICAL_SOURCES = {
+    "evidence/zeref-lessons-006/dialogue.jsonl": ("db0ebb5baf1f5d2f4f3c955f10d0528eb87bd21d1ce0b40422ce6300e318de3e", 196, "248f2f7e61a1393c72cb69c7fecf22b277f6c110d26e4d3aaf1cd56750a62068"),
+    "evidence/zeref-knowledge-003/dialogue.jsonl": ("2f89f7781e44046a8c4d29fd44d8d0a2a74694a3c26ec210d7b2d9c738592d0d", 31, "341191fa68e10c41827318b68aa25fe1aa3e1a8905989b7c24d9210fa1202975"),
+    "evidence/zeref-world-001/qa.jsonl": ("f5b869d73654377130eeebcb1b1860df348a1eae1268d5ac44657ea6978785a7", 21, "1872282dd51a0ab8b6abe8c981836f73d25f492e43a508785682124962c07983"),
+}
 STOP = set("the a an of to or and in on for with by that is are as at from it its be being used use one any other than into such which who when where this means word meaning definition".split())
 KINDS = ("definition", "use", "copy", "door_shape")
 
@@ -60,6 +67,44 @@ def load_screen(path):
     return set(hashes)
 
 
+def historical_exclusions(path, screen, screen_sha):
+    """Validate the frozen evidence, not a newly rewritten history."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if (doc.get("schema") != "zeref-historic-heldout-exposure-exclusions/v1"
+            or doc.get("source_commit") != HISTORICAL_SOURCE_COMMIT
+            or doc.get("heldout_screen_sha256") != screen_sha
+            or screen_sha != HISTORICAL_SCREEN_SHA256):
+        raise ValueError("historical exclusion audit missing or wrong oracle")
+    sources = doc.get("sources")
+    if not isinstance(sources, list) or len(sources) != len(HISTORICAL_SOURCES):
+        raise ValueError("historical source count mismatch")
+    union = set()
+    seen = set()
+    for source in sources:
+        name = source.get("path")
+        if name in seen or name not in HISTORICAL_SOURCES:
+            raise ValueError("unknown historical source")
+        seen.add(name)
+        expected_sha, expected_count, expected_intersection_sha = HISTORICAL_SOURCES[name]
+        hashes = source.get("hashes")
+        if (not isinstance(hashes, list) or any(not isinstance(h, str) for h in hashes)
+                or hashes != sorted(set(hashes)) or not set(hashes).issubset(screen)
+                or source.get("sha256") != expected_sha
+                or source.get("collision_count") != expected_count
+                or len(hashes) != expected_count
+                or source.get("collision_sha256") != expected_intersection_sha
+                or sha_bytes(("\n".join(hashes) + "\n").encode()) != expected_intersection_sha):
+            raise ValueError("historical source intersection mismatch")
+        union.update(hashes)
+    if doc.get("hashes") != sorted(union) or doc.get("unique_collision_count") != len(union):
+        raise ValueError("historical exclusion union mismatch")
+    return union
+
+
+def control_hash_allowed(digest, screen, mix_prompts, historic):
+    return digest in screen and digest not in mix_prompts and digest not in historic
+
+
 def prompts(topic):
     return {
         "definition": "What does %s mean?" % topic,
@@ -73,10 +118,13 @@ def row_prompt(row):
     return str(row.get("user") or row.get("prompt") or "").strip()
 
 
-def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None):
+def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None, historic=None):
     """Deterministic, paired, bounded plan; reject missing/contradictory lineage."""
     if not screen:
         raise ValueError("heldout hash screen missing")
+    historic = set() if historic is None else historic
+    if not historic.issubset(screen):
+        raise ValueError("historical exclusions not in oracle screen")
     if join.get("schema") != "zeref-006-self-study-join/v1" or join.get("status") != "screened":
         raise ValueError("screened study join receipt missing")
     if not HEX40.fullmatch(str(join.get("source_commit", ""))):
@@ -122,23 +170,33 @@ def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None):
     selected = selected[:limit]
     controls = []
     control_seen = set()
+    control_counts = {"heldout_definition_candidates": 0, "historical_excluded": 0,
+                      "round_excluded": 0, "eligible": 0}
     for row in sorted(shelf, key=lambda r: (str(r.get("word", "")), row_sha(r))):
         if not validate_entry(row):
             continue
         topic = row["word"]
         norm = normalize(topic)
-        if norm in control_seen or norm in active_topics or norm in seen_topics:
+        if norm in control_seen:
             continue
         p = prompts(topic)
-        if prompt_hash(p["definition"]) not in screen:
-            continue
-        if any(prompt_hash(q) in mix_prompts for q in p.values()):
+        digest = prompt_hash(p["definition"])
+        if digest not in screen:
             continue
         control_seen.add(norm)
+        control_counts["heldout_definition_candidates"] += 1
+        if digest in historic:
+            control_counts["historical_excluded"] += 1
+            continue
+        if norm in active_topics or norm in seen_topics or not control_hash_allowed(digest, screen, mix_prompts, historic) or any(
+                prompt_hash(q) in mix_prompts for q in p.values()):
+            control_counts["round_excluded"] += 1
+            continue
+        control_counts["eligible"] += 1
         controls.append({"topic": topic, "reference": row["definition"], "prompts": p,
                          "source_row_sha256": row_sha(row), "license": row["license"],
                          "origin": row["source_url"], "heldout_definition_prompt_sha256":
-                         prompt_hash(p["definition"]), "exposure": "heldout_hash_and_round_mix_exclusion"})
+                         prompt_hash(p["definition"]), "exposure": "heldout_hash_historical_source_and_round_mix_exclusion"})
     # Pair by closest reference length, with deterministic tie breaking.
     matched = []
     for item in selected:
@@ -149,7 +207,8 @@ def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None):
             r["topic"]))
         controls.remove(control)
         matched.append(control)
-    return {"taught": selected[:len(matched)], "control": matched}
+    return {"taught": selected[:len(matched)], "control": matched,
+            "control_counts": control_counts, "unpaired_taught": len(selected) - len(matched)}
 
 
 def score(item, kind, reply):
@@ -244,7 +303,8 @@ def run(args):
                "teacher": "off", "retrieval": "off", "senses": "off",
                "learning_claim": "none; bounded proxy comparison only",
                "copy_hit_rule": "exact reference or native single leading space; exact bytes separately receipted",
-               "control_scope": "definition prompt heldout hash and mix absence; use/copy/door shapes mix-excluded only",
+               "control_scope": "definition prompt heldout hash, audited historical source exclusion and mix absence; use/copy/door shapes mix-excluded only; other historical routes unknown",
+               "historical_measurement_scope": "earlier receipts preserved verbatim; potentially compromised by historical heldout source overlap, not clean proof",
                "status": "unmeasured"}
     try:
         join = json.loads(args.join.read_text())
@@ -276,10 +336,16 @@ def run(args):
             raise ValueError("invalid kept draw receipt")
         receipt["exposure_status"] = ("kept_optimizer_draw_receipt" if kept_draws is not None
                                       else "per_row_exposure_unmeasured")
-        plan = build_plan(jsonl(args.mix), join, load_screen(args.screen), jsonl(args.shelf), args.limit, kept_draws)
+        screen = load_screen(args.screen)
+        historic = historical_exclusions(args.historical, screen, receipt["heldout_screen_sha256"])
+        receipt["historical_exclusions_sha256"] = sha_bytes(args.historical.read_bytes())
+        receipt["historical_source_commit"] = HISTORICAL_SOURCE_COMMIT
+        receipt["historical_prompt_hashes_excluded"] = len(historic)
+        plan = build_plan(jsonl(args.mix), join, screen, jsonl(args.shelf), args.limit, kept_draws, historic)
         receipt["plan"] = plan
         if not plan["taught"]:
-            raise ValueError("no paired verified taught/control topics")
+            receipt["status"] = "insufficient"
+            raise ValueError("no paired verified taught/control topics after historical and round exclusions")
         if not report.get("real_cpu_optimizer_steps_this_run", 0) > 0:
             raise ValueError("no actual optimizer steps reported")
         # Keep only one resident engine; unload before switching roles.
@@ -315,7 +381,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("join", "report", "mix", "screen", "shelf", "pin-manifest",
+    for name in ("join", "report", "mix", "screen", "historical", "shelf", "pin-manifest",
                  "pin", "candidate", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--limit", type=int, choices=range(1, 5), default=3)

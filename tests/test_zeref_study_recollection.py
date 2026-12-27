@@ -51,6 +51,33 @@ class RecollectionContract(unittest.TestCase):
         self.assertEqual(result["taught"][0]["kept_applied_draws"], 3)
         self.assertEqual(result["taught"][0]["exposure"], "round_kept_optimizer_draws")
 
+    def test_historically_overlapping_control_is_insufficient(self):
+        a = taught()
+        oracle = screen("dragonfly")
+        result = R.build_plan([a], join(a), oracle, [control()], historic=oracle)
+        self.assertFalse(result["taught"])
+        self.assertEqual(result["control_counts"]["historical_excluded"], 1)
+        self.assertEqual(result["control_counts"]["eligible"], 0)
+        self.assertEqual(result["unpaired_taught"], 1)
+
+    def test_real_immutable_historical_audit_blocks_each_overlap(self):
+        root = Path(__file__).resolve().parents[1]
+        source = root / "evidence/zeref-self-study/heldout-hashes.json"
+        history = root / "evidence/zeref-self-study/historical-exclusions-032164860882.json"
+        oracle = R.load_screen(source)
+        excluded = R.historical_exclusions(history, oracle, R.sha_bytes(source.read_bytes()))
+        self.assertEqual(len(excluded), 248)
+        self.assertTrue(all(not R.control_hash_allowed(h, oracle, set(), excluded)
+                            for h in excluded))
+        self.assertTrue(R.control_hash_allowed(next(iter(oracle-excluded)), oracle, set(), excluded))
+        with TemporaryDirectory() as folder:
+            target = Path(folder)/"tampered.json"
+            doc = json.loads(history.read_text())
+            doc["sources"][0]["hashes"].pop()
+            target.write_text(json.dumps(doc))
+            with self.assertRaises(ValueError):
+                R.historical_exclusions(target, oracle, R.sha_bytes(source.read_bytes()))
+
     def test_reject_missing_source_or_mix_or_screen(self):
         a = taught()
         j = join(a)
@@ -118,12 +145,14 @@ class RecollectionContract(unittest.TestCase):
             files["mix"].write_bytes(mix)
             files["shelf"] = d/"shelf"
             files["shelf"].write_text(json.dumps(control())+"\n")
-            args = SimpleNamespace(**files, limit=1, pin=d/"pin",
+            args = SimpleNamespace(**files, historical=d/"historic", limit=1, pin=d/"pin",
                                    candidate=d/"candidate", out=d/"receipt.json")
             class Fake:
                 def complete(self, prompt, **kwargs):
                     return " A test reply."
-            with patch.object(R, "load_verified_engine", return_value=Fake()) as model:
+            args.historical.write_text("{}")
+            with patch.object(R, "historical_exclusions", return_value=set()), \
+                    patch.object(R, "load_verified_engine", return_value=Fake()) as model:
                 receipt = R.run(args)
             self.assertEqual(model.call_args_list[0].args, (args.pin, "d"*64))
             self.assertEqual(model.call_args_list[1].args, (args.candidate, "c"*64))
@@ -132,6 +161,12 @@ class RecollectionContract(unittest.TestCase):
             self.assertEqual(receipt["optimizer_steps"], 2)
             self.assertFalse(receipt["gate_input"])
             self.assertEqual(json.loads(args.out.read_text()), receipt)
+            args.out = d/"insufficient.json"
+            with patch.object(R, "historical_exclusions", return_value=screen("dragonfly")), \
+                    patch.object(R, "load_verified_engine") as model:
+                insufficient = R.run(args)
+            self.assertEqual(insufficient["status"], "insufficient")
+            model.assert_not_called()
 
     def test_round_mismatch_writes_unmeasured_and_never_overwrites(self):
         with TemporaryDirectory() as d:
