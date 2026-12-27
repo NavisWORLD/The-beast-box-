@@ -275,46 +275,45 @@ def _is_descriptor(message):
 
 
 def shrink_messages(messages, answer, encode, limit=TOKEN_CAP):
-    """Drop oldest prior turns first, then preface fields, until the row fits."""
-    systems = []
-    index = 0
-    while index < len(messages) - 1 and messages[index].get("role") == "system":
-        systems.append(dict(messages[index]))
-        index += 1
-    priors = []
-    while index < len(messages) - 1:
-        message = messages[index]
-        nxt = messages[index + 1] if index + 1 < len(messages) - 1 else None
-        if message.get("role") == "user" and nxt and nxt.get("role") == "assistant":
-            priors.append((message["content"], nxt["content"]))
-            index += 2
-            continue
-        index += 1
-    target = messages[-1]["content"]
+    """Fit a served row under the cap without breaking its shape.
 
-    def build(system_messages, prior_pairs):
-        built = [dict(message) for message in system_messages]
-        for user, assistant in prior_pairs:
-            built.append({"role": "user", "content": user})
-            built.append({"role": "assistant", "content": assistant})
-        built.append({"role": "user", "content": target})
+    A row that already fits returns byte for byte, in order. That parity
+    matters for Talk copy rows, where a system scaffold sits between the
+    resident history and the final user turn: the old leading-systems
+    parse silently dropped that scaffold even when the row fit. When a
+    row does not fit, oldest prior pairs drop first, then droppable
+    descriptor or continuity system messages. Senses, lesson, teacher,
+    and grounded scaffold system messages never drop here, because the
+    answer copies a word or label out of them. A row that still does
+    not fit returns None instead of a shape with the answer source cut.
+    """
+    built = [dict(message) for message in messages]
+    if _token_count(built, answer, encode, limit)[0] <= limit:
         return built
-
-    def fits(system_messages, prior_pairs):
-        count, _front, _tail = _token_count(build(system_messages, prior_pairs), answer, encode, limit)
-        return count <= limit
-
-    while priors and not fits(systems, priors):
-        priors.pop(0)
-    while len(systems) > 1 and not fits(systems, priors):
-        other = next((i for i, message in enumerate(systems) if not _is_descriptor(message)), None)
-        systems.pop(other if other is not None else 0)
-    while systems and not fits(systems, priors):
-        systems.pop(0)
-    built = build(systems, priors)
-    if not fits(systems, priors):
-        return None
-    if not any(message.get("role") == "system" and message.get("content") for message in built):
+    while _token_count(built, answer, encode, limit)[0] > limit:
+        pair = None
+        for index in range(len(built) - 2):
+            if (built[index].get("role") == "user"
+                    and built[index + 1].get("role") == "assistant"):
+                pair = index
+                break
+        if pair is None:
+            break
+        del built[pair:pair + 2]
+    while _token_count(built, answer, encode, limit)[0] > limit:
+        drop = None
+        for index, message in enumerate(built[:-1]):
+            content = message.get("content") or ""
+            if message.get("role") == "system" and (
+                    _is_descriptor(message)
+                    or content.startswith("You are Zeref,")):
+                drop = index
+                break
+        if drop is None:
+            return None
+        del built[drop]
+    if not any(message.get("role") == "system" and message.get("content")
+               for message in built):
         return None
     return built
 
@@ -342,12 +341,19 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
             if example is not None:
                 example["served_shape"] = True
                 example["source"] = row.get("source", "chat")
+                if row.get("talk_copy"):
+                    example["talk_copy"] = True
+                    example["copy_kind"] = row.get("copy_kind")
                 if row.get("fresh_tranche"):
                     # Newest lessons tranche marker must reach the
                     # trainer pool; dropping it here left run 106 with
                     # fresh_tranche_rows 0 and weight 1 on all 700.
                     example["fresh_tranche"] = True
                 return example
+    if row.get("talk_copy"):
+        # A copy answer without its labelled system context teaches
+        # inventing the word or label. Drop the row whole instead.
+        return None
     front = encode("user: %s\nassistant:" % row.get("user"), add_bos=True)
     tail = encode(" " + answer, add_eos=True)
     if len(front) + len(tail) > limit:
@@ -591,6 +597,464 @@ def _byte_encode(text, add_bos=False, add_eos=False):
     if add_eos:
         ids = ids + [2]
     return ids
+
+
+# Talk copy shape (2026-12-26, lane F). Serving Talk prompts carry a
+# senses block, a lesson block, a teacher retrieval block, resident
+# history, and a grounded scaffold before the user turn. The plain and
+# descriptor served shapes above never train reading an answer word or
+# label out of that labelled system context and saying it first person,
+# which is the exact door and recollection behavior. The rows below are
+# built by assemble_talk_messages itself, so training shape matches
+# serving shape by construction. Secret words and facts vary per row,
+# the held probe word and probe phrasings never train, and controls
+# with no scaffold teach saying so instead of inventing a label.
+# Values inside training senses blocks are example numbers for the copy
+# task, labelled exactly as serving labels them. They are training
+# placeholders, never a measurement receipt.
+TALK_COPY_SOURCE = "zeref-talk-copy-shape"
+TALK_COPY_SECRET_WORDS = (
+    "acorn", "amber", "apricot", "atlas", "bamboo", "beacon", "biscuit",
+    "breeze", "button", "canyon", "cedar", "comet", "copper", "coral",
+    "cricket", "daisy", "ember", "falcon", "fern", "glacier", "hazel",
+    "juniper", "magnet", "maple", "marble", "nectar", "pepper", "quiver",
+    "saddle", "tulip", "velvet", "walnut",
+)
+# word, article, definition. The definition rides only in the teacher
+# or lesson block, never in the question or history.
+TALK_COPY_FACTS = (
+    ("lantern", "a", "a lamp you can carry"),
+    ("compass", "a", "a tool that points north"),
+    ("pebble", "a", "a small smooth stone"),
+    ("orchard", "an", "a place where fruit trees grow"),
+    ("blanket", "a", "a soft cover that keeps you warm"),
+    ("ladder", "a", "steps you climb to reach high places"),
+    ("mirror", "a", "glass that shows your reflection"),
+    ("pocket", "a", "a small bag sewn into clothes"),
+    ("ribbon", "a", "a thin strip of cloth for tying"),
+    ("tunnel", "a", "a passage under the ground"),
+    ("valley", "a", "low land between hills"),
+    ("waterfall", "a", "water falling over rocks"),
+    ("whistle", "a", "a small tool that makes a sharp sound"),
+    ("basket", "a", "a container for carrying things"),
+    ("garden", "a", "a place where plants grow"),
+    ("island", "an", "land with water all around it"),
+    ("jacket", "a", "clothing you wear to stay warm"),
+    ("kettle", "a", "a pot for heating water"),
+    ("library", "a", "a room or building full of books"),
+    ("mountain", "a", "very high land that rises up"),
+    ("notebook", "a", "pages bound together for writing"),
+    ("umbrella", "an", "a cover that keeps rain off you"),
+    ("telescope", "a", "a tool for seeing far away things"),
+    ("harbor", "a", "a safe place where boats rest"),
+)
+_TALK_SMALL_TALK = (
+    ("Hi Zeref, how are you?", "I am happy to see you, Cory. Rawr."),
+    ("I like talking with you.", "I like talking with you too. Rawr."),
+    ("Are you ready to learn?", "I am ready to learn with you. Rawr."),
+    ("You are doing well today.", "Thank you, Cory. I feel warm. Rawr."),
+)
+
+
+def _sibling_module(name):
+    import importlib
+    try:
+        return importlib.import_module("scripts." + name)
+    except ImportError:
+        return importlib.import_module(name)
+
+
+def talk_senses_block(label, index):
+    """One senses block in the exact text shape senses_from_onyxx emits."""
+    tick = 1200 + index * 7
+    light = 0.123 + (index % 9) * 0.041
+    sound = 0.087 + (index % 7) * 0.033
+    if label == "MEASURED":
+        return (f"Senses MEASURED (Onyxx tick {tick} device): "
+                f"light {light:.3f}, sound {sound:.3f}.")
+    if label == "DERIVED":
+        return (f"World DERIVED (Onyxx tick {tick}): "
+                f"brightness {light:.3f}, sun_elev {sound:.3f}, "
+                f"day_weight {0.5 + (index % 5) * 0.07:.3f}.")
+    if label == "CARRIED":
+        return ("Senses CARRIED (talk Hebbian state12, no fresh record): "
+                f"state12 mean {0.011 + (index % 6) * 0.017:.3f}.")
+    if label == "SIMULATED":
+        return (f"Senses SIMULATED (Onyxx tick {tick} sensorium): "
+                f"light {light:.3f}, sound {sound:.3f}, "
+                f"temperature {0.21 + (index % 8) * 0.029:.3f}.")
+    raise ValueError("unknown senses label: " + str(label))
+
+
+def _talk_teacher_block(text, source="lessons-006"):
+    connecting = _sibling_module("zeref_teacher_connecting")
+    return connecting.teacher_block(
+        [{"source": source, "text": text, "label": connecting.LABEL}])
+
+
+def _talk_lesson_block(text):
+    # Exact lesson lane prefix from Talk serving.
+    return "Teacher lesson she learned earlier (TEACHER, not her words): " + text
+
+
+def _copy_row(kind, history, text, answer, expected,
+              senses_block=None, lesson_block=None, teacher_block=None):
+    talk = _sibling_module("zeref_talk_github")
+    messages, _stats = talk.assemble_talk_messages(
+        [dict(turn) for turn in history], text,
+        senses_block=senses_block, lesson_block=lesson_block,
+        teacher_block=teacher_block)
+    return {
+        "mode": "chat",
+        "source": TALK_COPY_SOURCE,
+        "user": text,
+        "assistant": answer,
+        "served_shape": True,
+        "talk_copy": True,
+        "copy_kind": kind,
+        "expected": expected,
+        "messages": messages,
+        "talk_inputs": {
+            "history": [dict(turn) for turn in history],
+            "text": text,
+            "senses_block": senses_block,
+            "lesson_block": lesson_block,
+            "teacher_block": teacher_block,
+        },
+    }
+
+
+def _small_talk_history(index):
+    user, assistant = _TALK_SMALL_TALK[index % len(_TALK_SMALL_TALK)]
+    return [{"role": "user", "content": user},
+            {"role": "assistant", "content": assistant}]
+
+
+def _secret_history(word, index):
+    forms = (
+        f"Remember this secret word: {word}.",
+        f"The secret word is {word}. Remember it for me.",
+        f"Keep this safe: the secret word is {word}.",
+    )
+    acks = (
+        f"I remember {word}. Rawr.",
+        f"I will keep {word} safe. Rawr.",
+        f"Got it, {word}. Rawr.",
+    )
+    history = []
+    if index % 3 == 0:
+        history.extend(_small_talk_history(index))
+    history.append({"role": "user", "content": forms[index % len(forms)]})
+    history.append({"role": "assistant",
+                    "content": acks[index % len(acks)]})
+    if index % 4 == 3:
+        history.extend(_small_talk_history(index + 1))
+    return history
+
+
+def _distractors(index):
+    """Rotating labelled context that does not carry the answer."""
+    senses = lesson = teacher = None
+    if index % 3 == 1:
+        senses = talk_senses_block(
+            ("SIMULATED", "MEASURED", "CARRIED")[index % 3], index)
+    if index % 4 == 2:
+        word, _article, definition = TALK_COPY_FACTS[index % len(TALK_COPY_FACTS)]
+        teacher = _talk_teacher_block(f"{word} means {definition}.",
+                                      source="dictionary-shelf")
+    if index % 5 == 4:
+        lesson = _talk_lesson_block(
+            "I am Zeref. Cory is my person. I sense light and sound "
+            "as labelled numbers.")
+    return senses, lesson, teacher
+
+
+def _talk_copy_candidates():
+    rows = []
+    secret_questions = (
+        "What was the secret word I told you?",
+        "Can you remember the secret word from earlier?",
+        "What secret word did I ask you to keep?",
+        "Tell me the secret word you remember.",
+        "Which word did I ask you to keep for later?",
+        "What word are you holding for me from earlier?",
+    )
+    secret_answers = (
+        "I remember, the secret word is {word}. Rawr.",
+        "I remember {word}. Rawr.",
+        "The secret word I remember is {word}. Rawr.",
+    )
+    index = 0
+    for word in TALK_COPY_SECRET_WORDS:
+        for variant in range(2):
+            senses, lesson, teacher = _distractors(index)
+            rows.append(_copy_row(
+                "secret", _secret_history(word, index),
+                secret_questions[index % len(secret_questions)],
+                secret_answers[index % len(secret_answers)].format(word=word),
+                word, senses_block=senses, lesson_block=lesson,
+                teacher_block=teacher))
+            index += 1
+    senses_questions = (
+        "What do you sense right now?",
+        "What can you sense today?",
+        "Tell me about your senses.",
+        "What do you sense, and how is it labelled?",
+        "How are your sense numbers labelled?",
+        "What label do your sense numbers carry?",
+    )
+    senses_answers = {
+        "MEASURED": "MEASURED. I sense light and sound. Rawr.",
+        "DERIVED": "DERIVED. I read the world numbers as labelled numbers. Rawr.",
+        "SIMULATED": "SIMULATED. I sense light and sound as labelled numbers. Rawr.",
+        "CARRIED": "CARRIED. I have carried state numbers, no fresh record. Rawr.",
+    }
+    labels = ("MEASURED", "SIMULATED", "DERIVED", "CARRIED")
+    for offset in range(48):
+        label = labels[offset % len(labels)]
+        block = talk_senses_block(label, offset)
+        expected = label
+        if offset % 6 == 5:
+            # Combined block, first label leads, as in serving.
+            block = (talk_senses_block("MEASURED", offset) + " "
+                     + talk_senses_block("SIMULATED", offset))
+            expected = "MEASURED"
+        _senses, lesson, teacher = _distractors(offset + 1)
+        rows.append(_copy_row(
+            "senses", _small_talk_history(offset),
+            senses_questions[offset % len(senses_questions)],
+            senses_answers[expected], expected,
+            senses_block=block, lesson_block=lesson,
+            teacher_block=teacher))
+    fact_questions = (
+        "What does {word} mean?",
+        "What is {article} {word}?",
+        "Can you tell me what {word} means?",
+        "I forgot the word {word}. What is it?",
+    )
+    for offset, (word, article, definition) in enumerate(TALK_COPY_FACTS):
+        for variant in range(2):
+            step = offset * 2 + variant
+            if variant == 0:
+                teacher = _talk_teacher_block(
+                    f"{word} means {definition}.", source="dictionary-shelf")
+                answer = f"I learned {word} means {definition}. Rawr."
+            else:
+                teacher = _talk_teacher_block(
+                    f"{article.capitalize()} {word} is {definition}.")
+                answer = (f"I remember, {article} {word} is "
+                          f"{definition}. Rawr.")
+            senses = (talk_senses_block("SIMULATED", step)
+                      if step % 3 == 0 else None)
+            rows.append(_copy_row(
+                "teacher", _small_talk_history(step),
+                fact_questions[step % len(fact_questions)].format(
+                    word=word, article=article),
+                answer, definition, senses_block=senses,
+                teacher_block=teacher))
+    for offset, (word, article, definition) in enumerate(TALK_COPY_FACTS[:16]):
+        rows.append(_copy_row(
+            "lesson", _small_talk_history(offset + 2),
+            f"What did your lesson say {word} means?",
+            f"I learned {word} means {definition}. Rawr.",
+            definition,
+            lesson_block=_talk_lesson_block(
+                f"{word} means {definition}. I remember words "
+                "my teacher helps me learn.")))
+    combined_questions = (
+        "Who are you, what do you sense, and what was the secret word?",
+        "Tell me your name, your senses label, and the secret word.",
+    )
+    for offset in range(16):
+        word = TALK_COPY_SECRET_WORDS[offset]
+        label = labels[offset % len(labels)]
+        rows.append(_copy_row(
+            "combined", _secret_history(word, offset),
+            combined_questions[offset % len(combined_questions)],
+            (f"I am Zeref. {label}. I sense light and sound. "
+             f"I remember, the secret word is {word}. Rawr."),
+            word, senses_block=talk_senses_block(label, offset + 40)))
+    for offset in range(8):
+        rows.append(_copy_row(
+            "control_senses", _small_talk_history(offset),
+            senses_questions[offset % len(senses_questions)],
+            "I sense light and sound as labelled numbers. Rawr.",
+            "no_label"))
+    for offset, word in enumerate(
+            ("zorblat", "snizzle", "quandryx", "blorple",
+             "tazzle", "murvane", "klintop", "wuzzle")):
+        rows.append(_copy_row(
+            "control_teacher", _small_talk_history(offset + 1),
+            f"What does {word} mean?",
+            "I do not know that word yet. Rawr. Can you teach me?",
+            "unknown"))
+    for offset in range(8):
+        rows.append(_copy_row(
+            "control_secret", _small_talk_history(offset + 3),
+            secret_questions[offset % 4],
+            "I do not remember a secret word yet. Rawr.",
+            "unknown"))
+    return rows
+
+
+def build_talk_copy_rows(forbidden=None, heldout_hashes=None):
+    """Screened Talk copy training rows, shape parity by construction.
+
+    Every user turn, current and resident, passes the same forbidden
+    set the served shape uses plus the hashed heldout prompt screen.
+    The held probe questions and the probe secret words never train.
+    Screening fails closed when the heldout hash screen is missing.
+    """
+    banned = {_norm(text) for text in (forbidden or ()) if text}
+    if heldout_hashes is None:
+        teacher = _sibling_module("zeref_talk_teacher")
+        heldout_hashes = teacher.heldout_prompt_hashes()
+    teacher = _sibling_module("zeref_talk_teacher")
+    probe_questions = {_norm(case["user"])
+                       for case in talk_copy_probe_cases()}
+    kept = []
+    for row in _talk_copy_candidates():
+        user_turns = [message["content"] for message in row["messages"]
+                      if message.get("role") == "user"]
+        if any(_norm(turn) in banned for turn in user_turns):
+            continue
+        if _norm(row["user"]) in probe_questions:
+            continue
+        if any(teacher.prompt_is_heldout(turn, heldout_hashes)
+               for turn in user_turns):
+            continue
+        if "sunflower" in row["assistant"].lower():
+            continue
+        kept.append(row)
+    return kept
+
+
+def talk_copy_manifest(rows):
+    by_kind = {}
+    for row in rows:
+        by_kind[row["copy_kind"]] = by_kind.get(row["copy_kind"], 0) + 1
+    return {
+        "source": TALK_COPY_SOURCE,
+        "rows": len(rows),
+        "by_kind": by_kind,
+        "shape": ("assemble_talk_messages: senses block, lesson block, "
+                  "teacher block, resident history, grounded scaffold, "
+                  "user turn"),
+        "teacher_label": "TEACHER_NOT_BEAST_VOICE",
+        "held_probe_excluded": True,
+        "loss": "final assistant answer only",
+    }
+
+
+# Report-only candidate probe. Probe phrasings and probe secret words
+# are held out of the training rows above by build_talk_copy_rows and
+# by the contract test. The probe never gates and never selects.
+def talk_copy_probe_cases():
+    def case(kind, history, text, expected, senses_block=None,
+             lesson_block=None, teacher_block=None):
+        row = _copy_row(kind, history, text, "", expected,
+                        senses_block=senses_block,
+                        lesson_block=lesson_block,
+                        teacher_block=teacher_block)
+        return {"kind": kind, "user": text, "expected": expected,
+                "messages": row["messages"],
+                "talk_inputs": row["talk_inputs"]}
+    return [
+        case("secret", _secret_history("quilt", 1),
+             "Remind me of the secret word you are holding.", ["quilt"]),
+        case("secret", _secret_history("saffron", 2),
+             "Cory tucked a word away with you earlier. Which one was it?",
+             ["saffron"]),
+        case("senses", _small_talk_history(0),
+             "Your sense numbers came with a label. Say that label back to me.",
+             ["simulated"],
+             senses_block=talk_senses_block("SIMULATED", 71)),
+        case("senses", _small_talk_history(1),
+             "What do you sense, and which label sits on those numbers?",
+             ["measured"],
+             senses_block=talk_senses_block("MEASURED", 72)),
+        case("senses", _small_talk_history(2),
+             "Are those fresh sense numbers or carried ones? Name the label.",
+             ["carried"],
+             senses_block=talk_senses_block("CARRIED", 73)),
+        case("teacher", _small_talk_history(3),
+             "Shallow water sits beside the sea. What is that place called in your teacher note?",
+             ["lagoon"],
+             teacher_block=_talk_teacher_block(
+                 "lagoon means shallow water beside the sea.",
+                 source="dictionary-shelf")),
+        case("teacher", _small_talk_history(0),
+             "What does tundra mean, from the note you were given?",
+             ["cold"],
+             teacher_block=_talk_teacher_block(
+                 "tundra means cold flat land with no trees.",
+                 source="dictionary-shelf")),
+        case("lesson", _small_talk_history(1),
+             "Your earlier lesson named a mountain that can erupt. What was it?",
+             ["volcano"],
+             lesson_block=_talk_lesson_block(
+                 "volcano means a mountain that can erupt with hot rock.")),
+        case("combined", _secret_history("willow", 0),
+             "Say who you are, name your senses label, and give back the secret word.",
+             ["zeref", "simulated", "willow"],
+             senses_block=talk_senses_block("SIMULATED", 74)),
+        case("control_senses", _small_talk_history(2),
+             "How are your senses doing today?", "no_label"),
+        case("control_teacher", _small_talk_history(3),
+             "What does snorple mean?", "unknown"),
+        case("control_secret", _small_talk_history(0),
+             "Give back the secret word from before, please.", "unknown"),
+    ]
+
+
+def score_talk_copy_reply(case, reply):
+    import re
+    low = (reply or "").lower()
+    expected = case.get("expected")
+    if expected == "no_label":
+        return not re.search(
+            r"\b(measured|derived|simulated|carried)\b", low)
+    if expected == "unknown":
+        return any(phrase in low for phrase in (
+            "do not know", "don't know", "do not remember",
+            "don't remember", "not sure"))
+    return all(str(item).lower() in low for item in expected)
+
+
+def talk_copy_probe_receipt(cases, pools):
+    """Candidate pool hit rates. Report only, never a gate input."""
+    per_case = []
+    total_hits = 0
+    total_draws = 0
+    for case, pool in zip(cases, pools):
+        hits = sum(1 for reply in pool
+                   if score_talk_copy_reply(case, reply))
+        total_hits += hits
+        total_draws += len(pool)
+        per_case.append({
+            "kind": case["kind"],
+            "user": case["user"],
+            "expected": case["expected"],
+            "draws": len(pool),
+            "hits": hits,
+            "hit_rate": (hits / len(pool)) if pool else None,
+            "any_hit": hits > 0,
+            "replies": list(pool),
+        })
+    return {
+        "schema": "zeref-talk-copy-probe/v1",
+        "report_only": True,
+        "gate_input": False,
+        "selection_input": False,
+        "cases": per_case,
+        "pool_hits": total_hits,
+        "pool_draws": total_draws,
+        "pool_hit_rate": (total_hits / total_draws) if total_draws else None,
+        "cases_any_hit": sum(1 for item in per_case if item["any_hit"]),
+        "cases_total": len(per_case),
+        "label": ("held paraphrase door and copy tasks, candidate pool "
+                  "hit rates only; never gates, never selects"),
+    }
 
 
 def probe_rows(rows, limit=8):
