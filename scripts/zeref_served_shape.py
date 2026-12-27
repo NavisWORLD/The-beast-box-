@@ -349,6 +349,10 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
                     # trainer pool; dropping it here left run 106 with
                     # fresh_tranche_rows 0 and weight 1 on all 700.
                     example["fresh_tranche"] = True
+                for k in ("cond_cluster", "recorded_cond62",
+                          "recorded_cond62_mask", "recorded_cond_source"):
+                    if row.get(k) is not None:
+                        example[k] = row[k]
                 return example
     if row.get("talk_copy"):
         # A copy answer without its labelled system context teaches
@@ -366,6 +370,10 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
     }
     if row.get("fresh_tranche"):
         example["fresh_tranche"] = True
+    for k in ("cond_cluster", "recorded_cond62",
+              "recorded_cond62_mask", "recorded_cond_source"):
+        if row.get(k) is not None:
+            example[k] = row[k]
     return example
 
 

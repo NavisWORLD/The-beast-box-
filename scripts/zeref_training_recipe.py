@@ -174,7 +174,8 @@ def is_fresh_source(source):
 # fresh_tranche. Their weight is bounded at 3.0 so 700 rows cannot take
 # over the pool the way weight 20 on all 4401 lessons would. Talk and
 # self-study TAUGHT rows keep the full recipe fresh weight.
-FRESH_TRANCHE_WEIGHT_CAP = 3.0
+FRESH_TRANCHE_WEIGHT_CAP = 6.0
+FRESH_TAIL_WEIGHT = 10.0
 
 def is_fresh_row(row):
     if not isinstance(row, dict):
@@ -190,7 +191,7 @@ def is_fresh_row(row):
 # survives encode and pool_entry, so the weight reaches the trainer.
 # Gate bars unchanged; the gate still decides every promotion.
 DICTIONARY_SOURCE = "zeref-dictionary-shelf"
-DICTIONARY_WEIGHT = 3.0
+DICTIONARY_WEIGHT = 6.0
 
 
 def is_dictionary_row(row):
@@ -206,7 +207,7 @@ def is_dictionary_row(row):
 # per copy row per candidate. Candidate selection and gate bars are
 # unchanged; this is training dose only.
 TALK_COPY_SOURCE = "zeref-talk-copy-shape"
-TALK_COPY_WEIGHT = 3.0
+TALK_COPY_WEIGHT = 6.0
 
 
 def is_talk_copy_row(row):
@@ -230,6 +231,8 @@ def dictionary_receipt(rows):
 
 
 def row_fresh_weight(row, fresh_weight):
+    if isinstance(row, dict) and row.get("fresh_tail"):
+        return FRESH_TAIL_WEIGHT
     if isinstance(row, dict) and row.get("fresh_tranche"):
         return min(float(fresh_weight), FRESH_TRANCHE_WEIGHT_CAP)
     if is_dictionary_row(row):
