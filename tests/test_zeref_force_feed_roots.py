@@ -218,7 +218,10 @@ def test_stale_counters_recounted_and_ledger_derives():
     # force-feed floor this test was written to prove was reached.
     lessons_now = json.loads((ROOT / "evidence/zeref-lessons-006"
                               / "manifest.json").read_text())
-    assert ledger["S_taught_lessons"] <= lessons_now["train_rows"]
+    talk_lessons_now = sum(
+        1 for line in (ROOT / "evidence/zeref-talk-lessons/dialogue.jsonl")
+        .read_text().splitlines() if line.strip())
+    assert ledger["S_taught_lessons"] <= lessons_now["train_rows"] + talk_lessons_now
     assert ledger["S_taught_lessons"] >= 4401
     assert ledger["S_taught_self_study"] >= 1
     pin = json.loads((ROOT / "apps/beastbox-cloud/lib"
