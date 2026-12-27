@@ -783,6 +783,12 @@ def run_cycle(state: dict, study_event: dict | None = None,
     hebb_factor = None
     hebb_dt_eff = None
     hebb_weight_delta_norm = None
+    hebb_intended_delta_norm = 0.0
+    hebb_applied_delta_norm = 0.0
+    hebb_applied = False
+    hebb_applied_threshold = 1e-12
+    hebb_clip_fraction = 0.0
+    hebb_zero_reason = "heartbeat_no_study_event"
     hebb_weight_norm_before = None
     hebb_weight_norm_after = None
     weights = new_state.get("weights")
@@ -802,6 +808,16 @@ def run_cycle(state: dict, study_event: dict | None = None,
         hebb_rule = stepped["rule"]
         hebb_dt_eff = stepped["dt_eff"]
         hebb_weight_delta_norm = _weight_delta_norm(old_weights, weights)
+        receipt = stepped.get("hebbian_receipt") or {}
+        hebb_intended_delta_norm = float(receipt.get("intended_delta_norm") or 0.0)
+        hebb_applied_delta_norm = float(
+            receipt.get("applied_delta_norm", hebb_weight_delta_norm) or 0.0)
+        hebb_applied = bool(receipt.get(
+            "applied", hebb_applied_delta_norm > hebb_applied_threshold))
+        hebb_applied_threshold = float(
+            receipt.get("applied_threshold") or hebb_applied_threshold)
+        hebb_clip_fraction = float(receipt.get("clip_fraction") or 0.0)
+        hebb_zero_reason = receipt.get("zero_reason")
         hebb_weight_norm_after = _weight_frobenius_norm(weights)
         if spark_amplitude is not None:
             hebb_spark = {
@@ -813,6 +829,10 @@ def run_cycle(state: dict, study_event: dict | None = None,
                 "dt": HEBB_DT,
                 "dt_eff": stepped["dt_eff"],
                 "weight_delta_norm": hebb_weight_delta_norm,
+                "intended_delta_norm": hebb_intended_delta_norm,
+                "applied_delta_norm": hebb_applied_delta_norm,
+                "applied": hebb_applied,
+                "zero_reason": hebb_zero_reason,
                 "rule": hebb_rule,
             }
 
@@ -833,12 +853,17 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
         "hebbian": {
-            "applied": mode == "study",
+            "applied": hebb_applied,
             "tick": tick if mode == "study" else None,
             "rule": hebb_rule,
             "factor": hebb_factor,
             "dt": HEBB_DT if mode == "study" else None,
             "dt_eff": hebb_dt_eff,
+            "intended_delta_norm": hebb_intended_delta_norm,
+            "applied_delta_norm": hebb_applied_delta_norm,
+            "applied_threshold": hebb_applied_threshold,
+            "clip_fraction": hebb_clip_fraction,
+            "zero_reason": hebb_zero_reason,
             "weight_delta_norm": hebb_weight_delta_norm,
             "weight_norm_before": hebb_weight_norm_before,
             "weight_norm_after": hebb_weight_norm_after,
