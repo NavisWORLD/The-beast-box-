@@ -27,7 +27,7 @@ def _promotion_rule_passed(promo):
         return False
     tag = str(promo.get("release_tag",""))
     match = re.fullmatch(r"zeref-006-cycle-(\d+)-[0-9a-f]{12}",tag)
-    if match and int(match.group(1))>120 and promo.get("promotion_rule")!=MEASURE_2026_12_27:
+    if match and int(match.group(1))>121 and promo.get("promotion_rule")!=MEASURE_2026_12_27:
         return False
     if promo.get("promotion_rule")==MEASURE_2026_12_27:
         return current_pin_policy_passed(promo)
