@@ -74,10 +74,10 @@ def test_prompt_ceiling_shrinks_teacher_and_lesson_without_hanging():
     msgs, window = talk.assemble_talk_messages(
         [], "What does the note say?",
         lesson_block=lesson, teacher_block=teacher,
-        max_prompt_bytes=900)
+        max_prompt_bytes=500)
     prompt = talk.format_prompt(msgs)
     assert window["prompt_ceiling_met"] is True
-    assert window["prompt_bytes"] <= 900
+    assert window["prompt_bytes"] <= 500
     assert window["teacher_block_original_chars"] == len(teacher)
     assert window["lesson_block_original_chars"] == len(lesson)
     assert window["teacher_block_truncated_chars"] > 0
