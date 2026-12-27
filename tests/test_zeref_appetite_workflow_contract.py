@@ -50,7 +50,7 @@ def test_recorded_table_fetch_retries_transient_raw_errors_everywhere():
             (WORLD, "build/world-tick"), (PULSE, "build/pulse")):
         text = workflow.read_text(encoding="utf-8")
         assert f"python -m scripts.zeref_recorded_table {build}/quantum-dice-table.bin" in text
-        assert "emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin" not in text
+        assert "raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table" not in text
         assert TABLE_SHA256 in text
         assert "RECORDED" in text
     appetite = WORKFLOW.read_text(encoding="utf-8")
