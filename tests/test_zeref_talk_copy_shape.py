@@ -219,7 +219,7 @@ class TalkCopyShapeTest(unittest.TestCase):
             self.assertTrue(inputs["lesson_block"])
             self.assertTrue(inputs["teacher_block"])
             contents = [m["content"] for m in row["messages"]]
-            self.assertTrue(any(c.startswith("Folded continuity digest")
+            self.assertTrue(any(c.startswith("Earlier in this conversation")
                                 for c in contents))
             self.assertTrue(any(c.startswith("Grounded facts")
                                 for c in contents))
