@@ -113,10 +113,20 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
     gate = _gate_hashes(gate_prompts)
     kept, excluded_hashes = [], set()
     excluded_by_source = Counter()
-    oracle_rows = gate_rows = input_rows = 0
+    oracle_rows = gate_rows = input_rows = invalid_rows = 0
     for row in rows:
         input_rows += 1
-        candidate_hashes = _user_hashes(row)
+        try:
+            candidate_hashes = _user_hashes(row)
+        except ValueError:
+            invalid_rows += 1
+            source = str(row.get("source") or "UNLABELLED") if isinstance(row, dict) else "UNLABELLED"
+            if source.startswith(("https://", "http://")):
+                source = "zeref-world-001" if row.get("split") == "bank" else "URL_SOURCE"
+            elif not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", source):
+                source = "UNLABELLED"
+            excluded_by_source[source] += 1
+            continue
         oracle_hit = candidate_hashes & hashes
         gate_hit = candidate_hashes & gate
         if oracle_hit or gate_hit:
@@ -146,7 +156,7 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
         "excluded_by_source": dict(sorted(excluded_by_source.items())),
         "excluded_prompt_hashes_sha256": _digest_hashes(excluded_hashes),
         "heldout_collisions_after": 0, "gate_collisions_after": 0,
-        "invalid_rows": 0,
+        "invalid_rows": invalid_rows,
     }
 
 
