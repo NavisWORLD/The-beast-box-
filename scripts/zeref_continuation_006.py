@@ -259,7 +259,7 @@ def cond54_cluster_key(row):
  c=row.get("cond_cluster") if isinstance(row,dict) else None
  return str(c) if c else None
 from zeref_recorded_cond62_train import (recorded_cond62, has_recorded,
- override_recorded, receipt_counts as recorded_receipt_counts)
+ override_recorded, receipt_counts as recorded_receipt_counts, SOURCE as RECORDED_COND_SOURCE)
 def cond54_recorded(row):
  """Compatibility slice for existing bank callers. Full training uses cond62."""
  rec=recorded_cond62(row)
@@ -483,7 +483,7 @@ def recorded_cond62_ab(model,rows):
  valid=[];seen=set()
  for r in rows:
   rec=recorded_cond62(r)
-  if rec is None:continue
+  if rec is None or r.get("recorded_cond_source")!=RECORDED_COND_SOURCE:continue
   key=(tuple(r["input"]),tuple(r["target"]),tuple(rec[0]),tuple(rec[1]))
   if key in seen:continue
   seen.add(key);valid.append((r,rec))
@@ -537,6 +537,7 @@ def recorded_cond62_ab(model,rows):
     "greedy_exact_target_tokens":d["greedy_exact"],"greedy_target_cases":d["greedy_cases"]}
  out.update({"status":"measured" if distinct>=2 else "partial_no_distinct_shuffle","distinct_vectors":distinct,
    "present_mask_counts":recorded_receipt_counts([{"status":"applied","mask":rec[1]} for _,rec in valid])["present_counts"],
+   "producer_pairs":sorted({r["recorded_cond_proof"]["vector_sha256"]+":"+r["recorded_cond_proof"]["mask_sha256"] for r,_ in valid}),
    "semantic_copy_claim":False})
  return out
 
@@ -1199,10 +1200,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
  _rec_kept_through=best[1] if best is not None else attempted
- _rec_kept={"applied":0,"dropped":0,"invalid":0,"present_counts":[0]*62}
+ _rec_kept={"applied":0,"dropped":0,"invalid":0,"present_counts":[0]*62,"verified_producer_rows":0,"verified_pairs":{}}
  for _n,_r in recorded_steps.items():
   if _n>_rec_kept_through:continue
-  for _k in ("applied","dropped","invalid"):_rec_kept[_k]+=_r[_k]
+  for _k in ("applied","dropped","invalid","verified_producer_rows"):_rec_kept[_k]+=_r[_k]
+  for _pair,_count in _r["verified_pairs"].items():_rec_kept["verified_pairs"][_pair]=_rec_kept["verified_pairs"].get(_pair,0)+_count
   _rec_kept["present_counts"]=[a+b for a,b in zip(_rec_kept["present_counts"],_r["present_counts"])]
  _rec_kept["blocks"]={name:sum(_rec_kept["present_counts"][lo:hi]) for name,lo,hi in (("dyn12",0,12),("her54",12,18),("spark",18,54),("step",54,62))}
  _rec_report={"scope":"selected variant invocation","pool_valid":sum(recorded_cond62(r) is not None for r in chat_pool),

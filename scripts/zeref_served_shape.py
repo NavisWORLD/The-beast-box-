@@ -350,9 +350,11 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
                     # fresh_tranche_rows 0 and weight 1 on all 700.
                     example["fresh_tranche"] = True
                 for k in ("cond_cluster", "recorded_cond62",
-                          "recorded_cond62_mask", "recorded_cond_source"):
+                          "recorded_cond62_mask", "recorded_cond_source", "recorded_cond_proof"):
                     if row.get(k) is not None:
                         example[k] = row[k]
+                if "recorded_cond_proof" in row:
+                    example["recorded_cond_question_sha256"] = hashlib.sha256(str(fitted[-1].get("content") or "").strip().encode()).hexdigest()
                 return example
     if row.get("talk_copy"):
         # A copy answer without its labelled system context teaches
@@ -371,9 +373,11 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
     if row.get("fresh_tranche"):
         example["fresh_tranche"] = True
     for k in ("cond_cluster", "recorded_cond62",
-              "recorded_cond62_mask", "recorded_cond_source"):
+              "recorded_cond62_mask", "recorded_cond_source", "recorded_cond_proof"):
         if row.get(k) is not None:
             example[k] = row[k]
+    if "recorded_cond_proof" in row:
+        example["recorded_cond_question_sha256"] = hashlib.sha256(str(row.get("user") or "").strip().encode()).hexdigest()
     return example
 
 

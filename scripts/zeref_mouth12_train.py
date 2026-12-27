@@ -98,7 +98,8 @@ def pool_entry(example):
     if example.get("fresh_tranche"):
         entry["fresh_tranche"] = True
     for k in ("cond_cluster", "recorded_cond62",
-              "recorded_cond62_mask", "recorded_cond_source"):
+              "recorded_cond62_mask", "recorded_cond_source",
+              "recorded_cond_proof", "recorded_cond_question_sha256"):
         if example.get(k) is not None:
             entry[k] = example[k]
     if example.get("state12") is not None:

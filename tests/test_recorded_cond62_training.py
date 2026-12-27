@@ -1,5 +1,7 @@
 """Full-62 recorded row consumer and actual vector effect contract."""
 import sys
+import hashlib
+import struct
 import pytest
 
 sys.path[:0] = ["models", "scripts", "."]
@@ -7,10 +9,23 @@ from zeref_recorded_cond62_train import (
     SOURCE, recorded_cond62, override_recorded, receipt_counts)
 
 
+def proof(row):
+    row["recorded_cond_proof"] = {
+        "schema": "zeref-recorded-talk-condition/v1", "label": "RECORDED",
+        "present": True, "source": SOURCE, "source_labels": ["SIMULATED", "DERIVED"],
+        "tick": 1, "checkpoint_sha256": "a"*64,
+        "question_sha256": hashlib.sha256(row["user"].strip().encode()).hexdigest(),
+        "vector_sha256": hashlib.sha256(struct.pack("<62f", *row["recorded_cond62"])).hexdigest(),
+        "mask_sha256": hashlib.sha256(bytes(row["recorded_cond62_mask"])).hexdigest(),
+    }
+    return row
+
+
 def row(v=0.2):
-    return {"recorded_cond62": [0.0] + [v]*53 + [-v]*8,
+    return proof({"recorded_cond62": [0.0] + [v]*53 + [-v]*8,
             "recorded_cond62_mask": [True]*62, "recorded_cond_source": SOURCE,
-            "input": [1, 2, 3], "target": [-100, 4, 5]}
+            "user": "What does a star mean?", "assistant": "A star shines in space.",
+            "input": [1, 2, 3], "target": [-100, 4, 5]})
 
 
 def test_legitimate_zero_and_full_step_override():
@@ -57,7 +72,7 @@ def test_masked_legitimate_zero_and_absent_zero_distinct():
     r["recorded_cond62"][54] = 0.0
     r["recorded_cond62_mask"][55] = False
     r["recorded_cond62"][55] = 0.0
-    vec, mask = recorded_cond62(r)
+    vec, mask = recorded_cond62(proof(r))
     assert vec[54:56] == [0.0, 0.0] and mask[54:56] == [True, False]
 
 
@@ -85,3 +100,29 @@ def test_actual_full_cond62_model_ab(monkeypatch):
     assert not result["semantic_copy_claim"]
     one = Z.recorded_cond62_ab(model, [a])
     assert one["status"] == "partial_no_distinct_shuffle" and one["shuffled"] is None
+
+
+def test_producer_proof_survives_encoding_and_pool_hash_validation():
+    from zeref_served_shape import encode_chat_row
+    from zeref_mouth12_train import pool_entry
+    raw = row()
+    def encode(text, add_bos=False, add_eos=False):
+        return ([1] if add_bos else []) + [3 + ord(c)%20 for c in text] + ([2] if add_eos else [])
+    entry = pool_entry(encode_chat_row(encode, raw))
+    assert entry["recorded_cond_proof"] == raw["recorded_cond_proof"]
+    assert recorded_cond62(entry) is not None
+    _, _, rec = override_recorded(entry, [0.9]*54, [0.8]*8, False)
+    assert receipt_counts([rec])["verified_producer_rows"] == 1
+    assert rec["vector_sha256"] == raw["recorded_cond_proof"]["vector_sha256"]
+    entry["recorded_cond62"] = list(entry["recorded_cond62"])
+    entry["recorded_cond62"][54] = .7
+    assert recorded_cond62(entry) is None
+    changed_prompt = dict(raw, user="Different question.")
+    assert recorded_cond62(pool_entry(encode_chat_row(encode, changed_prompt))) is None
+
+
+def test_new_source_requires_proof_but_legacy_unconditioned_still_works():
+    raw = row()
+    raw.pop("recorded_cond_proof")
+    assert recorded_cond62(raw) is None
+    assert override_recorded({}, [0.2]*54, [0.3]*8, False)[0] == [0.2]*54
