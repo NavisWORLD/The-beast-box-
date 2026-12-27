@@ -94,10 +94,57 @@ def test_talk_and_self_study_pool_entry(monkeypatch):
     study = corpus.extra_slice(
         "evidence/zeref-growing-self-study/dialogue.jsonl", 0.04, 1,
         BASE, corpus.held)
-    assert len(talk) == 103
-    assert len(study) == 2
-    assert {row["user"] for row in study} == {
-        "What is the academy?", "What does caterpillar mean?"}
+    # The shelf is append-only; changing a count every landing would
+    # prevent clean future TAUGHT rows from reaching the training pool.
+    # Independently reconstruct eligible source pairs and bound the cap.
+    from zeref_educational_screen import load_oracle, prompt_hash, verify_mix_rows
+    from zeref_talk_teacher import validate_talk_lesson_row
+    from zeref_self_study_training import validate_self_study_row
+    from zeref_teacher_distill import SECRET
+
+    oracle = load_oracle()
+    forbidden = oracle["hashes"] | {prompt_hash(q) for q in corpus.held}
+
+    def pair(r):
+        return (r["user"].strip(), r["assistant"].strip(),
+                r["source"], r["label"], r["license"], r["origin"])
+
+    for path, pool, frac, validator, floor in (
+        ("evidence/zeref-talk-lessons/dialogue.jsonl", talk, 0.08,
+         validate_talk_lesson_row, 103),
+        ("evidence/zeref-growing-self-study/dialogue.jsonl", study, 0.04,
+         validate_self_study_row, 2),
+    ):
+        eligible = []
+        seen_text = []
+        for r in map(json.loads, (ROOT / path).read_text().splitlines()):
+            q = r["user"].strip()
+            a = r["assistant"].strip()
+            # Neither heldout nor gate prompts can enter, even if the
+            # row's teacher flags are valid.
+            if prompt_hash(q) in forbidden:
+                continue
+            if path.endswith("zeref-talk-lessons/dialogue.jsonl"):
+                if not validator(r, seen_text):
+                    continue
+                seen_text.append(str(r.get("assistant") or ""))
+            elif not validator(r):
+                continue
+            if not a or len(a.split()) < 2 or SECRET.search(q + " " + a):
+                continue
+            eligible.append(pair(r))
+        assert len(eligible) >= floor
+        assert len(pool) == min(len(eligible), _cap(frac))
+        assert len({prompt_hash(r["user"]) for r in pool}) == len(pool)
+        assert all(r["label"] == "TAUGHT" and r["license"] and r["origin"] for r in pool)
+        assert set(map(pair, pool)) <= set(eligible)
+        if len(eligible) <= _cap(frac):
+            assert set(map(pair, pool)) == set(eligible)
+        assert verify_mix_rows(pool, oracle=oracle, gate_prompts=corpus.held)["excluded_rows"] == 0
+    # These two actual source lessons are still present in the tested shelf.
+    assert {"What is the academy?", "What does caterpillar mean?"} <= {
+        r["user"] for r in map(json.loads,
+            (ROOT / "evidence/zeref-growing-self-study/dialogue.jsonl").read_text().splitlines())}
 
 
 def test_dictionary_slice_rotates_with_source_and_license(
