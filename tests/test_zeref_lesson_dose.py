@@ -38,3 +38,24 @@ class DoseTest(unittest.TestCase):
         self.assertEqual(len(batch), 4)
         self.assertEqual(batch.count(entry), 1)
         self.assertEqual(exposure.receipt(0)["rows"][entry["lesson_id"]]["kept_draws"], 0)
+
+    def test_copy_rows_with_distinct_context_are_distinct_lessons(self):
+        # Regression for cycle 123: senses copy rows repeat the same final
+        # question and answer under different labelled sense blocks. They
+        # are distinct encoded rows and must not collide in Exposure.
+        entries = []
+        for label in ("MEASURED", "SIMULATED"):
+            row = dict(source="zeref-talk-copy-shape",
+                       user="What do you sense right now?",
+                       assistant="MEASURED. I sense light and sound. Rawr.",
+                       talk_copy=True, copy_kind="senses",
+                       messages=[{"role": "system", "content": label},
+                                 {"role": "user", "content": "What do you sense right now?"}])
+            entry = {"source": row["source"]}
+            link(row, entry)
+            entries.append(entry)
+        self.assertNotEqual(entries[0]["lesson_id"], entries[1]["lesson_id"])
+        exposure = Exposure(entries, None)
+        self.assertEqual(len(exposure.receipt(0)["rows"]), 2)
+        with self.assertRaises(ValueError):
+            Exposure([entries[0], dict(entries[0])], None)

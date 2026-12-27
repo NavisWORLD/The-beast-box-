@@ -21,8 +21,17 @@ def link(row, entry, study_hash=None):
     if row.get("label") == "TAUGHT" and src in ("zeref-talk-teacher", "zeref-self-study-taught"):
         entry["lesson_id"] = row.get("admission_sha256") or identity(row)
     elif row.get("talk_copy") or row.get("label") == "CORRECTIVE_COPY":
-        entry["lesson_id"] = sha256(json.dumps([src, row["user"], row["assistant"]],
-                                               ensure_ascii=False).encode()).hexdigest()
+        # Copy rows are context lessons: the same final question and answer
+        # with a different resident history or labelled block is a distinct
+        # encoded row, not a duplicate. Hash the full served context so
+        # Exposure reserves and receipts each row once, while an exact
+        # duplicate context still fails closed.
+        context = [src, row["user"], row["assistant"], row.get("copy_kind"),
+                   row.get("messages"), row.get("talk_inputs"),
+                   row.get("study_parent_sha256")]
+        entry["lesson_id"] = sha256(json.dumps(
+            context, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":")).encode()).hexdigest()
         entry["lesson_copy"] = True
     if "lesson_id" in entry:
         entry["lesson_license"] = row.get("license")
