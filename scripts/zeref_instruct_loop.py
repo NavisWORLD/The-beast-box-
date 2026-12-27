@@ -194,7 +194,8 @@ def check_reply(skill: str, reply: str, facts: dict | None = None) -> dict:
                   else "does not name the senses label")
     elif skill == "recall":
         secret = str(facts.get("secret_word") or "").lower()
-        passed = bool(secret) and secret in low
+        passed = bool(secret) and bool(re.search(
+            rf"(?<![\w-]){re.escape(secret)}(?![\w-])", low))
         detail = "recalls the word" if passed else "misses the word"
     elif skill == "arithmetic":
         expect = facts.get("arithmetic_answer")
@@ -248,7 +249,10 @@ def think_learn_turn(turn: dict) -> dict:
     confusion = 0.0 if check["passed"] else 1.0
     wants_lesson = (not check["passed"]) or novelty >= NOVELTY_LEARN_THRESHOLD
     candidate = None
-    if wants_lesson:
+    shadow = (turn.get("planetary_shadow") is True
+              or turn.get("teacher_status") == "skipped:planetary_shadow"
+              or bool(re.search(r"\bPLANETARY\b", instruction, re.I)))
+    if wants_lesson and not shadow:
         spec = _SKILLS[skill]
         candidate = {
             "schema": SCHEMA,
@@ -278,7 +282,8 @@ def think_learn_turn(turn: dict) -> dict:
         "confusion": confusion,
         "candidate": candidate,
         "learned": False,
-        "learning_note": ("candidate queued for existing admission"
+        "learning_note": ("shadow only" if shadow else
+                          "candidate queued for existing admission"
                           if candidate else
                           "check passed, no lesson needed this turn"),
         "heartbeat_is_learning": False,
@@ -482,19 +487,23 @@ def talk_receipt_to_turn(reply: dict, teacher: dict | None = None,
     instruction = str(reply.get("cory") or "")
     facts: dict = {}
     senses = reply.get("senses_detail") or {}
-    if senses.get("label") in ("SIMULATED", "MEASURED"):
+    if senses.get("label") in ("SIMULATED", "MEASURED", "DERIVED", "CARRIED"):
         facts["senses_label"] = senses["label"]
         facts["senses_tick"] = senses.get("tick")
     arith = re.search(r"(-?\d+)\s*\+\s*(-?\d+)", instruction)
     if arith:
         facts["arithmetic_answer"] = int(arith.group(1)) + int(arith.group(2))
-    secret = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)",
-                       (thread or "") + "\n" + instruction, re.I)
-    grounded = (teacher or {}).get("grounded_facts") or {}
+    if __package__:
+        from .zeref_talk_github import _secret_word, parse_thread
+    else:
+        from zeref_talk_github import _secret_word, parse_thread
+    secret = _secret_word(parse_thread(thread), instruction)
     if secret:
-        facts["secret_word"] = secret.group(1)
-    elif grounded.get("secret_word"):
-        facts["secret_word"] = grounded["secret_word"]
+        facts["secret_word"] = secret
+    elif not thread and "secret word" not in instruction.lower():
+        grounded = (teacher or {}).get("grounded_facts") or {}
+        if grounded.get("secret_word"):
+            facts["secret_word"] = grounded["secret_word"]
     novelty = reply.get("novelty") or {}
     turn = {
         "schema": "zeref-instruct-turn/v1",
@@ -590,6 +599,9 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
     for receipt in cycle.get("receipts") or []:
         candidate = receipt.get("candidate")
         if not candidate:
+            continue
+        # Also quarantine queued historical shadow probes on replay.
+        if re.search(r"\bPLANETARY\b", str(receipt.get("instruction") or ""), re.I):
             continue
         skill = candidate["skill"]
         lesson = {"topic": _SKILL_TOPICS.get(skill, "learning new skill"),
