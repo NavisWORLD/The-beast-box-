@@ -138,6 +138,36 @@ def run_tick(data, plan_path, receipt_path, now, qvm_main=None, quota_paused=Fal
     return receipt
 
 
+def publish_spark_signal(data, now):
+    """Write zeref/spark-signal.json beside latest.json, every tick.
+
+    Page and browser consumers cannot carry the tick series, and the
+    Onyxx cycle copy ages past the 180 s spark bound between cycles.
+    This small block is minted by the producer at tick time with
+    tick_at_epoch and stale_after_s, so any reader ages it exactly
+    and fails closed. Best effort: a publish failure never blocks
+    the tick chain, and the previous block simply goes stale.
+    """
+    try:
+        sys.path.insert(0, str(HERE.parent))
+        from beastbox.spark_feed import fresh_spark_block, load_ticks
+        ticks_path = Path(data) / "ticks.jsonl"
+        block = fresh_spark_block(
+            now=now, ticks=load_ticks(str(ticks_path), 600))
+        block["source"] = "producer_spark_signal_json"
+        dest = Path(data) / "spark-signal.json"
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_text(json.dumps(block, sort_keys=True) + "\n",
+                       encoding="utf-8")
+        tmp.replace(dest)
+        print("ZEREF_SPARK_SIGNAL applied", block["applied"],
+              "presence", block["presence"], "tick", block["tick"],
+              "age_s", block["tick_age_seconds"], flush=True)
+    except Exception as exc:
+        print("ZEREF_SPARK_SIGNAL_PUBLISH_FAILED",
+              type(exc).__name__, flush=True)
+
+
 def main(clone, run_seconds):
     data = Path(clone) / "zeref"
     data.mkdir(parents=True, exist_ok=True)
@@ -153,6 +183,7 @@ def main(clone, run_seconds):
         reseed_checked = refresh_reseed(start, reseed_checked)
         plan_p, rec_p = Path("spark-plan.json"), Path("spark-receipt.json")
         receipt = run_tick(data, plan_p, rec_p, start, quota_paused=paused)
+        publish_spark_signal(data, time.time())
         tick = json.loads(plan_p.read_text())["tick"]
         if not push(clone, tick):
             print("ZEREF_SPARK_PUSH_FAILED tick", tick, flush=True)
