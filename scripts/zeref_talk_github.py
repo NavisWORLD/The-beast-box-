@@ -902,7 +902,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
         record.get("step_signal"), dict) else None
     if step_block is not None:
         step = {**step_block, "source": "onyxx_meta_step_signal",
-                "generated_age_seconds": record_age}
+                "generated_age_seconds": record_age if record_age is not None
+                else step_block.get("generated_age_seconds")}
     else:
         step = step_block_from_counters(record, pin, record_age)
     built = build_cond62(scope="owner", now=at, dyn12=dyn12_block,
