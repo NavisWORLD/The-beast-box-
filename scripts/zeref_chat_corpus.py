@@ -138,6 +138,7 @@ DICTIONARY=Path("evidence/zeref-dictionary-shelf/entries.jsonl")
 DICTIONARY_FRAC=0.16
 DICTIONARY_FRESH_TAIL=96
 DICTIONARY_WINDOW={}
+EDUCATIONAL_SCREEN_BY_SOURCE={}
 def dictionary_slice(base_rows,held):
  """Rotating dictionary window: frac 0.08 of base, seeded shuffle.
 
@@ -155,8 +156,10 @@ def dictionary_slice(base_rows,held):
  from zeref_teacher_distill import SECRET
  from zeref_talk_teacher import heldout_prompt_hashes,prompt_is_heldout
  from zeref_dictionary_shelf import validate_entry
- heldout_hashes=heldout_prompt_hashes()
- out=[];seen=set()
+ from zeref_educational_screen import load_oracle, prompt_hash
+ heldout_hashes=load_oracle()["hashes"]
+ gate_hashes={prompt_hash(q) for q in held}
+ out=[];seen=set();heldout_excluded=0
  for r in map(json.loads,DICTIONARY.read_text().splitlines()):
   # The same provenance/shape validator used at ingestion and lookup.
   if not validate_entry(r):continue
@@ -167,13 +170,16 @@ def dictionary_slice(base_rows,held):
   q=f"What does {word} mean?"
   pos=str(r.get("part_of_speech") or "").strip()
   a=f"{word} ({pos}): {definition}" if pos else f"{word}: {definition}"
-  if q.lower() in held or prompt_is_heldout(q,heldout_hashes) or SECRET.search(q+" "+a):continue
+  if prompt_is_heldout(q,heldout_hashes) or prompt_hash(q) in gate_hashes:
+   heldout_excluded+=1;continue
+  if SECRET.search(q+" "+a):continue
   out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
    "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
    "dictionary_source":r.get("source"),
    # Deterministic text-linked cond cluster (DERIVED assignment, not a
    # recorded live state): same part of speech, same bank vector.
    "cond_cluster":"dict-pos:"+(pos.lower() or "unknown")})
+ DICTIONARY_WINDOW["heldout_excluded"]=heldout_excluded
  cap=int(base_rows*DICTIONARY_FRAC/(1-DICTIONARY_FRAC))
  if len(out)<=cap:
   DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":len(out),"fresh_rows":min(DICTIONARY_FRESH_TAIL,len(out)),"epoch":0,"offset":0})
@@ -203,9 +209,12 @@ def extra_slice(path,frac,repeat,base_rows,held):
  p=Path(path)
  if not p.is_file():return []
  from zeref_teacher_distill import persona_style,SECRET
+ from zeref_educational_screen import screen_mix_rows
  out=[];seen_talk_texts=[]
  lines=p.read_text().splitlines()
- for idx,r in enumerate(map(json.loads,lines)):
+ source_rows,screen=screen_mix_rows(map(json.loads,lines),gate_prompts=held)
+ EDUCATIONAL_SCREEN_BY_SOURCE[path]=screen
+ for idx,r in enumerate(source_rows):
   if path=="evidence/zeref-talk-lessons/dialogue.jsonl":
    # Talk lessons enter training only as complete TAUGHT records:
    # PASS-reviewed teacher provenance required. Anything else is skipped.
@@ -234,7 +243,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
      else persona_style(r["assistant"].strip()))
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
-  for k in("lyrics_source","song","numbers","label","license","origin"):
+  for k in("lyrics_source","song","numbers","label","license","origin","author","attribution","source_url","revision_id","bank_id","license_url"):
    if k in r:row[k]=r[k]
   # Cond relationship: subject rows carry a deterministic cluster key;
   # rows recorded live may carry their exact cond62 + mask + source.
@@ -302,15 +311,18 @@ def world_overlaps(q,gate):
 def world_slice(other_rows):
  if not WORLD.is_file():return []
  from zeref_teacher_distill import SECRET
+ from zeref_educational_screen import screen_mix_rows
  gate=world_gate_prompts();out=[]
- for r in map(json.loads,WORLD.read_text().splitlines()):
-  if r.get("split")!="bank":continue
+ source_rows,screen=screen_mix_rows((r for r in map(json.loads,WORLD.read_text().splitlines()) if r.get("split")=="bank"),gate_prompts=held)
+ EDUCATIONAL_SCREEN_BY_SOURCE[str(WORLD)]=screen
+ for r in source_rows:
   q,a=r["user"].strip(),r["assistant"].strip()
   if not a or q.lower() in held or SECRET.search(q+" "+a) or world_overlaps(q,gate):continue
   out.append({"mode":"chat","source":"zeref-world-001","user":q,"assistant":a,"license":r["license"],"attribution":r["author"],"origin":r["source"]})
  out.sort(key=lambda x:hashlib.sha256((x["user"]+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).encode()).hexdigest())
  return out[:int(other_rows*WORLD_SHARE/(1-WORLD_SHARE))]
 def main(dolly,out):
+ EDUCATIONAL_SCREEN_BY_SOURCE.clear()
  rows=[]
  for r in map(json.loads,open("evidence/final-whole-organism-001/corpus/TRAIN.jsonl")):
   if (r.get("training_allowed") is True and r.get("memory_scope")=="none" and
@@ -360,6 +372,8 @@ def main(dolly,out):
   fgate=world_gate_prompts()
   funny=[r for r in extra_slice(str(FUNNY),fshare,FUNNY_REPEAT,base,held) if not world_overlaps(r["user"],fgate)];rows+=funny
  world=world_slice(len(rows));rows+=world
+ from zeref_educational_screen import screen_mix_rows,verify_mix_rows
+ rows,pre_shape_screen=screen_mix_rows(rows,gate_prompts=held)
  # Served-shape share (Cory, fix 3). Same authored rows, about 15%, chosen by a
  # seeded hash that is not the rotation seed. Heldout, gate, and eval prompts
  # stay out of the row and out of the prior-turn pool.
@@ -373,7 +387,9 @@ def main(dolly,out):
  # build_talk_copy_rows, which fails closed without the hash screen.
  talk_copy_rows=build_talk_copy_rows(forbidden)
  rows+=talk_copy_rows
- talk_copy=talk_copy_manifest(talk_copy_rows)
+ rows,post_shape_screen=screen_mix_rows(rows,gate_prompts=held)
+ final_screen=verify_mix_rows(rows,gate_prompts=held)
+ talk_copy=talk_copy_manifest([r for r in rows if r.get("talk_copy")])
  from zeref_training_recipe import fresh_tranche_guard
  fresh_tranche=fresh_tranche_guard(rows,20.0,exact=True)  # fail closed at mix build if the newest tranche is lost or partial
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
@@ -391,6 +407,7 @@ def main(dolly,out):
   "play_rows":len(play),"play_max_fraction":PLAY_MAX_FRACTION,"play_source":"evidence/zeref-ibm-play-001/dialogue.jsonl (authored, seeded by IBM heart seed v5)",
   "knowledge_rows":len(knowledge),"knowledge_max_fraction":KNOW_MAX_FRACTION,"knowledge_source":str(KNOW)+" (authored, fact-checked, held-prompt near-duplicates removed)",
   "extra_sources":{"rows_by_source":extra_counts,"caps":{p:f for p,f,_ in EXTRA},
+   "educational_heldout_screen":{"source_screens":EDUCATIONAL_SCREEN_BY_SOURCE,"pre_shape":pre_shape_screen,"post_shape":post_shape_screen,"final":final_screen},
    "lyrics_label":"Rainbows On My Face = Emeth clean text; other songs = whisper machine transcript (may contain errors); Fa Ra Me Sleepy skipped",
    "music_numbers":"measured from audio by scripts/build_zeref_songs_002.py; raw audio never committed",
    "voice_guide_excluded":"invented fear (left in the dark) and the goodbye line tied to it"},

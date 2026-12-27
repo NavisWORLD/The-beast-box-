@@ -384,6 +384,8 @@ jobs:
             --branch-url "https://raw.githubusercontent.com/${{ github.repository }}/zeref-self-learn/candidates.jsonl" \
             --export-url "${ZEREF_SELF_LEARN_EXPORT_URL:-}" \
             --receipt build/zeref-006/self-learn-join.json || echo 'ZEREF_SELF_LEARN_JOIN_UNAVAILABLE (continuing without it)'
+          # Screen legacy appenders before the strict study join can bind the mix hash.
+          python scripts/zeref_educational_screen.py --screen-final-mix build/zeref-006/chat-mix.jsonl --receipt build/zeref-006/chat-mix.prejoin-heldout-screen.json
       - name: Free pretraining slice (TinyStories past the first 50k, CDLA-Sharing-1.0, rotated per run)
         run: |
           set -Eeuo pipefail
@@ -568,6 +570,9 @@ jobs:
           # runner. Teacher pairs and experiences stay out; the mix built
           # from them is already inside.
           test -s build/zeref-006/chat-mix.jsonl
+          # One prepare writer: final actual bytes are independently verified by training legs.
+          python scripts/zeref_educational_screen.py --screen-final-mix build/zeref-006/chat-mix.jsonl --receipt build/zeref-006/chat-mix.heldout-screen.json
+          test -s build/zeref-006/chat-mix.heldout-screen.json
           test -s build/zeref-006/inputs/native-evidence-manifest.json
           test -s build/zeref-006/train-env.sh
           test -s build/zeref-006/run-phase.sh
@@ -584,6 +589,7 @@ jobs:
           paths=""
           for p in build/zeref-006/inputs build/zeref-006/replay \
                    build/zeref-006/chat-mix.jsonl build/zeref-006/chat-mix.manifest.json \
+                   build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json \
                    build/zeref-006/pretrain-slice.jsonl build/zeref-006/spark-ticks.jsonl \
                    build/zeref-006/english-mix.json build/zeref-006/self-learn-join.json \
                    build/zeref-006/public-14k-receipt.json build/zeref-006/train-env.sh \
@@ -869,6 +875,8 @@ jobs:
             build/zeref-006/rejected.json
             build/zeref-006/failure.json
             build/zeref-006/chat-mix.manifest.json
+            build/zeref-006/chat-mix.prejoin-heldout-screen.json
+            build/zeref-006/chat-mix.heldout-screen.json
             build/zeref-006/chat-eval.json
             build/zeref-006/promotion-decision.json
             build/zeref-006/character-check.json

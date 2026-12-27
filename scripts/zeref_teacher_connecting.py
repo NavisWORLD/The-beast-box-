@@ -172,19 +172,16 @@ def retrieve_shelves(text: str, root: Path = ROOT,
     question or title, rather than inject weak common-word matches.
     """
     sys.path.insert(0, str(ROOT / "scripts"))
-    from zeref_talk_teacher import (validate_talk_lesson_row,
-        heldout_prompt_hashes, prompt_is_heldout)
+    from zeref_talk_teacher import validate_talk_lesson_row, prompt_is_heldout
     from zeref_dictionary_shelf import validate_entry
+    from zeref_educational_screen import load_oracle
 
     # These rows can reach the teacher scaffold and downstream corrective
     # education. Screen hashes only, never load held-out text.
     try:
-        hashes = heldout_prompt_hashes(
-            Path(root) / "evidence/zeref-self-study/heldout-hashes.json")
+        hashes = load_oracle(
+            Path(root) / "evidence/zeref-self-study/heldout-hashes.json")["hashes"]
     except (OSError, ValueError, TypeError, AttributeError):
-        return []
-    if any(not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h)
-           for h in hashes):
         return []
     if prompt_is_heldout(text, hashes):
         return []
