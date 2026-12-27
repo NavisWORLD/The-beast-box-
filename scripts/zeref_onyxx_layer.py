@@ -762,6 +762,10 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                     "step_columns_54_61_delta_norm_total": None,
                     "spark_columns_18_53_delta_norm_max": None,
                     "step_columns_54_61_delta_norm_max": None,
+                    "spark_columns_18_53_intended_delta_norm_total": None,
+                    "step_columns_54_61_intended_delta_norm_total": None,
+                    "spark_columns_18_53_intended_delta_norm_max": None,
+                    "step_columns_54_61_intended_delta_norm_max": None,
                     "updates": None, "absent_updates": None,
                     "applied_updates": None, "attempted_updates": None,
                     "eta": None, "delta_norm_cap": None,
@@ -799,6 +803,15 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                     "spark_columns_18_53_delta_norm_max"),
                 "step_columns_54_61_delta_norm_max": _num(
                     "step_columns_54_61_delta_norm_max"),
+                "spark_columns_18_53_intended_delta_norm_total": _num(
+                    "spark_columns_18_53_intended_delta_norm_total"),
+                "step_columns_54_61_intended_delta_norm_total": _num(
+                    "step_columns_54_61_intended_delta_norm_total"),
+                "spark_columns_18_53_intended_delta_norm_max": _num(
+                    "spark_columns_18_53_intended_delta_norm_max"),
+                "step_columns_54_61_intended_delta_norm_max": _num(
+                    "step_columns_54_61_intended_delta_norm_max"),
+                "source_pin_step": pin.get("training_steps") if isinstance(pin, dict) else None,
                 "updates": carried.get("updates"),
                 "absent_updates": carried.get("absent_updates"),
                 "applied_updates": carried.get("applied_updates"),
