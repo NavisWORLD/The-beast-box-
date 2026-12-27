@@ -201,12 +201,16 @@ def test_live_router_both_scopes_append_step():
 def test_talk_condition62_splices_spark_and_step():
     import zeref_talk_github as talk
     record = {
+        # Fresh at use time: tick epoch 20 s before the injected now.
+        # An applied block with no tick epoch fails closed as STALE.
         "spark_signal": {"vector36": [0.25] * 36, "applied": True,
-                         "presence": "PRESENT"},
+                         "presence": "PRESENT", "tick": 7,
+                         "tick_at_epoch": 1.8e9, "stale_after_s": 180.0},
         "external_spark": {"live_step": 1100000000, "age_s": 99999,
                            "fresh": False, "stale": True},
     }
-    vector, receipt = talk.condition62_from_dyn12([0.1] * 12, record, PIN)
+    vector, receipt = talk.condition62_from_dyn12(
+        [0.1] * 12, record, PIN, now=1.8e9 + 20)
     assert len(vector) == 62
     assert vector[:12] == [0.1] * 12
     assert vector[12:18] == [0.0] * 6
