@@ -12,6 +12,9 @@ name: Zeref Onyxx keep-alive (chained; dispatches the Onyxx cycle on time)
 # below the 480-second signal transport bound without changing that bound.
 # An active cycle is never duplicated. This uses the existing
 # zeref-onyxx-layer.yml when it has not.
+# A long chained run checks whether this workflow changed on main and
+# exits to its queued successor, so an old cadence snapshot cannot block
+# a merged freshness fix for hours.
 # It writes no data, touches no diary, pin, gate, identity, study, or
 # teacher admission path, and holds no secrets beyond the workflow
 # token. Heartbeat cycles dispatched this way are never learning:
@@ -124,7 +127,17 @@ jobs:
           }
           end=$(( $(date -u +%s) + RUN_SECONDS ))
           fails=0
+          checks=0
+          workflow_sha=$(gh api "repos/$R/contents/.github/workflows/zeref-onyxx-keepalive.yml?ref=$GITHUB_SHA" --jq .sha 2>/dev/null || true)
           while [ "$(date -u +%s)" -lt "$end" ]; do
+            checks=$((checks + 1))
+            if [ -n "$workflow_sha" ] && [ $((checks % 5)) -eq 0 ]; then
+              current_workflow_sha=$(gh api "repos/$R/contents/.github/workflows/zeref-onyxx-keepalive.yml?ref=main" --jq .sha 2>/dev/null || true)
+              if [ -n "$current_workflow_sha" ] && [ "$current_workflow_sha" != "$workflow_sha" ]; then
+                echo "keep-alive workflow superseded on main; exiting so the queued successor runs the current cadence instead of this stale snapshot"
+                exit 0
+              fi
+            fi
             if last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml --branch main -L 50 --json createdAt,event,status -q '[.[] | select(.event != "pull_request")] | if length > 0 then ((map(select(.status != "completed")) | first) // first) | [.createdAt,.status] | @tsv else "" end' 2>/dev/null) && [ -n "$last" ]; then
               IFS=$'\t' read -r created status <<< "$last"
               age=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
