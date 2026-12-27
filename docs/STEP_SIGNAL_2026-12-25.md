@@ -203,3 +203,38 @@ carried 12x12 (eta 0.005, cap 0.01, beastbox.lived_hebb
 tick_trace_spend). Talk itself is read-only, so its receipt records
 intended delta with applied false and the reason named. No pinned
 serving write ever.
+
+## Round phase outside training (amendment, 2026-12-26)
+
+Cause of the live PARTIAL: serving callers passed pin, cycle,
+lessons, and the runner attestation, but no applied_in_round, so
+slots 59-60 were absent exact zeros everywhere outside training
+even with a fresh runner. At pin 56304 the live Onyxx vector had
+mask true on slots 54-58 and 61 and false on 59-60.
+
+Definition chosen: during training phase_steps is the real in-round
+applied index. Outside training no round is running, so serving
+derives phase_steps from the pin position within its cycle under
+the lineage contract: fraction of the current cycle interval
+completed, times 320, labeled DERIVED with round_phase_source
+pin_cycle_position and cycle_position_fraction in the counters
+sidecar. A pin exactly on a cycle boundary is fraction 0, the start
+of the next cycle, the same phase the first training batch of a
+round carries, so slots 59-60 read 0.0 and 0.5 present, not an
+absent zero pair. A mid-cycle pin advances the fraction linearly
+and the phase wraps continuously at the boundary. The value stays
+inside the trained applied range [0, 320); training keeps sampling
+the real applied index through the same shared producer, so this
+is a serving definition inside the trained distribution, not a
+training distribution change. The first round that trains with
+this code is the next 006 round after merge, unchanged in sampling.
+
+Runner slots keep the freshness contract: fresh attestation with
+age inside 1800 seconds present RECORDED-derived, stale or absent
+exact zeros labeled STALE or ABSENT slot by slot, never held last.
+Talk no longer splices an Onyxx step vector whose runner age plus
+generated age is past the stale bound; it recomputes from pin
+counters so stale runner slots zero labeled. Talk receipts now
+carry mask8 and slot_presence on both paths. Full PRESENT requires
+all eight slots; otherwise PARTIAL names exactly which slots are
+stale or absent.
