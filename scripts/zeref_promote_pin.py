@@ -20,6 +20,10 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from beastbox.zeref_measurement_policy import (
+    MEASURE_2026_12_27, current_pin_policy_passed,
+)
 
 REPO = "NavisWORLD/The-beast-box-"
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,6 +147,92 @@ def open_checkpoint(tar_bytes: bytes, dest: Path) -> tuple[int, str]:
     return step, model_sha
 
 
+def verify_measurement_policy_release(root, extracted, step, model_sha, tag, asset_sha):
+    """Return a verified new-policy pin patch; never reuse previous eval proof."""
+    from scripts.zeref_promotion_rule import decision_from_files
+    current_path=root / PIN_REL
+    current_bytes=current_path.read_bytes()
+    current=json.loads(current_bytes)
+    report_path=extracted/"report.json"
+    if not report_path.is_file():
+        # Historical helper fixtures/releases precede the new policy. The
+        # first new-policy candidate must not move on a fingerprint alone.
+        if int(tag.split("-")[3]) > 120 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
+            raise PromotePinError("new promotion requires verified report and approval")
+        return None
+    report=json.loads(report_path.read_bytes())
+    is_new=report.get("round_policy")==MEASURE_2026_12_27
+    if not is_new:
+        if (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
+            raise PromotePinError("legacy report cannot replace a new-policy pin")
+        # An intact historical release still follows its historical predicate.
+        return None
+    eval_path=extracted/"chat-eval.json"
+    try:
+        decision=decision_from_files(current,report_path,eval_path,
+            extracted/"accepted-checkpoint",extracted/"approval.json")
+        ev=json.loads(eval_path.read_text())
+    except (OSError,ValueError,KeyError,TypeError) as exc:
+        raise PromotePinError("new promotion technical proof refused") from exc
+    if (decision.get("promote") is not True
+            or decision.get("candidate_checkpoint_sha256") != model_sha
+            or report.get("candidate_training_steps") != step):
+        raise PromotePinError("new promotion technical proof refused")
+    previous=current.get("promotion") or {}
+    if (type(current.get("training_steps")) is not int or step<=current["training_steps"]
+            or SHA_RE.fullmatch(str(current.get("checkpoint_sha256"))) is None
+            or SHA_RE.fullmatch(str(previous.get("release_asset_sha256"))) is None):
+        raise PromotePinError("new promotion rollback target refused")
+    # The pin must be a known point in the chain; owner-side auto-promote
+    # may advance through a verified descendant chain, but this standalone
+    # helper can only prove the direct parent using the release it has.
+    if report.get("parent_checkpoint_sha256") != current["checkpoint_sha256"]:
+        raise PromotePinError("new promotion parent is not the verified current pin")
+    from scripts.zeref_ledger_guard import (count_taught_lessons,count_taught_self_study,
+        previous_ledger,enforce_pin_advance_guard,DIALOGUE_REL,SELF_STUDY_REL)
+    old_ledger=previous_ledger(current)
+    if not (root/DIALOGUE_REL).is_file() or not (root/SELF_STUDY_REL).is_file():
+        raise PromotePinError("new promotion requires canonical ledger count sources")
+    ledger={"S_lived":old_ledger["S_lived"],"S_taught_lessons":count_taught_lessons(root),
+        "S_taught_self_study":count_taught_self_study(root),"R_pin":step}
+    if any(ledger[k]<old_ledger[k] for k in old_ledger):
+        raise PromotePinError("new promotion ledger continuity refused")
+    try:
+        enforce_pin_advance_guard(old_ledger,ledger)
+    except Exception as exc:
+        raise PromotePinError("new promotion ledger guard refused") from exc
+    run_id=report.get("workflow_run_id")
+    if not isinstance(run_id,str) or not run_id.isdigit():
+        raise PromotePinError("new promotion missing workflow provenance")
+    patch={
+        "workflow_run":f"https://github.com/{REPO}/actions/runs/{run_id}",
+        "ledger_accounting":ledger,
+        "ledger_accounting_note":"S_lived retained as previous verified lower bound; TAUGHT counts read from canonical repository sources.",
+        "promotion_rule":MEASURE_2026_12_27,"promote":True,
+        "promotion_decision":decision,"chat_eval_schema":ev["schema"],
+        "chat_eval_sha256":decision["chat_eval_sha256"],
+        "chat_not_worse":ev["chat_not_worse"],
+        "baseline_sha256":previous["baseline_sha256"],
+        "baseline_ref_nll":ev["baseline"]["ref_nll"],
+        "candidate_ref_nll":ev["candidate"]["ref_nll"],
+        "baseline_ok":ev["baseline"]["ok_replies"],
+        "candidate_ok":ev["candidate"]["ok_replies"],
+        "candidate_leaks":ev["candidate"]["action_leaks"],
+        "decoding":ev["decoding"],
+        "step_signal":((report.get("cond54") or {}).get("bank") or {}).get("step_signal") or
+                      {"trained":None,"status":"unmeasured for this candidate"},
+        "release_tag":tag,"release_asset_sha256":asset_sha,"candidate_sha256":model_sha,
+        "rollback":{"training_steps":current["training_steps"],
+                    "checkpoint_sha256":current["checkpoint_sha256"],
+                    "previous_pin_sha256":hashlib.sha256(current_bytes).hexdigest(),
+                    "release_tag":previous["release_tag"],
+                    "release_asset_sha256":previous["release_asset_sha256"]},
+    }
+    if not current_pin_policy_passed(patch):
+        raise PromotePinError("new promotion pin technical proof refused")
+    return patch
+
+
 def promote(tag: str, root: Path, fetch=fetch_bytes) -> dict:
     if TAG_RE.fullmatch(tag) is None:
         raise PromotePinError("release tag refused")
@@ -163,9 +253,10 @@ def promote(tag: str, root: Path, fetch=fetch_bytes) -> dict:
         raise PromotePinError("promoted release asset sha256 mismatch")
     with tempfile.TemporaryDirectory() as tmp:
         step, model_sha = open_checkpoint(tar_bytes, Path(tmp))
+        proof=verify_measurement_policy_release(root,Path(tmp),step,model_sha,tag,asset_sha)
     if not tag.endswith(model_sha[:12]):
         raise PromotePinError("release tag does not match model.safetensors sha256")
-    write_fingerprint(root, step, model_sha, tag, asset_sha)
+    write_fingerprint(root, step, model_sha, tag, asset_sha, promotion_update=proof)
     return {
         "training_steps": step,
         "checkpoint_sha256": model_sha,
@@ -180,7 +271,7 @@ def render_brain(text: str, step: int, sha: str) -> str:
     return BRAIN_RE.sub(rf"\g<1>{step}\g<3>{sha}\g<5>", text, count=1)
 
 
-def write_fingerprint(root: Path, step: int, sha: str, tag: str, asset_sha: str) -> None:
+def write_fingerprint(root: Path, step: int, sha: str, tag: str, asset_sha: str, promotion_update=None) -> None:
     if type(step) is not int or SHA_RE.fullmatch(sha) is None or SHA_RE.fullmatch(asset_sha) is None:
         raise PromotePinError("refusing to write; fingerprint is not a step and two sha256 digests")
     if not tag.endswith(sha[:12]):
@@ -200,6 +291,15 @@ def write_fingerprint(root: Path, step: int, sha: str, tag: str, asset_sha: str)
             raise PromotePinError(f"refusing to write; promotion.{key} missing")
     if "training_steps" not in pin or "checkpoint_sha256" not in pin or "gate_v2" not in pin:
         raise PromotePinError("refusing to write; pin fingerprint missing")
+    if promotion.get("promotion_rule")==MEASURE_2026_12_27 and promotion_update is None and sha!=pin.get("checkpoint_sha256"):
+        raise PromotePinError("refusing to reuse previous promotion proof")
+    if promotion_update is not None:
+        if not current_pin_policy_passed(promotion_update):
+            raise PromotePinError("new promotion pin proof refused")
+        promotion.update(promotion_update)
+        if "rule" in pin and "legacy_rule" not in pin:
+            pin["legacy_rule"]=pin["rule"]
+        pin["rule"]="Changes only through a reviewed, hash-verified release with mandatory technical integrity and measured behavior; corrective education is not a behavioral veto."
     pin["training_steps"] = step
     pin["checkpoint_sha256"] = sha
     promotion["release_tag"] = tag
@@ -283,6 +383,10 @@ def files_agree(root: Path) -> None:
     promotion = pin.get("promotion")
     if isinstance(promotion, dict) and promotion.get("candidate_sha256") != sha:
         raise PromotePinError("pin candidate_sha256 disagrees with checkpoint_sha256")
+    if isinstance(promotion,dict) and promotion.get("promotion_rule")==MEASURE_2026_12_27:
+        if (not current_pin_policy_passed(promotion) or promotion["rollback"]["training_steps"]>=step
+                or not str(promotion.get("release_tag")).endswith(sha[:12])):
+            raise PromotePinError("new-policy pin technical proof refused")
 
 
 def bridge_serves_pin(health: dict, checkpoint_sha256: str) -> bool:

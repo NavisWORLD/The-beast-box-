@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import urllib.request
 
+from beastbox.zeref_measurement_policy import MEASURE_2026_12_27, current_pin_policy_passed, sha256_string
 from beastbox.providers import _local_opener
 from beastbox.cgroup_memory import available_bytes, MIN_HEADROOM_BYTES
 
@@ -21,6 +22,10 @@ LOOSE_PROMOTION_RULE = "loose-2026-11-12"
 
 
 def _promotion_rule_passed(promo):
+    if not isinstance(promo,dict):
+        return False
+    if promo.get("promotion_rule")==MEASURE_2026_12_27:
+        return current_pin_policy_passed(promo)
     if promo.get("chat_not_worse") is True:
         return True
     return (promo.get("promotion_rule") == LOOSE_PROMOTION_RULE
@@ -45,6 +50,10 @@ def _public_pin():
                 or promo.get("candidate_sha256") != sha or not str(promo.get("release_tag", "")).startswith("zeref-006-cycle-")
                 or len(str(promo.get("chat_eval_sha256", ""))) != 64):
             raise ValueError
+        if promo.get("promotion_rule")==MEASURE_2026_12_27:
+            if (not sha256_string(sha) or not promo["release_tag"].endswith(sha[:12])
+                    or promo["rollback"]["training_steps"] >= step):
+                raise ValueError
         return step, sha
     except (OSError, ValueError, TypeError, AttributeError):
         return BASE_STEP, BASE_SHA
