@@ -49,10 +49,22 @@ MAX_OUTPUT_TOKENS = 64
 CHAT_TEMPERATURE = 0.8
 
 
+def _now_s() -> int:
+    """Wall clock seconds; one seam so quota-window tests can freeze time.
+
+    The per-minute burst window is clock // 60, so a test that sends
+    several messages against the real clock flakes when the messages
+    straddle a minute boundary (CI 52131444219: tick 1, expected 2).
+    """
+    return int(time.time())
+
+
 def _request_seed(guest_identity: str, text: str) -> int:
     digest = hashlib.sha256(
         f"guest-chat-seed:{guest_identity}:{time.time_ns()}:{text}".encode()).digest()
     return int.from_bytes(digest[:8], "big") % (2 ** 63)
+
+
 _PER_GUEST_MINUTE_DEFAULT = 6
 _GLOBAL_MINUTE_DEFAULT = 120
 _GUEST_ID = re.compile(r"[a-f0-9]{64}\Z")
@@ -84,7 +96,7 @@ class GuestQuota:
             global_min = _limit(os.environ.get("BEASTBOX_GUEST_GLOBAL_MINUTE_MAX", str(_GLOBAL_MINUTE_DEFAULT)), 2000)
         except ValueError:
             return 503, "", "Public guest capacity is misconfigured"
-        clock = int(time.time()) if now is None else now
+        clock = _now_s() if now is None else now
         minute = clock // 60
         token = secrets.token_hex(16)
         try:
@@ -166,7 +178,7 @@ def record_guest_spark(root: Path, identity: str, now: int | None = None) -> int
     path = Path(root) / "guest-access.sqlite3"
     if Path(root).is_symlink() or path.is_symlink():
         return None
-    clock = int(time.time()) if now is None else now
+    clock = _now_s() if now is None else now
     try:
         with sqlite3.connect(path, isolation_level=None, timeout=2) as db:
             db.execute("PRAGMA busy_timeout=2000")
@@ -204,7 +216,7 @@ def _recharging(root: Path, identity: str, message: str, retry_after: int,
     """The 429 body for a received message inside the refractory window: the
     plain error (unchanged), when the window opens, and the spark receipt
     when the ledger recorded one."""
-    clock = int(time.time()) if now is None else now
+    clock = _now_s() if now is None else now
     body = {"error": message, "retry_after_seconds": max(1, int(retry_after))}
     tick = record_guest_spark(root, identity, clock)
     if tick is not None:
@@ -256,7 +268,7 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
     code, token, message = quota.reserve(payload["guest_identity"])
     if code != 200:
         if code == 429:
-            now = int(time.time())
+            now = _now_s()
             retry = (_busy_retry_after(root, now) if "busy" in message
                      else max(1, 60 - (now % 60)))
             return 429, _recharging(root, payload["guest_identity"], message, retry, now)
