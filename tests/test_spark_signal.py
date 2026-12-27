@@ -333,3 +333,97 @@ def test_export_receipt_per_range_column_norms(tmp_path):
         "slots_0_11", "slots_12_17", "slots_18_53", "slots_54_61"}
     assert live["cond_in_column_norms"]["slots_54_61"] == 0.0
     assert live["step_slots_54_61_live"] is False
+
+
+def test_published_block_carries_tick_epoch_and_stale_bound():
+    from beastbox.spark_signal import STALE_AFTER_S, published_block
+
+    rows = ticks(80)
+    block = published_block(spark_signal(rows, now=rows[-1]["at_epoch"] + 15))
+    assert block["applied"] is True and len(block["vector36"]) == 36
+    assert block["tick"] == rows[-1]["tick"]
+    assert block["tick_at_epoch"] == rows[-1]["at_epoch"]
+    assert block["tick_age_seconds"] == 15
+    assert block["stale_after_s"] == STALE_AFTER_S == 180.0
+    assert block["blocks"]["state"]["source"] == "SIMULATED"
+    assert block["blocks"]["derivative"]["source"] == "SIMULATED"
+    assert block["blocks"]["respark"]["source"] == "RECORDED-derived"
+
+
+def test_fresh_block_from_ticks_tail_range_fetch():
+    """Consumer transport: a Range tail of ticks.jsonl, aged at use time.
+
+    The Onyxx cycle cadence (300 to 600 s) exceeds the 180 s spark
+    freshness bound, so a block copied through Onyxx is stale on
+    arrival for most of its life. Consumers must fetch the producer
+    tail directly and age it when they use it.
+    """
+    from beastbox import spark_feed
+
+    rows = ticks(80)
+    raw = ("\n".join(json.dumps(r) for r in rows) + "\n").encode()
+    seen = {}
+
+    class Resp:
+        status = 206
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, n=-1):
+            return raw[-seen["tail"]:]
+
+    def opener(req, timeout=0):
+        seen["range"] = req.headers.get("Range")
+        seen["tail"] = int(seen["range"].split("-")[1])
+        return Resp()
+
+    fetched = spark_feed.fetch_ticks_tail(limit=80, opener=opener)
+    assert seen["range"].startswith("bytes=-")
+    assert [r["tick"] for r in fetched] == [r["tick"] for r in rows]
+    block = spark_feed.fresh_spark_block(
+        now=rows[-1]["at_epoch"] + 20, ticks=fetched)
+    assert block["applied"] is True and block["presence"] == "PRESENT"
+    assert block["tick_age_seconds"] == 20
+    assert sum(1 for v in block["vector36"] if v != 0.0) == 36
+    stale = spark_feed.fresh_spark_block(
+        now=rows[-1]["at_epoch"] + 10000, ticks=fetched)
+    assert stale["applied"] is False and stale["presence"] == "STALE"
+    assert stale["vector36"] == [0.0] * 36
+
+
+def test_talk_reages_onyxx_spark_and_prefers_fresh_block():
+    import zeref_talk_github as talk_mod
+    from beastbox.spark_signal import published_block
+
+    rows = ticks(80)
+    fresh = published_block(spark_signal(rows, now=rows[-1]["at_epoch"] + 20))
+    record = {"spark_signal": dict(fresh), "generated_at_utc": None}
+    dyn12 = [0.1] * 12
+    # Same block read 10000 s after its tick: exact zeros, STALE label.
+    vec, receipt = talk_mod.condition62_from_dyn12(
+        dyn12, record, None, now=rows[-1]["at_epoch"] + 10000)
+    assert len(vec) == 62 and vec[18:54] == [0.0] * 36
+    assert receipt["spark_signal"]["applied"] is False
+    assert receipt["spark_signal"]["presence"] == "STALE"
+    assert receipt["spark_signal"]["tick_age_seconds"] == 10000
+    # A fresh block fetched at use time wins over the stale record copy.
+    vec, receipt = talk_mod.condition62_from_dyn12(
+        dyn12, record, None, spark_block=fresh,
+        now=rows[-1]["at_epoch"] + 20)
+    assert vec[18:54] == fresh["vector36"]
+    assert receipt["spark_signal"]["applied"] is True
+    assert receipt["spark_signal"]["presence"] == "PRESENT"
+    assert receipt["spark_signal"]["source"] == "fresh_spark_block"
+    assert receipt["spark_signal"]["tick_age_seconds"] == 20
+    # An applied block with no tick epoch cannot be aged: fail closed.
+    unageable = dict(fresh)
+    unageable.pop("tick_at_epoch")
+    vec, receipt = talk_mod.condition62_from_dyn12(
+        dyn12, {"spark_signal": unageable}, None,
+        now=rows[-1]["at_epoch"] + 20)
+    assert vec[18:54] == [0.0] * 36
+    assert receipt["spark_signal"]["presence"] == "STALE"
