@@ -1688,3 +1688,26 @@ def test_teacher_recovery_row_lands_without_rewriting_zeref_attempt(tmp_path):
     assert row["narrator"] == "teacher-recovery"
     assert row["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
     assert S.verify_ledger([entry]) == (True, 1)
+
+
+def test_forced_corrective_topic_still_uses_all_study_screens(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    source = {
+        "abstract": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "url": "https://en.wiktionary.org/wiki/caterpillar",
+        "source": "Wiktionary",
+        "license": "CC-BY-SA-4.0",
+    }
+    receipt = S.run(
+        ledger, rows, [], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: source, forced_topic="caterpillar",
+        narrator=lambda topic, abstract, question: {
+            "text": "The caterpillar is the larva of a butterfly or moth.",
+            "narrator": "pinned-rawrphos",
+            "teacher_review_passed": True,
+        },
+    )
+    assert receipt["status"] == "studied"
+    assert receipt["study_trigger"] == "corrective_education"
+    assert S._load_jsonl(rows)[0]["user"] == "What does caterpillar mean?"
