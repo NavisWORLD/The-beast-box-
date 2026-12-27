@@ -807,6 +807,15 @@ def _talk_copy_candidates():
                 word, senses_block=senses, lesson_block=lesson,
                 teacher_block=teacher))
             index += 1
+    for offset, word in enumerate(TALK_COPY_SECRET_WORDS[:16]):
+        history = _secret_history(word, offset)
+        for filler in range(4):
+            history.extend(_small_talk_history(offset + filler + 1))
+        rows.append(_copy_row(
+            "secret_long", history,
+            secret_questions[offset % len(secret_questions)],
+            secret_answers[offset % len(secret_answers)].format(word=word),
+            word))
     senses_questions = (
         "What do you sense right now?",
         "What can you sense today?",

@@ -194,7 +194,13 @@ def _turn_excerpt(content: str, cap: int) -> tuple[str, int]:
     text = " ".join((content or "").split())
     if len(text) <= cap:
         return text, 0
-    return text[:cap].rstrip() + " [...]", len(text) - cap
+    # Memory floor: keep head and tail. Planted facts and secret words
+    # often sit at the tail; head-only excerpts silently cut them.
+    if cap < 16:
+        return text[:cap].rstrip() + " [...]", len(text) - cap
+    head = max(12, (cap - 7) * 2 // 3)
+    tail = max(6, cap - 7 - head)
+    return text[:head].rstrip() + " [...] " + text[-tail:].lstrip(), len(text) - cap
 
 
 def fold_digest(folded: list[dict], budget: int = DIGEST_MAX_BYTES) -> tuple[str | None, int]:
@@ -673,6 +679,10 @@ def assemble_talk_messages(history: list[dict], text: str,
             resident = resident[2:]
             while resident and resident[0].get("role") != "user":
                 folded.append(resident.pop(0))
+        elif teacher_block and len(teacher_block) > 240:
+            teacher_block = teacher_block[:180].rstrip() + " [...] " + teacher_block[-60:].lstrip()
+        elif lesson_block and len(lesson_block) > 240:
+            lesson_block = lesson_block[:180].rstrip() + " [...] " + lesson_block[-60:].lstrip()
         else:
             break
         digest, truncated = fold_digest(folded, budget)
@@ -686,6 +696,7 @@ def assemble_talk_messages(history: list[dict], text: str,
         "digest_truncated_chars": truncated,
         "prompt_bytes": _prompt_bytes(msgs),
         "prompt_ceiling_bytes": ceiling,
+        "prompt_ceiling_met": _prompt_bytes(msgs) <= ceiling,
         "door_kind": door_question_kind(text),
         "door_kinds": door_question_kinds(text),
         "novelty": novelty_receipt(text, history),

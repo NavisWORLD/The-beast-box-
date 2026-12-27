@@ -195,7 +195,25 @@ def dictionary_slice(base_rows,held):
  span=max(1,cap-len(fresh));offset=(cycle*span)%len(rest)
  window=[rest[(offset+i)%len(rest)] for i in range(span)]
  DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":cap,"fresh_rows":len(fresh),"epoch":(cycle*span)//len(rest),"offset":offset,"cycle":cycle})
- return window+fresh
+ window=window+fresh
+ try:
+  from zeref_served_shape import _copy_row,_talk_teacher_block
+  units=[]
+  for r in window[:24]:
+   word=r["user"].removeprefix("What does ").removesuffix(" mean?")
+   definition=r["assistant"].split(": ",1)[-1]
+   unit=_copy_row("dictionary_unit",[],r["user"],
+    f"I learned {word} means {definition} Rawr.",definition,
+    teacher_block=_talk_teacher_block(f"{word} means {definition}.",source="dictionary-shelf"))
+   unit.update({"source":"zeref-dictionary-shelf","license":r.get("license"),
+    "origin":r.get("origin"),"dictionary_source":r.get("dictionary_source"),
+    "cond_cluster":r.get("cond_cluster"),"dictionary_unit":True})
+   units.append(unit)
+  DICTIONARY_WINDOW["dictionary_unit_rows"]=len(units)
+  return window[:-len(units)]+units if units else window
+ except Exception:
+  DICTIONARY_WINDOW["dictionary_unit_rows"]=0
+  return window
 # Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
 # (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
 # heldout file by scripts/build_zeref_funny_001.py). OFF unless ZEREF_FUNNY_SHARE > 0: with it unset or 0 the mix
@@ -243,7 +261,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
      else persona_style(r["assistant"].strip()))
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
-  for k in("lyrics_source","song","numbers","label","license","origin","author","attribution","source_url","revision_id","bank_id","license_url"):
+  for k in("lyrics_source","song","numbers","label","license","origin","author","attribution","source_url","revision_id","bank_id","license_url","narrator","speaker_label","narration_provenance"):
    if k in r:row[k]=r[k]
   # Cond relationship: subject rows carry a deterministic cluster key;
   # rows recorded live may carry their exact cond62 + mask + source.

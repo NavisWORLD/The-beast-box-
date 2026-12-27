@@ -194,7 +194,7 @@ def join(mix: Path, source: Path, main: Path, oracle: Path, gate: Path, commit: 
                "user": prompt(parent), "assistant": answer(parent),
                "origin": parent["origin"], "license": parent["license"],
                "study_source_commit": commit, "study_source_row_sha256": source_hash}
-        for field in ("speaker_label", "narrator"):
+        for field in ("speaker_label", "narrator", "narration_provenance"):
             if field in parent:
                 row[field] = parent[field]
         if not emit(row, source_hash, "TAUGHT"):

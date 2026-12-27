@@ -121,8 +121,8 @@ class RecollectionContract(unittest.TestCase):
             calls.append((role, prompt, seed))
             return raw if role == "candidate" and "caterpillar" in prompt else " Unknown.  "
         result = R.evaluate(plan, fake)
-        self.assertEqual(len(calls), 16)
-        self.assertEqual([x[1:] for x in calls[:8]], [x[1:] for x in calls[8:]])
+        self.assertEqual(len(calls), 20)
+        self.assertEqual([x[1:] for x in calls[:10]], [x[1:] for x in calls[10:]])
         self.assertEqual(result["verbatim"]["candidate"]["taught"][2]["reply"], raw)
         self.assertTrue(result["verbatim"]["candidate"]["taught"][2]["hit"])
         self.assertFalse(result["verbatim"]["candidate"]["taught"][2]["exact_verbatim_reference"])
