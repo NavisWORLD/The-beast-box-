@@ -16,6 +16,8 @@ on:
       - 'scripts/zeref_study_quality.py'
       - 'scripts/zeref_qvm_receipt_bridge.py'
       - 'scripts/zeref_spark_live_bridge.py'
+      - 'scripts/zeref_recorded_table.*'
+      - 'tests/test_zeref_recorded_table.py'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
       - 'scripts/zeref_select_study_event.py'
@@ -29,6 +31,8 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_recorded_table.*'
+      - 'tests/test_zeref_recorded_table.py'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
       - 'scripts/zeref_appetite_loop.py'
@@ -79,7 +83,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py tests/test_zeref_recorded_table.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -97,6 +101,9 @@ jobs:
           ref: main
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
+            scripts/zeref_recorded_table.py
+            scripts/zeref_recorded_table.json
+            world/recorded_dice.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_license_registry.py
             scripts/zeref_select_study_event.py
@@ -162,8 +169,8 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/onyxx
           TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
-          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 -o build/onyxx/quantum-dice-table.bin \
-            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          # Immutable copy of emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin
+          python -m scripts.zeref_recorded_table build/onyxx/quantum-dice-table.bin
           ACTUAL=$(sha256sum build/onyxx/quantum-dice-table.bin | cut -d' ' -f1)
           [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
           echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
