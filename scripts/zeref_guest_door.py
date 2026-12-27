@@ -52,6 +52,7 @@ def main():
                "checkpoint_sha256": d.get("checkpoint_sha256"),
                "lane": d.get("lane"), "door": d.get("door"),
                "spark_signal": d.get("spark_signal"),
+               "cond62": d.get("cond62"),
                "bridge": "UNAVAILABLE_404", "guest_host": "UNAVAILABLE_402",
                "fallback": d.get("fallback")}
     Path(args.out).write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
