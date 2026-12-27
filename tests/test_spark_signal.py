@@ -185,7 +185,8 @@ def test_training_bank_vectors_carry_spark_signal(tmp_path, monkeypatch):
     assert all(any(v[18:54]) for v in bank)
     # Slots 7 and 12-17 are exactly the routed tick values, unchanged.
     routed = tick_condition54(rows[0])["cond54"]
-    assert bank[0][7] == routed[7] and bank[0][12:18] == routed[12:18]
+    from beastbox.cond62 import float32 as _f32
+    assert bank[0][7] == _f32(routed[7]) and bank[0][12:18] == [_f32(v) for v in routed[12:18]]
     assert bank[0][18:54] != routed[18:54]
 
 
@@ -218,7 +219,8 @@ def test_guest_serving_parity_with_producer(tmp_path):
         state["now"] = row["at_epoch"] + 20
         out = router.route_turn("guest turn")
     expected = spark_signal(router._spark_history, now=state["now"])
-    assert out["condition54"][18:54] == expected["vector36"]
+    from beastbox.cond62 import float32 as _f32
+    assert out["condition54"][18:54] == [_f32(v) for v in expected["vector36"]]
     assert out["summary"]["spark_signal"]["applied"] is True
     assert out["summary"]["spark_signal"]["norm"] == expected["sidecar"]["norm"]
     assert out["summary"]["spark_signal"]["blocks"]["respark"]["source"] == "RECORDED-derived"
@@ -414,7 +416,8 @@ def test_talk_reages_onyxx_spark_and_prefers_fresh_block():
     vec, receipt = talk_mod.condition62_from_dyn12(
         dyn12, record, None, spark_block=fresh,
         now=rows[-1]["at_epoch"] + 20)
-    assert vec[18:54] == fresh["vector36"]
+    from beastbox.cond62 import float32 as _f32
+    assert vec[18:54] == [_f32(v) for v in fresh["vector36"]]
     assert receipt["spark_signal"]["applied"] is True
     assert receipt["spark_signal"]["presence"] == "PRESENT"
     assert receipt["spark_signal"]["source"] == "fresh_spark_block"
