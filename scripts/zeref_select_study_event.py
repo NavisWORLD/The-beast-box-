@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
 from zeref_license_registry import is_approved_study_source
+from zeref_self_study_training import teacher_recovery_review_verified
 
 
 def canonical(value: dict) -> str:
@@ -79,7 +80,7 @@ def _valid_taught_entry(entry):
         if (row.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
                 or provenance.get("narrator") != "teacher-recovery"
                 or provenance.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
-                or provenance.get("teacher_review_passed") is not True
+                or not teacher_recovery_review_verified(provenance)
                 or provenance.get("teacher_model") != "smollm2:360m"
                 or not isinstance(provenance.get("source_excerpt"), str)
                 or not provenance.get("source_excerpt")
@@ -162,6 +163,12 @@ def _event_for_entry(entry):
         event["teacher_review_passed"] = provenance.get(
             "teacher_review_passed")
         event["source_excerpt"] = provenance.get("source_excerpt") or ""
+        if row["narrator"] == "teacher-recovery":
+            event["teacher_review"] = provenance.get("teacher_review")
+            event["teacher_model_review_passed"] = (
+                provenance.get("recovery") or {}).get("teacher_model_review_passed",
+                                                        provenance.get("teacher_review_passed"))
+
     return event
 
 

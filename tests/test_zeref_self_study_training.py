@@ -168,3 +168,17 @@ def test_accepts_labelled_teacher_recovery_and_rejects_unlabelled():
     unlabelled = dict(row)
     unlabelled.pop("speaker_label")
     assert not validate_self_study_row(unlabelled)
+    from copy import deepcopy
+    false_pass = deepcopy(row)
+    false_pass["narration_provenance"]["teacher_review"] = "FAIL\nNot supported."
+    false_pass["narration_provenance"]["recovery"].update({
+        "teacher_model_review_passed": False, "deterministic_entailment_passed": True,
+        "review_basis": "deterministic-source-entailment", "teacher_review_passed": True,
+    })
+    assert not validate_self_study_row(false_pass)
+    contradicts = deepcopy(row)
+    contradicts["narration_provenance"]["recovery"]["teacher_review"] = "FAIL"
+    assert not validate_self_study_row(contradicts)
+    missing_literal = deepcopy(row)
+    missing_literal["narration_provenance"]["teacher_review"] = "PASS: maybe"
+    assert not validate_self_study_row(missing_literal)

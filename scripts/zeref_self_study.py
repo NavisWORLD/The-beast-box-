@@ -1586,31 +1586,38 @@ def recovery_review_prompt(topic: str, source: str, candidate: str) -> str:
 
 def deterministic_source_entailment(topic: str, candidate: str,
                                     abstract: str) -> bool:
-    """Prove a source-template candidate adds no unsupported content."""
+    """Measure an exact dictionary-template match, not general entailment.
+
+    Word-set overlap cannot detect reordered roles or lost negation.
+    Restrict this diagnostic to the admitted dictionary's literal first
+    definition and preserve its full ordered predicate. No source-match
+    measurement can turn a teacher FAIL into a PASS or admit a lesson.
+    """
+    if not isinstance(topic, str) or not re.fullmatch(r"[A-Za-z][A-Za-z-]*", topic):
+        return False
+    source = " ".join(abstract.split())
     match = re.fullmatch(
-        r"The " + re.escape(topic) + r" is (.+)\.", candidate.strip(),
-        re.IGNORECASE)
+        r"The word " + re.escape(topic) + r" means (.+?)(?:\s*;\s*.+)?\.",
+        source, re.IGNORECASE)
     if not match:
         return False
-    source_words = set(content_words(abstract))
-    topic_words = set(content_words(topic))
-    predicate_words = set(content_words(match.group(1))) - topic_words
-    return bool(topic_words.issubset(source_words)
-                and len(predicate_words) >= 2
-                and predicate_words.issubset(source_words))
+    predicate = match.group(1).strip()
+    if not predicate or any(c in predicate for c in ",:;()"):
+        return False
+    expected = "The " + topic + " is " + predicate + "."
+    return (candidate.strip().casefold() == expected.casefold()
+            and candidate == narrate(topic, abstract)
+            and len(set(content_words(predicate))) >= 2)
 
 
 def recovery_review_decision(topic: str, candidate: str, abstract: str,
                              method: str, teacher_review: str) -> tuple[bool, bool, bool, str]:
     teacher_passed = _teacher_review_passed(teacher_review)
-    deterministic_passed = (
+    source_match = (
         method == "deterministic-source-template"
         and deterministic_source_entailment(topic, candidate, abstract))
-    passed = teacher_passed or deterministic_passed
-    basis = ("teacher-pass" if teacher_passed
-             else "deterministic-source-entailment" if deterministic_passed
-             else "rejected")
-    return passed, teacher_passed, deterministic_passed, basis
+    return teacher_passed, teacher_passed, source_match, (
+        "teacher-pass" if teacher_passed else "rejected")
 
 
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
@@ -1796,9 +1803,10 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "teacher_review_attempts": recovery_review_tries,
             "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
             "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
-            "teacher_review_passed": recovery_passed,
+            "teacher_review_passed": recovery_teacher_passed,
             "teacher_model_review_passed": recovery_teacher_passed,
             "deterministic_entailment_passed": deterministic_passed,
+            "deterministic_source_template_match": deterministic_passed,
             "review_basis": recovery_basis,
             "candidate_admitted": recovery_passed,
             "corrective_copy_examples": [
@@ -1823,7 +1831,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
                 "teacher_model": teacher_model,
                 "teacher_reply": teacher_reply,
                 "teacher_review": recovery_review[:500],
-                "teacher_review_passed": True,
+                "teacher_review_passed": recovery_teacher_passed,
                 "source_excerpt": excerpt,
                 "run_id": run_id,
                 "edited": False,
@@ -1997,9 +2005,10 @@ def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows:
             "candidate_admitted": passed,
             "teacher_review": review[:500],
             "teacher_review_attempts": tries,
-            "teacher_review_passed": passed,
+            "teacher_review_passed": teacher_passed,
             "teacher_model_review_passed": teacher_passed,
             "deterministic_entailment_passed": deterministic_passed,
+            "deterministic_source_template_match": deterministic_passed,
             "review_basis": basis,
             "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
             "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
@@ -2014,7 +2023,7 @@ def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows:
                           speaker_label=TEACHER_SPEAKER_LABEL,
                           zeref_attempt_text=old.get("zeref_narration", ""),
                           teacher_reply=teacher_reply, teacher_review=review[:500],
-                          teacher_review_passed=passed, recovery=recovery,
+                          teacher_review_passed=teacher_passed, recovery=recovery,
                           historical_source_teacher_reply=previous["teacher_reply"],
                           historical_source_run_id=previous.get("run_id"),
                           run_id=os.environ.get("GITHUB_RUN_ID"),
@@ -2225,10 +2234,11 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
             answer = str(narrated or "")
         narrator_name = narration_provenance.get("narrator")
         if narrator_name == TEACHER_RECOVERY_NARRATOR:
+            from zeref_self_study_training import teacher_recovery_review_verified
             recovery = narration_provenance.get("recovery") or {}
             valid_narration = (
                 narration_provenance.get("speaker_label") == TEACHER_SPEAKER_LABEL
-                and narration_provenance.get("teacher_review_passed") is True
+                and teacher_recovery_review_verified(narration_provenance)
                 and recovery.get("candidate_admitted") is True
                 and recovery.get("candidate") == answer
                 and recovery.get("candidate_sha256") == hashlib.sha256(
