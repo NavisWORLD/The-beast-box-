@@ -639,8 +639,9 @@ def hebbian_fast_step(state: dict, dyn12, lesson_text: str, step: int) -> dict:
     new_weights = stepped["weights"]
     delta = math.sqrt(sum((float(new_weights[i][j]) - float(weights[i][j])) ** 2
                           for i in range(12) for j in range(12)))
+    hebb_receipt = stepped.get("hebbian_receipt") or {}
     receipt = {
-        "applied": True,
+        "applied": bool(hebb_receipt.get("applied", delta > 1e-12)),
         "rule": stepped["rule"],
         "dt": HEBB_DT,
         "dt_eff": stepped["dt_eff"],
@@ -648,6 +649,14 @@ def hebbian_fast_step(state: dict, dyn12, lesson_text: str, step: int) -> dict:
         "state12_source": state_source,
         "weight_norm_before": before,
         "weight_norm_after": _norm(new_weights),
+        "intended_delta_norm": float(
+            hebb_receipt.get("intended_delta_norm") or 0.0),
+        "applied_delta_norm": float(
+            hebb_receipt.get("applied_delta_norm", delta) or 0.0),
+        "applied_threshold": float(
+            hebb_receipt.get("applied_threshold") or 1e-12),
+        "clip_fraction": float(hebb_receipt.get("clip_fraction") or 0.0),
+        "zero_reason": hebb_receipt.get("zero_reason"),
         "weight_delta_norm": delta,
         "weights_sha256": _sha(canonical({"weights": new_weights})),
     }
