@@ -654,6 +654,7 @@ def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
         "energy_measured": float(snapshot.energy_measured),
         "energy_deterministic": float(snapshot.energy_deterministic),
         "entropy54": float(snapshot.entropy54),
+        "measurement_v2": snapshot.measurement_v2,
         "polarity_entropy8": float(snapshot.polarity_entropy8),
         "output_condition54": output_vector,
     }
