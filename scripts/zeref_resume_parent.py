@@ -12,11 +12,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from beastbox.zeref_measurement_policy import (MEASURE_2026_12_27, round_report_passed,
+    approval_matches_report, finite_nonnegative, sha256_string)
 
 TAG_RE = re.compile(r"^zeref-006-cycle-(\d+)-([0-9a-f]+)$")
 
@@ -40,6 +44,13 @@ def release_record_ok(rec):
     tag = TAG_RE.fullmatch(rec.get("tag") or "")
     if tag is None or not sha.startswith(tag.group(2)):
         return False
+    if rec.get("round_policy")==MEASURE_2026_12_27:
+        if (rec.get("technical_report_verified") is not True
+                or not all(sha256_string(rec.get(key)) for key in
+                       ("checkpoint_sha256","parent_checkpoint_sha256","model_sha256",
+                        "tarball_sha256","recorded_tarball_sha256"))
+                or not all(finite_nonnegative(rec.get(key)) for key in ("chat_a_nll","chat_b_nll"))):
+            return False
     return True
 
 
@@ -76,17 +87,22 @@ def pin_scores_from_report(report):
     """The pin's own recorded set-A / set-B chat NLL (same pair_nll the gate uses), or None."""
     recipe = (report or {}).get("recipe") or {}
     a, b = recipe.get("chat_after_nll"), recipe.get("chat_b_after_nll")
-    if not all(isinstance(v, (int, float)) and v == v and v > 0 for v in (a, b)):
+    if not all(finite_nonnegative(v) and v > 0 for v in (a, b)):
         return None
     return {"chat_a": float(a), "chat_b": float(b)}
 
 
 def not_worse_than_pin(rec, pin_scores):
     """True when the release's own recorded A and B are both <= the pin's. Missing scores fail."""
+    if rec.get("round_policy")==MEASURE_2026_12_27:
+        # New policy: complete scores are mandatory, their direction is
+        # corrective education only. Legacy release comparisons stay intact.
+        return (rec.get("technical_report_verified") is True
+                and all(finite_nonnegative(rec.get(key)) for key in ("chat_a_nll","chat_b_nll")))
     if pin_scores is None:
         return True
     a, b = rec.get("chat_a_nll"), rec.get("chat_b_nll")
-    if not all(isinstance(v, (int, float)) and v == v for v in (a, b)):
+    if not all(finite_nonnegative(v) for v in (a, b)):
         return False
     return a <= pin_scores["chat_a"] and b <= pin_scores["chat_b"]
 
@@ -119,6 +135,8 @@ def _recorded_sha(text):
 def _gate_accepted(report):
     if report.get("accepted_as_next_training_parent") is not True:
         return False
+    if report.get("round_policy")==MEASURE_2026_12_27:
+        return round_report_passed(report)
     gate = report.get("gate")
     return isinstance(gate, dict) and bool(gate) and all(value is True for value in gate.values())
 
@@ -132,7 +150,15 @@ def record_from_tree(tree, tarball, recorded_tarball_sha, tag, cycle, list_index
     tarball_sha = hashlib.sha256(tarball.read_bytes()).hexdigest()
     parent = meta.get("parent_checkpoint_sha256")
     recipe = report.get("recipe") or {}
+    new_policy=report.get("round_policy")==MEASURE_2026_12_27
+    technical_verified=(approval_matches_report(approval,report,model_sha,meta.get("training_steps"))
+        and meta.get("checkpoint_sha256")==model_sha
+        and meta.get("parent_checkpoint_sha256")==report.get("parent_checkpoint_sha256")
+        and meta.get("dataset_sha256")==report.get("dataset_sha256")
+        and meta.get("canonical_lineage_root_sha256")==report.get("canonical_lineage_root_sha256")) if new_policy else None
     return {
+        "round_policy":report.get("round_policy"),
+        "technical_report_verified":technical_verified,
         "chat_a_nll": recipe.get("chat_after_nll"),
         "chat_b_nll": recipe.get("chat_b_after_nll"),
         "tag": tag,

@@ -67,6 +67,7 @@ from zeref_license_registry import (
     is_approved_study_origin, is_approved_study_source,
 )
 from zeref_study_quality import is_valid_narration, is_valid_zeref_narration
+from zeref_self_study_training import _literal_teacher_pass, teacher_recovery_review_verified
 
 # Spark live bridge (scripts/zeref_spark_live_bridge.py). Reads the live
 # forever-runner checkpoint and adds one Spark step into stage 3. The
@@ -273,6 +274,11 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
     if entry.get("status") != "studied":
         raise ValueError("study ledger entry is not a completed study")
     row = entry.get("taught_row") or {}
+    provenance = entry.get("narration_provenance") or {}
+    if row.get("narrator") == "teacher-recovery":
+        if (row.get("narration_provenance") != provenance
+                or not teacher_recovery_review_verified(provenance)):
+            raise ValueError("teacher recovery needs literal teacher PASS")
     narration = row.get("assistant") or entry.get("narration") or ""
     return {
         "event_id": entry.get("hash"),
@@ -290,6 +296,10 @@ def study_event_from_ledger_entry(entry: dict) -> dict:
             "teacher_review_passed"),
         "source_excerpt": (entry.get("narration_provenance") or {}).get(
             "source_excerpt") or "",
+        "teacher_review": provenance.get("teacher_review"),
+        "teacher_model_review_passed": (provenance.get("recovery") or {}).get(
+            "teacher_model_review_passed", provenance.get("teacher_review_passed")),
+
     }
 
 
@@ -359,7 +369,9 @@ def validate_study_event(event: dict) -> dict:
         elif event.get("narrator") == "teacher-recovery":
             if event.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE":
                 raise ValueError("teacher recovery needs TEACHER_NOT_BEAST_VOICE label")
-            if event.get("teacher_review_passed") is not True:
+            if (event.get("teacher_review_passed") is not True
+                    or not _literal_teacher_pass(event.get("teacher_review"))
+                    or event.get("teacher_model_review_passed") is not True):
                 raise ValueError("teacher recovery needs teacher PASS")
             valid = bool(topic) and (
                 is_valid_narration(topic, narration)

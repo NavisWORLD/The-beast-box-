@@ -1728,5 +1728,12 @@ def test_deterministic_source_entailment_reviews_extractive_candidate():
         "The caterpillar is the larva of a butterfly or moth.",
         "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
         "deterministic-source-template", "FAIL")
-    assert passed and deterministic and not teacher
-    assert basis == "deterministic-source-entailment"
+    assert not passed and deterministic and not teacher
+    assert basis == "rejected"
+    # Bag-of-words membership cannot prove an ordered definition or negation.
+    assert not S.deterministic_source_entailment(
+        "caterpillar", "The caterpillar is the butterfly of a larva or moth.",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.")
+    assert not S.deterministic_source_entailment(
+        "caterpillar", "The caterpillar is the larva of a butterfly or moth.",
+        "The word caterpillar means not the larva of a butterfly or moth ; leafworm.")

@@ -26,6 +26,29 @@ ALLOWED_LICENSES = STUDY_LICENSES
 _WORD = re.compile(r"[a-z0-9'-]+", re.I)
 
 
+def _literal_teacher_pass(review) -> bool:
+    """Reject asserted pass flags that contradict the retained verdict."""
+    return (isinstance(review, str) and bool(review.strip())
+            and review.strip().splitlines()[0].strip().upper() == "PASS")
+
+
+def teacher_recovery_review_verified(provenance) -> bool:
+    """One literal-review contract for the writer, landing and consumers."""
+    if not isinstance(provenance, dict):
+        return False
+    recovery = provenance.get("recovery")
+    if not isinstance(recovery, dict):
+        return False
+    return (provenance.get("teacher_review_passed") is True
+            and _literal_teacher_pass(provenance.get("teacher_review"))
+            and ("teacher_model_review_passed" not in recovery
+                 or recovery.get("teacher_model_review_passed") is True)
+            and ("teacher_review_passed" not in recovery
+                 or recovery.get("teacher_review_passed") is True)
+            and ("teacher_review" not in recovery
+                 or _literal_teacher_pass(recovery.get("teacher_review"))))
+
+
 def validate_self_study_row(row: dict) -> bool:
     """Return True only for complete, attributable, quality-checked TAUGHT rows."""
     if not isinstance(row, dict) or row.get("label") != "TAUGHT":
@@ -57,9 +80,8 @@ def validate_self_study_row(row: dict) -> bool:
                 or provenance.get("narrator") != "teacher-recovery"
                 or provenance.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"
                 or provenance.get("teacher_model") != "smollm2:360m"
-                or provenance.get("teacher_review_passed") is not True
+                or not teacher_recovery_review_verified(provenance)
                 or not str(provenance.get("teacher_reply") or "").strip()
-                or not str(provenance.get("teacher_review") or "").strip()
                 or not isinstance(provenance.get("source_excerpt"), str)
                 or not provenance.get("source_excerpt")
                 or not isinstance(provenance.get("narration_attempts"), list)
