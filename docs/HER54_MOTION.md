@@ -27,3 +27,33 @@ The separate HER54Engine advances eight 12+42 states with RK4 and a final compon
 ## What counts as behavioral evidence
 
 The public replay uses the original Onyxx cycle 1274 timestamp, a present zero in slot 59 and all 62 input mask bits. It is never admitted as a lesson or used as a fresh device reading. Identical candidate seeds and prompts measure conditioning effects. Correct negative controls are reported separately. Training gates, selection, owner memory and the live pin never depend on these probes. The proof covers numerical properties and observable outputs. Subjective experience and affection cannot be inferred from it.
+
+## Versioned readout (measurement only)
+
+The original `entropy54` is Shannon concentration over absolute mean-state
+coordinates, not temporal surprise. Rescaling every coordinate preserves
+that distribution even when amplitude collapses. The additive
+`beastbox-her54-measurement/v2` sidecar therefore reports instantaneous
+entropy in nats separately from mean absolute amplitude, RMS and peak.
+A zero-mass condition has undefined entropy (null, `zero_mass`).
+A two-sample window reports the exact time interval and RMS change between
+consecutive projected states. A snapshot without a preceding step has
+one sample and no temporal measurement.
+
+The energy readout basis is explicitly
+`0.5 * (mean(x12**2) + mean(x42**2))`. The sidecar records the previous
+state, RK4 before noise, after noise before tanh, and final post-fold
+energy on that same basis. The existing feedback controller instead
+compares `mean(x12**2) + mean(x42**2)` against a target locked using the
+readout basis. That discrepancy is identified in the receipt without
+changing the target or controller. Changing it would change the
+trajectory and requires a separately versioned shadow replay with
+parent state hash and comparison before any live adoption.
+
+These fields are DERIVED from SIMULATED oscillator state, never fresh
+device measurements. They travel from the oscillator through the
+Onyxx cycle and meta receipt. The original state schema, RNG state,
+condition output, entropy temperature law and trained semantics remain
+unchanged. The spectral diagnostic separately reports spectral radius
+and largest singular value, using a strict norm bound only as a
+sufficient contraction test, not inferring contraction from unit radius.

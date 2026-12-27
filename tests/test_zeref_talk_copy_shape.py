@@ -47,7 +47,8 @@ class TalkCopyShapeTest(unittest.TestCase):
     def setUpClass(cls):
         cls.forbidden = load_forbidden_texts(ROOT)
         cls.hashes = heldout_prompt_hashes()
-        cls.rows = build_talk_copy_rows(cls.forbidden, cls.hashes)
+        cls.rows = [r for r in build_talk_copy_rows(cls.forbidden, cls.hashes)
+                    if "browser_copy_provenance" not in r]
 
     def test_rows_cover_every_copy_kind(self):
         manifest = talk_copy_manifest(self.rows)
@@ -165,7 +166,8 @@ class TalkCopyShapeTest(unittest.TestCase):
         victim = self.rows[0]["user"]
         screened = build_talk_copy_rows(
             set(self.forbidden) | {victim.strip().lower()}, self.hashes)
-        self.assertLess(len(screened), len(self.rows))
+        self.assertLess(len([r for r in screened
+                             if "browser_copy_provenance" not in r]), len(self.rows))
         self.assertNotIn(victim, [row["user"] for row in screened])
 
     def test_encode_preserves_shape_and_never_falls_back_plain(self):

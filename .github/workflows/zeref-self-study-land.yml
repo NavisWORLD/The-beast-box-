@@ -86,7 +86,14 @@ jobs:
           def prompt_hash(s: str) -> str:
               return hashlib.sha256(normalize(s).encode("utf-8")).hexdigest()
 
-          heldout = set(json.load(open("/tmp/heldout-hashes.json"))["hashes"])
+          heldout_doc = json.load(open("/tmp/heldout-hashes.json"))
+          hashes = heldout_doc.get("hashes")
+          if (not isinstance(hashes, list) or not hashes
+                  or any(not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h) for h in hashes)
+                  or not re.fullmatch(r"[a-f0-9]{64}", str(heldout_doc.get("oracle_sha256", "")))
+                  or heldout_doc.get("oracle_unique_normalized") != len(set(hashes))):
+              raise ValueError("invalid or empty heldout hash screen; refusing landing")
+          heldout = set(hashes)
 
           # Prompts already landed on main (normalized) -> skip, never re-land.
           on_main = set()
@@ -105,6 +112,7 @@ jobs:
                   if normalize(p):
                       on_main.add(prompt_hash(p))
 
+          seen_batch = set()
           clean, held, skipped = [], [], {"not_taught": 0, "already_on_main": 0, "bad_narration": 0}
           with open("zeref/self-study-rows.jsonl") as f:
               for line in f:
@@ -117,7 +125,13 @@ jobs:
                       continue
                   answer = row.get("assistant", "")
                   topic = topic_from_prompt(row.get("user", "") or row.get("prompt", "")) or topic_from_answer(answer)
-                  if row.get("narrator") == "pinned-rawrphos":
+                  if row.get("narrator") == "teacher-recovery":
+                      provenance = row.get("narration_provenance")
+                      narration_ok = isinstance(provenance, dict) and bool(topic and (
+                          is_valid_narration(topic, answer)
+                          or is_valid_zeref_narration(topic, answer, provenance.get("source_excerpt", ""))
+                      ))
+                  elif row.get("narrator") == "pinned-rawrphos":
                       provenance = row.get("narration_provenance") or {}
                       narration_ok = bool(topic and is_valid_zeref_narration(
                           topic, answer, provenance.get("source_excerpt", "")
@@ -132,13 +146,16 @@ jobs:
                       continue
                   prompt = row.get("user", "") or row.get("prompt", "") or ""
                   norm = normalize(prompt)
-                  if not norm or prompt_hash(prompt) in heldout or prompt_hash(prompt) in on_main:
+                  if (not norm or prompt_hash(prompt) in heldout
+                          or prompt_hash(prompt) in on_main or prompt_hash(prompt) in seen_batch):
                       reason = ("empty-normalized-prompt" if not norm
                                 else "already-on-main" if prompt_hash(prompt) in on_main
+                                else "duplicate-in-source-batch" if prompt_hash(prompt) in seen_batch
                                 else "heldout-overlap")
                       held.append({"row": row, "reason": reason})
                   else:
                       clean.append(row)
+                      seen_batch.add(prompt_hash(prompt))
 
           with open("/tmp/clean.jsonl", "w") as f:
               for row in clean:
@@ -150,7 +167,7 @@ jobs:
                 f"not_taught={skipped['not_taught']} already_on_main={skipped['already_on_main']} "
                 f"bad_narration={skipped['bad_narration']}")
           for h in held:
-              print(f"HELD {h['reason']}: normalized={normalize(h['row'].get('user','') or h['row'].get('prompt',''))!r}")
+              print(f"HELD {h['reason']}: prompt_sha256={prompt_hash(h['row'].get('user','') or h['row'].get('prompt',''))}")
           with open("/tmp/counts.txt", "w") as f:
               f.write(f"clean={len(clean)}\nheld={len(held)}\n"
                       f"not_taught={skipped['not_taught']}\nalready_on_main={skipped['already_on_main']}\n"

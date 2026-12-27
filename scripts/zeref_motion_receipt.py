@@ -9,6 +9,21 @@ from beastbox.unified_math_backend import her54_step
 from world.her54_oscillator import HER54Engine
 
 
+def spectral_guard(operator):
+    """Sine boundedness does not imply contraction at unit spectral radius."""
+    p = np.asarray(operator, dtype=np.float64)
+    if p.ndim != 2 or p.shape[0] == 0 or p.shape[0] != p.shape[1]:
+        raise ValueError("operator must be a nonempty square matrix")
+    if not np.isfinite(p).all():
+        raise ValueError("operator must contain finite values")
+    sigma_max = float(np.linalg.norm(p, 2))
+    rho = float(np.max(np.abs(np.linalg.eigvals(p))))
+    if not math.isfinite(sigma_max) or not math.isfinite(rho):
+        raise ArithmeticError("nonfinite spectral diagnostic")
+    return {"rho": rho, "sigma_max": sigma_max,
+            "strict_global_contraction_sufficient": sigma_max < 1.0 - 1e-12}
+
+
 def measure(steps=512):
     p, lead = build_coupling_operator(54, 1.)
     x = 0.9 * lead
@@ -56,10 +71,10 @@ def measure(steps=512):
         high = max(high, float(np.abs(state).max()))
         min_move = min(min_move, float(np.linalg.norm(state-prev)))
     return {"steps": steps, "seed": 7, "label": "DERIVED numerical diagnostic",
-            "symmetric_sine": {"rho":float(np.max(np.abs(np.linalg.eigvalsh(p)))),
+            "symmetric_sine": {**spectral_guard(p),
                 "initial_norm_sq":start, "final_norm_sq":float(x@x),
                 "finite_time_log_stretch":sum(growth)/steps, "implementation_error":error},
-            "nonnormal_sine": {"rho":float(max(abs(np.linalg.eigvals(shear)))),
+            "nonnormal_sine": {**spectral_guard(shear),
                 "directional_gain":gain},
             "forced_identity": {"amplitude":a, "period":2, "max_error":periodic_error},
             "onyxx_rk4_tanh": {"peak_abs":high, "minimum_step_frobenius":min_move,

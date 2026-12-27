@@ -120,10 +120,7 @@ jobs:
           if [ -f appetite-data/zeref/appetite-state.json ]; then
             python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json || true
           fi
-          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/appetite/her54-receipt.json || true
-          if [ -s build/appetite/her54-receipt.json ]; then
-            python3 scripts/zeref_spark_receipt_bridge.py --receipt build/appetite/her54-receipt.json --out build/appetite/spark-receipt.json || true
-          fi
+          GH_TOKEN="${{ github.token }}" python3 scripts/zeref_spark_receipt_bridge.py --fetch-public --out build/appetite/spark-receipt.json
       - name: Fetch recorded dice table (RECORDED, sha-verified)
         run: |
           set -Eeuo pipefail

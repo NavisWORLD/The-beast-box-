@@ -10,7 +10,7 @@ is folded back inside the unit bound.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -21,6 +21,7 @@ DT = 0.01
 STEP_SCALE = 1.0
 NOISE_SIGMA = 0.003
 KERNEL_SIGMA = 0.5
+MEASUREMENT_SCHEMA = "beastbox-her54-measurement/v2"
 
 
 def _weights(dim: int) -> np.ndarray:
@@ -40,6 +41,49 @@ def _omega(x: np.ndarray, weights: np.ndarray) -> np.ndarray:
     return affinity
 
 
+
+def condition_measurements(condition54, previous_condition54=None, elapsed_s=None):
+    """Describe concentration and amplitude separately, with no drive feedback.
+
+    The Shannon entropy of normalized absolute coordinates is invariant to
+    positive rescaling and is not temporal novelty. An all-zero condition
+    has no distribution; do not report it as a measured low entropy.
+    The optional window contains precisely the two consecutive conditions.
+    """
+    values = np.asarray(condition54, dtype=np.float64)
+    if values.shape != (54,) or not np.isfinite(values).all():
+        raise ValueError("condition54 must contain 54 finite coordinates")
+    amplitude = np.abs(values)
+    peak = float(amplitude.max())
+    scaled = amplitude / peak if peak else amplitude
+    probabilities = scaled / scaled.sum() if peak else scaled
+    nonzero = probabilities[probabilities > 0.0]
+    entropy = float(-np.sum(nonzero * np.log(nonzero))) if peak else None
+    result = {
+        "entropy54_nats": entropy,
+        "entropy54_status": "defined" if peak else "zero_mass",
+        "entropy54_basis": "instantaneous normalized absolute condition54 coordinates",
+        "entropy54_max_nats": math.log(54),
+        "amplitude_mean_abs": float(amplitude.mean()),
+        "amplitude_rms": float(np.sqrt(np.mean(scaled ** 2)) * peak),
+        "amplitude_peak_abs": peak,
+        "window": {"samples": 1, "elapsed_s": None, "condition_rms_delta": None},
+    }
+    if previous_condition54 is not None:
+        prior = np.asarray(previous_condition54, dtype=np.float64)
+        if prior.shape != (54,) or not np.isfinite(prior).all():
+            raise ValueError("previous condition54 must contain 54 finite coordinates")
+        if elapsed_s is None or not math.isfinite(elapsed_s) or elapsed_s <= 0:
+            raise ValueError("a two-sample window requires positive finite elapsed time")
+        delta = values - prior
+        result["window"] = {
+            "samples": 2,
+            "elapsed_s": float(elapsed_s),
+            "condition_rms_delta": float(np.sqrt(np.mean(delta ** 2))),
+        }
+    return result
+
+
 @dataclass(frozen=True)
 class HER54Snapshot:
     time: float
@@ -52,6 +96,7 @@ class HER54Snapshot:
     breathing: float
     entropy54: float
     polarity_entropy8: float
+    measurement_v2: dict = field(default_factory=dict)
 
 
 class HER54Engine:
@@ -169,6 +214,8 @@ class HER54Engine:
         drive42 = self._bounded_drive(ext_drive42, (N, 42))
         h = self.dt * self.step_scale
         t = self.time
+        prior_condition54 = np.concatenate((self.x12.mean(axis=0), self.x42.mean(axis=0)))
+        prior_energy = self._energy_metric(self.x12, self.x42)
         k1_12, k1_42 = self._derivatives(self.x12, self.x42, t, drive12, drive42)
         k2_12, k2_42 = self._derivatives(
             self.x12 + 0.5 * h * k1_12, self.x42 + 0.5 * h * k1_42,
@@ -188,6 +235,7 @@ class HER54Engine:
         if apply_noise and self.noise_sigma:
             self.x12 += self.rng.normal(0.0, self.noise_sigma, self.x12.shape)
             self.x42 += self.rng.normal(0.0, self.noise_sigma, self.x42.shape)
+        energy_before_fold = self._energy_metric(self.x12, self.x42)
         # Hard bound: tanh folds the state into (-1, 1) every step. Smooth,
         # sign preserving, near identity for small values, so receipts and
         # downstream [-1, 1] contracts hold without a clipping kink.
@@ -195,13 +243,22 @@ class HER54Engine:
         self.x42 = np.tanh(self.x42)
         self.time += h
         self.steps += 1
-        return self.snapshot(energy_deterministic=energy_deterministic)
+        return self.snapshot(
+            energy_deterministic=energy_deterministic,
+            prior_condition54=prior_condition54,
+            elapsed_s=h,
+            prior_energy=prior_energy,
+            energy_before_fold=energy_before_fold,
+            noise_applied=bool(apply_noise and self.noise_sigma),
+        )
 
     @staticmethod
     def _energy_metric(x12, x42):
         return float(0.5 * (np.mean(x12**2) + np.mean(x42**2)))
 
-    def snapshot(self, energy_deterministic=None) -> HER54Snapshot:
+    def snapshot(self, energy_deterministic=None, *, prior_condition54=None,
+                 elapsed_s=None, prior_energy=None, energy_before_fold=None,
+                 noise_applied=None) -> HER54Snapshot:
         projection12 = np.sum(self.x12 * self.w12[None, :], axis=-1)
         projection42 = np.sum(self.x42 * self.w42[None, :], axis=-1)
         polarity = 0.4 * projection12 + 0.6 * projection42
@@ -219,6 +276,28 @@ class HER54Engine:
         pole_mass = np.abs(polarity)
         pole_mass /= pole_mass.sum() + 1e-12
         polarity_entropy8 = float(-np.sum(pole_mass * np.log(pole_mass + 1e-12)))
+        # These stages use one readout basis. The legacy feedback controller
+        # still compares twice that basis against its target. Report that
+        # distinction; do not change the oscillator or the target lock.
+        measurement_v2 = {
+            "schema": MEASUREMENT_SCHEMA,
+            "label": "DERIVED",
+            "state_label": "SIMULATED",
+            "condition": condition_measurements(
+                condition54, prior_condition54, elapsed_s),
+            "energy": {
+                "basis": "0.5 * (mean(x12**2) + mean(x42**2))",
+                "prior_post_fold": prior_energy,
+                "rk4_pre_noise": (float(energy_deterministic)
+                                   if prior_energy is not None else None),
+                "post_noise_pre_fold": energy_before_fold,
+                "post_fold": energy_measured,
+                "noise_applied": noise_applied,
+                "legacy_feedback_basis": "mean(x12**2) + mean(x42**2)",
+                "legacy_feedback_target": self.e_target,
+                "legacy_target_lock_basis": "readout energy",
+            },
+        }
         return HER54Snapshot(
             time=self.time,
             x12=self.x12.copy(),
@@ -230,4 +309,5 @@ class HER54Engine:
             breathing=breathing,
             entropy54=entropy54,
             polarity_entropy8=polarity_entropy8,
+            measurement_v2=measurement_v2,
         )

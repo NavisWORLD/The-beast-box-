@@ -458,6 +458,10 @@ def test_producer_direct_signal_real_tick_hash_and_failure_expiry(tmp_path):
     d = tmp_path / "zeref"
     state = json.loads((d / "state.json").read_text())
     direct = json.loads((d / "cond62-spark.json").read_text())
+    latest = json.loads((d / "latest.json").read_text())
+    assert latest["cond62_spark"] == direct
+    assert latest["tick"] == direct["source_head_tick"]
+    assert latest["hash"] == direct["source_head_sha256"]
     expected = fresh_spark_block(now=4060.0, ticks=load_ticks(str(d / "ticks.jsonl"), 600))
     assert direct["vector36"] == expected["vector36"]
     assert direct["mask36"] == expected["mask36"] == [True]*36
@@ -468,6 +472,7 @@ def test_producer_direct_signal_real_tick_hash_and_failure_expiry(tmp_path):
     assert direct["source_tail_rows"] == 52
     bad = tick(tmp_path, 4060.0 + 181, receipt(ok=False))
     stale = json.loads((d / "cond62-spark.json").read_text())
+    assert json.loads((d / "latest.json").read_text())["cond62_spark"] == stale
     assert stale["tick"] == 52 and stale["source_head_tick"] == bad["tick"]
     assert stale["presence"] == "STALE"
     assert stale["vector36"] == [0.0]*36 and stale["mask36"] == [False]*36

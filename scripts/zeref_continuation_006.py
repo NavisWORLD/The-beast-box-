@@ -811,7 +811,7 @@ def grouped_backward(model,batch,y,m,game_n,cond):
  return torch.tensor(total)
 def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0,ema_decay=None,dose_tolerance=0.0,selection_chat_a_bar=None):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
- from collections import defaultdict
+ from collections import defaultdict, Counter
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
  parent=load_checkpoint(parent_path,load_training_state=True)
  model=parent["model"];cond54_bank()
@@ -848,7 +848,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    "drop":COND54_DROP,
    "tick_synapse":{"enabled":bool(TICK_SYNAPSE),"eta":2e-4,"decay":1e-3,
     "delta_norm_cap":0.002,"round_net_cap":0.02,
-    "block_norm_caps":[0.25,0.15],"updates":0,"absent_updates":0,
+    "block_norm_caps":[0.25,0.15],"updates":0,"applied_updates":0,"attempted_updates":0,"absent_updates":0,
+    "applied_threshold":1e-9,"updates_semantics":"applied_delta_norm_strictly_above_threshold",
     "dropped_rows":0,"kappa_mean_total":0.0,
     "spark_columns_18_53_delta_norm_total":0.0,
     "step_columns_54_61_delta_norm_total":0.0,
@@ -983,6 +984,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  gs=torch.Generator().manual_seed(seed^0x57E9)  # step-signal virtual draw stream (flag on only); g, gc, gm unchanged
  logs=[];best=None;min_score=None;gnorms=[];SKIPPED.clear()
  recorded_steps={}
+ tick_round_start=model.cond_in.weight.detach().clone() if TICK_SYNAPSE and step_counters is not None else None
+ kept_tick_receipt=None
+ if tick_round_start is not None:
+  from rawrphos.architecture.model import tick_synapse_checkpoint_receipt
+  STEP_INFO["tick_synapse"]["round_start_weights"]=tick_synapse_checkpoint_receipt(model)
  # Absorption fix 2026-12-22: EMA decay is per candidate from the recipe
  # grid (candidate 1 paired at 0.90 against proven 0.98). The control
  # variant passes no decay and keeps the env default exactly as before.
@@ -1000,6 +1006,15 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # Bounded fresh: newest lessons tranche capped in the recipe module,
   # TAUGHT rows keep full fresh weight, everything else weight 1.
   chat_weights=torch.tensor([row_fresh_weight(r,fresh_weight) for r in chat_pool],dtype=torch.float)
+ # Actual encoded pool and sampler weights, distinct from the JSONL join receipt.
+ study_pool={}
+ for _sr in chat_pool:
+  _key=_sr.get("study_source_row_sha256")
+  if _key:
+   _rec=study_pool.setdefault(_key,{"encoded_repeats":0,"sampling_weight":row_fresh_weight(_sr,fresh_weight) if chat_weights is not None else 1.0})
+   _rec["encoded_repeats"]+=1
+ print("ZEREF_006_STUDY_ENCODED_POOL="+json.dumps({"rows":study_pool},sort_keys=True),flush=True)
+ study_applied={}
  fresh_receipt=fresh_tranche_guard(chat_pool,fresh_weight)  # fail closed: marker dropped in transit (run 106) never trains at weight 1
  print("ZEREF_006_RECIPE="+json.dumps({"chat_per_batch":chat_pb,"pretrain_per_batch":pre_pb,"eval_every":eval_ev,"fresh_weight":fresh_weight,"ema_decay":decay,"dose_tolerance":dose_tolerance,"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":fresh_receipt["fresh_tranche_rows"],"fresh_tranche_weight":fresh_receipt["fresh_tranche_weight"],"lessons_006_rows":fresh_receipt["lessons_006_rows"],"selection_chat_a_bar":selection_chat_a_bar,"chat_rows":len(chat_pool)}),flush=True)
  t0=time.perf_counter();applied=0;attempted=0
@@ -1126,6 +1141,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if recorded_batch:
    recorded_steps[n+1]=recorded_receipt_counts(recorded_batch)
    print("ZEREF_006_RECORDED_COND62_APPLIED="+json.dumps({"step":n+1,**recorded_steps[n+1]},sort_keys=True),flush=True)
+  if study_pool:
+   _study_draws=Counter(r["study_source_row_sha256"] for r in batch if r.get("study_source_row_sha256"))
+   if _study_draws:
+    study_applied[n+1]=dict(_study_draws)
+    print("ZEREF_006_STUDY_APPLIED="+json.dumps({"step":n+1,"source_row_draws":dict(_study_draws)},sort_keys=True),flush=True)
   if TICK_SYNAPSE and step_counters is not None and cond is not None:
    # Tick synapse injection: per-row covariance delta into cond_in
    # columns 18-53 and 54-61, kappa from runner phase slots 57-58
@@ -1141,8 +1161,13 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     cond[:,model.state_width:model.state_width+8],_post_rows,
     trace_state=tick_trace_state,tick_id=f"applied-{applied}",
     runner_age_s=0.0,learning_event=True,dropped=dropped)
-   _acc=STEP_INFO["tick_synapse"];_acc["updates"]+=1
-   if not _syn["applied"]:_acc["absent_updates"]+=1
+   _acc=STEP_INFO["tick_synapse"];_acc["attempted_updates"]+=1
+   if _syn["applied"]:
+    _acc["updates"]+=1;_acc["applied_updates"]+=1
+   else:_acc["absent_updates"]+=1
+   for _band in ("spark","step"):
+    _acc[_band+"_round_tick_displacement_norm"]=_syn.get(_band+"_round_displacement_after")
+    _acc[_band+"_last_intended_applied_cosine"]=_syn.get(_band+"_intended_applied_cosine")
    _acc["dropped_rows"]+=_syn["dropped_rows"]
    _acc["kappa_mean_total"]+=_syn["kappa_mean"] or 0.0
    _acc["trace_norm_after"]=_syn["trace_norm_after"]
@@ -1167,7 +1192,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    # drift more than the tolerance above it. Kind is recorded so the
    # effective dose receipt knows raw from EMA parent averaging.
    def consider(score,kind,clone):
-    nonlocal best,min_score
+    nonlocal best,min_score,kept_tick_receipt
     # Dose is applied optimizer steps, not attempts: a spike-skipped
     # batch never updates the weights or the EMA, so parent weight
     # and effective dose computed from the attempt number overstate
@@ -1178,6 +1203,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     if min_score is None or score<min_score:min_score=score
     if snapshot_replaces_kept(score,applied,best[0] if best else None,best[4] if best else 0,min_score,dose_tolerance,selection_chat_a_bar):
      best=(score,n+1,clone(),kind,applied)
+     if tick_round_start is not None:
+      kept_tick_receipt=json.loads(json.dumps(STEP_INFO["tick_synapse"]))
+      kept_tick_receipt["kept_checkpoint"]=tick_synapse_checkpoint_receipt(model,tick_round_start)
+      kept_tick_receipt["kept_checkpoint"].update({"kind":kind,"applied_optimizer_steps":applied,
+       "tick_history_semantics":"actual_raw_updates_through_kept_step_not_isolated_ema_contribution"})
    c=chat_eval(model)
    consider(c,"raw",lambda:{k:v.detach().clone() for k,v in model.state_dict().items()})
    if ema is not None:  # 008: also score the running-average weights; same selection rule
@@ -1196,6 +1226,19 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"optimizer_group_lrs":group_lrs,"optimizer_group_params":[len(g["params"]) for g in opt.param_groups],"elapsed_s":round(time.perf_counter()-t0,3)})
  if best is not None:
   model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_applied_steps":best[4],"best_in_cycle_skipped_before_kept":best[1]-best[4],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[4]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[4],decay,best[3])})
+ if tick_round_start is not None:
+  _terminal=STEP_INFO["tick_synapse"]
+  if kept_tick_receipt is None:
+   kept_tick_receipt=json.loads(json.dumps(_terminal))
+   kept_tick_receipt["kept_checkpoint"]=tick_synapse_checkpoint_receipt(model,tick_round_start)
+   kept_tick_receipt["kept_checkpoint"].update({"kind":"raw","applied_optimizer_steps":applied,
+    "tick_history_semantics":"actual_raw_updates_through_kept_step"})
+  else:
+   kept_tick_receipt["terminal_round_accounting"]={k:_terminal[k] for k in
+    ("attempted_updates","applied_updates","absent_updates")}
+  kept_tick_receipt["kept_checkpoint_restore"]=tick_synapse_checkpoint_receipt(
+   model,expected_sha256=kept_tick_receipt["kept_checkpoint"]["weights_sha256"])
+  STEP_INFO["tick_synapse"]=kept_tick_receipt
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
@@ -1211,6 +1254,16 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   "pool_invalid":sum(has_recorded(r) and recorded_cond62(r) is None for r in chat_pool),"kept_through_step":_rec_kept_through,"kept":_rec_kept}
  logs.append({"recorded_cond62_training":_rec_report})
  print("ZEREF_006_RECORDED_COND62_TRAINING="+json.dumps(_rec_report,sort_keys=True),flush=True)
+ # Only sample draws in the retained snapshot prefix count as kept exposure.
+ # No claim of a semantic improvement is made from exposure alone.
+ _study_kept_through=best[1] if best is not None else attempted
+ _study_kept=Counter()
+ for _n,_draws in study_applied.items():
+  if _n<=_study_kept_through:_study_kept.update(_draws)
+ _study_summary={"study_training":{"scope":"current_variant_invocation", "encoded_pool":study_pool,"applied_draws_by_step":study_applied,
+                  "kept_through_step":_study_kept_through,"kept_applied_draws":dict(_study_kept)}}
+ logs.append(_study_summary)
+ print("ZEREF_006_STUDY_TRAINING="+json.dumps(_study_summary,sort_keys=True),flush=True)
  logs.append({"skipped_batches":list(SKIPPED),"spike_x":SPIKE_X,"grad_norm_median":statistics.median(gnorms) if gnorms else None})
  return model,opt,g,logs
 def pair_nll(model,rows):
@@ -1381,6 +1434,12 @@ def split_final_state(parent,selection_bars_actual=None):
  _sel_step=step_infos.get(best["index"])
  if isinstance(_sel_step,dict) and _sel_step:
   STEP_INFO.clear();STEP_INFO.update(json.loads(json.dumps(_sel_step)))
+  _synapse=STEP_INFO.get("tick_synapse") or {}
+  _kept=_synapse.get("kept_checkpoint") or {}
+  if _kept.get("weights_sha256"):
+   from rawrphos.architecture.model import tick_synapse_checkpoint_receipt
+   _synapse["split_checkpoint_restore"]=tick_synapse_checkpoint_receipt(
+    model,expected_sha256=_kept["weights_sha256"])
   COND_INFO.update({"step_signal":STEP_INFO,
    "step_sample_range":STEP_INFO.get("step_sample_range"),
    "step_slots":"54-61","step_labels":STEP_INFO.get("labels")})
@@ -1448,12 +1507,24 @@ def main(recovery=False):
  if CHAT_MIX.is_file():
   raw_chat=CHAT_MIX.read_bytes();chat_digest=sha(raw_chat)
   from zeref_served_shape import encode_chat_row
+  from zeref_self_study_join import canonical as study_canonical, digest as study_digest
+  study_tracked={}
+  study_receipt_path=CHAT_MIX.with_name("self-study-join.json")
+  if study_receipt_path.is_file():
+   _study_receipt=json.loads(study_receipt_path.read_text())
+   if _study_receipt.get("status")=="screened":
+    if _study_receipt.get("mix_after_sha256")!=chat_digest:raise ValueError("self-study mix receipt mismatch")
+    for _r in _study_receipt["rows"]:
+     for _h in _r.get("mix_row_sha256s",[_r["mix_row_sha256"]]):study_tracked[_h]=_r["source_row_sha256"]
   served_probe_rows=[]
   for r in map(json.loads,raw_chat.splitlines()):
    if r.get("mode")!="chat":continue
    example=M12.encode_row(tokenizer.encode,r) if MOUTH12 else encode_chat_row(tokenizer.encode,r)
    if example is None:continue
    chat_pool.append(M12.pool_entry(example))  # one builder both lanes: preserves fresh_tranche (plain inline dict dropped it)
+   if study_tracked:
+    _study_key=study_tracked.get(study_digest(study_canonical(r)))
+    if _study_key:chat_pool[-1]["study_source_row_sha256"]=_study_key
    if r.get("served_shape") is True:served_probe_rows.append(r)
  else:
   served_probe_rows=[]
@@ -1559,7 +1630,7 @@ def main(recovery=False):
    split_candidate_step(int(os.environ["ZEREF_006_PHASE_CANDIDATE"]),parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed,retention,selection_bars_actual);return
   if PHASE=="final":control,cands,best_c=split_final_state(parent,selection_bars_actual)
   else:
-   cands=[];best_c=None;best_rec=None;c_t0=time.perf_counter()
+   cands=[];best_c=None;best_rec=None;best_step_info=None;c_t0=time.perf_counter()
   for ci in (range(N_CANDIDATES) if PHASE=="all" else ()):
    if ci>0 and CAND_BUDGET_S and time.perf_counter()-c_t0>CAND_BUDGET_S:
     print("ZEREF_006_CANDIDATE_SKIPPED="+json.dumps({"index":ci,"reason":"candidate time budget","budget_s":CAND_BUDGET_S}),flush=True);break
@@ -1572,8 +1643,12 @@ def main(recovery=False):
    cands.append(rec);print("ZEREF_006_CANDIDATE="+json.dumps(rec,sort_keys=True),flush=True)
    if best_c is None or challenger_replaces(best_rec,rec,selection_bars_actual):
     best_rec=rec;best_c=(score_c,ci,m_c,o_c,g_c,l_c,list(SKIPPED),OPT_RESUME[-1] if OPT_RESUME else None)
+    best_step_info=json.loads(json.dumps(STEP_INFO))
    del m_c,o_c
   _,sel_i,model,opt,torch_generator,logs,_sk,_ol=best_c
+  if PHASE=="all" and best_step_info is not None:
+   STEP_INFO.clear();STEP_INFO.update(best_step_info)
+   COND_INFO["step_signal"]=STEP_INFO
   SKIPPED[:]=_sk
   if _ol is not None:OPT_RESUME.append(_ol)
   SEL=next(c for c in cands if c["index"]==sel_i);SEL_LR=SEL["lr"]  # == cands[sel_i] in the single process
@@ -1766,6 +1841,7 @@ def main(recovery=False):
   "served_shape_probe":served_shape_probe,
   "recorded_cond62_ab":recorded_ab,
   "recorded_cond62_training":next((r["recorded_cond62_training"] for r in logs if "recorded_cond62_training" in r),{"status":"unmeasured","reason":"selected snapshot lacks receipt"}),
+  "study_training":next((r["study_training"] for r in logs if "study_training" in r),{"status":"unmeasured","reason":"selected snapshot has no study exposure receipt"}),
   "talk_copy_probe":talk_copy_probe,
   "rigetti_on_off":{"on_candidate":{"heldout_nll":new_held,"chat_nll":new_chat,"retention_nll":new_ret,**trial,
       "unique_actions":len({r["legal_action"] for r in trial_out if r["legal_action"]})},
