@@ -35,6 +35,7 @@ def test_recorded_cond_wins_and_unlabelled_is_absent(monkeypatch):
     bank = [[float(i)] * 54 for i in range(64)]
     rec = {"cond_cluster": "subject:math",
            "recorded_cond62": [0.5] * 62,
+           "recorded_cond62_mask": [True] * 62,
            "recorded_cond_source": "RECORDED talk cond62 receipt"}
     assert Z.cond54_pick(bank, rec, 3) == [0.5] * 54
     unlabelled = {"recorded_cond62": [0.5] * 62}

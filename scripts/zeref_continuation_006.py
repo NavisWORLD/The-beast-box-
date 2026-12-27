@@ -258,16 +258,12 @@ def cond54_cluster_key(row):
  principle move. DERIVED assignment, not a recorded live state."""
  c=row.get("cond_cluster") if isinstance(row,dict) else None
  return str(c) if c else None
+from zeref_recorded_cond62_train import (recorded_cond62, has_recorded,
+ override_recorded, receipt_counts as recorded_receipt_counts)
 def cond54_recorded(row):
- """Exact recorded cond54 slice for a row recorded live, or None.
- Only a finite 62-wide recorded_cond62 with a source label counts;
- anything else is absent, never invented."""
- if not isinstance(row,dict):return None
- v=row.get("recorded_cond62")
- if not (isinstance(v,(list,tuple)) and len(v)==62 and row.get("recorded_cond_source")):return None
- try:out=[float(x) for x in v[:54]]
- except (TypeError,ValueError):return None
- return out if all(math.isfinite(x) for x in out) else None
+ """Compatibility slice for existing bank callers. Full training uses cond62."""
+ rec=recorded_cond62(row)
+ return rec[0][:54] if rec is not None else None
 def cond54_pick(bank,row,pos):
  """Bank vector for one row. Recorded cond wins in every mode (it is
  the state the row was actually recorded under). Cluster mode pairs
@@ -275,6 +271,7 @@ def cond54_pick(bank,row,pos):
  by per-row hash; time mode (default) by batch position."""
  rec=cond54_recorded(row)
  if rec is not None:return rec
+ if has_recorded(row):return [0.]*54  # invalid claimed recording is unconditioned
  if COND54_PAIR=="cluster":
   ck=cond54_cluster_key(row)
   if ck:return bank[int(sha(ck.encode())[:12],16)%len(bank)]
@@ -442,24 +439,21 @@ def cond54_ab(model,rows):
  res["gain_abs_sum"]=float(model.cond_gain.detach().abs().sum());res["gain_nonzero_slots"]=int((model.cond_gain.detach().abs()>1e-9).sum())
  model.train();return res
 def cond_cluster_ab(model,rows):
- """REPORT-ONLY conditioned measurement on heldout rows that carry a
- cond_cluster or a recorded cond62: real pairing vs shuffled pairing
- (cluster rotated to the next cluster / recorded vector rotated to
- the next row) vs zeros vs unconditioned. This is a measurement with
+ """REPORT-ONLY conditioned measurement on heldout rows carrying a
+ DERIVED cond_cluster: real pairing vs shuffled pairing (cluster
+ rotated to the next cluster) vs zeros vs unconditioned. Actual
+ recorded cond62 pairs get their own full-width training-pool A/B. This is a measurement with
  a corrective action, never a gate, selection, or promotion input:
  behavioral blockers stay disabled and a real>=shuffled result calls
  for more cluster dose, lower cond drop, or a gradient check, not
  for stopping growth. No claim is made from a single round."""
  bank=cond54_bank()
- usable=[r for r in rows if cond54_recorded(r) is not None or cond54_cluster_key(r)]
+ usable=[r for r in rows if not has_recorded(r) and cond54_cluster_key(r)]
  if not (bank and model.config.cond54 and len(usable)>=2):return None
  clusters=sorted({cond54_cluster_key(r) for r in usable if cond54_cluster_key(r)})
  rotate={c:clusters[(i+1)%len(clusters)] for i,c in enumerate(clusters)} if len(clusters)>1 else {}
  def real(r):return cond54_pick(bank,r,0)
  def shuffled(r):
-  recs=[cond54_recorded(x) for x in usable]
-  if cond54_recorded(r) is not None:
-   i=usable.index(r);return recs[(i+1)%len(usable)] or real(r)
   ck=cond54_cluster_key(r)
   if ck in rotate:return bank[int(sha(rotate[ck].encode())[:12],16)%len(bank)]
   return bank[(cond54_key(r)*7+len(bank)//2+1)%len(bank)]
@@ -482,8 +476,70 @@ def cond_cluster_ab(model,rows):
   "promotion_input":False,"blocker":False,
   "corrective_action":("none; keep measuring" if res["real"]<res["shuffled"] else
    "real not below shuffled: raise cluster/recorded dose, lower ZEREF_COND54_DROP for paired rows, verify cond_in gradient norms; do not block growth or promotion on this measurement"),
-  "label":"conditioned heldout measurement; cluster pairing DERIVED deterministic assignment, recorded rows RECORDED cond62; gate scoring unconditioned unchanged"})
+  "label":"conditioned heldout measurement; cluster pairing DERIVED deterministic assignment; actual recorded pairs measured separately; gate scoring unconditioned unchanged"})
  model.train();return res
+def recorded_cond62_ab(model,rows):
+ """Report on actual recorded training-pool pairs, never label them heldout."""
+ valid=[];seen=set()
+ for r in rows:
+  rec=recorded_cond62(r)
+  if rec is None:continue
+  key=(tuple(r["input"]),tuple(r["target"]),tuple(rec[0]),tuple(rec[1]))
+  if key in seen:continue
+  seen.add(key);valid.append((r,rec))
+  if len(valid)>=32:break
+ out={"schema":"recorded-cond62-ab/v1","cohort":"training_pool_not_heldout",
+      "report_only":True,"gate_input":False,"selection_input":False,"rows":len(valid)}
+ if not valid or not model.config.cond54 or model.config.cond_extra_dim!=8:
+  return {**out,"status":"unmeasured","reason":"no actual recorded cond62 rows or model not cond62"}
+ distinct=len({tuple(rec[0]) for _,rec in valid})
+ # Find an alternative genuinely different vector for each row, without
+ # swapping the last eight slots independently. Identical is not a control.
+ shuffled=[]
+ for i,(_,rec) in enumerate(valid):
+  candidates=[valid[(i+d)%len(valid)][1] for d in range(1,len(valid)) if valid[(i+d)%len(valid)][1][0]!=rec[0]]
+  shuffled.append(candidates[0] if candidates else None)
+ totals={k:{"loss":0.,"tokens":0,"correct":0,"exact":0,"logit_max_vs_zero":0.,"greedy_cases":0,"greedy_exact":0} for k in ("real","zero","shuffled")}
+ # Bounded greedy answer reproduction on at most four recorded training rows.
+ # This is not a secret/heldout copy test; the separate door probe still runs.
+ greedy_indices={i for i,(r,_) in enumerate(valid) if 0<sum(t!=-100 for t in r["target"])<=24}
+ greedy_indices=set(sorted(greedy_indices)[:4])
+ was_training=model.training;model.eval()
+ try:
+  with torch.inference_mode():
+   for i,(r,rec) in enumerate(valid):
+    x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]]);mask=(y!=-100)
+    arms={"zero":[0.]*62,"real":rec[0]}
+    if shuffled[i] is not None:arms["shuffled"]=shuffled[i][0]
+    reference=None
+    for arm,vec in arms.items():
+     c=torch.tensor(assemble_cond_rows(model,[vec[:54]],[vec[54:]]),dtype=torch.float32)
+     v=model(x,targets=y,condition54=c);logits=v["logits"]
+     if arm=="zero":reference=logits
+     d=totals[arm];d["loss"]+=float(v["loss"]);d["tokens"]+=int(mask.sum())
+     correct=(logits.argmax(-1)==y)&mask;d["correct"]+=int(correct.sum())
+     d["exact"]+=int(bool(correct[mask].all()))
+     d["logit_max_vs_zero"]=max(d["logit_max_vs_zero"],float((logits-reference).abs().max()))
+     if i in greedy_indices:
+      expected=[int(t) for t in r["target"] if t!=-100]
+      start=next(j for j,t in enumerate(r["target"]) if t!=-100)
+      seq=list(r["input"][:start+1]);matched=True
+      for wanted in expected:
+       nxt=int(model(torch.tensor([seq]),condition54=c)["logits"][0,-1].argmax())
+       if nxt!=wanted:matched=False;break
+       seq.append(nxt)
+      d["greedy_cases"]+=1;d["greedy_exact"]+=int(matched)
+ finally:model.train(was_training)
+ for arm,d in totals.items():
+  if arm=="shuffled" and distinct<2:out[arm]=None;continue
+  out[arm]={"mean_pair_nll":d["loss"]/len(valid),"teacher_forced_token_accuracy":d["correct"]/max(1,d["tokens"]),
+    "teacher_forced_exact_answers":d["exact"],"max_logit_delta_vs_zero":d["logit_max_vs_zero"],
+    "greedy_exact_target_tokens":d["greedy_exact"],"greedy_target_cases":d["greedy_cases"]}
+ out.update({"status":"measured" if distinct>=2 else "partial_no_distinct_shuffle","distinct_vectors":distinct,
+   "present_mask_counts":recorded_receipt_counts([{"status":"applied","mask":rec[1]} for _,rec in valid])["present_counts"],
+   "semantic_copy_claim":False})
+ return out
+
 EMA_DECAY=float(os.environ.get("ZEREF_006_EMA_DECAY","0.98"))  # 008 steadier training (0 = off)
 GRAD_CKPT=os.environ.get("ZEREF_006_GRAD_CKPT","1") not in ("0","false","False","")  # 2026-11-18 memory fix: rounds died of trainer RAM (14.8 GB on a 16 GB runner); checkpointing keeps the math, drops the retained t x t attention
 # 2026-11-18 late clock fix (Cory: "the clock is the killer now"). Same math, less wall time:
@@ -925,6 +981,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  gm=torch.Generator().manual_seed(seed^0x12D0)  # 12D text-dropout stream (flag on only); g and gc unchanged
  gs=torch.Generator().manual_seed(seed^0x57E9)  # step-signal virtual draw stream (flag on only); g, gc, gm unchanged
  logs=[];best=None;min_score=None;gnorms=[];SKIPPED.clear()
+ recorded_steps={}
  # Absorption fix 2026-12-22: EMA decay is per candidate from the recipe
  # grid (candidate 1 paired at 0.90 against proven 0.98). The control
  # variant passes no decay and keeps the env default exactly as before.
@@ -990,23 +1047,40 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   m12_on=MOUTH12 and model.config.cond54
   if m12_on:batch=M12.apply_dropout(batch,gm,M12.text_drop(),MOUTH12_INFO.setdefault("tally",{}))
   x,y,m=collate(batch)
-  cond=None;dropped=[False]*len(batch)
-  if model.config.cond54 and _COND_BANK:
-   dropped=[float(torch.rand(1,generator=gc))<COND54_DROP for _ in range(len(batch))]
-   rowsc=[[0.]*54 if dropped[j] else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
-   if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])  # state rows: their own recorded state12, spark slots zero
+  cond=None;dropped=[False]*len(batch);recorded_batch=[]
+  if model.config.cond54 and (_COND_BANK or any(has_recorded(r) for r in batch)):
+   # Preserve the existing synthetic dropout and step RNG consumption.
+   # A recording never gets a virtual step or a different state12.
+   if _COND_BANK:
+    dropped=[float(torch.rand(1,generator=gc))<COND54_DROP for _ in range(len(batch))]
+    rowsc=[[0.]*54 if dropped[j] else cond54_pick(_COND_BANK,batch[j],n*len(batch)+j) for j in range(len(batch))]
+   else:
+    rowsc=[[0.]*54 for _ in batch]
+   if m12_on:rowsc=M12.condition_rows(batch,lambda j:rowsc[j])
    step_vecs=None
    if step_counters is not None:
-    # Virtual step per row, independent of text. The 0.5 cond drop
-    # zeroes the step block on dropped bank rows; state12 rows keep
-    # their step vector (their cond row was never dropped).
     step_vecs=[]
     for j in range(len(batch)):
      if dropped[j] and batch[j].get("state12") is None:
       step_vecs.append([0.]*8)
-     else:
+     elif _COND_BANK or (m12_on and any(r.get("state12") is not None for r in batch)):
+      # Still draw the old virtual RNG even when overridden below, so
+      # synthetic rows after a recorded row stay on their original stream.
       _v,_c=step_row_vector(float(torch.rand(1,generator=gs)),float(torch.rand(1,generator=gs)),applied,step_counters)
       step_vecs.append(_v)
+     else:step_vecs.append([0.]*8)
+   for j,row in enumerate(batch):
+    if not has_recorded(row):continue
+    _drop=bool(dropped[j] and not (m12_on and row.get("state12") is not None))
+    _state,_steps,_receipt=override_recorded(row,rowsc[j],step_vecs[j] if step_vecs is not None else [0.]*8,_drop)
+    rowsc[j]=_state
+    if step_vecs is None and model.config.cond_extra_dim:step_vecs=[[0.]*8 for _ in batch]
+    if step_vecs is not None:step_vecs[j]=_steps
+    if not model.config.cond_extra_dim:
+     # Historical 54-wide models cannot consume the final eight slots.
+     _receipt["mask"][54:]=[False]*8
+    recorded_batch.append(_receipt)
+    dropped[j]=_receipt["status"]!="applied"
    cond=torch.tensor(assemble_cond_rows(model,rowsc,step_vecs),dtype=torch.float32)
   elif m12_on and any(r.get("state12") is not None for r in batch):
    step_vecs=None
@@ -1048,6 +1122,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    opt.zero_grad(set_to_none=True);continue
   gnorms.append(gn)
   opt.step();applied+=1
+  if recorded_batch:
+   recorded_steps[n+1]=recorded_receipt_counts(recorded_batch)
+   print("ZEREF_006_RECORDED_COND62_APPLIED="+json.dumps({"step":n+1,**recorded_steps[n+1]},sort_keys=True),flush=True)
   if TICK_SYNAPSE and step_counters is not None and cond is not None:
    # Tick synapse injection: per-row covariance delta into cond_in
    # columns 18-53 and 54-61, kappa from runner phase slots 57-58
@@ -1121,6 +1198,17 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
+ _rec_kept_through=best[1] if best is not None else attempted
+ _rec_kept={"applied":0,"dropped":0,"invalid":0,"present_counts":[0]*62}
+ for _n,_r in recorded_steps.items():
+  if _n>_rec_kept_through:continue
+  for _k in ("applied","dropped","invalid"):_rec_kept[_k]+=_r[_k]
+  _rec_kept["present_counts"]=[a+b for a,b in zip(_rec_kept["present_counts"],_r["present_counts"])]
+ _rec_kept["blocks"]={name:sum(_rec_kept["present_counts"][lo:hi]) for name,lo,hi in (("dyn12",0,12),("her54",12,18),("spark",18,54),("step",54,62))}
+ _rec_report={"scope":"selected variant invocation","pool_valid":sum(recorded_cond62(r) is not None for r in chat_pool),
+  "pool_invalid":sum(has_recorded(r) and recorded_cond62(r) is None for r in chat_pool),"kept_through_step":_rec_kept_through,"kept":_rec_kept}
+ logs.append({"recorded_cond62_training":_rec_report})
+ print("ZEREF_006_RECORDED_COND62_TRAINING="+json.dumps(_rec_report,sort_keys=True),flush=True)
  logs.append({"skipped_batches":list(SKIPPED),"spike_x":SPIKE_X,"grad_norm_median":statistics.median(gnorms) if gnorms else None})
  return model,opt,g,logs
 def pair_nll(model,rows):
@@ -1504,6 +1592,8 @@ def main(recovery=False):
     "cond_cluster":"subject:"+str(_r["subject"]) if _r.get("subject") else None})
   cond_cluster_report=cond_cluster_ab(model,_rows)  # measurement only; heldout never trained on
  except Exception as exc:cond_cluster_report={"error":type(exc).__name__,"report_only":True,"gate_input":False,"blocker":False}
+ try:recorded_ab=recorded_cond62_ab(model,chat_pool)
+ except Exception as exc:recorded_ab={"status":"unmeasured","error":type(exc).__name__,"report_only":True,"gate_input":False}
  # Candidate evaluation must NEVER use the heldout actions as training targets.
  temp=ROOT/"unreviewed-candidate"
  if recovery:kept_at=recovery_progress["applied_optimizer_steps"]
@@ -1672,6 +1762,8 @@ def main(recovery=False):
   "mouth12":MOUTH12_INFO or {"enabled":False},
   "cond54":{"enabled":bool(model.config.cond54),"gate_evaluation":"unconditioned (unchanged)","bank":COND_INFO or None,"report_only_ab_on_set_b":cond_report,"conditioned_measurement_lessons_heldout":cond_cluster_report},
   "served_shape_probe":served_shape_probe,
+  "recorded_cond62_ab":recorded_ab,
+  "recorded_cond62_training":next((r["recorded_cond62_training"] for r in logs if "recorded_cond62_training" in r),{"status":"unmeasured","reason":"selected snapshot lacks receipt"}),
   "talk_copy_probe":talk_copy_probe,
   "rigetti_on_off":{"on_candidate":{"heldout_nll":new_held,"chat_nll":new_chat,"retention_nll":new_ret,**trial,
       "unique_actions":len({r["legal_action"] for r in trial_out if r["legal_action"]})},
