@@ -176,6 +176,28 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
         hebbian["label"] = ("Onyxx cycle Hebbian plasticity receipt; "
                             "heartbeat is never learning")
 
+    # Cond62 receipt, additive: the shared builder run over this
+    # record at publish time, so Onyxx and live-math consumers read
+    # present mask, per-block ages, and labels from one contract.
+    # Vector values are the public cycle values already published in
+    # the record; the receipt carries mask, ages, and sha256.
+    cond62_block = None
+    try:
+        import sys as _sys
+        from pathlib import Path as _Path
+        _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+        from beastbox.cond62 import from_onyxx_record, parse_epoch
+        _now = parse_epoch(generated_at)
+        if _now is not None:
+            _built = from_onyxx_record(record, now=_now, scope="onyxx")
+            cond62_block = {**_built["receipt"],
+                            "vector62": _built["vector62"],
+                            "generated_at_utc": generated_at}
+    except Exception as exc:
+        cond62_block = {"schema": "beastbox-cond62/v1",
+                        "presence": "INVALID",
+                        "reason": f"cond62 builder failed: {type(exc).__name__}"}
+
     return {
         "schema": "zeref-onyxx-live-meta/v1",
         "generated_at_utc": generated_at,
@@ -270,6 +292,7 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                            else "applied" if hebbian["applied"]
                            else "not_applied"),
         "hebbian": hebbian,
+        "cond62": cond62_block,
     }
 
 
