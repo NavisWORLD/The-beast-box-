@@ -718,6 +718,35 @@ def _labelled_channel(block, keys, label):
             and math.isfinite(block[k])}
 
 
+def senses_for_turn(record, *, now):
+    """Live admission, separate from the historical record parser.
+
+    A published channel must still have a fresh verified opt-in inbox
+    receipt at inference. A replay cannot restart its 900 second clock.
+    No raw frames, audio, or inferred consent enter this adapter.
+    """
+    from beastbox.cond62 import parse_epoch
+    if not isinstance(record, dict):
+        return None
+    fields = record.get("onyxx_sensors")
+    fields = dict(fields) if isinstance(fields, dict) else {}
+    birth = parse_epoch((record.get("appetite") or {}).get("ts")
+                        if isinstance(record.get("appetite"), dict) else None)
+    if birth is None:
+        birth = parse_epoch(record.get("generated_at_utc"))
+    lag = fields.get("inbox_age_s")
+    valid = (birth is not None and 0 <= now - birth <= 900
+             and type(lag) in (float, int) and math.isfinite(lag)
+             and 0 <= lag <= 900 - (now - birth))
+    if not valid:
+        fields = {k: v for k, v in fields.items() if k not in ("sound", "sight", "optin")}
+    sim = record.get("sensor_simulation")
+    if isinstance(sim, dict) and sim.get("device_measurements") is True:
+        # A global flag cannot authorize an unlabelled device channel.
+        sim = {}
+    return senses_from_onyxx({**record, "onyxx_sensors": fields, "sensor_simulation": sim})
+
+
 def senses_from_onyxx(record) -> dict | None:
     """Labelled senses from one Onyxx cycle record, or None if unusable.
 
@@ -1228,7 +1257,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     if not text:
         raise ValueError("empty message")
     # Feed off sends nothing: no senses block, no condition54 tensor.
-    senses = senses_from_onyxx(onyxx_record) if senses_enabled else None
+    senses = senses_for_turn(onyxx_record, now=time.time()) if senses_enabled else None
     carried = load_hebbian_carried(hebbian_state_path)
     lesson = recent_clean_lesson(talk_rows_path, text)
     lesson_block = (

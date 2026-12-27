@@ -1,0 +1,52 @@
+name: Zeref public release replay (CPU, read only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/zeref-release-replay.yml'
+      - 'scripts/zeref_copy_measure.py'
+      - 'scripts/zeref_release_replay.py'
+      - 'evidence/zeref-cond62-replay-001/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cycle: '119'
+            sha: '070d08e336832becf0821f09cdedb74483e24646b64bf4412ec49a16cdf0944f'
+          - cycle: '120'
+            sha: '430222b06b825cfec1925ee2590f4c1848330b0e0b50469cef4c3cae8bb9378f'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the CPU engine
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos pytest
+      - name: Check the original clock, duplicate screen, and numerical contracts
+        run: |
+          PYTHONPATH=.:models:scripts python -m pytest -q tests/test_zeref_copy_measure.py tests/test_zeref_talk_copy_shape.py tests/test_cond62.py tests/test_zeref_talk_github_wiring.py tests/test_her54_motion.py
+          PYTHONPATH=.:models:scripts python -m pytest -q tests/test_step_signal.py -k 'test_tick_synapse_exact_destination_caps or test_tick_synapse_applied_delta_proof'
+          python -m scripts.zeref_motion_receipt
+      - name: Verify release bytes and compare identical draws with and without the replay
+        env:
+          SHA: ${{ matrix.sha }}
+          CYCLE: ${{ matrix.cycle }}
+        run: python -m scripts.zeref_release_replay "zeref-006-cycle-$CYCLE-${SHA:0:12}" "$SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-replay-${{ matrix.cycle }}
+          path: release-replay.json
+          if-no-files-found: error
+          retention-days: 14

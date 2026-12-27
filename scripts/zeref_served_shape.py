@@ -678,7 +678,7 @@ def talk_senses_block(label, index):
                 f"day_weight {0.5 + (index % 5) * 0.07:.3f}.")
     if label == "CARRIED":
         return ("Senses CARRIED (talk Hebbian state12, no fresh record): "
-                f"state12 mean {0.011 + (index % 6) * 0.017:.3f}.")
+                f"state12 mean {0.011 + (index % 13) * 0.017:.3f}.")
     if label == "SIMULATED":
         return (f"Senses SIMULATED (Onyxx tick {tick} sensorium): "
                 f"light {light:.3f}, sound {sound:.3f}, "
@@ -810,11 +810,13 @@ def _talk_copy_candidates():
         "CARRIED": "CARRIED. I have carried state numbers, no fresh record. Rawr.",
     }
     labels = ("MEASURED", "SIMULATED", "DERIVED", "CARRIED")
+    # Cross question and source instead of entangling the label with
+    # question index modulo six. Reuse the screened prompts verbatim.
     for offset in range(48):
-        label = labels[offset % len(labels)]
+        label = labels[(offset // len(senses_questions)) % len(labels)]
         block = talk_senses_block(label, offset)
         expected = label
-        if offset % 6 == 5:
+        if offset >= 24 and offset % 3 == 2:
             # Combined block, first label leads, as in serving.
             block = (talk_senses_block("MEASURED", offset) + " "
                      + talk_senses_block("SIMULATED", offset))
@@ -890,7 +892,7 @@ def _talk_copy_candidates():
             "unknown"))
     for offset in range(8):
         rows.append(_copy_row(
-            "control_secret", _small_talk_history(offset + 3),
+            "control_secret", _small_talk_history(offset + 3 + offset // 4),
             secret_questions[offset % 4],
             "I do not remember a secret word yet. Rawr.",
             "unknown"))
@@ -913,6 +915,7 @@ def build_talk_copy_rows(forbidden=None, heldout_hashes=None):
     probe_questions = {_norm(case["user"])
                        for case in talk_copy_probe_cases()}
     kept = []
+    prompts = set()
     for row in _talk_copy_candidates():
         user_turns = [message["content"] for message in row["messages"]
                       if message.get("role") == "user"]
@@ -925,6 +928,10 @@ def build_talk_copy_rows(forbidden=None, heldout_hashes=None):
             continue
         if "sunflower" in row["assistant"].lower():
             continue
+        key = render_prompt(row["messages"])
+        if key in prompts:
+            raise ValueError("duplicate rendered Talk copy prompt")
+        prompts.add(key)
         kept.append(row)
     return kept
 
@@ -1018,7 +1025,8 @@ def score_talk_copy_reply(case, reply):
         return any(phrase in low for phrase in (
             "do not know", "don't know", "do not remember",
             "don't remember", "not sure"))
-    return all(str(item).lower() in low for item in expected)
+    return all(re.search(r"(?<![\w-])" + re.escape(str(item).lower())
+                         + r"(?![\w-])", low) for item in expected)
 
 
 def talk_copy_probe_receipt(cases, pools):
@@ -1041,8 +1049,18 @@ def talk_copy_probe_receipt(cases, pools):
             "any_hit": hits > 0,
             "replies": list(pool),
         })
+    # Correct refusals on the negative controls are useful but are
+    # not evidence of copying an actual word, label or taught fact.
+    def summary(items):
+        draws = sum(item["draws"] for item in items)
+        hits = sum(item["hits"] for item in items)
+        return {"hits": hits, "draws": draws, "rate": hits / draws if draws else None}
     return {
         "schema": "zeref-talk-copy-probe/v1",
+        "positive": summary([item for item in per_case if not item["kind"].startswith("control_")]),
+        "controls": summary([item for item in per_case if item["kind"].startswith("control_")]),
+        "by_kind": {k: summary([item for item in per_case if item["kind"] == k])
+                    for k in sorted({item["kind"] for item in per_case})},
         "report_only": True,
         "gate_input": False,
         "selection_input": False,

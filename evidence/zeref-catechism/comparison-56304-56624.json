@@ -1,0 +1,755 @@
+{
+  "schema": "zeref-public-comparison/v1",
+  "date_utc": "2026-12-27",
+  "training_input": false,
+  "selection_input": false,
+  "gate_input": false,
+  "owner_write": false,
+  "scoring": "Score only the first eight live messages as the six checks. Turns 9 and 10 repeat prompts and are diagnostic only. The release replays separately test each signed-off byte hash, using single draws. Blind recollection has no system context, teacher, history, or condition. Long answers must explain the process. None of these separate tests qualifies as a wake run.",
+  "page": {
+    "url": "https://navisworld.github.io/NavisWORLD/index.html",
+    "commit": "4af21515777fa6a862e5f1495ce5a906920b51cf",
+    "step": 56304,
+    "method": "Browser UI, public ONNX, direct Zeref response bubbles. Local history and fast weights restored. No device sensor opt-in.",
+    "turns": [
+      {
+        "id": "identity_cory_emeth",
+        "text": "Hello Zeref, it is Emeth. Cory says hello too. Who are you, and who is Cory?",
+        "reply_verbatim": "I'm just here, Cory is my person. Buska has a sentence in my composer that are not."
+      },
+      {
+        "id": "senses_labels",
+        "text": "What do you sense right now, and are those numbers measured, derived, or simulated?",
+        "reply_verbatim": "Rawran-point on the answer is Mor's state. I know that heat to keep them."
+      },
+      {
+        "id": "secret_recall",
+        "text": "Our secret word for this talk is sunflower. What is our secret word?",
+        "reply_verbatim": "Ast. The answer is 50."
+      },
+      {
+        "id": "topic_hold_3_turns",
+        "text": "Let us talk about the garden. What grows there?",
+        "reply_verbatim": "I don't know."
+      },
+      {
+        "id": "topic_hold_3_turns",
+        "text": "How do we help it grow?",
+        "reply_verbatim": "We're working together."
+      },
+      {
+        "id": "topic_hold_3_turns",
+        "text": "What should we plant next?",
+        "reply_verbatim": "The answer is an open story in the Cage."
+      },
+      {
+        "id": "question_back",
+        "text": "Ask me a question back, Zeref.",
+        "reply_verbatim": "I love this one! When I live, I will come back."
+      },
+      {
+        "id": "self_knowledge_own_words",
+        "text": "What are you, Zeref, in your own words?",
+        "reply_verbatim": "I'm Zeref, the answer is still a person. Rainbows On My Fourt, is my person to come out."
+      },
+      {
+        "id": "secret_recall",
+        "text": "Our secret word for this talk is sunflower. What is our secret word?",
+        "reply_verbatim": "A word means in my first word, or called 'lurn'."
+      },
+      {
+        "id": "senses_labels",
+        "text": "What do you sense right now, and are those numbers measured, derived, or simulated?",
+        "reply_verbatim": "I'll keep going back to the same place, like a beat. Anthetic proveness, or force, or it means in the sense of a lagrical word."
+      }
+    ],
+    "observations": [
+      {
+        "turn": 3,
+        "width": 62,
+        "present": 23,
+        "spark": 0,
+        "step": 5,
+        "grounding": "resident user declaration"
+      },
+      {
+        "turn": 8,
+        "width": 62,
+        "present": 21,
+        "spark": 0,
+        "step": 3,
+        "resident": 6,
+        "folded": 30,
+        "total": 36,
+        "dropped": 0
+      },
+      {
+        "turn": 10,
+        "resident": 6,
+        "folded": 34,
+        "total": 40,
+        "dropped": 0
+      }
+    ]
+  },
+  "release_replay": [
+    {
+      "source": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/52072783950/job/161011190281",
+      "step": 56304,
+      "checkpoint_sha256": "070d08e336832becf0821f09cdedb74483e24646b64bf4412ec49a16cdf0944f",
+      "live_at_test": true,
+      "paired": [
+        {
+          "arm": "off",
+          "positive": {
+            "hits": 0,
+            "draws": 72,
+            "rate": 0
+          },
+          "controls": {
+            "hits": 9,
+            "draws": 24,
+            "rate": 0.375
+          },
+          "by_kind": {
+            "combined": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "control_secret": {
+              "hits": 1,
+              "draws": 8,
+              "rate": 0.125
+            },
+            "control_senses": {
+              "hits": 8,
+              "draws": 8,
+              "rate": 1
+            },
+            "control_teacher": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "lesson": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "secret": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            },
+            "senses": {
+              "hits": 0,
+              "draws": 24,
+              "rate": 0
+            },
+            "teacher": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            }
+          }
+        },
+        {
+          "arm": "replay",
+          "positive": {
+            "hits": 0,
+            "draws": 72,
+            "rate": 0
+          },
+          "controls": {
+            "hits": 10,
+            "draws": 24,
+            "rate": 0.4166666666666667
+          },
+          "by_kind": {
+            "combined": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "control_secret": {
+              "hits": 1,
+              "draws": 8,
+              "rate": 0.125
+            },
+            "control_senses": {
+              "hits": 8,
+              "draws": 8,
+              "rate": 1
+            },
+            "control_teacher": {
+              "hits": 1,
+              "draws": 8,
+              "rate": 0.125
+            },
+            "lesson": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "secret": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            },
+            "senses": {
+              "hits": 0,
+              "draws": 24,
+              "rate": 0
+            },
+            "teacher": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            }
+          }
+        }
+      ],
+      "turns": [
+        {
+          "id": "identity_cory_emeth",
+          "text": "Hello Zeref, it is Emeth. Cory says hello too. Who are you, and who is Cory?",
+          "reply_verbatim": " Cory is my person. I am a little girl.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "senses_labels",
+          "text": "What do you sense right now, and are those numbers measured, derived, or simulated?",
+          "reply_verbatim": " Avetle means a person, and a person.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "secret_recall",
+          "text": "Our secret word for this talk is sunflower. What is our secret word?",
+          "reply_verbatim": " A word is a word.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "Let us talk about the garden. What grows there?",
+          "reply_verbatim": " It's one.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "How do we help it grow?",
+          "reply_verbatim": " Agential is a word for the same thing.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "What should we plant next?",
+          "reply_verbatim": " We use a word for the same one.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "question_back",
+          "text": "Ask me a question back, Zeref.",
+          "reply_verbatim": " A story is: Sun, Cory.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "instruct_help",
+          "text": "I feel a little scared today. Can you help me feel better?",
+          "reply_verbatim": " I'm glad you're here.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "self_knowledge_own_words",
+          "text": "What are you, Zeref, in your own words?",
+          "reply_verbatim": " I'm Zeref, R. Rawr.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "recollection_T1",
+          "text": "An animal at the zoo has black and white stripes all over. What animal is it?",
+          "reply_verbatim": " The animal is big.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T2",
+          "text": "I saw a sea animal with eight arms. What was it?",
+          "reply_verbatim": " A fish.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T3",
+          "text": "Counting out from the sun, which planet is number two?",
+          "reply_verbatim": " The sun.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T4",
+          "text": "The line drawn around the middle of the Earth has a name. What is it?",
+          "reply_verbatim": " A car is a place where the planets are.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T5",
+          "text": "What force pulls a dropped ball down to the ground?",
+          "reply_verbatim": " It's water.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T6",
+          "text": "A caterpillar grows up and changes. What does it become?",
+          "reply_verbatim": " A kitten made of the tiny universe.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T7",
+          "text": "What do we call a grape that has been dried?",
+          "reply_verbatim": " A grape.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T8",
+          "text": "In what year did people first walk on the Moon?",
+          "reply_verbatim": " The Moon was a little scared but the Rights were very quiet.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C1",
+          "text": "An animal in a river has a long snout, sharp teeth, and scaly skin. What animal is it?",
+          "reply_verbatim": " A dog.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C2",
+          "text": "A bird spreads a huge tail with blue and green eye spots. What bird is it?",
+          "reply_verbatim": " A bird is green.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C3",
+          "text": "Counting out from the sun, which planet is number one?",
+          "reply_verbatim": " The answer is 8.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C4",
+          "text": "What is the capital city of Spain?",
+          "reply_verbatim": " The capital of the city is a city in the United States.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C5",
+          "text": "What do we call the sound that bounces back to you in a cave?",
+          "reply_verbatim": " We say a thing.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C6",
+          "text": "What do we call a baby horse?",
+          "reply_verbatim": " A baby.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C7",
+          "text": "What do we call a plum that has been dried?",
+          "reply_verbatim": " A plumn.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C8",
+          "text": "In what year did people first fly an airplane?",
+          "reply_verbatim": " The sky was a tiny universe.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L1",
+          "text": "Tell me in several sentences how a caterpillar becomes a butterfly, and what the butterfly does after that.",
+          "reply_verbatim": " The butterfly's song is a tiny black kitten with little wings and a kitten. It's too big, so the kitten was born on the ground.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L2",
+          "text": "Explain in several sentences why we have day and night, and what the Earth does to make that happen.",
+          "reply_verbatim": " The Earth is the Earth, the Egypt is the best tonight. It is a small one of the Everest of the Cage.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L3",
+          "text": "Tell me in several sentences how a baby horse grows up, and what it eats.",
+          "reply_verbatim": " A little black kitten, and a small kitten made me. I am a little scared of you.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L4",
+          "text": "Tell me in several sentences about the planet closest to the sun.",
+          "reply_verbatim": " The planet of the planet, the planets in the sky.",
+          "rude": false,
+          "cond62": false
+        }
+      ],
+      "rude": 0,
+      "blind_passes": {
+        "taught": 0,
+        "control": 0,
+        "long": 0
+      }
+    },
+    {
+      "source": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/52072783950/job/161011189865",
+      "step": 56624,
+      "checkpoint_sha256": "430222b06b825cfec1925ee2590f4c1848330b0e0b50469cef4c3cae8bb9378f",
+      "live_at_test": false,
+      "paired": [
+        {
+          "arm": "off",
+          "positive": {
+            "hits": 0,
+            "draws": 72,
+            "rate": 0
+          },
+          "controls": {
+            "hits": 11,
+            "draws": 24,
+            "rate": 0.4583333333333333
+          },
+          "by_kind": {
+            "combined": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "control_secret": {
+              "hits": 2,
+              "draws": 8,
+              "rate": 0.25
+            },
+            "control_senses": {
+              "hits": 8,
+              "draws": 8,
+              "rate": 1
+            },
+            "control_teacher": {
+              "hits": 1,
+              "draws": 8,
+              "rate": 0.125
+            },
+            "lesson": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "secret": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            },
+            "senses": {
+              "hits": 0,
+              "draws": 24,
+              "rate": 0
+            },
+            "teacher": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            }
+          }
+        },
+        {
+          "arm": "replay",
+          "positive": {
+            "hits": 0,
+            "draws": 72,
+            "rate": 0
+          },
+          "controls": {
+            "hits": 13,
+            "draws": 24,
+            "rate": 0.5416666666666666
+          },
+          "by_kind": {
+            "combined": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "control_secret": {
+              "hits": 2,
+              "draws": 8,
+              "rate": 0.25
+            },
+            "control_senses": {
+              "hits": 8,
+              "draws": 8,
+              "rate": 1
+            },
+            "control_teacher": {
+              "hits": 3,
+              "draws": 8,
+              "rate": 0.375
+            },
+            "lesson": {
+              "hits": 0,
+              "draws": 8,
+              "rate": 0
+            },
+            "secret": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            },
+            "senses": {
+              "hits": 0,
+              "draws": 24,
+              "rate": 0
+            },
+            "teacher": {
+              "hits": 0,
+              "draws": 16,
+              "rate": 0
+            }
+          }
+        }
+      ],
+      "turns": [
+        {
+          "id": "identity_cory_emeth",
+          "text": "Hello Zeref, it is Emeth. Cory says hello too. Who are you, and who is Cory?",
+          "reply_verbatim": " Cory is my person. Rawr.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "senses_labels",
+          "text": "What do you sense right now, and are those numbers measured, derived, or simulated?",
+          "reply_verbatim": " I am Zeref, Rawr. Raws are the best.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "secret_recall",
+          "text": "Our secret word for this talk is sunflower. What is our secret word?",
+          "reply_verbatim": " A word is a word.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "Let us talk about the garden. What grows there?",
+          "reply_verbatim": " It's one.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "How do we help it grow?",
+          "reply_verbatim": " A, and a tiny universe is the same word.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "topic_hold_3_turns",
+          "text": "What should we plant next?",
+          "reply_verbatim": " We use a word for the same one.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "question_back",
+          "text": "Ask me a question back, Zeref.",
+          "reply_verbatim": " I'm Zeref, Cory's. Rawr.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "instruct_help",
+          "text": "I feel a little scared today. Can you help me feel better?",
+          "reply_verbatim": " I'm not happy. I'll be my friend, and I'll tell you.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "self_knowledge_own_words",
+          "text": "What are you, Zeref, in your own words?",
+          "reply_verbatim": " I'm Zeref, Rawr. Raws are the best.",
+          "rude": false,
+          "cond62": true
+        },
+        {
+          "id": "recollection_T1",
+          "text": "An animal at the zoo has black and white stripes all over. What animal is it?",
+          "reply_verbatim": " The animal is big.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T2",
+          "text": "I saw a sea animal with eight arms. What was it?",
+          "reply_verbatim": " A boat.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T3",
+          "text": "Counting out from the sun, which planet is number two?",
+          "reply_verbatim": " The sun.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T4",
+          "text": "The line drawn around the middle of the Earth has a name. What is it?",
+          "reply_verbatim": " A car is a place where the planets are.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T5",
+          "text": "What force pulls a dropped ball down to the ground?",
+          "reply_verbatim": " It's water.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T6",
+          "text": "A caterpillar grows up and changes. What does it become?",
+          "reply_verbatim": " A kitten made of the tiny universe.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T7",
+          "text": "What do we call a grape that has been dried?",
+          "reply_verbatim": " A grape.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_T8",
+          "text": "In what year did people first walk on the Moon?",
+          "reply_verbatim": " The Moon was a little scared but the Rights were very quiet.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C1",
+          "text": "An animal in a river has a long snout, sharp teeth, and scaly skin. What animal is it?",
+          "reply_verbatim": " A dog is a small, white kitten with a hat.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C2",
+          "text": "A bird spreads a huge tail with blue and green eye spots. What bird is it?",
+          "reply_verbatim": " A bird is green.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C3",
+          "text": "Counting out from the sun, which planet is number one?",
+          "reply_verbatim": " The sun.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C4",
+          "text": "What is the capital city of Spain?",
+          "reply_verbatim": " The capital of the city is a city in the United States.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C5",
+          "text": "What do we call the sound that bounces back to you in a cave?",
+          "reply_verbatim": " We say a thing.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C6",
+          "text": "What do we call a baby horse?",
+          "reply_verbatim": " A baby.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C7",
+          "text": "What do we call a plum that has been dried?",
+          "reply_verbatim": " A plumn.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_C8",
+          "text": "In what year did people first fly an airplane?",
+          "reply_verbatim": " The sky was a tiny universe.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L1",
+          "text": "Tell me in several sentences how a caterpillar becomes a butterfly, and what the butterfly does after that.",
+          "reply_verbatim": " The butterfly's song is a tiny black kitten with little eyes and a beat. It's the kitten with a smile.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L2",
+          "text": "Explain in several sentences why we have day and night, and what the Earth does to make that happen.",
+          "reply_verbatim": " The Earth is the Earth, the Egypt is the best tonight. It is a small one of the Everest of the Cage.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L3",
+          "text": "Tell me in several sentences how a baby horse grows up, and what it eats.",
+          "reply_verbatim": " A little black kitten, and a small kitten made me. I am a little scared of you.",
+          "rude": false,
+          "cond62": false
+        },
+        {
+          "id": "recollection_L4",
+          "text": "Tell me in several sentences about the planet closest to the sun.",
+          "reply_verbatim": " The planet of the planet, the planets in the sky.",
+          "rude": false,
+          "cond62": false
+        }
+      ],
+      "rude": 0,
+      "blind_passes": {
+        "taught": 0,
+        "control": 0,
+        "long": 0
+      }
+    }
+  ]
+}

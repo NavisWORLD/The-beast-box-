@@ -651,20 +651,10 @@ def talk_copy_candidate_probe(path):
  the round. Probe phrasings and probe secret words are held out of
  the Talk copy training rows.
  """
- from zeref_served_shape import (render_prompt,talk_copy_probe_cases,
-  talk_copy_probe_receipt)
- cases=talk_copy_probe_cases();e=Engine(path);pools=[]
+ import sys;sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+ from scripts.zeref_copy_measure import paired_copy_probe
  temps=(0.6,0.35,0.8,0.1,0.6,0.35,0.8,0.1)
- for ci,case in enumerate(cases):
-  prompt=render_prompt(case["messages"])
-  pools.append([e.complete(prompt,max_tokens=32,temperature=t,
-   seed=9100+ci*16+j) for j,t in enumerate(temps)])
- del e
- receipt=talk_copy_probe_receipt(cases,pools)
- receipt["candidate_pool"]={"draws_per_case":len(temps),
-  "temperatures":list(temps),"max_tokens":32,
-  "decoding":"door candidate ladder shape, report only"}
- return receipt
+ return paired_copy_probe(Engine(path),temps)
 def grouped_backward(model,batch,y,m,game_n,cond):
  """Backward of the 006 batch loss (token-mean CE over ALL rows + DECISION_WEIGHT x mean decision-token CE
  over the game rows) computed in length groups. y/m are the full padded batch tensors (used only for the
@@ -1552,7 +1542,11 @@ def main(recovery=False):
    _front=tokenizer.encode(f"user: {_row['user']}\nassistant:",add_bos=True);_tail=tokenizer.encode(" "+_row["assistant"],add_eos=True)
    _bare.append({"input":(_front+_tail)[:-1],"target":[-100]*(len(_front)-1)+_tail})
    _live.append(_live_row)
+  import sys as _probe_sys
+  _probe_sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+  from scripts.zeref_copy_measure import served_nll
   served_shape_probe={"report_only":True,"gate_input":False,"rows":len(_live),
+   "served_shape_replay_cond62_answer_nll":served_nll(model,_live),
    "training_shape_answer_nll":pair_nll(model,_bare) if _bare else None,
    "served_shape_answer_nll":pair_nll(model,_live) if _live else None}
  except Exception as _exc:
@@ -1567,7 +1561,9 @@ def main(recovery=False):
    "gate_input":False,"selection_input":False,"error":type(_exc).__name__}
  save_json(ROOT/"talk-copy-probe.json",talk_copy_probe)
  print("ZEREF_006_TALK_COPY_PROBE="+json.dumps({k:talk_copy_probe.get(k) for k in
-  ("pool_hits","pool_draws","pool_hit_rate","cases_any_hit","cases_total","error")}),flush=True)
+  ("pool_hits","pool_draws","pool_hit_rate","cases_any_hit","cases_total","positive","controls","error")}),flush=True)
+ print("ZEREF_006_TALK_COPY_REPLAY="+json.dumps({k:(talk_copy_probe.get("conditioned") or {}).get(k) for k in
+  ("positive","controls","by_kind","error")}),flush=True)
  report={"schema":"beastbox-zeref-resumable-training-cycle-006",
   "qbeast_id":ZEREF,"original_ibm_job_id":IBM,
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],

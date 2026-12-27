@@ -19,7 +19,9 @@ Proven results implemented here:
   - Vector form ``N_{t+1} = sin(P N_t + b_t)`` (section 10.5) and the
     infinite-dimensional form ``F(N) = sin(PN + b)`` (section 11):
     bounded for any bounded coupling, a global contraction when
-    ``||P||_op < 1``, local stability exactly when ``rho(P) < 1``,
+    ``||P||_op < 1``, local exponential stability at zero for zero
+    bias when ``rho(P) < 1``. Unit radius needs a nonlinear test. See
+    docs/HER54_MOTION.md for the symmetric case and section 11 for the
     bifurcation at ``rho(P) = 1`` with the branch law of section 11.4.
   - The coupling-operator construction of the section 11 sweep
     (leading eigenvector proportional to ``2^-i``, rest spectrum

@@ -39,14 +39,16 @@ def test_seeded_ledger_validates_and_chain_verifies():
         "door-52144-2026-12-23-first",
         "door-recollection-55984-2026-12-26",
         "door-recollection-56304-2026-12-26",
+        "door-pages-56304-2026-12-27",
+        "recollection-cpu-56304-2026-12-27",
     ]
     assert verify_chain(records) == []
-    assert [r["pin_step"] for r in records] == [51824, 51824, 51824, 52144, 55984, 56304]
+    assert [r["pin_step"] for r in records] == [51824, 51824, 51824, 52144, 55984, 56304, 56304, 56304]
     assert all(r["gate"]["bars"] == GATE_BARS for r in records)
 
 
 def test_seeded_counters_match_known_pin_51824_scores():
-    counted = counters(seeded())
+    counted = counters(seeded()[:6])
     assert counted["runs"] == 6
     assert counted["checks_total"] == 98
     # Pin 56304 door, scored honestly from verbatim receipts: identity
@@ -138,3 +140,27 @@ def test_schema_file_names_the_methodology():
     assert schema["schema"] == SCHEMA
     assert schema["door_checks"] == list(DOOR_CHECKS)
     assert schema["gate_bars"] == GATE_BARS
+
+
+def test_public_pages_and_native_replay_remain_distinct():
+    rows = seeded()
+    source = json.loads((LEDGER.parent / 'comparison-56304-56624.json').read_text())
+    assert not any(source[key] for key in ('training_input', 'gate_input', 'selection_input', 'owner_write'))
+    assert [s['step'] for s in source['release_replay']] == [56304, 56624]
+    door, blind = rows[6:8]
+    assert door['checks'][3]['turns'] == source['page']['turns'][3:6]
+    assert [c['reply_verbatim'] for c in door['checks']] == [
+        source['page']['turns'][i]['reply_verbatim'] for i in [0, 1, 2, 3, 6, 7]]
+    release = source['release_replay'][0]
+    assert release['checkpoint_sha256'] == door['checkpoint_sha256'] == blind['checkpoint_sha256']
+    assert [c['reply_verbatim'] for c in blind['checks']] == [
+        t['reply_verbatim'] for t in release['turns'] if t['id'].startswith('recollection_')]
+    counted = counters(rows)
+    assert counted['runs'] == 8 and counted['checks_total'] == 124
+    assert counted['rude'] == counted['empty'] == 0
+    assert counted['latest_door_run'] == {
+        'run_id': door['run_id'], 'pin_step': 56304,
+        'pass': 0, 'partial': 2, 'miss': 4, 'not_run': 0,
+    }
+    assert counted['recollection_taught'] == {'pass': 0, 'total': 32}
+    assert counted['recollection_control'] == {'pass': 0, 'total': 25}
