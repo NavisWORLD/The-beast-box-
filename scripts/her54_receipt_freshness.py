@@ -31,7 +31,8 @@ def parse_ts(value: str) -> datetime:
     return stamp
 
 
-def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE_S) -> dict:
+def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE_S,
+                  checkpoint: dict | None = None) -> dict:
     problems: list[str] = []
     generated = receipt.get("generated_at_utc")
     age_s = None
@@ -63,11 +64,43 @@ def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE
             runner_age = (now - step_at).total_seconds()
     except (KeyError, TypeError, ValueError):
         pass
-    runner_fresh = (phase2 == "PASS" and type(step) is int and step > 0
-                    and runner_age is not None and 0 <= runner_age <= RUNNER_SERVING_MAX_AGE_S
-                    and (not isinstance(prev, (int, float)) or step > prev))
+    # Independent runner checkpoint transport (PR 1520 design, deployed
+    # 2026-12-27): the HER54 receipt publishes every 600s, so its embedded
+    # step timestamp cannot satisfy the 480s runner-serving bound between
+    # receipts. The box observer publishes the forever checkpoint counter
+    # on its own branch every watchdog tick. When a checkpoint is supplied
+    # it is the runner-serving proof: same 480s bound, step_at is the
+    # checkpoint file time, and the step must not regress behind the
+    # receipt. Without a checkpoint the receipt timestamp is used, so a
+    # missing transport still fails closed once the receipt ages past 480s.
+    checkpoint_age = None
+    checkpoint_step = None
+    if checkpoint is not None:
+        checkpoint_step = checkpoint.get("live_step")
+        try:
+            checkpoint_at = parse_ts(str(checkpoint["step_at"]))
+            if checkpoint_at <= now:
+                checkpoint_age = (now - checkpoint_at).total_seconds()
+        except (KeyError, TypeError, ValueError):
+            checkpoint_age = None
+        runner_age = checkpoint_age
+        runner_fresh = (
+            phase2 == "PASS" and type(checkpoint_step) is int
+            and checkpoint_step > 0
+            and checkpoint.get("source") == "forever-checkpoint"
+            and checkpoint.get("label") == "RECORDED-derived"
+            and checkpoint_age is not None
+            and 0 <= checkpoint_age <= RUNNER_SERVING_MAX_AGE_S
+            and (not isinstance(step, (int, float))
+                 or checkpoint_step >= step))
+    else:
+        runner_fresh = (phase2 == "PASS" and type(step) is int and step > 0
+                        and runner_age is not None and 0 <= runner_age <= RUNNER_SERVING_MAX_AGE_S
+                        and (not isinstance(prev, (int, float)) or step > prev))
     return {
         "schema": "her54-receipt-freshness/v1",
+        "runner_checkpoint_step": checkpoint_step,
+        "runner_checkpoint_transport": checkpoint is not None,
         "runner_serving_age_s": runner_age,
         "runner_serving_max_age_s": RUNNER_SERVING_MAX_AGE_S,
         "runner_serving_fresh": runner_fresh,
@@ -93,7 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     request = urllib.request.Request(args.url, headers={"Cache-Control": "no-cache"})
     with urllib.request.urlopen(request, timeout=30) as response:
         receipt = json.load(response)
-    result = check_receipt(receipt, datetime.now(timezone.utc), args.max_age_s)
+    checkpoint = None
+    if args.require_runner_serving:
+        # Blob-verified independent checkpoint; None fails closed below.
+        from zeref_spark_receipt_bridge import fetch_checkpoint
+        checkpoint = fetch_checkpoint()
+    result = check_receipt(receipt, datetime.now(timezone.utc), args.max_age_s,
+                           checkpoint=checkpoint)
     print(json.dumps(result, indent=1, sort_keys=True))
     return 0 if result["ok"] and (not args.require_runner_serving or result["runner_serving_fresh"]) else 1
 
