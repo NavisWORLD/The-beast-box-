@@ -6,8 +6,11 @@ name: Zeref Onyxx keep-alive (chained; dispatches the Onyxx cycle on time)
 # diary workflows happened to trigger them. This run is chained like
 # the diary keep-alive: it queues the next run at its start
 # (concurrency keeps one running and one pending), then checks every
-# 2 minutes whether an Onyxx cycle has started in the last 600
-# seconds and dispatches ONE cycle of the existing
+# 60 seconds whether the latest non-PR Onyxx run is already active.
+# If its last completed run started at least 240 seconds ago, dispatch ONE
+# cycle. 240 + 60 targets the existing 300-second cadence, leaving room
+# below the 480-second signal transport bound without changing that bound.
+# An active cycle is never duplicated. This uses the existing
 # zeref-onyxx-layer.yml when it has not.
 # It writes no data, touches no diary, pin, gate, identity, study, or
 # teacher admission path, and holds no secrets beyond the workflow
@@ -115,12 +118,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
         run: |
+          should_dispatch() {
+            local age="$1" status="$2"
+            [[ "$age" =~ ^[0-9]+$ && "$status" == completed && "$age" -ge 240 ]]
+          }
           end=$(( $(date -u +%s) + RUN_SECONDS ))
           fails=0
           while [ "$(date -u +%s)" -lt "$end" ]; do
-            if last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml --branch main -L 20 --json createdAt,event -q '[.[] | select(.event != "pull_request")][0].createdAt // ""' 2>/dev/null) && [ -n "$last" ]; then
-              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
-              if [ "$age" -gt 600 ]; then
+            if last=$(gh run list -R "$R" -w zeref-onyxx-layer.yml --branch main -L 50 --json createdAt,event,status -q '[.[] | select(.event != "pull_request")] | if length > 0 then ((map(select(.status != "completed")) | first) // first) | [.createdAt,.status] | @tsv else "" end' 2>/dev/null) && [ -n "$last" ]; then
+              IFS=$'\t' read -r created status <<< "$last"
+              age=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
+              if should_dispatch "$age" "$status"; then
                 if gh workflow run zeref-onyxx-layer.yml -R "$R" --ref main; then
                   echo "keep-alive: last Onyxx run ${age}s ago, dispatched one cycle"
                   fails=0
@@ -129,6 +137,7 @@ jobs:
                   echo "::warning::Onyxx cycle dispatch failed ($fails/15 consecutive failures)"
                 fi
               else
+                echo "keep-alive: last Onyxx run ${age}s ago, status $status; no duplicate dispatch"
                 fails=0
               fi
             else
@@ -136,8 +145,8 @@ jobs:
               echo "::warning::could not read the Onyxx layer last run ($fails/15 consecutive failures)"
             fi
             if [ "$fails" -ge 15 ]; then
-              echo "::error::Onyxx keep-alive failed 15 checks in a row over about 30 minutes; failing visibly so the queued successor takes over instead of reporting green while dispatching nothing"
+              echo "::error::Onyxx keep-alive failed 15 checks in a row over about 15 minutes; failing visibly so the queued successor takes over instead of reporting green while dispatching nothing"
               exit 1
             fi
-            sleep 120
+            sleep 60
           done
