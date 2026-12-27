@@ -7,6 +7,8 @@ import re
 import struct
 
 SOURCE = "RECORDED public Onyxx Talk conditioning"
+SEMANTICS_CONTRACT = "beastbox-cond62-slots12-17/v1"
+SEMANTICS = "her54_body_derived"
 LEGACY_SOURCES = {"RECORDED", "RECORDED talk cond62 receipt"}
 FIELDS = ("recorded_cond62", "recorded_cond62_mask", "recorded_cond_source",
           "recorded_cond_proof", "recorded_cond_question_sha256")
@@ -36,6 +38,11 @@ def recorded_cond62(row):
         return None
     if not any(mask):
         return None
+    proof_any = row.get("recorded_cond_proof")
+    if isinstance(proof_any, dict) and (
+            proof_any.get("slots_12_17_semantics") not in (None, SEMANTICS)
+            or row.get("slots_12_17_semantics") not in (None, SEMANTICS)):
+        return None
     if source == SOURCE:
         proof = row.get("recorded_cond_proof")
         if not isinstance(proof, dict):
@@ -48,6 +55,9 @@ def recorded_cond62(row):
             proof.get("schema") == "zeref-recorded-talk-condition/v1"
             and proof.get("present") is True and proof.get("label") == "RECORDED"
             and proof.get("source") == SOURCE and type(proof.get("tick")) is int
+            and proof.get("slots_12_17_semantics") == SEMANTICS
+            and proof.get("slots_12_17_semantics_contract")
+            == SEMANTICS_CONTRACT
             and isinstance(labels, list) and labels
             and all(x in ("DERIVED", "SIMULATED", "RECORDED-derived") for x in labels)
             and SHA.fullmatch(str(proof.get("checkpoint_sha256")))
@@ -76,17 +86,24 @@ def override_recorded(row, state, steps, dropped):
     vector, mask = rec
     proof = row.get("recorded_cond_proof") or {}
     return vector[:54], vector[54:], {"status": "applied", "mask": mask,
+        "slots_12_17_semantics": SEMANTICS,
+        "slots_12_17_semantics_contract": SEMANTICS_CONTRACT,
         "verified_producer": row.get("recorded_cond_source") == SOURCE,
         "vector_sha256": proof.get("vector_sha256"), "mask_sha256": proof.get("mask_sha256")}
 
 
 def receipt_counts(receipts):
     counts = {"applied": 0, "dropped": 0, "invalid": 0, "present_counts": [0] * 62,
-              "verified_producer_rows": 0, "verified_pairs": {}}
+              "verified_producer_rows": 0, "verified_pairs": {},
+              "slots_12_17_semantics": SEMANTICS,
+              "slots_12_17_semantics_contract": SEMANTICS_CONTRACT,
+              "semantics_mismatch_rows": 0}
     for receipt in receipts:
         if receipt is None:
             continue
         counts[receipt["status"]] += 1
+        if receipt.get("slots_12_17_semantics") not in (None, SEMANTICS):
+            counts["semantics_mismatch_rows"] += 1
         if receipt.get("verified_producer"):
             counts["verified_producer_rows"] += 1
             key = receipt["vector_sha256"] + ":" + receipt["mask_sha256"]
