@@ -1547,3 +1547,25 @@ def test_covered_topic_skips_without_ledger_write(tmp_path):
     assert not ledger.exists() or ledger.read_text() == ""
 
 
+
+
+def test_bare_definition_refuses_unrelated_search_list_or_biography():
+    Response = _search_response_class()
+    def opener(request, timeout):
+        url = request.full_url
+        if "duckduckgo.com" in url:
+            return Response({"AbstractText": "An annotated list of characters.",
+                "AbstractSource": "Wikipedia", "AbstractURL":
+                "https://en.wikipedia.org/wiki/List_of_characters_in_animation"})
+        if "en.wikipedia.org/w/api.php" in url:
+            return Response({"query": {"search": [{"title": "List of characters in animation"},
+                                                    {"title": "Bella Thorne"}]}})
+        if "page/summary/" in url:
+            return Response({"type": "standard", "extract": "An unrelated article about a public person.",
+                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Bella_Thorne"}}})
+        return Response({"search": []})
+    for topic in ("moonberry", "thorne"):
+        with pytest.raises(S.SearchError, match="no_open_abstract"):
+            S.fetch_abstract(f"What does {topic} mean?", opener=opener)
+    assert S._definition_title_matches("What does alternating mean?", "https://en.wikipedia.org/wiki/Alternation")
+    assert S._definition_title_matches("What does apple mean?", "https://en.wikipedia.org/wiki/Apple_(fruit)")
