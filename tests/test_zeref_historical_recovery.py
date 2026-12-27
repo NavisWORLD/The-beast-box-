@@ -73,7 +73,7 @@ def test_historical_recovery_appends_exact_parent_without_rewriting_and_dedupes(
     assert len(errors) == 1
 
 
-def test_historical_recovery_rejects_heldout_or_failed_review(tmp_path, monkeypatch):
+def test_historical_recovery_rejects_heldout_and_records_failed_teacher_review(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "ROOT", tmp_path)
     old = _old()
     screen = _screen(tmp_path, ("what does caterpillar mean",))
@@ -87,18 +87,21 @@ def test_historical_recovery_rejects_heldout_or_failed_review(tmp_path, monkeypa
         assert old["narration_provenance"]["source_excerpt"] in prompt
         assert "Definition: The caterpillar is the larva of a butterfly or moth." in prompt
         return "FAIL\nNot supported."
-    rejected = S.recover_historical_study([old], [], [], screen, datetime.now(timezone.utc), reviewer=reject)
+    recovered = S.recover_historical_study([old], [], [], screen, datetime.now(timezone.utc), reviewer=reject)
     assert len(calls) == 1
-    assert rejected["row"] is None
-    entry = rejected["entry"]
-    assert entry["status"] == "historical_recovery_failed"
+    assert recovered["row"]["assistant"] == "The caterpillar is the larva of a butterfly or moth."
+    entry = recovered["entry"]
+    assert entry["status"] == "studied"
     recovery = entry["narration_provenance"]["recovery"]
     assert recovery["teacher_review"] == "FAIL\nNot supported."
-    assert recovery["candidate_admitted"] is False
+    assert recovery["teacher_model_review_passed"] is False
+    assert recovery["deterministic_entailment_passed"] is True
+    assert recovery["review_basis"] == "deterministic-source-entailment"
+    assert recovery["candidate_admitted"] is True
     assert recovery["review_prompt_version"] == "source-definition-entailment/v2"
     assert recovery["review_prompt_sha256"] == hashlib.sha256(calls[0].encode()).hexdigest()
     assert S.verify_ledger([old, entry]) == (True, 2)
-    assert S.recover_historical_study([old, entry], [], [], screen, datetime.now(timezone.utc), reviewer=reject) is None
+    assert S.recover_historical_study([old, entry], [recovered["row"]], [], screen, datetime.now(timezone.utc), reviewer=reject) is None
     assert len(calls) == 1
 
 
@@ -138,7 +141,7 @@ def test_run_uses_existing_writer_and_preserves_full_ledger(tmp_path, monkeypatc
     assert entries[1]["hash"] == receipt["new_ledger_sha256"]
 
 
-def test_failed_historical_review_never_tries_same_lesson_again_in_run(tmp_path, monkeypatch):
+def test_failed_teacher_review_still_recovers_extractive_lesson_once_in_run(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "ROOT", tmp_path)
     calls = []
     def reject(*args, **kwargs):
@@ -155,18 +158,18 @@ def test_failed_historical_review_never_tries_same_lesson_again_in_run(tmp_path,
     receipt = S.run(ledger, rows, [], lessons, tmp_path / "screen.json",
                     now=datetime(2026, 12, 27, tzinfo=timezone.utc),
                     forced_topic="caterpillar", recover_history=True)
-    assert receipt["status"] == "historical_recovery_failed"
-    assert receipt["events"] == 0
+    assert receipt["status"] == "studied"
+    assert receipt["events"] == 1
     assert receipt["teacher_review"] == "FAIL"
-    assert receipt["teacher_review_passed"] is False
+    assert receipt["teacher_review_passed"] is True
     assert len(calls) == 1
-    assert not rows.exists()
+    assert len(S._load_jsonl(rows)) == 1
     entries = S._load_jsonl(ledger)
     assert entries[0] == old
     assert S.verify_ledger(entries) == (True, 2)
 
 
-def test_live_narration_recovery_uses_same_prompt_and_keeps_explicit_fail(monkeypatch):
+def test_live_narration_recovery_uses_same_prompt_and_records_explicit_fail(monkeypatch):
     import types
     from unittest.mock import patch
     fake = types.ModuleType("zeref_talk_github")
@@ -198,9 +201,13 @@ def test_live_narration_recovery_uses_same_prompt_and_keeps_explicit_fail(monkey
             "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
             "What does caterpillar mean?", Path("asset.tar.gz"))
     assert len(calls) == 2  # initial tutoring request, one explicit FAIL review
-    assert out["text"] == " Here is when the other."
-    assert out["narrator"] == "pinned-rawrphos"
-    assert out["recovery"]["candidate_admitted"] is False
+    assert out["text"] == "The caterpillar is the larva of a butterfly or moth."
+    assert out["zeref_attempt_text"] == " Here is when the other."
+    assert out["narrator"] == "teacher-recovery"
+    assert out["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert out["recovery"]["candidate_admitted"] is True
+    assert out["recovery"]["teacher_model_review_passed"] is False
+    assert out["recovery"]["deterministic_entailment_passed"] is True
     assert out["recovery"]["teacher_review"] == "FAIL"
     assert out["recovery"]["teacher_review_attempts"] == 1
     assert out["recovery"]["review_prompt_version"] == "source-definition-entailment/v2"
