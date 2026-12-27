@@ -59,3 +59,28 @@ class DoseTest(unittest.TestCase):
         self.assertEqual(len(exposure.receipt(0)["rows"]), 2)
         with self.assertRaises(ValueError):
             Exposure([entries[0], dict(entries[0])], None)
+
+    def test_copy_exposure_receipts_by_kind_and_reserves_positive_first(self):
+        entries = []
+        for kind in ("control_secret", "browser_folded_secret", "secret"):
+            row = dict(source="zeref-talk-copy-shape", user=f"Question {kind}?",
+                       assistant="Answer. Rawr.", talk_copy=True,
+                       copy_kind=kind,
+                       messages=[{"role": "user", "content": f"Question {kind}?"}])
+            entry = {"source": row["source"], "copy_kind": kind}
+            link(row, entry)
+            entries.append(entry)
+        exposure = Exposure(entries, [2.0, 12.0, 12.0])
+        batch = exposure.reserve([{}, {}, {}, {}])
+        self.assertEqual(
+            [row.get("copy_kind") for row in batch[:2]],
+            ["secret", "browser_folded_secret"])
+        exposure.commit(1, batch)
+        receipt = exposure.receipt(1)
+        self.assertEqual(receipt["copy_by_kind"]["secret"]["encoded_rows"], 1)
+        self.assertEqual(receipt["copy_by_kind"]["secret"]["kept_draws"], 1)
+        self.assertEqual(
+            receipt["copy_by_kind"]["browser_folded_secret"]["sampling_weight"],
+            12.0)
+        self.assertEqual(
+            receipt["copy_by_kind"]["control_secret"]["kept_draws"], 0)

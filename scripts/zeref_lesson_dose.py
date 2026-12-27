@@ -33,6 +33,8 @@ def link(row, entry, study_hash=None):
             context, ensure_ascii=False, sort_keys=True,
             separators=(",", ":")).encode()).hexdigest()
         entry["lesson_copy"] = True
+        if row.get("copy_kind"):
+            entry["copy_kind"] = row["copy_kind"]
     if "lesson_id" in entry:
         entry["lesson_license"] = row.get("license")
         entry["lesson_origin"] = row.get("source_url") or row.get("origin")
@@ -54,6 +56,7 @@ class Exposure:
                 raise ValueError("duplicate encoded lesson")
             self.rows[key] = {"source": entry["source"], "license": entry["lesson_license"],
                               "origin": entry["lesson_origin"], "encoded_repeats": 1,
+                              "copy_kind": entry.get("copy_kind"),
                               "base_sampling_weight": float(weights[i]) if weights is not None else 1.0}
             if entry.get("lesson_copy"):
                 copies.append(entry)
@@ -62,6 +65,19 @@ class Exposure:
             else:
                 taught.append(entry)
         # Newest admissions first. No dependency on model scores or heldout text.
+        # Copy first exposures interleave kinds with positive copy first
+        # and controls last, so browser and combined rows do not wait
+        # behind every secret row in pool order.
+        kind_order = {
+            "secret": 0, "secret_long": 1, "browser_folded_secret": 2,
+            "combined": 3, "combined_long": 4, "senses": 5,
+            "teacher": 6, "lesson": 7, "dictionary_unit": 8,
+        }
+        copies.sort(key=lambda entry: (
+            kind_order.get(entry.get("copy_kind"), 9)
+            if not str(entry.get("copy_kind") or "").startswith("control")
+            and not str(entry.get("copy_kind") or "").endswith("_control")
+            else 10))
         self.queues = [(deque(study + taught[::-1]), 3), (deque(copies), 2)]
 
     def reserve(self, draws):
@@ -97,7 +113,19 @@ class Exposure:
             totals.update(counts)
             if step <= kept:
                 retained.update(counts)
+        by_kind = {}
+        for key, meta in self.rows.items():
+            kind = meta.get("copy_kind")
+            if not kind:
+                continue
+            bucket = by_kind.setdefault(kind, {
+                "encoded_rows": 0, "applied_draws": 0, "kept_draws": 0,
+                "sampling_weight": meta.get("base_sampling_weight")})
+            bucket["encoded_rows"] += 1
+            bucket["applied_draws"] += totals[key]
+            bucket["kept_draws"] += retained[key]
         return {"schema": "zeref-lesson-exposure/v1", "kept_through_attempt": kept,
                 "max_reserved_taught": 3, "max_reserved_copy": 2,
+                "copy_by_kind": by_kind,
                 "rows": {key: dict(meta, applied_draws=totals[key], kept_draws=retained[key])
                          for key, meta in self.rows.items()}}
