@@ -71,15 +71,16 @@ jobs:
           echo "checkpoint tarball sha OK: $ACTUAL"
           tar -xzf "$FILE" -C build/world-tick
           [ -f build/world-tick/accepted-checkpoint/tokenizer/tokenizer.json ] || { echo "checkpoint layout unexpected"; exit 1; }
-      - name: Fetch recorded dice table from PR #1034 (sha-verified)
+      - name: Fetch recorded dice table (RECORDED, sha-verified)
         run: |
           set -Eeuo pipefail
-          # The compact table lives in OPEN PR #1034 (branch
-          # emeth/qrec-full-loop-table), not on main; do not copy it into
-          # this PR. When #1034 merges, this URL moves to main.
+          # Immutable revision, bounded transient retry, provenance,
+          # size, and SHA verification live in the shared helper. A raw
+          # 503 failed run 52174107482 here with bare curl; no synthetic
+          # fallback is allowed.
+          mkdir -p build/world-tick
           TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
-          curl -fsSL --max-time 120 -o build/world-tick/quantum-dice-table.bin \
-            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          python -m scripts.zeref_recorded_table build/world-tick/quantum-dice-table.bin
           ACTUAL=$(sha256sum build/world-tick/quantum-dice-table.bin | cut -d' ' -f1)
           [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
           echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"
