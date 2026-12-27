@@ -386,8 +386,8 @@ def files_agree(root: Path) -> None:
     if isinstance(promotion,dict):
         tag = str(promotion.get("release_tag",""))
         match = re.fullmatch(r"zeref-006-cycle-(\d+)-[0-9a-f]{12}",tag)
-        if match and int(match.group(1))>120 and promotion.get("promotion_rule")!=MEASURE_2026_12_27:
-            raise PromotePinError("post-cycle-120 pin lacks current technical proof")
+        if match and int(match.group(1))>121 and promotion.get("promotion_rule")!=MEASURE_2026_12_27:
+            raise PromotePinError("post-cycle-121 pin lacks current technical proof")
     if isinstance(promotion,dict) and promotion.get("promotion_rule")==MEASURE_2026_12_27:
         if (not current_pin_policy_passed(promotion) or promotion["rollback"]["training_steps"]>=step
                 or not str(promotion.get("release_tag")).endswith(sha[:12])):
