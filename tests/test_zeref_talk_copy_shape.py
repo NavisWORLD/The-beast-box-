@@ -254,7 +254,7 @@ class TalkCopyProbeTest(unittest.TestCase):
         self.assertEqual(all(guard.values()), before)
         self.assertFalse(receipt["gate_input"])
         source = (ROOT / "scripts" / "zeref_continuation_006.py").read_text()
-        accepted_at = source.index("accepted=all(guard.values())")
+        accepted_at = source.index("accepted=technical_passed(technical_gate)")
         probe_at = source.index("talk_copy_probe=talk_copy_candidate_probe")
         self.assertLess(accepted_at, probe_at)
         guard_block = source[source.index("guard={"):accepted_at]
