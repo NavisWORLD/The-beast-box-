@@ -1569,3 +1569,122 @@ def test_bare_definition_refuses_unrelated_search_list_or_biography():
             S.fetch_abstract(f"What does {topic} mean?", opener=opener)
     assert S._definition_title_matches("What does alternating mean?", "https://en.wikipedia.org/wiki/Alternation")
     assert S._definition_title_matches("What does apple mean?", "https://en.wikipedia.org/wiki/Apple_(fruit)")
+
+
+def test_teacher_recovery_candidate_caterpillar_is_source_grounded():
+    candidate = S.teacher_recovery_candidate(
+        "caterpillar",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "Caterpillar: The larva of a butterfly or moth, feeding on leaves.",
+    )
+    assert candidate == (
+        "The caterpillar is the larva of a butterfly or moth.",
+        "deterministic-source-template",
+    )
+
+
+def test_teacher_recovery_candidate_rejects_meta_and_ungrounded_text():
+    # The deterministic source template is grounded even when teacher prose
+    # is bad; teacher review still decides admission in the full path.
+    assert S.teacher_recovery_candidate(
+        "caterpillar",
+        "The word caterpillar means The larva of a butterfly or moth.",
+        "Caterpillar: door checks names_herself grounded facts.",
+    )[0] == "The caterpillar is the larva of a butterfly or moth."
+    assert S.teacher_recovery_candidate(
+        "caterpillar",
+        "Insects change form during life.",
+        "Caterpillar: A purple engine for crossing oceans.",
+    ) is None
+
+
+def test_pinned_failure_recovers_screened_teacher_lesson(monkeypatch):
+    import types
+    fake = types.ModuleType("zeref_talk_github")
+    fake.load_pin = lambda: {}
+    fake.verify_and_extract = lambda asset, pin, dest: dest
+    def fake_talk(checkpoint, pin, history, prompt, identity, seed=0, threads=4,
+                  asset_verified=False, decoding_profile="chat",
+                  temperature_override=None, teacher_block=None,
+                  talk_rows_path=None):
+        return {"zeref": " It's a flower.", "step": 56624,
+                "checkpoint_sha256": "a" * 64,
+                "release_tag": "zeref-006-cycle-120-430222b06b82",
+                "release_asset_sha256": "b" * 64,
+                "release_asset_verified": True, "decoding": {"seed": seed},
+                "prompt_sha256": "c" * 64, "generated_tokens": 6,
+                "seconds": 0.1, "edited": False}
+    fake.talk = fake_talk
+    monkeypatch.setitem(sys.modules, "zeref_talk_github", fake)
+    teacher_replies = iter([
+        "Caterpillar: The larva of a butterfly or moth, feeding on leaves.",
+        "PASS\nThe recovery lesson is supported by the source.",
+    ])
+    monkeypatch.setattr(
+        S, "_smollm_teacher",
+        lambda prompt, model="smollm2:360m", **kw: next(teacher_replies))
+    out = S.narrate_with_pinned_zeref(
+        "caterpillar",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "What does caterpillar mean?",
+        Path("asset.tar.gz"),
+    )
+    assert out["narrator"] == "teacher-recovery"
+    assert out["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert out["text"] == "The caterpillar is the larva of a butterfly or moth."
+    assert out["zeref_attempt_text"] == " It's a flower."
+    assert len(out["narration_attempts"]) == 12
+    assert all(not a["valid_narration"] for a in out["narration_attempts"])
+    assert out["recovery"]["candidate_admitted"] is True
+    assert out["recovery"]["corrective_copy_examples"][0]["assistant"] == "caterpillar."
+
+
+def test_teacher_recovery_row_lands_without_rewriting_zeref_attempt(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = tmp_path / "rows.jsonl"
+    turns = _talk(tmp_path, [{"user": "What does caterpillar mean?",
+                              "assistant": "I don't know"}])
+    source = {
+        "abstract": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "url": "https://en.wiktionary.org/wiki/caterpillar",
+        "source": "Wiktionary",
+        "license": "CC-BY-SA-4.0",
+    }
+    answer = "The caterpillar is the larva of a butterfly or moth."
+    provenance = {
+        "text": answer,
+        "zeref_attempt_text": " It's a flower.",
+        "narrator": "teacher-recovery",
+        "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+        "teacher_model": "smollm2:360m",
+        "teacher_reply": "Caterpillar: The larva of a butterfly or moth, feeding on leaves.",
+        "teacher_review": "PASS\nSupported.",
+        "teacher_review_passed": True,
+        "source_excerpt": source["abstract"],
+        "narration_attempts": [{"attempt": 1, "reply": " It's a flower.",
+                                "valid_narration": False,
+                                "teacher_review_passed": False}],
+        "recovery": {
+            "reason": "pinned_narration_failed",
+            "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+            "method": "deterministic-source-template",
+            "candidate": answer,
+            "candidate_sha256": hashlib.sha256(answer.encode()).hexdigest(),
+            "candidate_admitted": True,
+        },
+        "edited": False,
+    }
+    receipt = S.run(
+        ledger, rows, [turns], _lessons(tmp_path), _screen_file(tmp_path),
+        now=NOW, fetcher=lambda q: source,
+        narrator=lambda topic, abstract, question: provenance,
+    )
+    assert receipt["status"] == "studied"
+    assert receipt["recovery"] is True
+    entry = S._load_jsonl(ledger)[0]
+    row = S._load_jsonl(rows)[0]
+    assert entry["zeref_narration"] == " It's a flower."
+    assert row["assistant"] == answer
+    assert row["narrator"] == "teacher-recovery"
+    assert row["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert S.verify_ledger([entry]) == (True, 1)

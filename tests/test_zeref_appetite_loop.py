@@ -368,3 +368,25 @@ def test_heartbeat_decays_confusion_residual_without_learning():
     assert new_state["memory"]["confusion_residual"] == 0.4
     assert record["hebbian"]["applied"] is False
     assert record["hebbian"]["weight_delta_norm"] is None
+
+
+def test_teacher_recovery_event_needs_label_and_pass():
+    event = {
+        "event_id": "recovery1",
+        "question": "What does caterpillar mean?",
+        "narration": "The caterpillar is the larva of a butterfly or moth.",
+        "source": "https://en.wiktionary.org/wiki/caterpillar",
+        "source_label": "Wiktionary",
+        "license": "CC-BY-SA-4.0",
+        "topic": "caterpillar",
+        "confusion": 0.7,
+        "narrator": "teacher-recovery",
+        "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+        "teacher_review_passed": True,
+        "source_excerpt": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+    }
+    assert A.validate_study_event(event)["topic"] == "caterpillar"
+    with pytest.raises(ValueError, match="TEACHER_NOT_BEAST_VOICE"):
+        A.validate_study_event(dict(event, speaker_label=None))
+    with pytest.raises(ValueError, match="teacher PASS"):
+        A.validate_study_event(dict(event, teacher_review_passed=False))

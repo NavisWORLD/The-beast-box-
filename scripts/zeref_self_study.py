@@ -9,6 +9,8 @@ back and lands TAUGHT). This module closes the loop with an explicit teacher and
 
     confused turn OR recorded chooser curiosity -> question -> licensed source
         -> SmolLM2 teacher -> pinned Zeref explanation -> teacher review -> TAUGHT
+    -> if her mouth cannot narrate yet, a screened teacher recovery lesson
+       labelled TEACHER_NOT_BEAST_VOICE -> TAUGHT
 
 Observed confusion remains the first-priority trigger. When no confused turn
 is available, a topic already selected by Zeref's own scheduled chooser may
@@ -46,10 +48,13 @@ are built fully in memory, staged to temp files, then atomically renamed.
 Failed attempts are recorded as complete receipt entries (status
 search_failed / narration_failed / screen_blocked) with no taught row; they
 do not consume the daily budget. A pacing-guard skip writes nothing at all.
-A search with no openly licensed abstract, unavailable teacher/inference,
-an unsupported explanation, or a row that fails the held-out screen is a
-recorded no-study attempt, not a partial TAUGHT row. Native narration failures
-remain eligible for a later retry with a fresh run seed. Nothing here writes
+A search with no openly licensed abstract, an unsupported explanation, or a
+row that fails the held-out screen is a recorded no-study attempt, not a
+partial TAUGHT row. When the pinned mouth cannot narrate an admitted source,
+her verbatim attempts stay in provenance and a deterministic, source-grounded
+teacher recovery candidate may land only after the same quality, relevance,
+held-out, and exact teacher PASS screens. That candidate is always labelled
+TEACHER_NOT_BEAST_VOICE and is never presented as her narration. Nothing here writes
 to his pinned mind or the pin: taught
 rows go to the data branch and join the mix only through the normal landing
 path, never a shortcut.
@@ -104,6 +109,8 @@ CHICAGO = "America/Chicago"
 LEDGER_SCHEMA = "zeref-self-study-ledger/v1"
 ROW_SOURCE = "zeref-self-study-taught"
 ROW_LABEL = "TAUGHT"
+TEACHER_RECOVERY_NARRATOR = "teacher-recovery"
+TEACHER_SPEAKER_LABEL = "TEACHER_NOT_BEAST_VOICE"
 
 DAILY_MAX = int(os.environ.get("ZEREF_SELF_STUDY_DAILY_MAX", "12"))
 COOLDOWN_S = int(os.environ.get("ZEREF_SELF_STUDY_COOLDOWN_S", "3600"))
@@ -1466,6 +1473,98 @@ def study_prompt(topic: str, question: str, teacher_reply: str,
     return forms[variant % len(forms)], teacher_block
 
 
+
+_RUDE_RECOVERY = re.compile(
+    r"\b(?:stupid|idiot|dumb|hate you|shut up|worthless|ugly)\b", re.I)
+_META_RECOVERY = re.compile(
+    r"(?:door checks?|grounded facts|teacher notes|source notes|"
+    r"names_herself|knows_cory|answers_senses|\b[a-z]+_[a-z_]+\b|"
+    r"learned to say|was taught to say)", re.I)
+
+
+def _recovery_candidate_text(topic: str, teacher_reply: str) -> str | None:
+    """Normalize a teacher definition into the served lesson shape.
+
+    This is teacher text, not Zeref voice. Only a simple topic-labelled
+    definition is normalized; free-form teacher prose is not rewritten
+    into a lesson by guesswork.
+    """
+    flat = " ".join(str(teacher_reply or "").split()).strip()
+    if not flat:
+        return None
+    match = re.match(
+        r"^(?:the\s+)?" + re.escape(topic) + r"\s*:\s*(.+)$",
+        flat, re.I)
+    if match:
+        predicate = match.group(1).strip().rstrip(".!?")
+        predicate = re.split(r"[,;]", predicate, maxsplit=1)[0].strip()
+        if predicate.lower().startswith("the "):
+            predicate = predicate[4:]
+        if predicate:
+            return "The %s is %s." % (topic, predicate[0].lower() + predicate[1:])
+    return flat
+
+
+def teacher_recovery_candidate(topic: str, abstract: str,
+                               teacher_reply: str) -> tuple[str, str] | None:
+    """Return a screened teacher recovery lesson and its method.
+
+    The pinned mouth gets first chance in narrate_with_pinned_zeref. This
+    recovery path exists so an admitted, licensed source is not discarded
+    solely because the small mouth cannot yet copy or paraphrase it. The
+    candidate must be a concise definition, share grounded content words
+    with the source or teacher notes, avoid an eight-word source run, and
+    pass the same structural narration screens. Held-out and duplicate
+    screens still run in run() before any row is written.
+    """
+    candidates = [
+        ("deterministic-source-template", narrate(topic, abstract)),
+        ("teacher-definition-normalized",
+         _recovery_candidate_text(topic, teacher_reply)),
+        ("deterministic-teacher-template", narrate(topic, teacher_reply)),
+    ]
+    source_grounded = set(content_words(abstract))
+    grounded = source_grounded | set(content_words(teacher_reply))
+    topic_words = set(content_words(topic))
+    seen = set()
+    for method, candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        if _SECRET.search(candidate) or _RUDE_RECOVERY.search(candidate):
+            continue
+        if _META_RECOVERY.search(candidate) or "\u2014" in candidate:
+            continue
+        if re.search(r"^\s*zeref\b|\b(?:she|her|hers)\b", candidate, re.I):
+            continue
+        if not (is_valid_narration(topic, candidate)
+                or is_valid_zeref_narration(topic, candidate, abstract)):
+            continue
+        if _verbatim_run(candidate, abstract) is not None:
+            continue
+        # A source template is only grounded when the admitted source
+        # actually names the topic. Otherwise narrate() can turn an
+        # unrelated sentence into a confident false definition.
+        if method == "deterministic-source-template" and not topic_words.issubset(
+                source_grounded):
+            continue
+        candidate_words = set(content_words(candidate)) - topic_words
+        overlap = candidate_words & grounded
+        if method != "deterministic-source-template" and len(
+                candidate_words & source_grounded) < 2:
+            continue
+        # A definition needs grounded substance beyond repeating the topic.
+        # Two shared content words is the floor for short dictionary senses;
+        # longer candidates must also keep at least half their content words
+        # grounded in the admitted source or teacher notes.
+        if len(overlap) < 2:
+            continue
+        if len(candidate_words) >= 6 and len(overlap) / len(candidate_words) < 0.5:
+            continue
+        return candidate, method
+    return None
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -1526,6 +1625,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     raw_reply = ""
     teacher_review = ""
     passed = False
+    valid = False
     for attempt_index in range(NARRATION_ATTEMPTS):
         seed = base_seed + attempt_index
         temperature = NARRATION_TEMPERATURES[
@@ -1591,9 +1691,117 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
                          "reply": raw_reply[:200]})
         if valid and passed:
             break
+    if valid and passed:
+        return {
+            "text": raw_reply,
+            "zeref_attempt_text": raw_reply,
+            "narrator": "pinned-rawrphos",
+            "teacher_model": teacher_model,
+            "teacher_reply": teacher_reply,
+            "teacher_review": teacher_review[:500],
+            "teacher_review_passed": True,
+            "checkpoint_step": result["step"],
+            "checkpoint_sha256": result["checkpoint_sha256"],
+            "release_tag": result["release_tag"],
+            "release_asset_sha256": result["release_asset_sha256"],
+            "release_asset_verified": result["release_asset_verified"],
+            "source_excerpt": excerpt,
+            "seed": result["decoding"]["seed"],
+            "run_id": run_id,
+            "prompt_sha256": result["prompt_sha256"],
+            "generated_tokens": result["generated_tokens"],
+            "seconds": result["seconds"],
+            "edited": result["edited"],
+            "narration_attempts": attempts,
+        }
+
+    # Durable-learning recovery. Her 12 verbatim attempts above remain the
+    # developmental receipt. They no longer veto an admitted source: a
+    # screened teacher candidate, explicitly behind glass, becomes the
+    # TAUGHT training row so the next candidate can learn to say it.
+    recovery = teacher_recovery_candidate(topic, abstract, teacher_reply)
+    recovery_receipt = {
+        "reason": "pinned_narration_failed",
+        "speaker_label": TEACHER_SPEAKER_LABEL,
+        "candidate_admitted": False,
+    }
+    if recovery is not None:
+        candidate, method = recovery
+        review_prompt = (
+            "Review the teacher recovery lesson. Compare every factual claim "
+            "with the source notes. Reject unsupported, unrelated, meta, rude, "
+            "or instruction-echo text. Your entire first line must be a single "
+            "token, either PASS or FAIL. Use PASS only when the lesson is "
+            "factually supported and teaches the topic. Then give one short "
+            "reason.\nSource notes: " + excerpt +
+            "\nTeacher notes: " + teacher_reply[:650] +
+            "\nTeacher recovery lesson: " + candidate[:700] +
+            "\nVerdict, first line PASS or FAIL:")
+        try:
+            recovery_review, recovery_review_tries = review_with_format_retry(
+                lambda text: _smollm_teacher(text, teacher_model,
+                                             num_predict=80),
+                review_prompt)
+        except Exception as exc:
+            recovery_review = "FAIL\nTeacher review unavailable: " + type(exc).__name__
+            recovery_review_tries = 1
+        recovery_passed = _teacher_review_passed(recovery_review)
+        recovery_receipt.update({
+            "method": method,
+            "candidate": candidate,
+            "candidate_sha256": hashlib.sha256(
+                candidate.encode("utf-8")).hexdigest(),
+            "teacher_review": recovery_review[:500],
+            "teacher_review_attempts": recovery_review_tries,
+            "teacher_review_passed": recovery_passed,
+            "candidate_admitted": recovery_passed,
+            "corrective_copy_examples": [
+                {
+                    "user": "Remember this word: " + topic + ". What word did I say?",
+                    "assistant": topic + ".",
+                    "label": "CORRECTIVE_COPY",
+                },
+                {
+                    "user": "What does " + topic + " mean?",
+                    "assistant": candidate,
+                    "label": "TAUGHT",
+                },
+            ],
+        })
+        if recovery_passed:
+            recovered = {
+                "text": candidate,
+                "zeref_attempt_text": raw_reply,
+                "narrator": TEACHER_RECOVERY_NARRATOR,
+                "speaker_label": TEACHER_SPEAKER_LABEL,
+                "teacher_model": teacher_model,
+                "teacher_reply": teacher_reply,
+                "teacher_review": recovery_review[:500],
+                "teacher_review_passed": True,
+                "source_excerpt": excerpt,
+                "run_id": run_id,
+                "edited": False,
+                "narration_attempts": attempts,
+                "recovery": recovery_receipt,
+            }
+            if result is not None:
+                recovered.update({
+                    "checkpoint_step": result["step"],
+                    "checkpoint_sha256": result["checkpoint_sha256"],
+                    "release_tag": result["release_tag"],
+                    "release_asset_sha256": result["release_asset_sha256"],
+                    "release_asset_verified": result["release_asset_verified"],
+                    "seed": result["decoding"]["seed"],
+                    "prompt_sha256": result["prompt_sha256"],
+                    "generated_tokens": result["generated_tokens"],
+                    "seconds": result["seconds"],
+                })
+            return recovered
+
     if result is None:
         return {
             "text": "",
+            "zeref_attempt_text": raw_reply,
             "narrator": "pinned-rawrphos",
             "teacher_model": teacher_model,
             "teacher_reply": teacher_reply,
@@ -1602,9 +1810,11 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
             "source_excerpt": excerpt,
             "edited": False,
             "narration_attempts": attempts,
+            "recovery": recovery_receipt,
         }
     return {
         "text": raw_reply,
+        "zeref_attempt_text": raw_reply,
         "narrator": "pinned-rawrphos",
         "teacher_model": teacher_model,
         "teacher_reply": teacher_reply,
@@ -1623,6 +1833,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
         "seconds": result["seconds"],
         "edited": result["edited"],
         "narration_attempts": attempts,
+        "recovery": recovery_receipt,
     }
 
 
@@ -1765,10 +1976,25 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
             narration_provenance = {k: v for k, v in narrated.items() if k != "text"}
         else:
             answer = str(narrated or "")
-        valid_narration = (
-            is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
-            and narration_provenance.get("teacher_review_passed") is True
-        )
+        narrator_name = narration_provenance.get("narrator")
+        if narrator_name == TEACHER_RECOVERY_NARRATOR:
+            recovery = narration_provenance.get("recovery") or {}
+            valid_narration = (
+                narration_provenance.get("speaker_label") == TEACHER_SPEAKER_LABEL
+                and narration_provenance.get("teacher_review_passed") is True
+                and recovery.get("candidate_admitted") is True
+                and recovery.get("candidate") == answer
+                and recovery.get("candidate_sha256") == hashlib.sha256(
+                    answer.encode("utf-8")).hexdigest()
+                and (is_valid_narration(picked["topic"], answer)
+                     or is_valid_zeref_narration(
+                         picked["topic"], answer, source["abstract"]))
+            )
+        else:
+            valid_narration = (
+                is_valid_zeref_narration(picked["topic"], answer, source["abstract"])
+                and narration_provenance.get("teacher_review_passed") is True
+            )
     else:
         answer = narrate(picked["topic"], source["abstract"])
         valid_narration = answer is not None
@@ -1792,14 +2018,22 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
            "user": picked["question"], "assistant": answer,
            "origin": source["url"], "license": source["license"]}
     if narrator is not None:
-        row["narrator"] = "pinned-rawrphos"
+        row["narrator"] = narration_provenance.get("narrator") or "pinned-rawrphos"
+        if narration_provenance.get("speaker_label"):
+            row["speaker_label"] = narration_provenance["speaker_label"]
         row["narration_provenance"] = narration_provenance
-    entry = build_entry(entries, now_local, picked, source, row, "studied",
-                        narration=answer if narrator is not None else None,
-                        narration_provenance=narration_provenance)
+    zeref_attempt = narration_provenance.get("zeref_attempt_text")
+    entry = build_entry(
+        entries, now_local, picked, source, row, "studied",
+        narration=(zeref_attempt if zeref_attempt is not None
+                   else answer if narrator is not None else None),
+        narration_provenance=narration_provenance)
     _write_attempt(ledger_path, rows_path, entries, entry, row, dry_run)
     receipt["status"] = "studied"
     receipt["events"] = 1
+    if narration_provenance.get("narrator") == TEACHER_RECOVERY_NARRATOR:
+        receipt["recovery"] = True
+        receipt["speaker_label"] = TEACHER_SPEAKER_LABEL
     receipt["source_url"] = source["url"]
     receipt["license"] = source["license"]
     return receipt

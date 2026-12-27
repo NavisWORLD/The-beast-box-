@@ -191,3 +191,48 @@ def test_selected_event_carries_novelty_receipt():
     event = selector.select_event([entry])
     assert event is not None
     assert event["novelty"]["novelty"] == 0.75
+
+
+def test_teacher_recovery_event_requires_label_and_pass():
+    entry = make_entry(
+        source_url="https://en.wiktionary.org/wiki/caterpillar",
+        license_name="CC-BY-SA-4.0",
+    )
+    answer = "The caterpillar is the larva of a butterfly or moth."
+    provenance = {
+        "narrator": "teacher-recovery",
+        "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+        "teacher_model": "smollm2:360m",
+        "teacher_reply": "Caterpillar: The larva of a butterfly or moth, feeding on leaves.",
+        "teacher_review": "PASS\nSupported.",
+        "teacher_review_passed": True,
+        "source_excerpt": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "narration_attempts": [{"attempt": 1, "reply": " It's a flower."}],
+        "recovery": {
+            "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+            "candidate": answer,
+            "candidate_sha256": hashlib.sha256(answer.encode()).hexdigest(),
+            "candidate_admitted": True,
+        },
+    }
+    entry.update({
+        "question": "What does caterpillar mean?",
+        "topic": "caterpillar",
+        "source": "Wiktionary",
+    })
+    entry["taught_row"].update({
+        "user": entry["question"],
+        "assistant": answer,
+        "origin": entry["source_url"],
+        "narrator": "teacher-recovery",
+        "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+        "narration_provenance": provenance,
+    })
+    entry["narration_provenance"] = provenance
+    entry.pop("hash"); entry.pop("id")
+    entry["hash"] = hashlib.sha256(selector.canonical(entry).encode()).hexdigest()
+    entry["id"] = entry["hash"][:16]
+    event = selector.select_event([entry])
+    assert event is not None
+    assert event["narrator"] == "teacher-recovery"
+    assert event["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
