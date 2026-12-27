@@ -189,9 +189,9 @@ def verify_measurement_policy_release(root, extracted, step, model_sha, tag, ass
     if report.get("parent_checkpoint_sha256") != current["checkpoint_sha256"]:
         raise PromotePinError("new promotion parent is not the verified current pin")
     from scripts.zeref_ledger_guard import (count_taught_lessons,count_taught_self_study,
-        previous_ledger,enforce_pin_advance_guard,DIALOGUE_REL,SELF_STUDY_REL)
+        previous_ledger,enforce_pin_advance_guard,DIALOGUE_REL,SELF_STUDY_REL,TALK_LESSONS_REL)
     old_ledger=previous_ledger(current)
-    if not (root/DIALOGUE_REL).is_file() or not (root/SELF_STUDY_REL).is_file():
+    if not (root/DIALOGUE_REL).is_file() or not (root/SELF_STUDY_REL).is_file() or not (root/TALK_LESSONS_REL).is_file():
         raise PromotePinError("new promotion requires canonical ledger count sources")
     ledger={"S_lived":old_ledger["S_lived"],"S_taught_lessons":count_taught_lessons(root),
         "S_taught_self_study":count_taught_self_study(root),"R_pin":step}
