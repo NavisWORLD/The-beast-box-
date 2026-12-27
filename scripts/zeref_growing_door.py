@@ -128,24 +128,45 @@ def _local_reply(prompt):
         if engine.metadata.get("checkpoint_sha256") != info["checkpoint_sha256"]:
             raise RuntimeError("local growing checkpoint sha mismatch")
         _local_engine, _local_info = engine, info
-    # Fresh spark transport: slots 18-53 from the producer tick tail,
-    # aged at use time (state and derivative SIMULATED, respark
-    # RECORDED-derived). The Onyxx cycle copy cannot be fresh here:
-    # its cadence exceeds the 180 s spark bound. Guest scope carries
-    # no owner dyn12, so slots 0-17 and step slots 54-61 stay exact
-    # zeros. The condition vector
-    # is sent only when the loaded checkpoint declares cond54; the
-    # receipt names the spark presence and age either way, and stale
-    # or absent spark is exact zeros labelled as such.
+    # Guest cond62 through the one shared builder. Public sources
+    # only: routed quantum band from the latest spark tick in slots
+    # 7 and 12-17, spark vector36 in 18-53 aged at use time, step
+    # slots absent exact zeros (guest door never reads the pin).
+    # Provenance minted at the public producer boundary; no owner
+    # dyn12 or HER54 state enters a guest vector.
     spark_block = None
+    cond62_receipt = None
     condition = None
     try:
-        from beastbox.spark_feed import fresh_spark_block
-        spark_block = fresh_spark_block()
-        # Step slots 54-61 stay exact zeros in guest scope: their
-        # counters are pin counters, and the guest door never reads
-        # the pin. The receipt names them absent, never held last.
-        vector62 = [0.0] * 18 + list(spark_block["vector36"]) + [0.0] * 8
+        from beastbox.cond62 import build_cond62, guest_block
+        from beastbox.spark_feed import (fetch_ticks_tail,
+                                        fresh_spark_block,
+                                        tick_condition54)
+        ticks = fetch_ticks_tail(600)
+        spark_block = fresh_spark_block(ticks=ticks)
+        routed = tick_condition54(ticks[-1])["cond54"] if ticks else [0.0] * 54
+        tick_age = None
+        if ticks and isinstance(ticks[-1].get("at_epoch"), (int, float)):
+            tick_age = max(0.0, time.time() - float(ticks[-1]["at_epoch"]))
+        dyn12_mask = [False] * 12
+        dyn12_mask[7] = bool(ticks)
+        built = build_cond62(
+            scope="guest", now=time.time(),
+            dyn12=guest_block(
+                values=routed[0:12], mask=dyn12_mask, age_s=tick_age,
+                producer="guest_routed_d12",
+                label="DERIVED (guest public routing, SIMULATED quantum band)"),
+            her54_body=guest_block(
+                values=routed[12:18],
+                mask=[bool(ticks)] * 6, age_s=tick_age,
+                producer="routed_quantum_band",
+                label="SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"),
+            spark={**spark_block, "source": "public:spark_producer_tail"},
+            step={"vector8": [0.0] * 8, "mask8": [False] * 8,
+                  "slot_presence": ["ABSENT"] * 8, "age_seconds": 0.0,
+                  "source": "guest_step_absent_pin_never_read"})
+        vector62 = built["vector62"]
+        cond62_receipt = built["receipt"]
         config = getattr(getattr(_local_engine, "model", None),
                          "config", None)
         declares = bool(getattr(config, "cond54", False))
@@ -177,6 +198,7 @@ def _local_reply(prompt):
     return {"reply": text, "tag": _local_info["tag"], "step": _local_info["step"],
             "checkpoint_sha256": _local_info["checkpoint_sha256"],
             "spark_signal": spark_block,
+            "cond62": cond62_receipt,
             "lane": "github_actions_local_growing", "door": "github-actions://zeref-guest-door"}
 
 
