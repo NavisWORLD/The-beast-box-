@@ -219,6 +219,11 @@ def test_full_cycle_study_mode():
     assert hebb["weight_norm_before"] >= 0.0
     assert hebb["weight_norm_after"] >= 0.0
     assert hebb["weight_delta_norm"] > 0.0
+    assert hebb["applied"] is True
+    assert hebb["intended_delta_norm"] >= hebb["applied_delta_norm"] > 0.0
+    assert hebb["applied_delta_norm"] == hebb["weight_delta_norm"]
+    assert hebb["zero_reason"] is None
+    assert 0.0 <= hebb["clip_fraction"] <= 1.0
     assert abs(hebb["weight_norm_after"] - hebb["weight_norm_before"]) <= hebb["weight_delta_norm"] + 1e-9
     assert record["chain_seq"] == 0
     assert record["spark"]["drawn"] is False
@@ -368,6 +373,9 @@ def test_heartbeat_decays_confusion_residual_without_learning():
     assert new_state["memory"]["confusion_residual"] == 0.4
     assert record["hebbian"]["applied"] is False
     assert record["hebbian"]["weight_delta_norm"] is None
+    assert record["hebbian"]["intended_delta_norm"] == 0.0
+    assert record["hebbian"]["applied_delta_norm"] == 0.0
+    assert record["hebbian"]["zero_reason"] == "heartbeat_no_study_event"
 
 
 def test_teacher_recovery_event_needs_label_and_pass():
