@@ -123,3 +123,33 @@ class Runner(unittest.TestCase):
         body["sha"] = "0"*40
         self.assertIsNone(bridge.fetch_public_receipt(now=self.at, opener=get, token="fixture"))
         self.assertEqual(len(calls),4)  # no raw CDN call after failed integrity
+
+    def test_legacy_receipt_requires_two_verified_advancing_observations(self):
+        commit, parent = "a"*40, "b"*40
+        prior_at = self.at - timedelta(seconds=180)
+        def row(t, when, state):
+            return {"schema":bridge.LEGACY_STEP_SCHEMA,"source":"forever-checkpoint",
+                    "label":"RECORDED-derived","state_sha256":state*64,"live_step":t,
+                    "step_at":(when-timedelta(seconds=1)).isoformat(),"generated_at_utc":when.isoformat()}
+        old, current = row(100,prior_at,"a"), row(101,self.at,"b")
+        def contents(value):
+            raw=json.dumps(value).encode()
+            return {"path":bridge.STEP_PATH,"type":"file","encoding":"base64","size":len(raw),
+                    "sha":hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest(),
+                    "content":base64.b64encode(raw).decode()}
+        def get(req,**kwargs):
+            url=req.full_url
+            if "/git/ref/" in url: value={"object":{"type":"commit","sha":commit}}
+            elif "/git/commits/" in url: value={"sha":commit,"parents":[{"sha":parent}]}
+            elif url.endswith("?ref="+commit): value=contents(current)
+            elif url.endswith("?ref="+parent): value=contents(old)
+            else: raise AssertionError(url)
+            return io.BytesIO(json.dumps(value).encode())
+        got=bridge.fetch_checkpoint(now=self.at,opener=get)
+        self.assertEqual(got["schema"],bridge.OBSERVED_STEP_SCHEMA)
+        self.assertEqual(got["age_s"],180)
+        self.assertEqual(got["clock_source"],"prior_verified_observation")
+        self.assertEqual(got["transport"]["parent_commit"],parent)
+        self.assertFalse(bridge.normalized_checkpoint(got,self.at+timedelta(seconds=301))["fresh"])
+        current["live_step"]=100
+        self.assertIsNone(bridge.fetch_checkpoint(now=self.at,opener=get))

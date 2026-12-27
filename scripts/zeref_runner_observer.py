@@ -15,7 +15,7 @@ import time
 from scripts.zeref_spark_forever import valid_checkpoint, one_writer, _write_json_atomic, CHECKPOINT_SCHEMA
 from scripts.zeref_spark_live_bridge import default_state_path
 from scripts.zeref_spark_receipt_bridge import (
-    STEP_BRANCH, STEP_PATH, STEP_REPO, STEP_SCHEMA, normalized_checkpoint,
+    STEP_BRANCH, STEP_PATH, STEP_REPO, STEP_SCHEMA, normalized_checkpoint, legacy_checkpoint_shape,
 )
 
 
@@ -40,7 +40,7 @@ def observe(path, previous=None, now=None):
     if not valid or not valid["fresh"]:
         return None
     if previous is not None:
-        prior = normalized_checkpoint(previous, now)
+        prior = normalized_checkpoint(previous, now) or legacy_checkpoint_shape(previous, now)
         if not prior or row["live_step"] < prior["live_step"]:
             raise ValueError("invalid parent or checkpoint regression")
         if row["live_step"] == prior["live_step"]:

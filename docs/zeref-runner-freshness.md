@@ -26,4 +26,4 @@ HER54 measurements remain independent; the watchdog reads the authenticated
 immutable Git source and the independent receipt, not a raw CDN clock alone.
 The independent step is pin-independent: consumers must still verify their
 own served pin and never renew foreign round slots. The 480s cutoff remains
-unchanged. Old v1 independent documents are not timestamp attestations.
+unchanged. Old v1 independent documents are not timestamp attestations by themselves. During a live transition, two consecutive verified Git commits with strictly advancing t, distinct state hashes and monotone observation times permit a conservative lower-bound clock at the previous observer time. The resulting schema is zeref-runner-checkpoint-observed/v1, not a v2 checkpoint. Repeated or regressing t, missing parent, or wrong bytes fail closed. This keeps the active observer usable without trusting mtime alone.
