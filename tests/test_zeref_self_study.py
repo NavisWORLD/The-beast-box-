@@ -1711,3 +1711,22 @@ def test_forced_corrective_topic_still_uses_all_study_screens(tmp_path):
     assert receipt["status"] == "studied"
     assert receipt["study_trigger"] == "corrective_education"
     assert S._load_jsonl(rows)[0]["user"] == "What does caterpillar mean?"
+
+
+
+def test_deterministic_source_entailment_reviews_extractive_candidate():
+    assert S.deterministic_source_entailment(
+        "caterpillar",
+        "The caterpillar is the larva of a butterfly or moth.",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.")
+    assert not S.deterministic_source_entailment(
+        "caterpillar",
+        "The caterpillar is a purple engine for crossing oceans.",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.")
+    passed, teacher, deterministic, basis = S.recovery_review_decision(
+        "caterpillar",
+        "The caterpillar is the larva of a butterfly or moth.",
+        "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+        "deterministic-source-template", "FAIL")
+    assert passed and deterministic and not teacher
+    assert basis == "deterministic-source-entailment"
