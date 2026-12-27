@@ -160,6 +160,7 @@ def _local_reply(prompt):
                 values=routed[12:18],
                 mask=[bool(ticks)] * 6, age_s=tick_age,
                 producer="routed_quantum_band",
+                semantics="quantum_band_simulated",
                 label="SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"),
             spark={**spark_block, "source": "public:spark_producer_tail"},
             step={"vector8": [0.0] * 8, "mask8": [False] * 8,
