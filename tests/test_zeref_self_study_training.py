@@ -133,3 +133,38 @@ def test_rejects_native_rows_without_an_explicit_teacher_pass():
         },
     }
     assert not validate_self_study_row(row)
+
+
+def test_accepts_labelled_teacher_recovery_and_rejects_unlabelled():
+    import hashlib
+    answer = "The caterpillar is the larva of a butterfly or moth."
+    row = {
+        "user": "What does caterpillar mean?",
+        "assistant": answer,
+        "label": "TAUGHT",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "source": "zeref-self-study-taught",
+        "narrator": "teacher-recovery",
+        "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+        "narration_provenance": {
+            "narrator": "teacher-recovery",
+            "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+            "teacher_model": "smollm2:360m",
+            "teacher_reply": "Caterpillar: The larva of a butterfly or moth, feeding on leaves.",
+            "teacher_review": "PASS\nSupported.",
+            "teacher_review_passed": True,
+            "source_excerpt": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
+            "narration_attempts": [{"attempt": 1, "reply": " It's a flower."}],
+            "recovery": {
+                "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+                "candidate": answer,
+                "candidate_sha256": hashlib.sha256(answer.encode()).hexdigest(),
+                "candidate_admitted": True,
+            },
+        },
+    }
+    assert validate_self_study_row(row)
+    unlabelled = dict(row)
+    unlabelled.pop("speaker_label")
+    assert not validate_self_study_row(unlabelled)
