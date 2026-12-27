@@ -187,8 +187,8 @@ class CurrentPolicy(unittest.TestCase):
             for rel in p.BRAIN_RELS:
                 f=root/rel;f.parent.mkdir(parents=True,exist_ok=True)
                 f.write_text(f'export const RAWRPHOS_PUBLIC_PIN = Object.freeze({{ step: 56624, checkpoint_sha256: "{PARENT}" }});')
-            from scripts.zeref_ledger_guard import DIALOGUE_REL,SELF_STUDY_REL
-            for path in (root/DIALOGUE_REL,root/SELF_STUDY_REL):
+            from scripts.zeref_ledger_guard import DIALOGUE_REL,SELF_STUDY_REL,TALK_LESSONS_REL
+            for path in (root/DIALOGUE_REL,root/SELF_STUDY_REL,root/TALK_LESSONS_REL):
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_text('{"label":"TAUGHT"}\n')
             before=pin.read_bytes()
