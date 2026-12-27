@@ -688,7 +688,7 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
                            {"derived": "I label computed world numbers DERIVED.",
                             "carried": "I label older state CARRIED when no fresh reading arrives.",
                             "measured": "I label fresh device numbers MEASURED only with permission.",
-                            "simulated": "I label generated sense numbers SIMULATED."}.get(
+                            "simulated": "I sense light and sound as numbers. Simulated is labeled simulated honestly."}.get(
                                 senses_label, "I need a source before I can label my senses.")),
         "asks_question_back": ("asking questions back", "Ask me a question back.",
                                "I can ask Cory a kind question back and listen."),
