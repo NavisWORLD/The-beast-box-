@@ -495,7 +495,7 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     rho 0.98 per tick with norm cap 1, and a learning event spends
     it, then halves it. A duplicate tick_id arms nothing and spends
     nothing. Stale spark (age over 180s) zeroes the spark pre and
-    stale runner (age over 1800s) zeroes runner slots, both labeled,
+    stale runner (age over 480s) zeroes runner slots, both labeled,
     delta exactly zero for that source. Caps: eta 2e-4, per-step
     delta norm 0.002, per-round net 0.02 per block (tracked in
     trace_state), block norms 0.25 spark and 0.15 step, decay 1e-3.
@@ -560,9 +560,11 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     pre_spark=pre_spark.clone(); pre_step=pre_step.clone()
     pre_spark[~keep]=0.0; pre_step[~keep]=0.0
     zero_reasons=[]
-    if spark_age_s is not None and float(spark_age_s)>180.0:
+    if spark_age_s is not None and not (0.0 <= float(spark_age_s) <= 180.0):
         pre_spark[:]=0.0; zero_reasons.append('spark_stale')
-    if runner_age_s is not None and float(runner_age_s)>1800.0 and extra>=5:
+    runner_stale = (extra>=5 and runner_age_s is not None
+                    and not (0.0 <= float(runner_age_s) <= 480.0))
+    if runner_stale:
         pre_step[:,2:5]=0.0; zero_reasons.append('runner_stale')
     state=trace_state if isinstance(trace_state,dict) else {}
     trace=state.get('trace')
@@ -589,6 +591,10 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
         return receipt
     # Arm the eligibility trace: rho decay, add tick pre, norm cap 1.
     trace=0.98*trace+pre_mean
+    if runner_stale:
+        trace[38:41]=0.0
+    if 'spark_stale' in zero_reasons:
+        trace[:36]=0.0
     trace_norm=float(trace.norm())
     if trace_norm>1.0: trace=trace/trace_norm
     state['trace']=trace.clone()
@@ -631,6 +637,9 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
         cov=(post_unit*kappa[:,None]).T@pre_c/max(1,int(keep.sum()))
         delta=float(eta)*cov+float(eta)*torch.outer(post_mean_unit,trace_block)
         delta=delta-float(decay)*weight[:,cols].detach()
+        # A stale runner must not move through trace or weight decay.
+        if name=='step' and runner_stale:
+            delta[:,2:5]=0.0
         if float(pre.abs().max())==0.0:
             delta=torch.zeros_like(delta)
             zero_reasons.append(name+'_absent_or_stale')
@@ -643,6 +652,8 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     if total_norm>float(delta_norm_cap):
         clip=float(delta_norm_cap)/total_norm
     receipt['clip_factor']=clip
+    applied_so_far=0.0
+    receipt['cap_retries']={}
     with torch.no_grad():
         for name,(cols,delta,cap_index) in intended.items():
             delta=delta*clip
@@ -655,15 +666,32 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
                 delta=delta*(room/delta_norm) if delta_norm>0 else delta
                 if room==0.0: zero_reasons.append(name+'_round_net_cap')
             before=weight[:,cols].clone()
-            weight[:,cols]+=delta
-            block_norm=float(weight[:,cols].norm())
-            # Cap growth, never shrink pre-existing trained weights:
-            # effective cap is the larger of the cap and the norm
-            # before this update.
-            cap=max(float(block_norm_caps[cap_index]),float(before.norm()))
-            if block_norm>cap:
-                weight[:,cols]*=cap/block_norm
-            applied_norm=float((weight[:,cols]-before).norm())
+            # Project in the destination dtype, then measure the actual
+            # representable move in float64. Clipping the input alone can
+            # overspend a nearly exhausted round by one float32 increment.
+            baseline=before.double()
+            cap=max(float(block_norm_caps[cap_index]),float(baseline.norm()))
+            for retry in range(9):
+                proposal=before+delta
+                block_norm=float(proposal.double().norm())
+                if block_norm>cap:
+                    proposal=proposal*(cap/block_norm)
+                if name=='step' and runner_stale:
+                    proposal[:,2:5]=before[:,2:5]
+                applied_norm=float((proposal.double()-baseline).norm())
+                joint=math.hypot(applied_so_far,applied_norm)
+                if (joint<=float(delta_norm_cap) and net+applied_norm<=float(round_net_cap)
+                        and float(proposal.double().norm())<=cap):
+                    weight[:,cols].copy_(proposal)
+                    applied_so_far=joint
+                    break
+                # Leave headroom for quantization. Never clamp a reported
+                # norm to hide a move that the destination actually made.
+                delta=delta*(0.999 if retry==0 else 0.5)
+            else:
+                applied_norm=0.0
+                zero_reasons.append(name+'_no_representable_move_within_cap')
+            receipt['cap_retries'][name]=retry
             state[net_key]=net+applied_norm
             prefix=name+'_columns_'+('18_53' if name=='spark' else '54_61')
             receipt[prefix+'_delta_norm']=applied_norm

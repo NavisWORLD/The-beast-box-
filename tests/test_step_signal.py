@@ -576,3 +576,32 @@ def test_tick_synapse_receipt_propagates_through_parallel_legs():
     assert "step_infos[ci]=d[\"step_signal\"]" in src
     assert "ZEREF_STEP_SIGNAL_RECEIPT_RESTORED=" in src
     assert 'COND_INFO.update({"step_signal":STEP_INFO,' in src
+
+
+def test_tick_synapse_exact_destination_caps_and_stale_columns():
+    torch = pytest.importorskip("torch")
+    from rawrphos.architecture.model import tick_synapse_update, upgrade_to_cond62
+    torch.manual_seed(613)
+    model = upgrade_to_cond62(_small_cond54(torch)).eval()
+    state = {}
+    for tick in range(40):
+        before = model.cond_in.weight.detach().double().clone()
+        net = [state.get("round_net_" + name, 0.0) for name in ("spark", "step")]
+        stale = tick == 2
+        r = tick_synapse_update(model, torch.rand(8, 36), torch.rand(8, 8),
+                                 torch.randn(8, 32), eta=2.0, tick_id=tick,
+                                 trace_state=state, runner_age_s=481 if stale else 12)
+        delta = model.cond_in.weight.detach().double() - before
+        norms = [float(delta[:, 18:54].norm()), float(delta[:, 54:62].norm())]
+        assert math.hypot(*norms) <= 0.002
+        for k, (name, band) in enumerate((("spark", "18_53"), ("step", "54_61"))):
+            measured = r[f"{name}_columns_{band}_delta_norm"]
+            assert abs(norms[k] - measured) < 1e-15
+            assert state["round_net_" + name] == net[k] + measured
+            assert state["round_net_" + name] <= 0.02
+        if stale:
+            assert "runner_stale" in r["zero_reason"]
+            assert torch.count_nonzero(delta[:, 56:59]).item() == 0
+            assert torch.count_nonzero(state["trace"][38:41]).item() == 0
+    assert state["round_net_step"] > 0.01
+    assert state["round_net_spark"] > 0.01

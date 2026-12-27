@@ -651,6 +651,7 @@ def talk_copy_candidate_probe(path):
  the round. Probe phrasings and probe secret words are held out of
  the Talk copy training rows.
  """
+ import sys;sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
  from scripts.zeref_copy_measure import paired_copy_probe
  temps=(0.6,0.35,0.8,0.1,0.6,0.35,0.8,0.1)
  return paired_copy_probe(Engine(path),temps)
@@ -1541,6 +1542,8 @@ def main(recovery=False):
    _front=tokenizer.encode(f"user: {_row['user']}\nassistant:",add_bos=True);_tail=tokenizer.encode(" "+_row["assistant"],add_eos=True)
    _bare.append({"input":(_front+_tail)[:-1],"target":[-100]*(len(_front)-1)+_tail})
    _live.append(_live_row)
+  import sys as _probe_sys
+  _probe_sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
   from scripts.zeref_copy_measure import served_nll
   served_shape_probe={"report_only":True,"gate_input":False,"rows":len(_live),
    "served_shape_replay_cond62_answer_nll":served_nll(model,_live),
