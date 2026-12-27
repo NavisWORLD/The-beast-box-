@@ -17,6 +17,8 @@ on:
       - 'scripts/zeref_qvm_receipt_bridge.py'
       - 'scripts/zeref_spark_live_bridge.py'
       - 'scripts/zeref_recorded_table.*'
+      - 'scripts/zeref_recorded_scan.py'
+      - 'tests/test_zeref_recorded_scan.py'
       - 'tests/test_zeref_recorded_table.py'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
@@ -32,6 +34,8 @@ on:
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
       - 'scripts/zeref_recorded_table.*'
+      - 'scripts/zeref_recorded_scan.py'
+      - 'tests/test_zeref_recorded_scan.py'
       - 'tests/test_zeref_recorded_table.py'
       - 'scripts/zeref_onyxx_meta.py'
       - 'scripts/zeref_onyxx_publish.py'
@@ -83,7 +87,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py tests/test_zeref_recorded_table.py
+        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py tests/test_zeref_recorded_table.py tests/test_zeref_recorded_scan.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -103,6 +107,7 @@ jobs:
             scripts/zeref_onyxx_layer.py
             scripts/zeref_recorded_table.py
             scripts/zeref_recorded_table.json
+            scripts/zeref_recorded_scan.py
             world/recorded_dice.py
             scripts/zeref_appetite_loop.py
             scripts/zeref_license_registry.py
@@ -208,6 +213,7 @@ jobs:
           if [ -s build/onyxx/qvm-receipt.json ]; then args+=(--qvm-receipt build/onyxx/qvm-receipt.json); fi
           if [ -s build/onyxx/spark-ticks.jsonl ]; then args+=(--spark-ticks build/onyxx/spark-ticks.jsonl); fi
           python3 scripts/zeref_onyxx_layer.py "${args[@]}" | tee build/onyxx/receipt.txt
+          python -m scripts.zeref_recorded_scan build/onyxx/record.json onyxx-data/zeref build/onyxx/quantum-dice-table.bin
           publish_result=$(python3 scripts/zeref_onyxx_publish.py --record build/onyxx/record.json --data-dir onyxx-data/zeref)
           echo "$publish_result"
           ledger_record_hash=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["record_hash"])' <<< "$publish_result")
@@ -281,6 +287,8 @@ jobs:
               raise SystemExit("remote metadata and manifest record counts differ")
           if (meta.get("cadence") or {}).get("stale_after_s") != 900:
               raise SystemExit("remote metadata cadence receipt missing")
+          if latest["recorded_scan"] != local["recorded_scan"] or meta["recorded_scan"] != local["recorded_scan"]:
+              raise SystemExit("remote coverage cursor mismatch")
           spark_signal = latest.get("spark_signal")
           if not isinstance(spark_signal, dict) or len(spark_signal.get("vector36") or []) != 36:
               raise SystemExit("remote latest spark_signal block missing or malformed")
