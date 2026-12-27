@@ -236,3 +236,13 @@ def test_teacher_recovery_event_requires_label_and_pass():
     assert event is not None
     assert event["narrator"] == "teacher-recovery"
     assert event["speaker_label"] == "TEACHER_NOT_BEAST_VOICE"
+    assert event["teacher_review"] == "PASS\nSupported."
+    assert event["teacher_model_review_passed"] is True
+    # Rehash the contradictory row and ledger to prove integrity alone
+    # cannot make a literal FAIL eligible for Hebbian plasticity.
+    provenance["teacher_review"] = "FAIL"
+    provenance["recovery"]["teacher_model_review_passed"] = False
+    entry.pop("hash"); entry.pop("id")
+    entry["hash"] = hashlib.sha256(selector.canonical(entry).encode()).hexdigest()
+    entry["id"] = entry["hash"][:16]
+    assert selector.select_event([entry]) is None

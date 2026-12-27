@@ -383,6 +383,8 @@ def test_teacher_recovery_event_needs_label_and_pass():
         "narrator": "teacher-recovery",
         "speaker_label": "TEACHER_NOT_BEAST_VOICE",
         "teacher_review_passed": True,
+        "teacher_review": "PASS",
+        "teacher_model_review_passed": True,
         "source_excerpt": "The word caterpillar means The larva of a butterfly or moth ; leafworm.",
     }
     assert A.validate_study_event(event)["topic"] == "caterpillar"
@@ -390,3 +392,7 @@ def test_teacher_recovery_event_needs_label_and_pass():
         A.validate_study_event(dict(event, speaker_label=None))
     with pytest.raises(ValueError, match="teacher PASS"):
         A.validate_study_event(dict(event, teacher_review_passed=False))
+    with pytest.raises(ValueError, match="teacher PASS"):
+        A.validate_study_event(dict(event, teacher_review="FAIL"))
+    with pytest.raises(ValueError, match="teacher PASS"):
+        A.validate_study_event(dict(event, teacher_model_review_passed=False))
