@@ -278,6 +278,7 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
             "unavailable" if not isinstance(spark_signal, dict)
             else "applied" if spark_signal.get("applied") is True
             else str(spark_signal.get("presence") or "absent").lower()),
+        "recorded_scan": record.get("recorded_scan"),
         "spark_signal": spark_signal,
         "step_signal_status": (
             "unavailable" if not isinstance(step_signal, dict)
