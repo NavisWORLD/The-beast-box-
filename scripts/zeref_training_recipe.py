@@ -208,17 +208,54 @@ def is_dictionary_row(row):
 # unchanged; this is training dose only.
 TALK_COPY_SOURCE = "zeref-talk-copy-shape"
 TALK_COPY_WEIGHT = 6.0
+# Cycle125 mechanism fix: cycle124 gave every copy kind weight 6.0.
+# Positive rows scored 0/72 while controls scored 12/24, so equal
+# dose fed the refusal prior at the same rate as the copy operation.
+# Positive secret, browser, and combined rows now carry the highest
+# bounded copy weight, other positive kinds carry a middle weight,
+# and controls carry a low weight. Total copy share stays bounded
+# and is receipted by kind.
+TALK_COPY_KIND_WEIGHTS = {
+    "secret": 12.0,
+    "secret_long": 12.0,
+    "browser_folded_secret": 12.0,
+    "combined": 12.0,
+    "combined_long": 12.0,
+    "senses": 8.0,
+    "teacher": 8.0,
+    "lesson": 8.0,
+    "dictionary_unit": 12.0,
+}
+TALK_COPY_CONTROL_WEIGHT = 2.0
 
 
 def is_talk_copy_row(row):
     return isinstance(row, dict) and row.get("source") == TALK_COPY_SOURCE
 
 
+def talk_copy_weight(row):
+    kind = str((row or {}).get("copy_kind") or "")
+    if kind.startswith("control") or kind.endswith("_control"):
+        return TALK_COPY_CONTROL_WEIGHT
+    return TALK_COPY_KIND_WEIGHTS.get(kind, TALK_COPY_WEIGHT)
+
+
 def talk_copy_receipt(rows):
-    """Count Talk copy rows in a pool and the weight they get."""
-    count = sum(1 for row in rows or [] if is_talk_copy_row(row))
+    """Count Talk copy rows in a pool and the weights they get."""
+    by_kind = {}
+    count = 0
+    for row in rows or []:
+        if not is_talk_copy_row(row) and not (
+                isinstance(row, dict) and row.get("copy_kind")):
+            continue
+        count += 1
+        kind = str(row.get("copy_kind") or "unknown")
+        bucket = by_kind.setdefault(kind, {
+            "rows": 0, "weight": talk_copy_weight(row)})
+        bucket["rows"] += 1
     return {"talk_copy_rows": count,
             "talk_copy_weight": TALK_COPY_WEIGHT if count else None,
+            "talk_copy_weights_by_kind": by_kind,
             "talk_copy_source": TALK_COPY_SOURCE}
 
 
@@ -235,6 +272,8 @@ def row_fresh_weight(row, fresh_weight):
         return FRESH_TAIL_WEIGHT
     if isinstance(row, dict) and row.get("fresh_tranche"):
         return min(float(fresh_weight), FRESH_TRANCHE_WEIGHT_CAP)
+    if isinstance(row, dict) and row.get("copy_kind"):
+        return talk_copy_weight(row)
     if is_dictionary_row(row):
         return DICTIONARY_WEIGHT
     if is_talk_copy_row(row):
