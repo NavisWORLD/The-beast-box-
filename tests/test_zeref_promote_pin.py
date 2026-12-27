@@ -116,6 +116,14 @@ def published_release(mod, pin: dict, dest: Path) -> tuple[int, str, dict]:
     assert report_path.is_file() and not report_path.is_symlink()
     report_bytes = report_path.read_bytes()
     assert hashlib.sha256(report_bytes).hexdigest() == promo["chat_eval_sha256"]
+    if promo.get("promotion_rule")=="measure-2026-12-27":
+        from beastbox.zeref_measurement_policy import approval_matches_report
+        round_bytes=(dest/"report.json").read_bytes()
+        approval_bytes=(dest/"approval.json").read_bytes()
+        decision=promo["promotion_decision"]
+        assert hashlib.sha256(round_bytes).hexdigest()==decision["report_sha256"]
+        assert hashlib.sha256(approval_bytes).hexdigest()==decision["approval_sha256"]
+        assert approval_matches_report(json.loads(approval_bytes),json.loads(round_bytes),real_sha,real_step)
     return real_step, real_sha, json.loads(report_bytes)
 
 
@@ -123,16 +131,24 @@ def assert_gate_record(pin: dict, report: dict) -> None:
     """The published chat-eval is the gate record. Operators stay the eval's."""
     promo = pin["promotion"]
     baseline, candidate = report["baseline"], report["candidate"]
-    assert report["chat_not_worse"] is True
-    assert promo["chat_not_worse"] is True
+    from beastbox.zeref_measurement_policy import MEASURE_2026_12_27,current_pin_policy_passed
+    new=promo.get("promotion_rule")==MEASURE_2026_12_27
+    if new:
+        assert current_pin_policy_passed(promo)
+        assert report["chat_not_worse"] is promo["chat_not_worse"]
+    else:
+        assert report["chat_not_worse"] is True
+        assert promo["chat_not_worse"] is True
     assert report["chat_not_worse"] is all(report["gate"].values())
-    assert candidate["ref_nll"] <= baseline["ref_nll"]
+    if not new:
+        assert candidate["ref_nll"] <= baseline["ref_nll"]
     assert promo["candidate_ref_nll"] == candidate["ref_nll"]
     assert promo["baseline_ref_nll"] == baseline["ref_nll"]
-    assert candidate["action_leaks"] <= baseline["action_leaks"]
+    if not new:
+        assert candidate["action_leaks"] <= baseline["action_leaks"]
     assert promo["candidate_leaks"] == candidate["action_leaks"]
-    assert report["gate"]["ref_nll_not_worse"] is True
-    assert report["gate"]["no_more_game_action_leaks"] is True
+    assert report["gate"]["ref_nll_not_worse"] is (candidate["ref_nll"] <= baseline["ref_nll"])
+    assert report["gate"]["no_more_game_action_leaks"] is (candidate["action_leaks"] <= baseline["action_leaks"])
 
 
 def test_checked_in_pin_matches_the_live_bridge_fingerprint(tmp_path):

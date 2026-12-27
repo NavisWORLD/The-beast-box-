@@ -13,8 +13,8 @@ def ev(c, leaks=0, cnw=True, ok=50):
 
 
 class PromotionRule(unittest.TestCase):
-    def test_default_is_loose_and_strict_is_kept(self):
-        self.assertEqual(z.PROMOTION_RULE, z.LOOSE_2026_11_12)
+    def test_default_is_measurement_and_historical_rules_kept(self):
+        self.assertEqual(z.PROMOTION_RULE, z.MEASURE_2026_12_27)
         self.assertEqual(z.STRICT_2026_10_22, "strict-2026-10-22")
         self.assertIn("Loosen both the training gate and the chat door", z.OWNER_DECISION["words"])
 
@@ -26,19 +26,19 @@ class PromotionRule(unittest.TestCase):
                 self.assertEqual(z.decide(ev(c, cnw=cnw), bar, z.STRICT_2026_10_22)["promote"], old, (c, cnw))
 
     def test_loose_chat_not_worse_is_report_only(self):
-        d = z.decide(ev(3.61, cnw=False), 3.6)
+        d = z.decide(ev(3.61, cnw=False), 3.6,z.LOOSE_2026_11_12)
         self.assertTrue(d["promote"])
         self.assertFalse(d["chat_not_worse_vs_14000"])
         self.assertFalse(d["chat_not_worse_blocking"])
         self.assertIsNotNone(d["chat_gate_detail_report_only"])
 
     def test_loose_nll_tolerance_is_002_nats(self):
-        self.assertTrue(z.decide(ev(3.62), 3.6)["promote"])
-        self.assertFalse(z.decide(ev(3.6201), 3.6)["promote"])
+        self.assertTrue(z.decide(ev(3.62), 3.6,z.LOOSE_2026_11_12)["promote"])
+        self.assertFalse(z.decide(ev(3.6201), 3.6,z.LOOSE_2026_11_12)["promote"])
 
     def test_leaks_stay_a_hard_zero(self):
-        self.assertFalse(z.decide(ev(3.0, leaks=1), 3.6)["promote"])
-        self.assertFalse(z.decide(ev(3.0, leaks=None), 3.6)["promote"])
+        self.assertFalse(z.decide(ev(3.0, leaks=1), 3.6,z.LOOSE_2026_11_12)["promote"])
+        self.assertFalse(z.decide(ev(3.0, leaks=None), 3.6,z.LOOSE_2026_11_12)["promote"])
 
     def test_non_finite_refused(self):
         with self.assertRaises(ValueError):
@@ -54,7 +54,7 @@ class PromotionRule(unittest.TestCase):
                             str(t / "ev.json"), str(t / "out.json"), '{"report_only":true}'], check=True, capture_output=True)
             d = json.loads((t / "out.json").read_text())
             self.assertEqual(d["pin_ref_nll_bar"], 3.6)
-            self.assertTrue(d["promote"])
+            self.assertFalse(d["promote"])
             self.assertTrue(d["report_only"])
 
 
