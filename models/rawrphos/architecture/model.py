@@ -497,8 +497,18 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     nothing. Stale spark (age over 180s) zeroes the spark pre and
     stale runner (age over 480s) zeroes runner slots, both labeled,
     delta exactly zero for that source. Caps: eta 2e-4, per-step
-    delta norm 0.002, per-round net 0.02 per block (tracked in
-    trace_state), block norms 0.25 spark and 0.15 step, decay 1e-3.
+    joint delta norm 0.002 across both blocks, per-round path
+    budget 0.02 per block: the sum of applied delta norms (path
+    length, not net displacement; cancelling moves still spend
+    budget), tracked in trace_state as round_path_* with the
+    legacy round_net_* keys kept as aliases. The budget bounds
+    tick-synapse movement only; optimizer movement of the same
+    columns is separate and not charged here. Block norm caps
+    0.25 spark and 0.15 step yield to a larger pre-existing
+    baseline norm (trained columns are never shrunk by this
+    update); the effective cap is receipted per block. Decay 1e-3.
+    Applied means applied delta norm above exactly 0.0; the
+    threshold is receipted, no epsilon is hidden.
     Only cond_in columns 18-53 and the step columns move. Serving
     never calls this on pinned weights; gate scoring is unconditioned
     and unchanged. Receipt carries per-source intended and applied
@@ -510,6 +520,9 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     receipt={'schema':'zeref-tick-synapse/v1','eta':float(eta),
              'decay':float(decay),'delta_norm_cap':float(delta_norm_cap),
              'round_net_cap':float(round_net_cap),
+             'round_path_cap':float(round_net_cap),
+             'round_path_semantics':'sum_of_applied_delta_norms_per_block',
+             'applied_threshold':0.0,
              'block_norm_caps':[float(block_norm_caps[0]),float(block_norm_caps[1])],
              'tick_id':tick_id,'spark_age_seconds':spark_age_s,
              'runner_age_seconds':runner_age_s,
@@ -657,9 +670,12 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     with torch.no_grad():
         for name,(cols,delta,cap_index) in intended.items():
             delta=delta*clip
-            # Per-round net cap per block, tracked in trace_state.
+            # Per-round path budget per block (sum of applied
+            # norms), tracked in trace_state. Legacy round_net_*
+            # keys are read and written as aliases of round_path_*.
             net_key='round_net_'+name
-            net=float(state.get(net_key,0.0) or 0.0)
+            net=float(state.get('round_path_'+name,
+                                state.get(net_key,0.0)) or 0.0)
             room=max(0.0,float(round_net_cap)-net)
             delta_norm=float(delta.norm())
             if delta_norm>room:
@@ -671,6 +687,10 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
             # overspend a nearly exhausted round by one float32 increment.
             baseline=before.double()
             cap=max(float(block_norm_caps[cap_index]),float(baseline.norm()))
+            receipt[name+'_effective_block_norm_cap']=cap
+            receipt[name+'_baseline_exceeds_block_cap']=bool(
+                float(baseline.norm())>float(block_norm_caps[cap_index]))
+            receipt[name+'_round_path_before']=net
             for retry in range(9):
                 proposal=before+delta
                 block_norm=float(proposal.double().norm())
@@ -692,7 +712,9 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
                 applied_norm=0.0
                 zero_reasons.append(name+'_no_representable_move_within_cap')
             receipt['cap_retries'][name]=retry
+            state['round_path_'+name]=net+applied_norm
             state[net_key]=net+applied_norm
+            receipt[name+'_round_path_after']=net+applied_norm
             prefix=name+'_columns_'+('18_53' if name=='spark' else '54_61')
             receipt[prefix+'_delta_norm']=applied_norm
             receipt[name+'_block_norm_after']=float(weight[:,cols].norm())

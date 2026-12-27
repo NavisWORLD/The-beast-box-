@@ -167,7 +167,10 @@ def dictionary_slice(base_rows,held):
   if q.lower() in held or prompt_is_heldout(q,heldout_hashes) or SECRET.search(q+" "+a):continue
   out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
    "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
-   "dictionary_source":r.get("source")})
+   "dictionary_source":r.get("source"),
+   # Deterministic text-linked cond cluster (DERIVED assignment, not a
+   # recorded live state): same part of speech, same bank vector.
+   "cond_cluster":"dict-pos:"+(pos.lower() or "unknown")})
  cap=int(base_rows*DICTIONARY_FRAC/(1-DICTIONARY_FRAC))
  if len(out)<=cap:
   DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":len(out),"fresh_rows":min(DICTIONARY_FRESH_TAIL,len(out)),"epoch":0,"offset":0})
@@ -229,6 +232,13 @@ def extra_slice(path,frac,repeat,base_rows,held):
   if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
   for k in("lyrics_source","song","numbers","label","license","origin"):
+   if k in r:row[k]=r[k]
+  # Cond relationship: subject rows carry a deterministic cluster key;
+  # rows recorded live may carry their exact cond62 + mask + source.
+  # Both were previously dropped here, so training cond could not be
+  # related to the text at all. Labels ride with the row.
+  if r.get("subject"):row["cond_cluster"]="subject:"+str(r["subject"])
+  for k in("recorded_cond62","recorded_cond62_mask","recorded_cond_source"):
    if k in r:row[k]=r[k]
   out+=[row]*repeat
  if path==LESSONS_006_PATH:

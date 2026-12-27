@@ -97,6 +97,10 @@ def pool_entry(example):
     entry = {"input": example["input"], "target": example["target"], "source": example.get("source", "chat")}
     if example.get("fresh_tranche"):
         entry["fresh_tranche"] = True
+    for k in ("cond_cluster", "recorded_cond62",
+              "recorded_cond62_mask", "recorded_cond_source"):
+        if example.get(k) is not None:
+            entry[k] = example[k]
     if example.get("state12") is not None:
         entry["state12"] = example["state12"]
         if example.get("hidden"):
