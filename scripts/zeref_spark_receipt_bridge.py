@@ -87,12 +87,76 @@ def spark_receipt_from_her54(receipt, now=None) -> dict | None:
         return None
 
 
+STEP_SCHEMA = "zeref-runner-checkpoint/v1"
+STEP_REPO = "NavisWORLD/The-beast-box-"
+STEP_BRANCH = "zeref-runner-heartbeat"
+STEP_PATH = "zeref/runner-step.json"
+
+
+def normalized_checkpoint(data, now=None):
+    """Independent checkpoint attestation. Never manufacture a phase2 PASS."""
+    if not isinstance(data, dict) or data.get("schema") != STEP_SCHEMA:
+        return None
+    t = data.get("live_step")
+    at = _parse_ts(data.get("step_at"))
+    stamp = _parse_ts(data.get("generated_at_utc"))
+    now = now or datetime.now(timezone.utc)
+    if (not at or not stamp or not at <= stamp <= now or type(t) is not int
+            or not 0 < t < 2**53 or data.get("source") != "forever-checkpoint"
+            or data.get("label") != "RECORDED-derived"
+            or not isinstance(data.get("state_sha256"), str)
+            or not re.fullmatch("[0-9a-f]{64}", data["state_sha256"])):
+        return None
+    age = (now - at).total_seconds()
+    return {**{k: data[k] for k in ("schema", "live_step", "step_at", "source", "state_sha256",
+                                     "generated_at_utc", "label")}, "step": t,
+            "age_s": age, "fresh": age <= 480, "stale": age > 480, "applied": False}
+
+
+def newer_checkpoint(her, heartbeat):
+    if not heartbeat or not heartbeat["fresh"]:
+        return her
+    if her and (her["live_step"] >= heartbeat["live_step"]
+                or _parse_ts(her["step_at"]) >= _parse_ts(heartbeat["step_at"])):
+        return her
+    return heartbeat
+
+
+def fetch_checkpoint(token=None, now=None, opener=urllib.request.urlopen):
+    url = f"https://api.github.com/repos/{STEP_REPO}/contents/{STEP_PATH}?ref={STEP_BRANCH}"
+    headers = {"Cache-Control": "no-cache", "User-Agent": "zeref-runner-receipt"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    try:
+        with opener(urllib.request.Request(url, headers=headers), timeout=5) as res:
+            body = json.loads(res.read(16384))
+        if (body["type"] != "file" or body["encoding"] != "base64"
+                or body["path"] != STEP_PATH or body["size"] > 2048):
+            return None
+        raw = base64.b64decode("".join(body["content"].split()), validate=True)
+        sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        if len(raw) != body["size"] or sha != body["sha"]:
+            return None
+        result = normalized_checkpoint(json.loads(raw), now)
+        if result:
+            result["transport"] = {"method": "github_checkpoint_blob_verified",
+                                   "source_blob_sha": sha, "source_bytes_sha256": hashlib.sha256(raw).hexdigest()}
+        return result
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def read_spark_receipt(path, now=None) -> dict | None:
     """Read a HER54 receipt file or a normalized spark receipt file."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
         return None
+    if isinstance(data, dict) and data.get("schema") == STEP_SCHEMA:
+        out = normalized_checkpoint(data, now)
+        if out is not None and isinstance(data.get("transport"), dict):
+            out["transport"] = data["transport"]
+        return out
     if isinstance(data, dict) and data.get("schema") == SCHEMA:
         # Recompute age from step_at so a stored receipt ages honestly.
         out = spark_receipt_from_her54(
@@ -176,6 +240,8 @@ def main(argv=None) -> int:
         parser.error("--raw requires --fetch-public")
     receipt = (fetch_public_receipt(token=os.environ.get("GH_TOKEN"), raw_receipt=args.raw)
                if args.fetch_public else read_spark_receipt(args.receipt))
+    if args.fetch_public and not args.raw:
+        receipt = newer_checkpoint(receipt, fetch_checkpoint(token=os.environ.get("GH_TOKEN")))
     if receipt is None:
         print("spark receipt unavailable: receipt missing or invalid")
         Path(args.out).write_text("", encoding="utf-8")
