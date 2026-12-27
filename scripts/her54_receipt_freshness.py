@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -27,7 +28,7 @@ RUNNER_SERVING_MAX_AGE_S = 480
 def parse_ts(value: str) -> datetime:
     stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
+        raise ValueError("missing timezone")
     return stamp
 
 
@@ -38,10 +39,13 @@ def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE
     if not generated:
         problems.append("missing generated_at_utc")
     else:
-        age_s = (now - parse_ts(str(generated))).total_seconds()
-        if age_s < -300:
+        try:
+            age_s = (now - parse_ts(str(generated))).total_seconds()
+        except (ValueError, TypeError, AttributeError):
+            problems.append("invalid generated_at_utc")
+        if age_s is not None and age_s < 0:
             problems.append(f"generated_at_utc is {-age_s:.0f}s in the future")
-        elif age_s > max_age_s:
+        elif age_s is not None and age_s > max_age_s:
             problems.append(f"receipt stale: age {age_s:.0f}s over limit {max_age_s}s")
     phase2 = (receipt.get("phase2") or {}).get("status")
     if phase2 != "PASS":
@@ -90,10 +94,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-age-s", type=int, default=DEFAULT_MAX_AGE_S)
     parser.add_argument("--require-runner-serving", action="store_true")
     args = parser.parse_args(argv)
-    request = urllib.request.Request(args.url, headers={"Cache-Control": "no-cache"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        receipt = json.load(response)
-    result = check_receipt(receipt, datetime.now(timezone.utc), args.max_age_s)
+    try:
+        from scripts.zeref_spark_receipt_bridge import (
+            fetch_public_receipt, fetch_checkpoint, newer_checkpoint, spark_receipt_from_her54)
+    except ModuleNotFoundError:
+        from zeref_spark_receipt_bridge import (
+            fetch_public_receipt, fetch_checkpoint, newer_checkpoint, spark_receipt_from_her54)
+    token = os.environ.get("GH_TOKEN")
+    if args.url == RECEIPT_URL:
+        receipt = fetch_public_receipt(token=token, raw_receipt=True)
+    else:
+        request = urllib.request.Request(args.url, headers={"Cache-Control": "no-cache"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            receipt = json.load(response)
+    now = datetime.now(timezone.utc)
+    result = check_receipt(receipt or {}, now, args.max_age_s)
+    result["her54_transport"] = (receipt or {}).get("transport")
+    if args.url == RECEIPT_URL:
+        independent = fetch_checkpoint(token=token, now=now)
+        runner = newer_checkpoint(spark_receipt_from_her54(receipt, now), independent)
+        if runner:
+            # Keep phase2 status and HER54 age independent from the runner.
+            age = (now - parse_ts(runner["step_at"])).total_seconds()
+            result.update(runner_serving_age_s=age,
+                          runner_serving_fresh=0 <= age <= RUNNER_SERVING_MAX_AGE_S,
+                          runner_serving_status="FRESH" if 0 <= age <= RUNNER_SERVING_MAX_AGE_S else "STALE",
+                          runner_serving_source=runner["source"],
+                          runner_serving_step=runner["live_step"],
+                          runner_serving_step_at=runner["step_at"],
+                          runner_serving_transport=runner.get("transport"))
+        result["independent_checkpoint_status"] = ("FRESH" if independent and independent["fresh"]
+                                                   else "STALE" if independent else "UNAVAILABLE")
     print(json.dumps(result, indent=1, sort_keys=True))
     return 0 if result["ok"] and (not args.require_runner_serving or result["runner_serving_fresh"]) else 1
 

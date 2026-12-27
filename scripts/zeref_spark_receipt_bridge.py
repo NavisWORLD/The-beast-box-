@@ -87,7 +87,8 @@ def spark_receipt_from_her54(receipt, now=None) -> dict | None:
         return None
 
 
-STEP_SCHEMA = "zeref-runner-checkpoint/v1"
+STEP_SCHEMA = "zeref-runner-checkpoint/v2"
+LEGACY_STEP_SCHEMA = "zeref-runner-checkpoint/v1"
 STEP_REPO = "NavisWORLD/The-beast-box-"
 STEP_BRANCH = "zeref-runner-heartbeat"
 STEP_PATH = "zeref/runner-step.json"
@@ -104,47 +105,70 @@ def normalized_checkpoint(data, now=None):
     if (not at or not stamp or not at <= stamp <= now or type(t) is not int
             or not 0 < t < 2**53 or data.get("source") != "forever-checkpoint"
             or data.get("label") != "RECORDED-derived"
+            or data.get("clock_source") != "checkpoint_payload"
+            or data.get("pin_scope") != "pin-independent-runner"
+            or not isinstance(data.get("checkpoint_sha256"), str)
+            or not re.fullmatch("[0-9a-f]{64}", data["checkpoint_sha256"])
+            or "parent_state_sha256" not in data
+            or (data.get("parent_state_sha256") is not None and
+                (not isinstance(data["parent_state_sha256"], str) or
+                 not re.fullmatch("[0-9a-f]{64}", data["parent_state_sha256"])))
             or not isinstance(data.get("state_sha256"), str)
             or not re.fullmatch("[0-9a-f]{64}", data["state_sha256"])):
         return None
     age = (now - at).total_seconds()
     return {**{k: data[k] for k in ("schema", "live_step", "step_at", "source", "state_sha256",
-                                     "generated_at_utc", "label")}, "step": t,
+                                     "generated_at_utc", "label", "clock_source", "checkpoint_sha256",
+                                     "parent_state_sha256", "pin_scope")}, "step": t,
             "age_s": age, "fresh": age <= 480, "stale": age > 480, "applied": False}
 
 
 def newer_checkpoint(her, heartbeat):
     if not heartbeat or not heartbeat["fresh"]:
         return her
-    if her and (her["live_step"] >= heartbeat["live_step"]
-                or _parse_ts(her["step_at"]) >= _parse_ts(heartbeat["step_at"])):
+    # A new independent observation must not move step or time backwards.
+    # Equal step/time carries no new state; honor the explicit checkpoint.
+    if her and (her["live_step"] > heartbeat["live_step"]
+                or _parse_ts(her["step_at"]) > _parse_ts(heartbeat["step_at"])):
         return her
     return heartbeat
 
 
 def fetch_checkpoint(token=None, now=None, opener=urllib.request.urlopen):
-    url = f"https://api.github.com/repos/{STEP_REPO}/contents/{STEP_PATH}?ref={STEP_BRANCH}"
+    """Read only the exact current data branch commit, verify receipt bytes."""
+    api = f"https://api.github.com/repos/{STEP_REPO}"
     headers = {"Cache-Control": "no-cache", "User-Agent": "zeref-runner-receipt"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    try:
+    def get(url, cap):
         with opener(urllib.request.Request(url, headers=headers), timeout=5) as res:
-            body = json.loads(res.read(16384))
+            raw = res.read(cap + 1)
+        if len(raw) > cap:
+            raise ValueError("oversized receipt response")
+        return json.loads(raw)
+    try:
+        ref = get(api + "/git/ref/heads/" + STEP_BRANCH, 16384)
+        commit = ref["object"]["sha"]
+        if ref["object"]["type"] != "commit" or not re.fullmatch("[0-9a-f]{40}", commit):
+            return None
+        body = get(api + "/contents/" + STEP_PATH + "?ref=" + commit, 16384)
         if (body["type"] != "file" or body["encoding"] != "base64"
-                or body["path"] != STEP_PATH or body["size"] > 2048):
+                or body["path"] != STEP_PATH or not 0 < body["size"] <= 4096):
             return None
         raw = base64.b64decode("".join(body["content"].split()), validate=True)
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
         if len(raw) != body["size"] or sha != body["sha"]:
             return None
-        result = normalized_checkpoint(json.loads(raw), now)
+        read_at = now or datetime.now(timezone.utc)
+        result = normalized_checkpoint(json.loads(raw), read_at)
         if result:
             result["transport"] = {"method": "github_checkpoint_blob_verified",
-                                   "source_blob_sha": sha, "source_bytes_sha256": hashlib.sha256(raw).hexdigest()}
+                                   "source_commit": commit, "source_blob_sha": sha,
+                                   "source_bytes_sha256": hashlib.sha256(raw).hexdigest(),
+                                   "read_at": read_at.isoformat()}
         return result
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
-
 
 def read_spark_receipt(path, now=None) -> dict | None:
     """Read a HER54 receipt file or a normalized spark receipt file."""
@@ -207,7 +231,9 @@ def fetch_public_receipt(*, now=None, opener=None, token=None, raw_receipt=False
         transport = {"method": "github_immutable_commit_blob_verified",
                      "source_commit": commit, "source_blob_sha": blob,
                      "source_bytes_sha256": hashlib.sha256(raw).hexdigest()}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except OSError:
+        # Only transport failure permits an unpinned historical fallback.
+        # A negative integrity check never falls through to another source.
         try:
             raw = get(RAW, MAX_BYTES)
             transport = {"method": "raw_branch_fallback_unpinned",
@@ -215,6 +241,8 @@ def fetch_public_receipt(*, now=None, opener=None, token=None, raw_receipt=False
                          "source_bytes_sha256": hashlib.sha256(raw).hexdigest()}
         except (OSError, ValueError, TypeError):
             return None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
     try:
         document = json.loads(raw)
         normalized = spark_receipt_from_her54(document, now=now)

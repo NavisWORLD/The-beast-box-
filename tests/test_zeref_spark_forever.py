@@ -90,7 +90,10 @@ def _state(t, fill):
 def test_checkpoint_atomic_no_tmp_and_bak_matches(tmp_path):
     state = tmp_path / "state.json"
     sf.save_state_atomic(str(state), 776730000, [0.001] * 54)
-    assert json.loads(state.read_text()) == _state(776730000, 0.001)
+    saved = json.loads(state.read_text())
+    assert {k: saved[k] for k in ("t", "N")} == _state(776730000, 0.001)
+    assert saved["schema"] == sf.CHECKPOINT_SCHEMA and sf.valid_checkpoint(saved)
+    assert saved["checkpoint_at_utc"] and saved["checkpoint_sha256"]
     bak = tmp_path / "state.json.bak"
     assert bak.read_bytes() == state.read_bytes()
     assert not (tmp_path / "state.json.tmp").exists()
@@ -103,14 +106,18 @@ def test_load_state_truncated_primary_falls_back_to_bak(tmp_path):
     state = tmp_path / "state.json"
     sf.save_state_atomic(str(state), 776410000, [0.002] * 54)
     state.write_bytes(b"")  # 2026-12-21 incident: 0 byte truncation
-    assert sf.load_state(str(state)) == _state(776410000, 0.002)
+    loaded = sf.load_state(str(state))
+    assert {k: loaded[k] for k in ("t", "N")} == _state(776410000, 0.002)
+    assert sf.valid_checkpoint(loaded)
 
 
 def test_load_state_corrupt_primary_falls_back_to_bak(tmp_path):
     state = tmp_path / "state.json"
     sf.save_state_atomic(str(state), 776420000, [0.003] * 54)
     state.write_text('{"t": 776420000, "N": [0.003,')
-    assert sf.load_state(str(state)) == _state(776420000, 0.003)
+    loaded = sf.load_state(str(state))
+    assert {k: loaded[k] for k in ("t", "N")} == _state(776420000, 0.003)
+    assert sf.valid_checkpoint(loaded)
 
 
 def test_load_state_valid_primary_preferred_over_bak(tmp_path):
