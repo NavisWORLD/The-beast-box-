@@ -15,8 +15,8 @@ Slot allocation (8 values, cond62 indices 54-61):
   56 runner t      tanh((log10(max(t, 1)) - 9) / 2)           RECORDED-derived
   57 runner phase  0.5 sin(2 pi (t mod 1e6) / 1e6)            RECORDED-derived
   58 runner phase  0.5 cos(2 pi (t mod 1e6) / 1e6)            RECORDED-derived
-  59 round phase   0.5 sin(2 pi (applied mod 320) / 320)      DERIVED
-  60 round phase   0.5 cos(2 pi (applied mod 320) / 320)      DERIVED
+  59 round phase   0.5 sin(2 pi (phase_steps mod 320) / 320)  DERIVED
+  60 round phase   0.5 cos(2 pi (phase_steps mod 320) / 320)  DERIVED
   61 lessons       tanh(log10(max(lessons, 1) / 1000))         DERIVED
 
 Every value is in (-1, 1) by construction; phase values are in
@@ -25,6 +25,18 @@ mask False and a sidecar label, never a fake measured zero and never
 a held-last value dressed as fresh. Runner slots 56-58 are present
 only with a fresh attestation (explicit fresh flag, or an age inside
 the stale bound); without freshness evidence they fail closed.
+Round phase definition (2026-12-26): during training phase_steps is
+the real in-round applied index. Outside training no round is
+running, so serving derives phase_steps from the pin position within
+its cycle under the lineage contract: fraction of the current cycle
+interval completed, times 320. A pin exactly on a cycle boundary is
+fraction 0, the start of the next cycle, which is the same phase the
+first training batch of a round carries. The sidecar counters name
+the source (applied_in_round, kept_fraction, or pin_cycle_position)
+so a serving phase is never dressed as a running round. The value
+stays inside the trained applied range [0, 320), and training keeps
+sampling the real applied index through this same producer, so no
+distribution change is introduced.
 Presence, labels, raw counters, and ages travel in the sidecar,
 never encoded as cond magnitudes. No network in this module. No live
 quantum claim and no consciousness claim: these are classical
@@ -54,9 +66,9 @@ SLOT_MAP = [
     {"slot": 58, "name": "runner_phase_cos", "label": "RECORDED-derived",
      "transform": "0.5*cos(2*pi*(t mod 1000000)/1000000)"},
     {"slot": 59, "name": "round_phase_sin", "label": "DERIVED",
-     "transform": "0.5*sin(2*pi*(applied_in_round mod 320)/320)"},
+     "transform": "0.5*sin(2*pi*(phase_steps mod 320)/320)"},
     {"slot": 60, "name": "round_phase_cos", "label": "DERIVED",
-     "transform": "0.5*cos(2*pi*(applied_in_round mod 320)/320)"},
+     "transform": "0.5*cos(2*pi*(phase_steps mod 320)/320)"},
     {"slot": 61, "name": "lessons", "label": "DERIVED",
      "transform": "tanh(log10(max(lessons,1)/1000))"},
 ]
@@ -137,6 +149,36 @@ def cycle_from_step(step: Any) -> int | None:
     return lo
 
 
+def cycle_position(step: Any) -> dict[str, Any] | None:
+    """Pin position within its cycle interval, DERIVED, or None.
+
+    Returns the completed cycle, the fraction of the current cycle
+    interval completed in [0, 1), and the phase_steps equivalent in
+    [0, 320). A step exactly on a cycle boundary is fraction 0 of
+    the next cycle. A step inside an interval (a growing checkpoint
+    between boundaries) advances the fraction linearly, so the phase
+    is continuous across the boundary: fraction approaches 1 just
+    before a boundary and wraps to 0 at it, matching the training
+    applied index wrapping at 320.
+    """
+    value = _counter(step)
+    if value is None:
+        return None
+    completed = cycle_from_step(value)
+    if completed is None:
+        return None
+    lo = float(expected_steps(completed))
+    hi = float(expected_steps(completed + 1))
+    if hi <= lo:
+        return None
+    fraction = (value - lo) / (hi - lo)
+    if not 0.0 <= fraction < 1.0:
+        return None
+    return {"cycle": completed,
+            "cycle_position_fraction": fraction,
+            "phase_steps": fraction * ROUND_STEPS}
+
+
 def _sidecar(*, presence: str, applied: bool, vector: list[float],
              mask: list[bool], slot_presence: list[str],
              counters: dict[str, Any], runner_age_s: float | None,
@@ -177,7 +219,9 @@ def absent_step_signal(presence: str = "ABSENT",
                 presence=presence, applied=False, vector=vector, mask=mask,
                 slot_presence=[presence] * 8,
                 counters={"pin_step": None, "cycle": None, "runner_t": None,
-                          "applied_in_round": None, "lessons": None},
+                          "applied_in_round": None, "lessons": None,
+                          "round_phase_source": None,
+                          "cycle_position_fraction": None},
                 runner_age_s=None, reason=reason)}
 
 
@@ -186,6 +230,8 @@ def step_signal(*, pin_step: Any = None, cycle: Any = None,
                 runner_fresh: Any = None,
                 applied_in_round: Any = None, kept_fraction: Any = None,
                 lessons: Any = None,
+                round_phase_source: Any = None,
+                cycle_position_fraction: Any = None,
                 stale_after_s: float = STALE_AFTER_S) -> dict[str, Any]:
     """Step vector8 plus sidecar from raw counters, fail closed per slot.
 
@@ -194,6 +240,10 @@ def step_signal(*, pin_step: Any = None, cycle: Any = None,
     age zeroes slots 56-58 labeled STALE. No freshness evidence at all
     zeroes them labeled ABSENT. Round phase comes from
     applied_in_round, else kept_fraction times 320, else absent zeros.
+    Callers outside training pass the pin cycle position equivalent
+    as applied_in_round with round_phase_source pin_cycle_position
+    (see counters_from_pin); the counters sidecar records the source
+    and fraction so the definition is auditable per receipt.
     """
     vector = [0.0] * 8
     mask = [False] * 8
@@ -230,10 +280,16 @@ def step_signal(*, pin_step: Any = None, cycle: Any = None,
         slot_presence[2] = slot_presence[3] = slot_presence[4] = "INVALID"
 
     applied = _counter(applied_in_round)
+    phase_source = None
+    if applied is not None:
+        phase_source = (round_phase_source if round_phase_source in
+                        ("applied_in_round", "pin_cycle_position")
+                        else "applied_in_round")
     if applied is None:
         frac = _counter(kept_fraction)
         if frac is not None and frac <= 1.0:
             applied = frac * ROUND_STEPS
+            phase_source = "kept_fraction"
         elif kept_fraction is not None:
             slot_presence[5] = slot_presence[6] = "INVALID"
     if applied is not None:
@@ -264,12 +320,19 @@ def step_signal(*, pin_step: Any = None, cycle: Any = None,
         presence = "INVALID"
     else:
         presence = "ABSENT"
+    position_fraction = _counter(cycle_position_fraction)
+    if position_fraction is not None and position_fraction >= 1.0:
+        position_fraction = None
     counters = {
         "pin_step": int(step) if step is not None else None,
         "cycle": int(cyc) if cyc is not None else None,
         "runner_t": int(runner) if runner is not None else None,
         "applied_in_round": applied,
         "lessons": int(taught) if taught is not None else None,
+        "round_phase_source": phase_source if applied is not None else None,
+        "cycle_position_fraction": (position_fraction
+                                    if phase_source == "pin_cycle_position"
+                                    else None),
     }
     return {"vector8": vector,
             "sidecar": _sidecar(
@@ -306,8 +369,10 @@ def counters_from_pin(pin: Any) -> dict[str, Any]:
 
     Pin step is the promoted training_steps. Cycle is DERIVED from
     the lineage contract. Lessons are the promotion ledger count
-    S_taught_lessons when present. Anything malformed is omitted,
-    never invented.
+    S_taught_lessons when present. Round phase outside training is
+    the pin cycle position equivalent (see cycle_position), labeled
+    pin_cycle_position in the sidecar, never a claim that a round is
+    running. Anything malformed is omitted, never invented.
     """
     if not isinstance(pin, Mapping):
         return {}
@@ -318,6 +383,12 @@ def counters_from_pin(pin: Any) -> dict[str, Any]:
         cyc = cycle_from_step(step)
         if cyc is not None:
             out["cycle"] = cyc
+        position = cycle_position(step)
+        if position is not None:
+            out["applied_in_round"] = position["phase_steps"]
+            out["round_phase_source"] = "pin_cycle_position"
+            out["cycle_position_fraction"] = (
+                position["cycle_position_fraction"])
     promo = pin.get("promotion")
     ledger = promo.get("ledger_accounting") if isinstance(promo, Mapping) else None
     if isinstance(ledger, Mapping):

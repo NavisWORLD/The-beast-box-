@@ -18,9 +18,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "models")]
 
 from beastbox.step_signal import (  # noqa: E402
     SLOT_MAP, absent_step_signal, apply_to_cond, counters_from_pin,
-    cycle_from_step, cycle_value, lessons_value, pin_step_value,
-    round_phase_values, runner_phase_values, runner_t_value,
-    sample_virtual_counters, step_signal)
+    cycle_from_step, cycle_position, cycle_value, lessons_value,
+    pin_step_value, round_phase_values, runner_phase_values,
+    runner_t_value, sample_virtual_counters, step_signal)
 
 PIN = {"training_steps": 54704,
        "promotion": {"ledger_accounting": {"S_taught_lessons": 5749}}}
@@ -95,10 +95,55 @@ def test_apply_to_cond_appends_and_overwrites():
 
 
 def test_counters_from_pin():
-    assert counters_from_pin(PIN) == {"pin_step": 54704, "cycle": 114,
-                                       "lessons": 5749}
+    assert counters_from_pin(PIN) == {
+        "pin_step": 54704, "cycle": 114, "lessons": 5749,
+        "applied_in_round": 0.0,
+        "round_phase_source": "pin_cycle_position",
+        "cycle_position_fraction": 0.0}
     assert counters_from_pin(None) == {}
     assert counters_from_pin({"training_steps": "x"}) == {}
+
+
+def test_round_phase_outside_training_is_pin_cycle_position():
+    # Pin on a cycle boundary: fraction 0, phase of the first
+    # training batch, present and labeled, never an absent zero pair.
+    out = step_signal(**counters_from_pin(PIN), runner_t=1100000000,
+                      runner_age_s=60)
+    assert out["sidecar"]["presence"] == "PRESENT"
+    assert out["sidecar"]["mask8"] == [True] * 8
+    assert out["vector8"][5] == 0.0 and out["vector8"][6] == 0.5
+    counters = out["sidecar"]["counters"]
+    assert counters["round_phase_source"] == "pin_cycle_position"
+    assert counters["cycle_position_fraction"] == 0.0
+    assert counters["applied_in_round"] == 0.0
+    # Mid-cycle pin advances the fraction linearly inside the trained
+    # applied range [0, 320).
+    mid = cycle_position(54704 + 160)
+    assert mid["cycle_position_fraction"] == pytest.approx(0.5)
+    assert mid["phase_steps"] == pytest.approx(160.0)
+    # Continuity at the boundary: just before wraps to just after.
+    before = round_phase_values(cycle_position(55023)["phase_steps"])
+    at = round_phase_values(cycle_position(55024)["phase_steps"])
+    assert before[0] == pytest.approx(-0.009817, abs=1e-5)
+    assert at == (0.0, 0.5)
+    assert abs(before[1] - at[1]) < 0.001
+    # Serving phase equals the training producer at the same applied
+    # index: shared shape, no distribution change.
+    trained = step_signal(pin_step=54704, cycle=114,
+                          runner_t=1100000000, runner_age_s=60,
+                          applied_in_round=0, lessons=5749)
+    assert trained["vector8"] == out["vector8"]
+    assert trained["sidecar"]["counters"]["round_phase_source"] == (
+        "applied_in_round")
+    # Stale runner still fails closed slot by slot while the DERIVED
+    # round phase stays present: PARTIAL with the reason named.
+    stale = step_signal(**counters_from_pin(PIN), runner_t=1100000000,
+                        runner_age_s=99999)
+    assert stale["sidecar"]["presence"] == "PARTIAL"
+    assert stale["sidecar"]["slot_presence"][2:5] == ["STALE"] * 3
+    assert stale["vector8"][2:5] == [0.0, 0.0, 0.0]
+    assert stale["sidecar"]["slot_presence"][5:7] == ["PRESENT"] * 2
+    assert stale["vector8"][6] == 0.5
 
 
 def test_virtual_sampling_range_and_consistency():
@@ -195,6 +240,11 @@ def test_live_router_both_scopes_append_step():
         assert sidecar["slot_presence"][2] == "ABSENT"  # no attestation
         assert out["condition62"][54] == pytest.approx(pin_step_value(54704))
         assert out["condition62"][56:59] == [0.0, 0.0, 0.0]
+        # Round phase present from pin cycle position, runner absent:
+        # PARTIAL naming exactly the runner slots.
+        assert sidecar["presence"] == "PARTIAL"
+        assert sidecar["slot_presence"][5:7] == ["PRESENT", "PRESENT"]
+        assert out["condition62"][59:61] == [0.0, 0.5]
         assert out["summary"]["condition_width"] == 62
 
 
@@ -216,6 +266,24 @@ def test_talk_condition62_splices_spark_and_step():
     assert receipt["spark_signal"]["applied"] is True
     assert receipt["step_signal"]["slots"] == "54-61"
     assert receipt["step_signal"]["labels"][2] == "RECORDED-derived"
+    assert vector[59:61] == [0.0, 0.5]  # pin cycle position phase
+    assert receipt["step_signal"]["slot_presence"][2:5] == ["STALE"] * 3
+    assert receipt["step_signal"]["counters"]["round_phase_source"] == (
+        "pin_cycle_position")
+    # A spliced Onyxx vector stale by its own ages is recomputed, so
+    # its runner slots zero labeled STALE instead of held last.
+    stale_record = {"step_signal": {
+        "vector8": [0.5] * 8, "presence": "PRESENT",
+        "mask8": [True] * 8, "slot_presence": ["PRESENT"] * 8,
+        "labels": ["DERIVED"] * 8, "counters": {},
+        "runner_age_seconds": 1700, "generated_age_seconds": 200},
+        "external_spark": {"live_step": 1100000000, "age_s": 99999,
+                           "fresh": False, "stale": True}}
+    recomputed, stale_receipt = talk.condition62_from_dyn12(
+        [0.1] * 12, stale_record, PIN)
+    assert recomputed[56:59] == [0.0, 0.0, 0.0]
+    assert stale_receipt["step_signal"]["source"] == (
+        "pin_counters_plus_external_spark")
     absent, _ = talk.condition62_from_dyn12([0.1] * 12, {}, PIN)
     assert absent[18:54] == [0.0] * 36
 
@@ -226,12 +294,16 @@ def test_onyxx_block_and_meta_publish_vector8():
     block = layer.step_signal_block(
         PIN, {"live_step": 1100000000, "age_s": 30, "fresh": True})
     assert len(block["vector8"]) == 8 and block["applied"] is True
+    assert block["presence"] == "PRESENT" and block["mask8"] == [True] * 8
+    assert block["vector8"][5:7] == [0.0, 0.5]
     assert block["counters"]["runner_t"] == 1100000000
     assert block["labels"][0] == "DERIVED"
     stale = layer.step_signal_block(
         PIN, {"live_step": 1100000000, "age_s": 99999,
               "fresh": False, "stale": True})
     assert stale["vector8"][2:5] == [0.0, 0.0, 0.0]
+    assert stale["presence"] == "PARTIAL"
+    assert stale["slot_presence"][5:7] == ["PRESENT", "PRESENT"]
     record = {
         "schema": "zeref-onyxx-layer-cycle/v1", "tick": 34,
         "chain_verified": True, "mode": "heartbeat", "chain_seq": 33,
