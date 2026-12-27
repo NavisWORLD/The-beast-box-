@@ -408,3 +408,30 @@ def apply_to_cond54(cond54: Sequence[float],
         raise ValueError("spark signal vector36 must have 36 values")
     vec[18:54] = vector36
     return vec
+
+
+def published_block(result: Mapping[str, Any]) -> dict[str, Any]:
+    """The transport shape every consumer reads, with exact age fields.
+
+    Carries tick_at_epoch and stale_after_s beside vector36 so any
+    consumer can age the block at use time and fail closed past the
+    bound, instead of trusting an applied flag minted by a slower
+    transport cycle. Labels stay exact per block: state and
+    derivative SIMULATED, respark RECORDED-derived.
+    """
+    sidecar = result["sidecar"]
+    return {"vector36": list(result["vector36"]),
+            "slots": sidecar["slots"],
+            "applied": sidecar["applied"],
+            "presence": sidecar["presence"],
+            "norm": sidecar["norm"],
+            "saturation_fraction": sidecar["saturation_fraction"],
+            "tick": sidecar["tick"],
+            "tick_at_epoch": sidecar["tick_at_epoch"],
+            "tick_age_seconds": sidecar["age_seconds"],
+            "stale_after_s": STALE_AFTER_S,
+            "mask36": sidecar["mask36"],
+            "blocks": sidecar["blocks"],
+            "label": sidecar["label"],
+            "transform": sidecar["transform"],
+            "schema": sidecar["schema"]}
