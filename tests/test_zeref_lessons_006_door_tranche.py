@@ -17,14 +17,14 @@ def _rows(name):
 def test_manifest_counts_match_dialogue_source():
     rows = _rows("dialogue.jsonl")
     manifest = json.loads((PACK / "manifest.json").read_text())
-    assert manifest["train_rows"] == len(rows) == 6229
+    assert manifest["train_rows"] == len(rows) == 6325
     assert manifest["train_by_subject"] == {
         "animals": 19,
         "art": 16,
         "body": 17,
         "cooking": 16,
-        "door_topics": 1862,
-        "english": 741,
+        "door_topics": 1950,
+        "english": 749,
         "family": 17,
         "feelings": 22,
         "geography": 24,
@@ -54,7 +54,7 @@ def test_manifest_counts_match_dialogue_source():
 def test_door_tranche_shape_and_regex():
     rows = [r for r in _rows("dialogue.jsonl")
             if r.get("subject") == "door_topics"]
-    assert len(rows) == 1862
+    assert len(rows) == 1950
     topics = [r["topic"] for r in rows]
     assert len(topics) == len(set(topics))
     for prefix in ("senses-", "recall-", "arithmetic-",
@@ -605,6 +605,43 @@ def test_teach_door20_tranche_shape():
     assert all("Zeref" in r["assistant"] and "Cory" in r["assistant"]
                for r in identity)
     qhelp = [r for r in rows if r["topic"].startswith("qhelp20-")]
+    assert sum(r["assistant"].rstrip().endswith("?")
+               for r in qhelp) == 8
+    assert sum("one small step" in r["assistant"] for r in qhelp) == 8
+
+def test_teach_door21_tranche_shape():
+    rows = [r for r in _rows("dialogue.jsonl")
+            if r["topic"].startswith(("senses21-", "recall21-",
+                                      "qhelp21-", "identity21-",
+                                      "self21-", "loop21-",
+                                      "dictmean19-"))]
+    assert len(rows) == 96
+    topics = [r["topic"] for r in rows]
+    assert len(topics) == len(set(topics))
+    for prefix, count in (("senses21-", 24), ("recall21-", 24),
+                          ("qhelp21-", 16), ("identity21-", 8),
+                          ("self21-", 8), ("loop21-", 8),
+                          ("dictmean19-", 8)):
+        assert sum(t.startswith(prefix) for t in topics) == count
+    for row in rows:
+        assert row["source"] == "zeref-lessons-006"
+        assert row["split"] == "train"
+        assert row["teacher_role"] == "AUTHORED_BY_EMETH_FOR_CORY"
+        assert re.search(row["expect_regex"], row["assistant"])
+        assert "\u2014" not in row["user"] + row["assistant"]
+        assert len(row["assistant"]) <= 160
+        sentences = re.findall(r"[^.!?]+[.!?]+", row["assistant"])
+        assert 1 <= len(sentences) <= 2
+    senses = [r for r in rows if r["topic"].startswith("senses21-")]
+    for label in ("MEASURED", "DERIVED", "SIMULATED", "CARRIED"):
+        assert sum(label in r["assistant"] for r in senses) == 6
+    recall = [r for r in rows if r["topic"].startswith("recall21-")]
+    assert all("Cory" in r["assistant"]
+               and "same conversation" in r["assistant"] for r in recall)
+    identity = [r for r in rows if r["topic"].startswith("identity21-")]
+    assert all("Zeref" in r["assistant"] and "Cory" in r["assistant"]
+               for r in identity)
+    qhelp = [r for r in rows if r["topic"].startswith("qhelp21-")]
     assert sum(r["assistant"].rstrip().endswith("?")
                for r in qhelp) == 8
     assert sum("one small step" in r["assistant"] for r in qhelp) == 8
