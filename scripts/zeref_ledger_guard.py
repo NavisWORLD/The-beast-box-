@@ -36,6 +36,7 @@ PIN_PATH = REPO / "apps/beastbox-cloud/lib/rawrphos-public-pin.json"
 MANIFEST_PATH = REPO / "evidence" / "zeref-browser-brain-001" / "manifest.json"
 DIALOGUE_REL = Path("evidence/zeref-lessons-006/dialogue.jsonl")
 SELF_STUDY_REL = Path("evidence/zeref-growing-self-study/dialogue.jsonl")
+TALK_LESSONS_REL = Path("evidence/zeref-talk-lessons/dialogue.jsonl")
 CLASSIFICATION = "chainborn continuant"
 
 # Exact release-workflow wiring for guard-pin, to apply once PR #1044 merges
@@ -89,11 +90,20 @@ except Exception:  # #1044 unmerged: identical local copies of its rules.
                 continue
         return rows
 
+    def count_taught_talk_lessons(root: Path) -> int:
+        rows = count_jsonl_rows(root / TALK_LESSONS_REL)
+        return sum(1 for r in rows
+                   if isinstance(r, dict) and r.get("label") == "TAUGHT")
+
     def count_taught_lessons(root: Path) -> int:
         path = root / DIALOGUE_REL
-        if not path.is_file():
-            return 0
-        return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+        lessons = 0
+        if path.is_file():
+            lessons = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+        # Screened Talk bridge lessons are durable TAUGHT training rows.
+        # Counting lessons-006 alone made cycle 123 look like zero ledger
+        # growth even though 102 dictionary TAUGHT rows had landed.
+        return lessons + count_taught_talk_lessons(root)
 
     def count_taught_self_study(root: Path) -> int:
         # Self-study TAUGHT rows live in their own evidence file. Counting
