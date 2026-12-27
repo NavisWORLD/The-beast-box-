@@ -350,6 +350,12 @@ def guest_local_infer(root: Path, payload: dict, *, owner_jobs_busy: bool = Fals
             "spark": {k: routing["summary"]["spark"].get(k) for k in ("state", "tick", "late")},
             "condition54_used": used, "label": routing["summary"]["label"], "private_signals": False,
             "condition_width_sent": cond_width_sent,
+            "cond62": ({"present_mask": (routing["summary"].get("cond62") or {}).get("present_mask"),
+                        "slot_presence": (routing["summary"].get("cond62") or {}).get("slot_presence"),
+                        "blocks": (routing["summary"].get("cond62") or {}).get("blocks"),
+                        "vector_sha256": (routing["summary"].get("cond62") or {}).get("vector_sha256"),
+                        "private_signals": False}
+                       if routing["summary"].get("cond62") else None),
             "step_signal": ({"slots": "54-61",
                              "sent": bool(cond_width_sent and cond_width_sent >= 62),
                              "presence": (routing["summary"].get("step_signal") or {}).get("presence"),
