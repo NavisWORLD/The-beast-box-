@@ -1,0 +1,177 @@
+# Zeref browser folded copy fixture regeneration and verification.
+#
+# The fixture in scripts/zeref_browser_folded_copy.json must be generated
+# by the pinned browser implementations (core.mjs, folded-continuity.mjs,
+# context-budget.mjs, turn-grounding.mjs) at an explicit Pages commit, on
+# a runner, never hand-edited and never generated on a local box. This
+# workflow is that lane:
+#
+#   mode=verify:     regenerate at the pinned Pages ref and fail if the
+#                    committed fixture differs by one byte. A stale
+#                    fixture fails closed here.
+#   mode=regenerate: regenerate, validate provenance against the pin in
+#                    scripts/zeref_browser_folded_copy.py, and open a PR
+#                    carrying only the regenerated fixture. Nothing is
+#                    merged here and no training is dispatched.
+#
+# The default Pages ref is the PR #174 merge commit, matching
+# EXPECTED_BROWSER_COMMIT in scripts/zeref_browser_folded_copy.py. To
+# regenerate at a newer Pages commit, update that pin and the file
+# hashes in the same PR as the regenerated fixture; validation fails
+# closed until they agree.
+#
+# workflow_dispatch only exists once this file is on main, so the first
+# regeneration dispatch is owed after the PR that adds this workflow
+# merges. Until then the legacy v1 fixture stays in place, accepted only
+# at its exact recorded commit.
+name: Zeref browser folded fixture
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: verify fails on fixture diff; regenerate opens a fixture PR
+        type: choice
+        options:
+          - verify
+          - regenerate
+        default: verify
+      pages_ref:
+        description: Pages NavisWORLD/NavisWORLD ref to generate from
+        type: string
+        default: 861497474d7473687bd53dadc8c7d0e1178d71b1
+      beast_ref:
+        description: Beast ref carrying the generator and validator
+        type: string
+        default: main
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: zeref-browser-folded-fixture
+  cancel-in-progress: false
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Beast at the explicit ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.beast_ref }}
+          path: beast
+          fetch-depth: 1
+      - name: Check out Pages at the explicit pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: NavisWORLD/NavisWORLD
+          ref: ${{ inputs.pages_ref }}
+          path: pages
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate the fixture with the pinned browser code
+        env:
+          PAGES_REF: ${{ inputs.pages_ref }}
+        run: |
+          set -Eeuo pipefail
+          pages_head="$(git -C pages rev-parse HEAD)"
+          beast_head="$(git -C beast rev-parse HEAD)"
+          echo "beast head: $beast_head"
+          echo "pages head: $pages_head"
+          if printf '%s' "$PAGES_REF" | grep -Eq '^[0-9a-f]{40}$' && [ "$pages_head" != "$PAGES_REF" ]; then
+            echo "Pages checkout $pages_head does not match pinned ref $PAGES_REF"
+            exit 1
+          fi
+          EXPECTED_BROWSER_COMMIT="$pages_head" \
+            node beast/scripts/generate_browser_folded_copy.mjs "$GITHUB_WORKSPACE/pages" \
+            > /tmp/zeref_browser_folded_copy.regenerated.json
+          python3 - <<'PY'
+          import json, sys
+          sys.path.insert(0, "beast/scripts")
+          from zeref_browser_folded_copy import validate_fixture_data
+          data = json.load(open("/tmp/zeref_browser_folded_copy.regenerated.json"))
+          validate_fixture_data(data)
+          print("regenerated fixture valid:", data["schema"],
+                "browser_commit", data["browser_commit"],
+                "train", len(data["train"]), "heldout", len(data["heldout"]),
+                "variants", sorted({x["variant"] for x in data["train"]}))
+          PY
+      - name: Compare against the committed fixture
+        id: compare
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -Eeuo pipefail
+          if diff -u beast/scripts/zeref_browser_folded_copy.json \
+              /tmp/zeref_browser_folded_copy.regenerated.json > /tmp/fixture.diff; then
+            echo "committed fixture matches regeneration at the pinned Pages ref"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "committed fixture differs from regeneration at the pinned Pages ref"
+            head -n 80 /tmp/fixture.diff || true
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            if [ "$MODE" = "verify" ]; then
+              echo "verify mode: failing closed on the fixture diff"
+              exit 1
+            fi
+          fi
+      - name: Upload regenerated fixture and diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-browser-folded-fixture-${{ github.run_id }}
+          path: |
+            /tmp/zeref_browser_folded_copy.regenerated.json
+            /tmp/fixture.diff
+          if-no-files-found: ignore
+      - name: Open a PR with the regenerated fixture
+        if: inputs.mode == 'regenerate' && steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_REF: ${{ inputs.pages_ref }}
+        run: |
+          set -Eeuo pipefail
+          cp /tmp/zeref_browser_folded_copy.regenerated.json \
+            beast/scripts/zeref_browser_folded_copy.json
+          python3 - <<'PY'
+          import json, sys
+          sys.path.insert(0, "beast/scripts")
+          from zeref_browser_folded_copy import validate_fixture_data
+          data = json.load(open("beast/scripts/zeref_browser_folded_copy.json"))
+          validate_fixture_data(data)
+          print("fixture to commit valid:", data["schema"], data["browser_commit"])
+          PY
+          cd beast
+          changed="$(git status --porcelain)"
+          echo "$changed"
+          if [ "$changed" != " M scripts/zeref_browser_folded_copy.json" ]; then
+            echo "unexpected changed paths; refusing to open a fixture PR"
+            exit 1
+          fi
+          branch="zeref/browser-folded-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name 'zeref-browser-folded-fixture[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          git add scripts/zeref_browser_folded_copy.json
+          git commit -m "Regenerate browser folded copy fixture at pinned Pages commit"
+          git push origin "$branch"
+          {
+            echo "Regenerated by the zeref-browser-folded-fixture workflow, run ${GITHUB_RUN_ID}."
+            echo ""
+            echo "Pages ref: ${PAGES_REF}"
+            echo "Generator: scripts/generate_browser_folded_copy.mjs, validated by scripts/zeref_browser_folded_copy.py."
+            echo "Only scripts/zeref_browser_folded_copy.json changed. No training dispatched, nothing merged here."
+            echo "After this PR merges, dispatch the workflow in verify mode; it must pass with no diff."
+          } > /tmp/fixture-pr-body.md
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Regenerate browser folded copy fixture at pinned Pages commit" \
+            --body-file /tmp/fixture-pr-body.md
