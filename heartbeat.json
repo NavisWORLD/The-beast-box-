@@ -1,28 +1,28 @@
 {
- "disk_free_mb": 79526,
+ "disk_free_mb": 79625,
  "last_batch": {
-  "grad_norm": 11.289754867553711,
+  "grad_norm": 8.626404762268066,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
-   "zeref-dictionary-shelf": 1,
-   "zeref-identity-001": 1,
-   "zeref-lessons-004": 2,
-   "zeref-lessons-006": 6,
-   "zeref-music-001": 1,
-   "zeref-talk-teacher": 1,
-   "zeref-world-001": 3
+   "zeref-dictionary-shelf": 3,
+   "zeref-lessons-006": 4,
+   "zeref-reviewed-dialogue": 1,
+   "zeref-talk-copy-shape": 2,
+   "zeref-talk-teacher": 2,
+   "zeref-world-001": 2
   },
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 121, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"430222b06b825cfec1925ee2590f4c1848330b0e0b50469cef4c3cae8bb9378f\", \"candidate\": \"b706acf6d45ff1d9fd671b56ccbc1dbc5952d68e9bfc194445203f5c72ec",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 8, \"B\": 3, \"DOWN\": 11, \"LEFT\": 16, \"RIGHT\": 12, \"UP\": 6}, \"unique_before_frame_summaries\": 26, \"unique_after_frame_summaries\": 26, \"different_before_after_summarie",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 320, \"attempted_updates\": 320, \"checkpoint_preserved\": true}"
+  "ZEREF_STEP_SIGNAL_RECEIPT_RESTORED={\"candidate\": 2, \"tick_synapse_updates\": 73}",
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 73, \"best_in_cycle_min_selection_score\": 3.399541436433792, \"best_in_cycle_selection_score\": 3.410500801205635, \"best_in_cycle_skipped_before_kept\": 7, \"best_in_cycle_snapshot_kind\": \"ema\", \"best_in_cycle_step\"",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.410500801205635, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
  ],
- "log_bytes": 448969,
- "mem_available_mb": 15018,
- "run_id": "52091212434",
+ "log_bytes": 418213,
+ "mem_available_mb": 13975,
+ "run_id": "52116382354",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798370996.5739212
+ "trainer_rss_mb": 1226,
+ "ts": 1798383544.8915527
 }
