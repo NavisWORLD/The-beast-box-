@@ -702,6 +702,14 @@ def _clip_definition(text: str) -> str:
     return text
 
 
+def _marker_in(text: str, marker: str) -> bool:
+    """Word-boundary marker match. Substring hits inside longer words
+    must not satisfy an everyday-sense marker or trigger niche deferral."""
+    pattern = r"(?<![a-z0-9])" + re.escape(marker.lower()).replace(
+        r"\ ", r"\s+") + r"(?![a-z0-9])"
+    return re.search(pattern, text.lower()) is not None
+
+
 def select_wiktionary_sense(word: str, payload: dict) -> dict:
     """Choose the everyday sense, deferring wrong senses with reasons.
 
@@ -711,6 +719,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     """
     deferred = []
     candidates = []
+    sense_index = -1
     for sense in payload.get("en") or []:
         if sense.get("partOfSpeech") in ("Symbol", "Proper noun"):
             for item in sense.get("definitions") or []:
@@ -723,6 +732,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                         "reason": "symbol_or_proper_noun_sense"})
             continue
         for item in sense.get("definitions") or []:
+            sense_index += 1
             raw = re.sub(r"<[^>]+>", "", item.get("definition") or "")
             raw = html.unescape(raw)
             raw = " ".join(raw.split()).strip()
@@ -747,15 +757,19 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                      "part_of_speech": sense.get("partOfSpeech") or "",
                      "definition": text,
                      "source": "wiktionary",
-                     "source_url": "https://en.wiktionary.org/wiki/" + word,
-                     "license": "CC-BY-SA-4.0"}
+                     "source_url": "https://en.wiktionary.org/wiki/"
+                     + urllib.request.quote(word),
+                     "license": "CC-BY-SA-4.0",
+                     "sense_index": sense_index,
+                     "definition_sha256": hashlib.sha256(
+                         text.encode("utf-8")).hexdigest()}
             # Example sentence from the same licensed sense, only
             # when clean enough for her voice shape: short, contains
             # the word, no third-person self reference screen trip.
             for raw_example in item.get("examples") or []:
                 example = re.sub(r"<[^>]+>", "", str(raw_example))
                 example = " ".join(html.unescape(example).split())
-                if (word in example.lower()
+                if (_marker_in(example, word)
                         and 3 <= len(example.split()) <= 16
                         and len(example) <= 160
                         and not re.search(r"\b(she|her|hers)\b",
@@ -774,7 +788,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     if markers:
         for entry in candidates:
             lowered = entry["definition"].lower()
-            if all(any(m in lowered for m in group)
+            if all(any(_marker_in(lowered, m) for m in group)
                    for group in markers):
                 for other in candidates:
                     if other is not entry:
@@ -789,7 +803,8 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     everyday = []
     for entry in candidates:
         lowered = entry["definition"].lower()
-        niche = [m for m in NICHE_SENSE_MARKERS if m in lowered]
+        niche = [m for m in NICHE_SENSE_MARKERS
+                 if _marker_in(lowered, m)]
         if niche:
             deferred.append({
                 "definition": entry["definition"],
@@ -822,7 +837,11 @@ def fetch_wiktionary_result(word: str, opener=None) -> dict:
     open_fn = opener or urllib.request.urlopen
     with open_fn(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    return select_wiktionary_sense(word, payload)
+    result = select_wiktionary_sense(word, payload)
+    if result.get("entry") is not None:
+        result["entry"]["fetched_utc"] = datetime.now(
+            timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return result
 
 
 def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
