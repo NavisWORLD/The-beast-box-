@@ -1,0 +1,578 @@
+"""One shared cond62 builder contract for every Zeref surface.
+
+Geometry, fixed for training, browser Talk, server Talk, guest, and
+Onyxx/live-math:
+
+    slots 0-11   dyn12 state
+    slots 12-17  HER54 body (or the public quantum band on guest and
+                 training routes, named in the receipt source)
+    slots 18-29  spark state, SIMULATED
+    slots 30-41  spark derivative, SIMULATED
+    slots 42-53  respark, RECORDED-derived
+    slots 54-61  step counters, labels per slot in beastbox.step_signal
+
+Every slot carries a present mask beside its value. A legitimate
+present zero (mask True, value 0.0) is distinct from an absent or
+stale zero (mask False, value exactly 0.0, presence ABSENT or STALE).
+Freshness is aged at use time from an injected ``now`` so tests are
+deterministic; no route trusts an applied flag minted earlier.
+
+Canonical freshness bounds, one table for all routes:
+dyn12 and HER54 body 900 s (the Onyxx cycle stale bound), spark
+480 s (producer 180 s plus 300 s transport slack, the bound browser
+Talk already used), step runner and round slots 480 s (the bound
+browser Talk already used for both). Slow step counters (pin, cycle,
+lessons) stay present with their age shown; they are never dressed
+as fresh runner data.
+
+Guest isolation is enforced by source naming: in guest scope the
+dyn12 and body sources must be named guest or public. An owner or
+private source raises instead of leaking into a guest vector.
+
+Values are clipped to [-1, 1] and rounded to float32, so the same
+inputs give a bit-identical vector in Python and in the JavaScript
+mirror (docs/zeref-brain/cond62.mjs in the Pages repo). Golden
+vectors in tests/test_cond62.py pin the contract.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import math
+import struct
+from typing import Any, Mapping, Sequence
+
+SCHEMA = "beastbox-cond62/v1"
+WIDTH = 62
+
+DYN12_STALE_AFTER_S = 900.0
+HER54_BODY_STALE_AFTER_S = 900.0
+SPARK_STALE_AFTER_S = 480.0
+STEP_RUNNER_STALE_AFTER_S = 480.0
+STEP_ROUND_STALE_AFTER_S = 480.0
+
+BLOCKS = (
+    # name, start, width, label, stale bound or None
+    ("dyn12", 0, 12, "DERIVED", DYN12_STALE_AFTER_S),
+    ("her54_body", 12, 6, "DERIVED", HER54_BODY_STALE_AFTER_S),
+    ("spark_state", 18, 12, "SIMULATED", SPARK_STALE_AFTER_S),
+    ("spark_derivative", 30, 12, "SIMULATED", SPARK_STALE_AFTER_S),
+    ("respark", 42, 12, "RECORDED-derived", SPARK_STALE_AFTER_S),
+    ("step", 54, 8, "DERIVED/RECORDED-derived per slot", None),
+)
+
+STEP_SLOT_LABELS = ("DERIVED", "DERIVED", "RECORDED-derived",
+                    "RECORDED-derived", "RECORDED-derived",
+                    "DERIVED", "DERIVED", "DERIVED")
+STEP_SLOT_NAMES = ("pin_step", "cycle", "runner_t", "runner_phase_sin",
+                   "runner_phase_cos", "round_phase_sin",
+                   "round_phase_cos", "lessons")
+
+_GUEST_OK_PREFIXES = ("guest:", "public:", "guest/", "public/")
+
+
+def float32(value: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", float(value)))[0]
+
+
+def vector_sha256(vector: Sequence[float]) -> str:
+    return hashlib.sha256(
+        struct.pack("<%df" % len(vector), *[float(v) for v in vector])
+    ).hexdigest()
+
+
+def _finite_list(values: Any, width: int) -> list[float] | None:
+    if not isinstance(values, (list, tuple)) or len(values) != width:
+        return None
+    out = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        if not math.isfinite(float(value)):
+            return None
+        out.append(float(value))
+    return out
+
+
+def _mask_list(mask: Any, width: int) -> list[bool] | None:
+    if mask is None:
+        return [True] * width
+    if not isinstance(mask, (list, tuple)) or len(mask) != width:
+        return None
+    if not all(isinstance(v, bool) for v in mask):
+        return None
+    return list(mask)
+
+
+def _age(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    age = float(value)
+    return age if math.isfinite(age) and age >= 0 else None
+
+
+def parse_epoch(value: Any) -> float | None:
+    """Epoch seconds from a number or an ISO timestamp, else None."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value) if math.isfinite(float(value)) else None
+    if isinstance(value, str) and value:
+        try:
+            parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.timestamp()
+    return None
+
+
+def _block_receipt(name, start, width, label, source, presence, mask,
+                   values, age_s, stale_after_s, reason=None):
+    receipt = {
+        "slots": f"{start}-{start + width - 1}",
+        "presence": presence,
+        "applied": any(mask),
+        "mask": list(mask),
+        "source": source,
+        "label": label,
+        "age_seconds": age_s,
+        "stale_after_s": stale_after_s,
+        "norm": round(math.sqrt(sum(v * v for v in values)), 6),
+        "nonzero": sum(1 for v in values if v != 0.0),
+        "present_count": sum(1 for v in mask if v),
+    }
+    if reason:
+        receipt["reason"] = reason
+    return receipt
+
+
+def _place(vector, mask62, presence62, start, values, mask, presence):
+    for i, (value, present) in enumerate(zip(values, mask)):
+        slot = start + i
+        mask62[slot] = bool(present)
+        presence62[slot] = presence if present else (
+            presence if presence in ("STALE", "INVALID") else "ABSENT")
+        vector[slot] = float32(max(-1.0, min(1.0, value))) if present else 0.0
+
+
+def _simple_block(block, width, stale_after_s):
+    """(values, mask, presence, age, source, label, reason) for one block."""
+    if not isinstance(block, Mapping):
+        return ([0.0] * width, [False] * width, "ABSENT", None,
+                "NONE", None, "block absent")
+    source = str(block.get("source") or "unnamed")
+    label = block.get("label")
+    age = _age(block.get("age_s", block.get("age_seconds")))
+    values = _finite_list(block.get("values"), width)
+    mask = _mask_list(block.get("mask"), width)
+    if values is None or mask is None:
+        return ([0.0] * width, [False] * width, "INVALID", age,
+                source, label, "values or mask malformed")
+    if age is None:
+        return ([0.0] * width, [False] * width, "ABSENT", None,
+                source, label, "age unprovable; never held as fresh")
+    if stale_after_s is not None and age > stale_after_s:
+        return ([0.0] * width, [False] * width, "STALE", age,
+                source, label, "age exceeds the freshness bound")
+    presence = "PRESENT" if any(mask) else "ABSENT"
+    return values, mask, presence, age, source, label, None
+
+
+def _spark_parts(block, now):
+    """Spark vector36 block aged at use time. Returns per-subblock data."""
+    absent = ([0.0] * 36, [False] * 36, "ABSENT", None, "NONE", None,
+              "spark block absent", None)
+    if not isinstance(block, Mapping):
+        return absent
+    source = str(block.get("source") or "spark_signal_block")
+    values = _finite_list(block.get("vector36", block.get("values")), 36)
+    mask = _mask_list(block.get("mask36", block.get("mask")), 36)
+    tick = block.get("tick")
+    if values is None or mask is None:
+        return ([0.0] * 36, [False] * 36, "INVALID", None, source,
+                None, "vector36 or mask36 malformed", tick)
+    if block.get("applied") is not True or block.get("presence") in (
+            "ABSENT", "STALE", "INVALID"):
+        presence = block.get("presence") if block.get("presence") in (
+            "STALE", "INVALID") else "ABSENT"
+        return ([0.0] * 36, [False] * 36, presence, None, source,
+                None, "producer block not applied", tick)
+    age = None
+    tick_epoch = parse_epoch(block.get("tick_at_epoch"))
+    if tick_epoch is not None and now is not None:
+        age = max(0.0, float(now) - tick_epoch)
+    else:
+        base_age = _age(block.get("tick_age_seconds",
+                                  block.get("age_seconds")))
+        published = parse_epoch(block.get("generated_at_epoch",
+                                          block.get("generated_at_utc")))
+        if base_age is not None and published is not None and now is not None:
+            age = base_age + max(0.0, float(now) - published)
+        elif base_age is not None and block.get("age_is_at_use") is True:
+            age = base_age
+    if age is None:
+        return ([0.0] * 36, [False] * 36, "ABSENT", None, source,
+                None, "spark age unprovable; never held as fresh", tick)
+    if age > SPARK_STALE_AFTER_S:
+        return ([0.0] * 36, [False] * 36, "STALE", age, source,
+                None, "spark tick age exceeds the freshness bound", tick)
+    return values, mask, "PRESENT", age, source, None, None, tick
+
+
+def _step_parts(block, now):
+    """Step vector8 with per-slot ages, masks, and presence.
+
+    Runner slots 56-58 age from runner_age_seconds plus block age and
+    fail closed past 480 s. Round slots 59-60 fail closed past
+    480 s of block age. Slow counters stay present with age shown.
+    A slot the producer masked stays masked with its producer
+    presence, so a present zero stays distinct from an absent zero.
+    """
+    if not isinstance(block, Mapping):
+        return ([0.0] * 8, [False] * 8, ["ABSENT"] * 8, [None] * 8,
+                "NONE", "step block absent", {})
+    source = str(block.get("source") or "step_signal_block")
+    values = _finite_list(block.get("vector8", block.get("values")), 8)
+    mask = _mask_list(block.get("mask8", block.get("mask")), 8)
+    if values is None or mask is None:
+        return ([0.0] * 8, [False] * 8, ["INVALID"] * 8, [None] * 8,
+                source, "vector8 or mask8 malformed", {})
+    producer_presence = block.get("slot_presence")
+    if not (isinstance(producer_presence, (list, tuple))
+            and len(producer_presence) == 8
+            and all(isinstance(v, str) for v in producer_presence)):
+        producer_presence = ["PRESENT" if m else "ABSENT" for m in mask]
+    block_age = _age(block.get("age_seconds", block.get("age_s")))
+    published = parse_epoch(block.get("generated_at_epoch",
+                                      block.get("generated_at_utc")))
+    if published is not None and now is not None:
+        elapsed = max(0.0, float(now) - published)
+        block_age = elapsed if block_age is None else block_age + elapsed
+    generated_age = _age(block.get("generated_age_seconds"))
+    if block_age is None and generated_age is not None:
+        block_age = generated_age
+    runner_age = _age(block.get("runner_age_seconds"))
+    if runner_age is not None and block_age is not None:
+        runner_age = runner_age + block_age
+    slot_ages = [block_age] * 8
+    for i in (2, 3, 4):
+        slot_ages[i] = runner_age
+    out_values = [0.0] * 8
+    out_mask = [False] * 8
+    out_presence = ["ABSENT"] * 8
+    for i in range(8):
+        if not mask[i]:
+            out_presence[i] = producer_presence[i]
+            continue
+        if i in (2, 3, 4):
+            if runner_age is None:
+                out_presence[i] = "ABSENT"
+                continue
+            if runner_age > STEP_RUNNER_STALE_AFTER_S:
+                out_presence[i] = "STALE"
+                continue
+        if i in (5, 6):
+            if block_age is None:
+                out_presence[i] = "ABSENT"
+                continue
+            if block_age > STEP_ROUND_STALE_AFTER_S:
+                out_presence[i] = "STALE"
+                continue
+        out_values[i] = values[i]
+        out_mask[i] = True
+        out_presence[i] = "PRESENT"
+    meta = {"counters": block.get("counters"),
+            "runner_age_seconds": runner_age,
+            "block_age_seconds": block_age,
+            "slot_ages_seconds": slot_ages}
+    return out_values, out_mask, out_presence, slot_ages, source, None, meta
+
+
+def build_cond62(*, scope: str, now: float | None = None,
+                 dyn12: Mapping[str, Any] | None = None,
+                 her54_body: Mapping[str, Any] | None = None,
+                 spark: Mapping[str, Any] | None = None,
+                 step: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Build the cond62 vector, present mask, and receipt.
+
+    Block inputs are mappings. dyn12 and her54_body carry
+    {values, mask, age_s, source, label}. Spark carries the published
+    spark_signal block shape. Step carries the published step_signal
+    block shape. ``now`` is epoch seconds, injected by callers and
+    tests; it ages spark and step blocks at use time.
+    """
+    if scope not in ("owner", "guest", "training", "onyxx", "browser"):
+        raise ValueError(f"unknown cond62 scope {scope!r}")
+    if scope == "guest":
+        for name, block in (("dyn12", dyn12), ("her54_body", her54_body)):
+            if isinstance(block, Mapping) and block.get("values") is not None:
+                source = str(block.get("source") or "")
+                if not source.startswith(_GUEST_OK_PREFIXES):
+                    raise ValueError(
+                        f"guest cond62 {name} source {source!r} is not a "
+                        "named guest or public source; owner signals "
+                        "never enter a guest vector")
+    vector = [0.0] * WIDTH
+    mask62 = [False] * WIDTH
+    presence62 = ["ABSENT"] * WIDTH
+    blocks: dict[str, Any] = {}
+
+    for name, start, width, label, bound, block in (
+            ("dyn12", 0, 12, "DERIVED", DYN12_STALE_AFTER_S, dyn12),
+            ("her54_body", 12, 6, "DERIVED", HER54_BODY_STALE_AFTER_S,
+             her54_body)):
+        values, mask, presence, age, source, block_label, reason = \
+            _simple_block(block, width, bound)
+        _place(vector, mask62, presence62, start, values, mask, presence)
+        blocks[name] = _block_receipt(
+            name, start, width, block_label or label, source, presence,
+            mask, vector[start:start + width], age, bound, reason)
+
+    s_values, s_mask, s_presence, s_age, s_source, _l, s_reason, s_tick = \
+        _spark_parts(spark, now)
+    for offset, name, label in ((0, "spark_state", "SIMULATED"),
+                                (12, "spark_derivative", "SIMULATED"),
+                                (24, "respark", "RECORDED-derived")):
+        sub_values = s_values[offset:offset + 12]
+        sub_mask = s_mask[offset:offset + 12]
+        sub_presence = s_presence if any(sub_mask) else (
+            s_presence if s_presence in ("STALE", "INVALID") else "ABSENT")
+        _place(vector, mask62, presence62, 18 + offset, sub_values,
+               sub_mask, sub_presence)
+        receipt = _block_receipt(
+            name, 18 + offset, 12, label, s_source, sub_presence,
+            sub_mask, vector[18 + offset:30 + offset], s_age,
+            SPARK_STALE_AFTER_S, s_reason)
+        receipt["tick"] = s_tick
+        blocks[name] = receipt
+
+    (t_values, t_mask, t_presence, t_ages, t_source, t_reason,
+     t_meta) = _step_parts(step, now)
+    for i in range(8):
+        _place(vector, mask62, presence62, 54 + i, [t_values[i]],
+               [t_mask[i]], t_presence[i])
+    step_presence = ("PRESENT" if all(t_mask) else
+                     "PARTIAL" if any(t_mask) else
+                     t_presence[0] if t_presence else "ABSENT")
+    step_receipt = _block_receipt(
+        "step", 54, 8, "DERIVED/RECORDED-derived per slot", t_source,
+        step_presence, t_mask, vector[54:62], t_meta.get("block_age_seconds"),
+        None, t_reason)
+    step_receipt.update({
+        "slot_names": list(STEP_SLOT_NAMES),
+        "slot_labels": list(STEP_SLOT_LABELS),
+        "slot_presence": t_presence,
+        "slot_ages_seconds": t_ages,
+        "runner_age_seconds": t_meta.get("runner_age_seconds"),
+        "runner_stale_after_s": STEP_RUNNER_STALE_AFTER_S,
+        "round_stale_after_s": STEP_ROUND_STALE_AFTER_S,
+        "counters": t_meta.get("counters"),
+    })
+    blocks["step"] = step_receipt
+
+    receipt = {
+        "schema": SCHEMA,
+        "scope": scope,
+        "width": WIDTH,
+        "present": any(mask62),
+        "present_mask": list(mask62),
+        "slot_presence": list(presence62),
+        "blocks": blocks,
+        "vector_sha256": vector_sha256(vector),
+        "label": ("cond62: dyn12 DERIVED, HER54 body DERIVED, spark "
+                  "state/derivative SIMULATED, respark RECORDED-derived, "
+                  "step DERIVED/RECORDED-derived per slot; absent or "
+                  "stale slots exact zeros with mask False"),
+    }
+    return {"vector62": vector, "present_mask": mask62,
+            "slot_presence": presence62, "receipt": receipt}
+
+
+def record_age_seconds(record: Mapping[str, Any] | None,
+                       now: float) -> float | None:
+    """Age of an Onyxx cycle record at use time, or None."""
+    if not isinstance(record, Mapping):
+        return None
+    for candidate in (record.get("generated_at_utc"),
+                      (record.get("appetite") or {}).get("ts")
+                      if isinstance(record.get("appetite"), Mapping)
+                      else None):
+        epoch = parse_epoch(candidate)
+        if epoch is not None:
+            return max(0.0, float(now) - epoch)
+    return None
+
+
+def from_onyxx_record(record, *, now, pin=None, spark_block=None,
+                      scope="owner"):
+    """Owner cond62 from an Onyxx cycle record.
+
+    dyn12 from cns.roles.dyn12, body from her54.output_condition54
+    slots 12-17, both aged by the record timestamp. Spark from a
+    fresh producer block when supplied, else the record copy. Step
+    from the record block, else recomputed from public pin counters
+    plus the record runner attestation.
+    """
+    record = record if isinstance(record, Mapping) else {}
+    age = record_age_seconds(record, now)
+    dyn12_values = (((record.get("cns") or {}).get("roles") or {})
+                    .get("dyn12")) if isinstance(record.get("cns"), Mapping) else None
+    her54 = record.get("her54") if isinstance(record.get("her54"), Mapping) else {}
+    condition = her54.get("output_condition54")
+    body_values = condition[12:18] if isinstance(condition, (list, tuple)) \
+        and len(condition) == 54 else None
+    spark = spark_block if isinstance(spark_block, Mapping) else \
+        record.get("spark_signal")
+    if isinstance(spark, Mapping) and not spark.get("source"):
+        spark = {**spark, "source": "onyxx_record_spark_signal"}
+    step = record.get("step_signal")
+    if isinstance(step, Mapping):
+        step = {**step, "source": step.get("source") or "onyxx_record_step_signal",
+                "generated_age_seconds": age}
+        # A spliced step block whose round slots are past the round
+        # bound keeps slow and runner slots through the builder; the
+        # builder ages each slot class itself.
+    else:
+        step = step_block_from_counters(record, pin, age)
+    return build_cond62(
+        scope=scope, now=now,
+        dyn12={"values": dyn12_values, "age_s": age,
+               "source": "owner:onyxx_cns_dyn12",
+               "label": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)"},
+        her54_body={"values": body_values, "age_s": age,
+                    "source": "owner:onyxx_her54_output_condition54_12_17",
+                    "label": "DERIVED (HER54 body state)"},
+        spark=spark, step=step)
+
+
+def step_block_from_counters(record, pin, record_age):
+    try:
+        from .step_signal import counters_from_pin, step_signal
+    except Exception:
+        return None
+    counters = counters_from_pin(pin)
+    external = record.get("external_spark") if isinstance(
+        record.get("external_spark"), Mapping) else None
+    runner_age = None
+    if external is not None and isinstance(external.get("live_step"), int):
+        counters["runner_t"] = external["live_step"]
+        age = _age(external.get("age_s"))
+        if age is not None and record_age is not None:
+            age = age + record_age
+        runner_age = age
+        if age is not None:
+            counters["runner_age_s"] = age
+        counters["runner_fresh"] = external.get("fresh") is True and not (
+            age is not None and age > STEP_RUNNER_STALE_AFTER_S)
+    signal = step_signal(**counters)
+    sidecar = signal["sidecar"]
+    return {"vector8": signal["vector8"], "mask8": sidecar["mask8"],
+            "slot_presence": sidecar["slot_presence"],
+            "counters": sidecar["counters"],
+            "runner_age_seconds": runner_age,
+            "age_seconds": 0.0,
+            "source": "pin_counters_plus_external_spark"}
+
+
+def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
+                dyn12_source=None, body_source=None, age_s=0.0):
+    """cond62 from a routing.route() result plus spark/step producers.
+
+    Guest and training routes name public sources; owner scope names
+    owner sources. Spark and step inputs accept either published
+    block shapes or producer results {vector36/vector8, sidecar}.
+    """
+    routed = routed if isinstance(routed, Mapping) else {}
+    d12 = routed.get("d12")
+    d42 = routed.get("d42")
+    mask12 = routed.get("mask12")
+    mask42 = routed.get("mask42")
+    body = d42[0:6] if isinstance(d42, (list, tuple)) and len(d42) == 42 else None
+    body_mask = mask42[0:6] if isinstance(mask42, (list, tuple)) \
+        and len(mask42) == 42 else None
+    if scope == "guest":
+        dyn12_source = dyn12_source or "guest:routed_public_d12"
+        body_source = body_source or "public:routed_quantum_band_12_17"
+        dyn12_label = "DERIVED (guest public routing, SIMULATED quantum band)"
+        body_label = "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"
+    elif scope == "training":
+        dyn12_source = dyn12_source or "training:routed_tick_d12"
+        body_source = body_source or "training:routed_quantum_band_12_17"
+        dyn12_label = "DERIVED (training tick routing, SIMULATED)"
+        body_label = "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"
+    else:
+        dyn12_source = dyn12_source or "owner:routed_d12"
+        body_source = body_source or "owner:routed_band_12_17"
+        dyn12_label = "DERIVED (owner routed feature summaries)"
+        body_label = "DERIVED (owner routed band 12-17)"
+    return build_cond62(
+        scope=scope, now=now,
+        dyn12={"values": d12, "mask": mask12, "age_s": age_s,
+               "source": dyn12_source, "label": dyn12_label},
+        her54_body={"values": body, "mask": body_mask, "age_s": age_s,
+                    "source": body_source, "label": body_label},
+        spark=_published(spark_result, "vector36"),
+        step=_published(step_result, "vector8"))
+
+
+def _published(result, vector_key):
+    """Normalize a producer result or published block to block shape."""
+    if not isinstance(result, Mapping):
+        return None
+    if vector_key in result and isinstance(result.get("sidecar"), Mapping):
+        sidecar = result["sidecar"]
+        block = {vector_key: result[vector_key],
+                 "applied": sidecar.get("applied"),
+                 "presence": sidecar.get("presence"),
+                 "tick": sidecar.get("tick"),
+                 "tick_at_epoch": sidecar.get("tick_at_epoch"),
+                 "tick_age_seconds": sidecar.get("age_seconds"),
+                 "mask36": sidecar.get("mask36"),
+                 "mask8": sidecar.get("mask8"),
+                 "slot_presence": sidecar.get("slot_presence"),
+                 "counters": sidecar.get("counters"),
+                 "runner_age_seconds": sidecar.get("runner_age_seconds"),
+                 "age_seconds": 0.0,
+                 "age_is_at_use": True,
+                 "source": "producer_result"}
+        return block
+    return result
+
+
+def from_training_row(cond54_row, *, step_vector8=None, step_mask8=None,
+                      spark_present=True, spark_mask36=None):
+    """Canonicalize one training bank row through the shared builder.
+
+    The bank row already carries routed dyn12 (slot 7 present), the
+    quantum band in slots 12-17, and spark in slots 18-53 when the
+    spark producer applied. Masks name exactly that shape, so a
+    present zero in the band stays distinct from a masked zero.
+    """
+    row = _finite_list(cond54_row, 54)
+    if row is None:
+        raise ValueError("training cond54 row must hold 54 finite values")
+    dyn12_mask = [False] * 12
+    dyn12_mask[7] = True
+    spark_block = None
+    if spark_present:
+        spark_block = {"vector36": row[18:54],
+                       "mask36": list(spark_mask36) if spark_mask36 else [True] * 36,
+                       "applied": True, "presence": "PRESENT",
+                       "tick_age_seconds": 0.0, "age_is_at_use": True,
+                       "source": "training:spark_signal_series"}
+    step_block = None
+    if step_vector8 is not None:
+        step_block = {"vector8": list(step_vector8),
+                      "mask8": list(step_mask8) if step_mask8 else [True] * 8,
+                      "age_seconds": 0.0, "runner_age_seconds": 0.0,
+                      "source": "training:virtual_step_counters"}
+    return build_cond62(
+        scope="training", now=0.0,
+        dyn12={"values": row[0:12], "mask": dyn12_mask, "age_s": 0.0,
+               "source": "training:routed_tick_d12",
+               "label": "DERIVED (training tick routing, SIMULATED)"},
+        her54_body={"values": row[12:18], "mask": [True] * 6,
+                    "age_s": 0.0,
+                    "source": "training:routed_quantum_band_12_17",
+                    "label": "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"},
+        spark=spark_block, step=step_block)
