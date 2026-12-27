@@ -152,7 +152,8 @@ def join(mix: Path, source: Path, main: Path, oracle: Path, gate: Path, commit: 
         # Existing main corpus rows never enter twice. Existing mix rows
         # can prove the parent is already present, but not newly admitted.
         if matches:
-            same = [r for r in matches if answer(r) == a and r.get("source") == row.get("source")]
+            same = [r for r in matches if answer(r) == a and all(
+                r.get(k) == row.get(k) for k in ("source", "label", "license", "origin"))]
             if not same:
                 counts["duplicate_mix_prompt"] += 1
                 return False
@@ -215,6 +216,12 @@ def join(mix: Path, source: Path, main: Path, oracle: Path, gate: Path, commit: 
                     "speaker_label": "TEACHER_NOT_BEAST_VOICE",
                     "study_source_commit": commit, "study_source_row_sha256": digest(canonical(ex)),
                     "study_parent_sha256": source_hash}
+            from zeref_served_shape import _copy_row
+            # Encode the same user turn through Talk, including its system
+            # scaffold. Never train a stripped answer if that context overflows.
+            shape = _copy_row("study", [], copy["user"], copy["assistant"], [copy["assistant"]])
+            for key in ("messages", "talk_inputs", "talk_copy", "copy_kind", "served_shape"):
+                copy[key] = shape[key]
             emit(copy, copy["study_source_row_sha256"], "CORRECTIVE_COPY", source_hash)
     result = mix_raw + (b"\n" if mix_raw and not mix_raw.endswith(b"\n") and additions else b"")
     result += b"".join(canonical(r) + b"\n" for r in additions)

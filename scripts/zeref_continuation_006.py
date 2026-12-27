@@ -1012,6 +1012,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # TAUGHT rows keep full fresh weight, everything else weight 1.
   chat_weights=torch.tensor([row_fresh_weight(r,fresh_weight) for r in chat_pool],dtype=torch.float)
  # Actual encoded pool and sampler weights, distinct from the JSONL join receipt.
+ from zeref_lesson_dose import Exposure
+ exposure=Exposure(chat_pool,chat_weights)
  study_pool={}
  for _sr in chat_pool:
   _key=_sr.get("study_source_row_sha256")
@@ -1061,6 +1063,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     cb=[chat_pool[int(i)] for i in picks]
    else:
     cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(chat_pb)]
+   if chat_weights is not None and fresh_weight>=20:
+    cb=exposure.reserve(cb)
    batch+=cb
    for r in cb:src[r.get("source","chat")]+=1
   if PRETRAIN_POOL and pre_pb>0:
@@ -1143,6 +1147,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    opt.zero_grad(set_to_none=True);continue
   gnorms.append(gn)
   opt.step();applied+=1
+  exposure.commit(n+1,batch)
   if recorded_batch:
    recorded_steps[n+1]=recorded_receipt_counts(recorded_batch)
    print("ZEREF_006_RECORDED_COND62_APPLIED="+json.dumps({"step":n+1,**recorded_steps[n+1]},sort_keys=True),flush=True)
@@ -1267,8 +1272,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   if _n<=_study_kept_through:_study_kept.update(_draws)
  _study_summary={"study_training":{"scope":"current_variant_invocation", "encoded_pool":study_pool,"applied_draws_by_step":study_applied,
                   "kept_through_step":_study_kept_through,"kept_applied_draws":dict(_study_kept)}}
- logs.append(_study_summary)
  print("ZEREF_006_STUDY_TRAINING="+json.dumps(_study_summary,sort_keys=True),flush=True)
+ _study_summary["study_training"]["lesson_exposure"]=exposure.receipt(_study_kept_through)
+ logs.append(_study_summary)
  logs.append({"skipped_batches":list(SKIPPED),"spike_x":SPIKE_X,"grad_norm_median":statistics.median(gnorms) if gnorms else None})
  return model,opt,g,logs
 def pair_nll(model,rows):
@@ -1543,9 +1549,8 @@ def main(recovery=False):
    example=M12.encode_row(tokenizer.encode,r) if MOUTH12 else encode_chat_row(tokenizer.encode,r)
    if example is None:continue
    chat_pool.append(M12.pool_entry(example))  # one builder both lanes: preserves fresh_tranche (plain inline dict dropped it)
-   if study_tracked:
-    _study_key=study_tracked.get(study_digest(study_canonical(r)))
-    if _study_key:chat_pool[-1]["study_source_row_sha256"]=_study_key
+   from zeref_lesson_dose import link
+   link(r,chat_pool[-1],study_tracked.get(study_digest(study_canonical(r))) if study_tracked else None)
    if r.get("served_shape") is True:served_probe_rows.append(r)
  else:
   if not recovery:raise ValueError("Missing final actual chat mix for technical screening")

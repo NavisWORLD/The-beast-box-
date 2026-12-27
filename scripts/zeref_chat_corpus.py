@@ -256,6 +256,12 @@ def extra_slice(path,frac,repeat,base_rows,held):
   # It contains hashes/labels/tick only, never owner text or device data.
   if "recorded_cond_proof" in (r.get("provenance") or {}):
    row["recorded_cond_proof"]=(r["provenance"])["recorded_cond_proof"]
+  if r.get("label")=="TAUGHT" and r.get("source") in ("zeref-talk-teacher","zeref-self-study-taught"):
+   # The original line remains in the append-only corpus. Bind the sampler
+   # receipt to those bytes, not to the transient served-shape context.
+   row["admission_sha256"]=hashlib.sha256(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+   if r.get("provenance",{}).get("dictionary_source_url"):
+    row["source_url"]=r["provenance"]["dictionary_source_url"]
   out+=[row]*repeat
  if path==LESSONS_006_PATH:
   # Mark the newest ADMITTED lessons rows, not the newest file
@@ -370,7 +376,14 @@ def main(dolly,out):
  for path,frac,rep in EXTRA:
   ex=extra_slice(path,frac,rep,base,held);rows+=ex
   for r in ex:extra_counts[r["source"]]=extra_counts.get(r["source"],0)+1
- dictionary=dictionary_slice(base,held);rows+=dictionary
+ from zeref_educational_screen import prompt_hash
+ taught_questions={prompt_hash(r["user"]) for r in rows if r.get("label")=="TAUGHT"}
+ dictionary=dictionary_slice(base,held)
+ unique_dictionary=[r for r in dictionary if prompt_hash(r["user"]) not in taught_questions]
+ DICTIONARY_WINDOW["already_taught"]=len(dictionary)-len(unique_dictionary)
+ DICTIONARY_WINDOW["window_rows"]=len(unique_dictionary)
+ dictionary=unique_dictionary
+ rows+=dictionary
  fshare=funny_share();funny=[]
  if fshare>0:
   fgate=world_gate_prompts()
