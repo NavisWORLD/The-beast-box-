@@ -531,6 +531,8 @@ def test_prepare_workflow_screens_after_legacy_appenders_and_packs_final_receipt
     pre = workflow.index("--receipt build/zeref-006/chat-mix.prejoin-heldout-screen.json")
     pack = workflow.index("Pack the shared round inputs")
     final = workflow.index("--receipt build/zeref-006/chat-mix.heldout-screen.json")
-    assert legacy < pre < pack < final
+    join = workflow.index("Join immutable screened self-study")
+    assert legacy < pre < join < pack < final
+    assert "final screen changed immutable self-study join bytes" in workflow
     assert "build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json" in workflow
     assert "            build/zeref-006/chat-mix.heldout-screen.json\n" in workflow

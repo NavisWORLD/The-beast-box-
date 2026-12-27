@@ -562,3 +562,12 @@ def test_sensor_inbox_identity_and_consent(tmp_path):
     # Numbers for a channel the opt-in says is off are not consent.
     off = body.replace('"sight": true', '"sight": false')
     assert I.build_inbox(off, now=now) is None
+
+
+def test_old_local_injector_receipt_never_refreshes_by_read(tmp_path):
+    import os
+    import time
+    path = _injector_file(tmp_path)
+    old = time.time() - 481
+    os.utime(path, (old, old))
+    assert O.read_injector_receipt(path, last_step=-1) is None

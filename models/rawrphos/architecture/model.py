@@ -507,22 +507,26 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     0.25 spark and 0.15 step yield to a larger pre-existing
     baseline norm (trained columns are never shrunk by this
     update); the effective cap is receipted per block. Decay 1e-3.
-    Applied means applied delta norm above exactly 0.0; the
-    threshold is receipted, no epsilon is hidden.
+    Tick-only net displacement from the round start is tracked as a signed
+    float64 sum of representable updates and independently capped per block.
+    The stricter path budget remains, so reversals never replenish budget.
+    Optimizer motion is not included in this tick-only displacement.
+    Applied requires joint norm strictly above 1e-9; tiny moves are not written.
     Only cond_in columns 18-53 and the step columns move. Serving
     never calls this on pinned weights; gate scoring is unconditioned
     and unchanged. Receipt carries per-source intended and applied
     delta norms, block norms before and after, kappa mean, pre and
     post norms, trace norm, ages, labels, zero reason, and read-path
-    drive norm. Applied is true only when applied delta norm is
-    above zero.
+    drive norm, signed projection/cosine and exact net displacement.
     """
     receipt={'schema':'zeref-tick-synapse/v1','eta':float(eta),
              'decay':float(decay),'delta_norm_cap':float(delta_norm_cap),
              'round_net_cap':float(round_net_cap),
              'round_path_cap':float(round_net_cap),
              'round_path_semantics':'sum_of_applied_delta_norms_per_block',
-             'applied_threshold':0.0,
+             'applied_threshold':1e-9,
+             'round_displacement_semantics':'signed_sum_of_actual_tick_deltas_from_round_start_excluding_optimizer',
+             'applied_delta_norm':0.0,
              'block_norm_caps':[float(block_norm_caps[0]),float(block_norm_caps[1])],
              'tick_id':tick_id,'spark_age_seconds':spark_age_s,
              'runner_age_seconds':runner_age_s,
@@ -682,6 +686,24 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
                 delta=delta*(room/delta_norm) if delta_norm>0 else delta
                 if room==0.0: zero_reasons.append(name+'_round_net_cap')
             before=weight[:,cols].clone()
+            # Preserve the path guard and additionally cap exact signed
+            # tick-only displacement. Historical scalar-only trace state
+            # cannot tell us its prior direction; path room is conservative.
+            displacement_key='round_tick_displacement_'+name
+            previous=state.get(displacement_key)
+            legacy_unknown=bool(state.get('round_displacement_legacy_prefix_'+name,False))
+            if previous is None:
+                previous=torch.zeros_like(before,dtype=torch.float64)
+                legacy_unknown=legacy_unknown or net>0.0
+            elif (not isinstance(previous,torch.Tensor)
+                    or previous.shape!=before.shape or not bool(torch.isfinite(previous).all())):
+                raise ValueError('invalid round tick displacement state')
+            previous=previous.to(device=weight.device,dtype=torch.float64)
+            state['round_displacement_legacy_prefix_'+name]=legacy_unknown
+            receipt[name+'_round_displacement_complete']=not legacy_unknown
+            receipt[name+'_round_displacement_before']=float(previous.norm())
+            original=intended[name][1].double()
+            actual=torch.zeros_like(previous)
             # Project in the destination dtype, then measure the actual
             # representable move in float64. Clipping the input alone can
             # overspend a nearly exhausted round by one float32 increment.
@@ -698,12 +720,20 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
                     proposal=proposal*(cap/block_norm)
                 if name=='step' and runner_stale:
                     proposal[:,2:5]=before[:,2:5]
-                applied_norm=float((proposal.double()-baseline).norm())
+                proposed_delta=proposal.double()-baseline
+                applied_norm=float(proposed_delta.norm())
                 joint=math.hypot(applied_so_far,applied_norm)
                 if (joint<=float(delta_norm_cap) and net+applied_norm<=float(round_net_cap)
+                        and float((previous+proposed_delta).norm())<=float(round_net_cap)
                         and float(proposal.double().norm())<=cap):
-                    weight[:,cols].copy_(proposal)
-                    applied_so_far=joint
+                    if applied_norm>receipt['applied_threshold']:
+                        weight[:,cols].copy_(proposal)
+                        actual=proposed_delta
+                        applied_so_far=joint
+                    else:
+                        if applied_norm>0.0:
+                            zero_reasons.append(name+'_below_applied_threshold')
+                        applied_norm=0.0
                     break
                 # Leave headroom for quantization. Never clamp a reported
                 # norm to hide a move that the destination actually made.
@@ -715,6 +745,15 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
             state['round_path_'+name]=net+applied_norm
             state[net_key]=net+applied_norm
             receipt[name+'_round_path_after']=net+applied_norm
+            displacement=previous+actual
+            state[displacement_key]=displacement
+            receipt[name+'_round_displacement_after']=float(displacement.norm())
+            intended_norm=float(original.norm())
+            signed_dot=float((original*actual).sum())
+            receipt[name+'_intended_applied_dot']=signed_dot
+            receipt[name+'_intended_applied_cosine']=(
+                max(-1.0,min(1.0,signed_dot/(intended_norm*applied_norm)))
+                if intended_norm>0.0 and applied_norm>0.0 else None)
             prefix=name+'_columns_'+('18_53' if name=='spark' else '54_61')
             receipt[prefix+'_delta_norm']=applied_norm
             receipt[name+'_block_norm_after']=float(weight[:,cols].norm())
@@ -723,7 +762,8 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     receipt['trace_norm_after']=float(state['trace'].norm())
     applied_total=math.hypot(receipt['spark_columns_18_53_delta_norm'],
                              receipt['step_columns_54_61_delta_norm'])
-    receipt['applied']=applied_total>0.0
+    receipt['applied_delta_norm']=applied_total
+    receipt['applied']=applied_total>receipt['applied_threshold']
     if receipt['applied']:
         receipt['label']=('spark SIMULATED plus respark RECORDED-derived pre, '
                           'step DERIVED and RECORDED-derived pre, Hebbian '
@@ -734,6 +774,38 @@ def tick_synapse_update(model,pre_spark,pre_step,post,eta=2e-4,decay=1e-3,
     if zero_reasons and receipt['applied']:
         receipt['zero_reason']=';'.join(zero_reasons)
     return receipt
+
+def tick_synapse_checkpoint_receipt(model,round_start=None,expected_sha256=None):
+    """Measure the kept tensor, not the terminal training-loop counter.
+
+    Round-start displacement here includes optimizer and tick updates (and
+    EMA, if selected). It does not isolate a causal tick contribution. The
+    signed tick-only budget is independently measured by tick_synapse_update.
+    """
+    weight=model.cond_in.weight.detach()
+    bands={'spark':weight[:,18:54],
+           'step':weight[:,model.state_width:model.state_width+int(model.config.cond_extra_dim or 0)]}
+    h=hashlib.sha256()
+    out={'schema':'zeref-tick-synapse-checkpoint/v1',
+         'displacement_semantics':'actual_kept_weights_minus_round_start_includes_optimizer_and_ema'}
+    for name,block in bands.items():
+        h.update(name.encode())
+        h.update(str(tuple(block.shape)).encode())
+        h.update(str(block.dtype).encode())
+        h.update(block.cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+        out[name+'_block_norm']=float(block.double().norm())
+        if round_start is not None:
+            start=(round_start[:,18:54] if name=='spark' else
+                   round_start[:,model.state_width:model.state_width+int(model.config.cond_extra_dim or 0)])
+            out[name+'_total_displacement_from_round_start']=float(
+                (block.double()-start.to(device=block.device,dtype=torch.float64)).norm())
+    out['weights_sha256']=h.hexdigest()
+    if expected_sha256 is not None:
+        out['expected_weights_sha256']=expected_sha256
+        out['hash_verified']=out['weights_sha256']==expected_sha256
+        if not out['hash_verified']:
+            raise ValueError('tick synapse checkpoint block hash mismatch')
+    return out
 
 def grow_depth(model,add=2):
     """Function-preserving (Net2Net-style) depth growth for repeatable capacity expansion.

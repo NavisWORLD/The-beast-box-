@@ -357,6 +357,7 @@ def _fresh_runner_receipt(receipt, now, previous_counter):
             "step_at": receipt["spark_live_step_at"],
             "generated_at": receipt["generated_at_utc"],
             "source": "HER54 receipt spark_live_step",
+            "transport": receipt.get("transport"),
             "label": "RECORDED-derived"}
 
 

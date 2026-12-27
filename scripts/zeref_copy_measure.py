@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 from beastbox.cond62 import parse_epoch
+from scripts.zeref_browser_folded_copy import browser_probe
 from scripts.zeref_served_shape import (render_prompt, talk_copy_probe_cases,
                                         talk_copy_probe_receipt)
 from scripts.zeref_talk_github import condition62_from_dyn12, cond54_send_decision
@@ -61,6 +62,17 @@ def paired_copy_probe(engine, temperatures):
         baseline['conditioned'] = pools(engine, cases, temperatures, vector)
     except (ValueError, KeyError, OSError) as exc:
         baseline['conditioned'] = {'available': False, 'error': type(exc).__name__}
+    try:
+        # Browser prompts are a distinct paired receipt, not mixed into the
+        # existing Talk counts. Same authentic cond62 vector for both arms.
+        vector, _receipt = replay_condition()
+        decision = cond54_send_decision(engine, vector)
+        if not decision['present'] or decision['width_sent'] != 62:
+            raise ValueError('browser probe requires a declared 62-wide model')
+        baseline['browser_folded'] = browser_probe(engine, temperatures, decision['vector'])
+    except (ValueError, KeyError, OSError) as exc:
+        baseline['browser_folded'] = {'available': False, 'error': type(exc).__name__,
+                                      'report_only': True}
     return baseline
 
 

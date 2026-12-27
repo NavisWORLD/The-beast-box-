@@ -54,6 +54,7 @@ import copy
 import hashlib
 import json
 import math
+import os
 import sys
 from datetime import datetime, timezone
 from dataclasses import asdict
@@ -226,46 +227,42 @@ def read_injector_receipt(path=None, last_step: int = -1) -> dict | None:
     prev equals the previous entry's hash, starting from "genesis".
     This function verifies the sequence, the linkage, and every hash
     across the whole file, then takes the last entry. Fresh means its
-    payload.live_step is newer than `last_step`, the live step the
-    layer already consumed. A missing file, malformed JSON, a broken
+    payload.live_step is newer than `last_step` and its receipt mtime
+    is within the existing 480-second serving cutoff. A missing file, malformed JSON, a broken
     sequence, linkage, or hash, a non-integer live step, or an
     already-consumed step all return None. Never raises, never invents.
     """
     if path is None:
         path = default_injector_path()
-    try:
-        lines = [ln for ln in Path(path).read_text(encoding="utf-8")
-                 .splitlines() if ln.strip()]
-    except Exception:
-        return None
-    if not lines:
-        return None
     prev = "genesis"
     last = None
     try:
-        for i, ln in enumerate(lines):
-            entry = json.loads(ln)
-            if not isinstance(entry, dict):
+        with Path(path).open("r", encoding="utf-8") as stream:
+            before = os.fstat(stream.fileno())
+            # Verify every entry with bounded resident memory. No list
+            # of the forever ledger; fail closed on a changing tail.
+            i = 0
+            for ln in stream:
+                if not ln.strip():
+                    continue
+                entry = json.loads(ln)
+                if not isinstance(entry, dict):
+                    return None
+                seq = entry.get("seq")
+                if type(seq) is not int or seq != i or entry.get("prev") != prev:
+                    return None
+                entry_hash, payload = entry.get("hash"), entry.get("payload")
+                if not isinstance(entry_hash, str) or not isinstance(payload, dict):
+                    return None
+                want = _loop._sha256_obj({"seq": seq, "prev": entry["prev"],
+                                          "payload": payload})
+                if entry_hash != want:
+                    return None
+                prev, last = entry_hash, entry
+                i += 1
+            after = os.fstat(stream.fileno())
+            if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
                 return None
-            seq = entry.get("seq")
-            if isinstance(seq, bool) or not isinstance(seq, int):
-                return None
-            if seq != i:
-                return None
-            if entry.get("prev") != prev:
-                return None
-            entry_hash = entry.get("hash")
-            if not isinstance(entry_hash, str) or not entry_hash:
-                return None
-            payload = entry.get("payload")
-            if not isinstance(payload, dict):
-                return None
-            want = _loop._sha256_obj({"seq": seq, "prev": entry["prev"],
-                                      "payload": payload})
-            if entry_hash != want:
-                return None
-            prev = entry_hash
-            last = entry
     except Exception:
         return None
     if last is None:
@@ -277,6 +274,16 @@ def read_injector_receipt(path=None, last_step: int = -1) -> dict | None:
     nums["step"] = live_step
     nums["seq"] = last["seq"]
     nums["hash"] = last["hash"]
+    # The injector has no timestamp in its hashed entry. Its file mtime
+    # is the actual local receipt observation time, not a new clock minted
+    # by the consumer. Do not pass old appended data as fresh.
+    step_at = datetime.fromtimestamp(after.st_mtime, timezone.utc)
+    age_s = (datetime.now(timezone.utc) - step_at).total_seconds()
+    if not 0 <= age_s <= 480:
+        return None
+    nums["step_at"] = step_at.isoformat().replace("+00:00", "Z")
+    nums["age_s"] = age_s
+    nums["transport"] = {"method": "local_injector_verified_chain_file_mtime"}
     nums["fresh"] = True
     return nums
 
@@ -654,6 +661,7 @@ def run_her54_bridge(condition54, previous_state=None, cycle_tick=None):
         "energy_measured": float(snapshot.energy_measured),
         "energy_deterministic": float(snapshot.energy_deterministic),
         "entropy54": float(snapshot.entropy54),
+        "measurement_v2": snapshot.measurement_v2,
         "polarity_entropy8": float(snapshot.polarity_entropy8),
         "output_condition54": output_vector,
     }
@@ -709,7 +717,7 @@ def spark_signal_block(spark_ticks=None, spark_now=None) -> dict:
     return block
 
 
-def step_signal_block(pin=None, injector=None) -> dict:
+def step_signal_block(pin=None, injector=None, now=None) -> dict:
     """Published step signal for cond62 slots 54-61, additive.
 
     Counters are public: pin step, DERIVED cycle and ledger lessons
@@ -721,15 +729,25 @@ def step_signal_block(pin=None, injector=None) -> dict:
     """
     try:
         from beastbox.step_signal import counters_from_pin, step_signal
+        from beastbox.cond62 import STEP_RUNNER_STALE_AFTER_S, parse_epoch
         counters = counters_from_pin(pin)
         if isinstance(injector, dict) and isinstance(
                 injector.get("live_step"), int):
             counters["runner_t"] = injector["live_step"]
-            if isinstance(injector.get("age_s"), (int, float)):
-                counters["runner_age_s"] = float(injector["age_s"])
-            counters["runner_fresh"] = injector.get("fresh") is True and not (
-                injector.get("stale") is True)
-        result = step_signal(**counters)
+            age = injector.get("age_s")
+            # Age from the original observed step, never the fetch or
+            # cycle timestamp. Account for time spent computing the body.
+            if injector.get("step_at") is not None:
+                stamp = parse_epoch(injector["step_at"])
+                at = datetime.now(timezone.utc).timestamp() if now is None else now
+                age = at - stamp if stamp is not None else None
+            if isinstance(age, (int, float)) and not isinstance(age, bool) and math.isfinite(age) and age >= 0:
+                counters["runner_age_s"] = float(age)
+                counters["runner_fresh"] = (age <= STEP_RUNNER_STALE_AFTER_S
+                    and injector.get("fresh") is True and injector.get("stale") is not True)
+            else:
+                counters["runner_fresh"] = None
+        result = step_signal(**counters, stale_after_s=STEP_RUNNER_STALE_AFTER_S)
     except Exception as exc:
         from beastbox.step_signal import absent_step_signal
         result = absent_step_signal(
@@ -745,6 +763,7 @@ def step_signal_block(pin=None, injector=None) -> dict:
                     "spark_columns_18_53_delta_norm_max": None,
                     "step_columns_54_61_delta_norm_max": None,
                     "updates": None, "absent_updates": None,
+                    "applied_updates": None, "attempted_updates": None,
                     "eta": None, "delta_norm_cap": None,
                     "source": None,
                     "label": "tick synapse receipt unavailable on pin"}
@@ -762,9 +781,16 @@ def step_signal_block(pin=None, injector=None) -> dict:
                 value = carried.get(key)
                 return float(value) if isinstance(value, (int, float)) \
                     and not isinstance(value, bool) else None
+            # Historical "updates" counted attempts, including zeros.
+            # Only positive measured movement qualifies as applied.
+            maxima = (_num("spark_columns_18_53_delta_norm_max") or 0.0,
+                      _num("step_columns_54_61_delta_norm_max") or 0.0)
+            applied = max(maxima)>1e-9
+            if carried.get("updates_semantics")=="applied_delta_norm_strictly_above_threshold":
+                applied = applied and bool(carried.get("applied_updates"))
             tick_synapse = {
-                "status": "applied" if carried.get("updates") else "recorded",
-                "applied": bool(carried.get("updates")),
+                "status": "applied" if applied else "recorded",
+                "applied": applied,
                 "spark_columns_18_53_delta_norm_total": _num(
                     "spark_columns_18_53_delta_norm_total"),
                 "step_columns_54_61_delta_norm_total": _num(
@@ -775,6 +801,14 @@ def step_signal_block(pin=None, injector=None) -> dict:
                     "step_columns_54_61_delta_norm_max"),
                 "updates": carried.get("updates"),
                 "absent_updates": carried.get("absent_updates"),
+                "applied_updates": carried.get("applied_updates"),
+                "attempted_updates": carried.get("attempted_updates"),
+                "applied_threshold": _num("applied_threshold"),
+                "spark_round_tick_displacement_norm": _num("spark_round_tick_displacement_norm"),
+                "step_round_tick_displacement_norm": _num("step_round_tick_displacement_norm"),
+                "kept_checkpoint": carried.get("kept_checkpoint"),
+                "kept_checkpoint_restore": carried.get("kept_checkpoint_restore"),
+                "split_checkpoint_restore": carried.get("split_checkpoint_restore"),
                 "eta": _num("eta"),
                 "delta_norm_cap": _num("delta_norm_cap"),
                 "source": "pin_promotion_step_signal_receipt",
@@ -800,6 +834,9 @@ def step_signal_block(pin=None, injector=None) -> dict:
             "slot_map": sidecar["slot_map"],
             "counters": sidecar["counters"],
             "runner_age_seconds": sidecar["runner_age_seconds"],
+            "runner_stale_after_seconds": 480,
+            "runner_step_at": (injector or {}).get("step_at"),
+            "runner_transport": (injector or {}).get("transport"),
             "norm": sidecar["norm"],
             "label": sidecar["label"],
             "transform": sidecar["transform"],
@@ -868,6 +905,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
                 "step": receipt["live_step"],
                 "live_step": receipt["live_step"],
                 "step_at": receipt.get("step_at"),
+                "transport": receipt.get("transport"),
                 "age_s": receipt.get("age_s"),
                 "fresh": bool(receipt.get("fresh")),
                 "stale": bool(receipt.get("stale")),
@@ -1033,9 +1071,10 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     experiment = {**experiment_body, "experiment_id": experiment_id}
     loop_state["last_experiment_id"] = experiment_id
 
+    published_at = datetime.now(timezone.utc)
     onyxx_record = {
         "schema": SCHEMA,
-        "generated_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "generated_at_utc": published_at.isoformat().replace("+00:00", "Z"),
         "tick": record["tick"],
         "mode": record["mode"],
         "genesis": GENESIS_ID,
@@ -1050,7 +1089,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "spark_signal": spark_signal_block(spark_ticks, spark_now),
-        "step_signal": step_signal_block(pin, injector),
+        "step_signal": step_signal_block(pin, injector, now=published_at.timestamp()),
         "world": world,
         "injector": injector,
         "onyxx_sensors": sensors,
