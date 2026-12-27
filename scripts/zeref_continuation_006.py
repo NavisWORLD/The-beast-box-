@@ -339,13 +339,28 @@ def cond54_bank():
    "first_draw":_respark_rows[0]["draw"] if _respark_rows else None}
  except Exception as _e:
   _respark_rows=[];_respark_info={"label":"RECORDED-derived/SIMULATED-respark","error":type(_e).__name__}
- _bank=[];_spark_signal_rows=0
+ _bank=[];_spark_signal_rows=0;_cond62_present=[0]*62;_cond62_rows=0
+ def _canonical(_vec,_dosed,_i=None):
+  # One shared cond62 builder canonicalizes every bank row to
+  # float32 with a present mask, same contract as serving. Values
+  # are unchanged after the float32 cast training already applies.
+  nonlocal _cond62_rows
+  try:
+   from beastbox.cond62 import from_training_row as _from_row
+   _mask=_spark_series[_i]["sidecar"].get("mask36") if (_dosed and _i is not None and _i<len(_spark_series)) else None
+   _built=_from_row(_vec,spark_present=bool(_dosed),spark_mask36=_mask)
+   for _j,_m in enumerate(_built["present_mask"]):_cond62_present[_j]+=1 if _m else 0
+   _cond62_rows+=1
+   return _built["vector62"][:54]
+  except Exception:
+   return _vec
  for _i,_r in enumerate(rows):
-  _vec,_dosed=_with_spark(_r["cond54"],_i);_bank.append(_vec);_spark_signal_rows+=_dosed
+  _vec,_dosed=_with_spark(_r["cond54"],_i);_bank.append(_canonical(_vec,_dosed,_i));_spark_signal_rows+=_dosed
   if (_i+1)%_stride==0 and _respark_rows:
    _vec,_dosed=_with_spark(_respark_rows[((_i+1)//_stride-1)%len(_respark_rows)]["cond54"],_i)
-   _bank.append(_vec);_spark_signal_rows+=_dosed
+   _bank.append(_canonical(_vec,_dosed,_i));_spark_signal_rows+=_dosed
  _spark_info["rows"]=_spark_signal_rows
+ _spark_info["cond62_builder"]={"schema":"beastbox-cond62/v1","rows":_cond62_rows,"present_counts":_cond62_present,"label":"bank rows canonicalized through the shared cond62 builder; present mask counts per slot"}
  _COND_BANK.extend(_bank)
  COND_INFO.update({"respark":_respark_info,"spark_signal":_spark_info,"spark_signal_rows":_spark_signal_rows,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
