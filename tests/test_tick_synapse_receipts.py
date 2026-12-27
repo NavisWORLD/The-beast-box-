@@ -71,3 +71,28 @@ def test_onyxx_zero_attempts_do_not_report_applied_learning():
     syn = layer.step_signal_block(pin, None)["tick_synapse"]
     assert syn["status"] == "recorded" and syn["applied"] is False
     assert syn["applied_updates"] is None
+    assert syn["spark_columns_18_53_intended_delta_norm_total"] is None
+    assert syn["step_columns_54_61_intended_delta_norm_total"] is None
+
+
+def test_onyxx_tick_synapse_carries_intended_totals():
+    import zeref_onyxx_layer as layer
+    pin = dict(PIN)
+    pin["promotion"] = {"step_signal": {"tick_synapse": {
+        "updates": 304, "attempted_updates": 304, "applied_updates": 141,
+        "absent_updates": 163, "applied_threshold": 1e-9,
+        "spark_columns_18_53_delta_norm_total": 0.02,
+        "step_columns_54_61_delta_norm_total": 0.02,
+        "spark_columns_18_53_delta_norm_max": 0.001,
+        "step_columns_54_61_delta_norm_max": 0.001,
+        "spark_columns_18_53_intended_delta_norm_total": 0.041,
+        "step_columns_54_61_intended_delta_norm_total": 0.056,
+        "spark_columns_18_53_intended_delta_norm_max": 0.002,
+        "step_columns_54_61_intended_delta_norm_max": 0.003}}}
+    syn = layer.step_signal_block(pin, None)["tick_synapse"]
+    assert syn["applied"] is True
+    assert syn["spark_columns_18_53_intended_delta_norm_total"] == 0.041
+    assert syn["step_columns_54_61_intended_delta_norm_total"] == 0.056
+    assert syn["spark_columns_18_53_intended_delta_norm_max"] == 0.002
+    assert syn["step_columns_54_61_intended_delta_norm_max"] == 0.003
+    assert syn["source_pin_step"] == pin["training_steps"]
