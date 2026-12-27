@@ -19,30 +19,30 @@ def test_manifest_counts_match_dialogue_source():
     manifest = json.loads((PACK / "manifest.json").read_text())
     assert manifest["train_rows"] == len(rows) == 6485
     assert manifest["train_by_subject"] == {
-        "animals": 19,
-        "art": 16,
-        "body": 17,
+        "animals": 22,
+        "art": 22,
+        "body": 20,
         "cooking": 16,
         "door_topics": 1962,
-        "english": 749,
+        "english": 805,
         "family": 17,
-        "feelings": 22,
-        "geography": 24,
-        "history": 22,
-        "kindness": 22,
-        "math": 47,
+        "feelings": 27,
+        "geography": 30,
+        "history": 28,
+        "kindness": 24,
+        "math": 59,
         "money": 17,
-        "music": 16,
-        "nature": 24,
-        "plants": 17,
-        "safety": 24,
+        "music": 22,
+        "nature": 28,
+        "plants": 20,
+        "safety": 30,
         "school": 17,
-        "science": 24,
-        "space": 17,
+        "science": 34,
+        "space": 21,
         "time": 17,
         "weather": 16,
         "work": 16,
-        "world_knowledge": 3199
+        "world_knowledge": 3215
 }
     assert manifest["heldout_rows"] == 140
     assert manifest["heldout_loaded_for_training"] is False

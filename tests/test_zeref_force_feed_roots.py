@@ -219,7 +219,7 @@ def test_fresh_tranche_survives_encode_and_pool_both_lanes():
         receipt = fresh_tranche_guard(pool, 20.0)
         assert receipt["lessons_006_rows"] == 700
         assert receipt["fresh_tranche_rows"] == 700
-        assert receipt["fresh_tranche_weight"] == 3.0
+        assert receipt["fresh_tranche_weight"] == 6.0
     # Served rows kept their state pairing in the Mouth12 lane.
     assert sum(1 for r in mouth_pool if r.get("state12")) == 350
     # Unmarked rows stay unmarked and weight 1.
