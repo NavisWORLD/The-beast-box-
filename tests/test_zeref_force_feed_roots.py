@@ -95,7 +95,9 @@ def test_talk_and_self_study_pool_entry(monkeypatch):
         "evidence/zeref-growing-self-study/dialogue.jsonl", 0.04, 1,
         BASE, corpus.held)
     assert len(talk) == 103
-    assert len(study) == 1
+    assert len(study) == 2
+    assert {row["user"] for row in study} == {
+        "What is the academy?", "What does caterpillar mean?"}
 
 
 def test_dictionary_slice_rotates_with_source_and_license(
