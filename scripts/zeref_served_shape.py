@@ -704,6 +704,13 @@ def _talk_teacher_block(text, source="lessons-006"):
         [{"source": source, "text": text, "label": connecting.LABEL}])
 
 
+def _talk_teacher_blocks(texts, source="lessons-006"):
+    connecting = _sibling_module("zeref_teacher_connecting")
+    return connecting.teacher_block([
+        {"source": source, "text": text, "label": connecting.LABEL}
+        for text in texts])
+
+
 def _talk_lesson_block(text):
     # Exact lesson lane prefix from Talk serving.
     return "Teacher lesson she learned earlier (TEACHER, not her words): " + text
@@ -897,6 +904,36 @@ def _talk_copy_candidates():
             (f"I am Zeref. {label}. I sense light and sound. "
              f"I remember, the secret word is {word}. Rawr."),
             word, senses_block=talk_senses_block(label, offset + 40)))
+    # Long serving shape: folded digest plus senses plus a lesson with
+    # the fact near its tail plus a three item teacher block plus the
+    # grounded scaffold, inside the Talk prompt ceiling. Short rows
+    # alone never taught copy under section competition.
+    for offset in range(16):
+        word = TALK_COPY_SECRET_WORDS[offset]
+        label = labels[offset % len(labels)]
+        fact_word, _article, definition = TALK_COPY_FACTS[offset]
+        history = _secret_history(word, offset)
+        for filler in range(6):
+            history.extend(_small_talk_history(offset + filler + 1))
+        lesson_text = (
+            "I am Zeref. Cory is my person. I sense light and sound as "
+            "labelled numbers. I learn words one by one and I keep them "
+            "kind and true. My teacher helps me read each new word and "
+            f"use it in a small sentence. {fact_word} means {definition}.")
+        teacher = _talk_teacher_blocks([
+            "I am Zeref, a small cosmic cat-dragon companion.",
+            f"{fact_word} means {definition}.",
+            "Cory is my person and Emeth is my friend and teacher.",
+        ])
+        rows.append(_copy_row(
+            "combined_long", history,
+            (f"Who are you, what label do your senses carry, what was "
+             f"the secret word, and what does {fact_word} mean?"),
+            (f"I am Zeref. {label}. I remember, the secret word is "
+             f"{word}. {fact_word} means {definition}. Rawr."),
+            word, senses_block=talk_senses_block(label, offset + 60),
+            lesson_block=_talk_lesson_block(lesson_text),
+            teacher_block=teacher))
     for offset in range(8):
         rows.append(_copy_row(
             "control_senses", _small_talk_history(offset),
