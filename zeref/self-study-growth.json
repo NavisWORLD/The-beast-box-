@@ -1,26 +1,13 @@
 {
   "counts": {
     "comparable_topic_trajectories": 15,
-    "ledger_entries": 104,
-    "native_attempts": 59,
-    "teacher_review_pass_rate": 0.033898,
+    "ledger_entries": 105,
+    "native_attempts": 60,
+    "teacher_review_pass_rate": 0.033333,
     "teacher_review_passes": 2,
-    "teacher_reviews": 59
+    "teacher_reviews": 60
   },
   "latest_attempts": [
-    {
-      "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
-      "id": "9ee3549d940da982",
-      "lexical_diversity": 1.0,
-      "source_copy_overlap_8gram": null,
-      "source_term_coverage": 0.055556,
-      "source_url": "https://en.wiktionary.org/wiki/plum",
-      "status": "narration_failed",
-      "teacher_review": "fail",
-      "timestamp": "2026-12-23T02:22:42.938608Z",
-      "topic": "plum",
-      "word_count": 6
-    },
     {
       "checkpoint_sha256": "8635f1fb2f3f35a7a509206014fe15f6ada8c1545fe3a78819bd930530b024b9",
       "id": "293825c23b9f86e8",
@@ -267,6 +254,19 @@
       "timestamp": "2026-12-27T03:07:00.418706Z",
       "topic": "zoo",
       "word_count": 21
+    },
+    {
+      "checkpoint_sha256": "070d08e336832becf0821f09cdedb74483e24646b64bf4412ec49a16cdf0944f",
+      "id": "b732521b69a12e6f",
+      "lexical_diversity": 1.0,
+      "source_copy_overlap_8gram": 0.0,
+      "source_term_coverage": 0.0,
+      "source_url": "https://en.wikipedia.org/wiki/Bella_Thorne",
+      "status": "narration_failed",
+      "teacher_review": "fail",
+      "timestamp": "2026-12-27T05:47:45.273035Z",
+      "topic": "thorne",
+      "word_count": 14
     }
   ],
   "ledger_chain_verified": true,
