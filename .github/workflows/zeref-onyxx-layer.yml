@@ -179,6 +179,8 @@ jobs:
           echo "spark tick bytes: $(wc -c < build/onyxx/spark-ticks.jsonl) (SIMULATED, rigetti.sim.qvm)"
       - name: Run one Onyxx cycle and publish its ledger pointers
         id: cycle
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           if git fetch --quiet --depth 1 origin zeref-appetite-loop; then
@@ -187,7 +189,15 @@ jobs:
           if [ -f onyxx-data/zeref/onyxx-state.json ]; then
             python3 scripts/zeref_state_sync.py --a onyxx-data/zeref/onyxx-state.json --b build/onyxx/appetite-state.json --out build/onyxx/merged-state.json || true
           fi
-          curl -fsSL --max-time 30 https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json -o build/onyxx/her54-receipt.json || true
+          # Raw GitHub serves this receipt with max-age=300. Combined with
+          # the 10 minute HER54 refresh, that cache can make a fresh box
+          # receipt look older than the 480 second runner bound. Read the
+          # same public file through the authenticated Contents API first,
+          # then fall back to a cache-busted raw read. Provenance and the
+          # receipt bytes are unchanged.
+          if ! curl -fsSL --max-time 30             -H "Authorization: Bearer $GH_TOKEN"             -H "Accept: application/vnd.github.raw+json"             -H "X-GitHub-Api-Version: 2022-11-28"             "https://api.github.com/repos/NavisWORLD/NavisWORLD/contents/docs/live/zeref_pin_weights.json?ref=main"             -o build/onyxx/her54-receipt.json; then
+            curl -fsSL --max-time 30 -H "Cache-Control: no-cache"               "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json?t=$(date -u +%s)"               -o build/onyxx/her54-receipt.json || true
+          fi
           if [ -s build/onyxx/her54-receipt.json ]; then
             python3 scripts/zeref_spark_receipt_bridge.py --receipt build/onyxx/her54-receipt.json --out build/onyxx/spark-receipt.json || true
           fi
