@@ -150,7 +150,7 @@ test('Cage wiring: rig is default, classic sprite reachable, diary + labels, loo
  const wf=read('../../.github/workflows/zeref-diary-loop.yml');
  assert.match(wf,/cron: '7,37 \* \* \* \*'/);assert.match(wf,/zeref-diary/);assert.match(wf,/\[skip ci\]/);assert.match(wf,/deploymentEnabled":false/);
  assert.match(wf,/ZEREF_DIARY_MODEL_BILLING_APPROVED == 'yes'/,'model secret only passed after explicit billing approval');
- assert.equal(JSON.parse(read('vercel.json')).git.deploymentEnabled['zeref-diary'],false);
+ assert.equal(JSON.parse(read('vercel.json')).git.deploymentEnabled,false);
  assert.match(read('app/api/zeref/diary/route.ts'),/raw\.githubusercontent\.com\/NavisWORLD\/The-beast-box-\/zeref-diary/);
 });
 
