@@ -704,12 +704,22 @@ def assemble_talk_messages(history: list[dict], text: str,
             resident = resident[2:]
             while resident and resident[0].get("role") != "user":
                 folded.append(resident.pop(0))
-        elif teacher_block and len(teacher_block) > 120:
-            teacher_block = shrink_block(teacher_block)
-        elif lesson_block and len(lesson_block) > 120:
-            lesson_block = shrink_block(lesson_block)
-        elif senses_block and len(senses_block) > 120:
-            senses_block = shrink_block(senses_block)
+        elif max(len(teacher_block or ""), len(lesson_block or ""),
+                 len(senses_block or "")) > 120:
+            # Shrink the largest scaffold first. Draining teacher to
+            # the floor while a huge lesson block rides whole would
+            # cut the answer source the ceiling exists to protect.
+            largest = max(
+                (("teacher", len(teacher_block or "")),
+                 ("lesson", len(lesson_block or "")),
+                 ("senses", len(senses_block or ""))),
+                key=lambda item: item[1])[0]
+            if largest == "teacher":
+                teacher_block = shrink_block(teacher_block)
+            elif largest == "lesson":
+                lesson_block = shrink_block(lesson_block)
+            else:
+                senses_block = shrink_block(senses_block)
         else:
             break
         digest, truncated = fold_digest(folded, budget)
