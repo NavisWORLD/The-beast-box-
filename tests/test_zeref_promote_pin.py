@@ -43,6 +43,40 @@ def copy_pin_tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def historical_tree(tmp_path: Path) -> Path:
+    """The cycle-59 fixture predates approval.json. Its parent must too."""
+    mod = load()
+    root = copy_pin_tree(tmp_path)
+    old = hashlib.sha256(b"cycle-58-test-parent").hexdigest()
+    pin = {"schema": "rawrphos-public-pin-v1", "training_steps": 36680,
+           "checkpoint_sha256": old, "gate_v2": {"legacy_fixture": True},
+           "promotion": {"release_tag": "zeref-006-cycle-58-" + old[:12],
+                         "candidate_sha256": old, "release_asset_sha256": "a" * 64,
+                         "baseline_sha256": "b" * 64, "decoding": {"temperature": 0},
+                         "chat_not_worse": True, "baseline_ref_nll": 5.0, "candidate_ref_nll": 4.5}}
+    (root / PIN_REL).write_text(json.dumps(pin))
+    for rel in BRAIN_RELS:
+        path = root / rel
+        path.write_text(mod.render_brain(path.read_text(), pin["training_steps"], old))
+    mod.files_agree(root)
+    return root
+
+
+def test_modern_parent_still_refuses_unproven_cycle_59(tmp_path):
+    mod = load()
+    root = copy_pin_tree(tmp_path)
+    # Exercise the transition guard even before the first modern pin lands.
+    path = root / PIN_REL
+    data = json.loads(path.read_text())
+    data["promotion"]["promotion_rule"] = mod.MEASURE_2026_12_27
+    path.write_text(json.dumps(data))
+    before = snapshot(root)
+    tag, raw, sidecar, _, _ = make_release(b"old release", 37005)
+    with pytest.raises(mod.PromotePinError, match="requires verified report and approval"):
+        mod.promote(tag, root, fetch=fetcher(tag, raw, sidecar))
+    assert snapshot(root) == before
+
+
 def snapshot(root: Path) -> dict[Path, bytes]:
     return {root / rel: (root / rel).read_bytes() for rel in (PIN_REL, *BRAIN_RELS)}
 
@@ -206,7 +240,7 @@ def test_check_fails_when_a_brain_sha_drifts(tmp_path):
 
 def test_promote_writes_the_served_fingerprint_and_leaves_gates(tmp_path):
     mod = load()
-    root = copy_pin_tree(tmp_path)
+    root = historical_tree(tmp_path)
     original = json.loads((root / PIN_REL).read_text())
     weights = b"served-weights-not-a-real-model"
     step = 37001
@@ -295,7 +329,7 @@ def test_promote_refuses_path_escape_without_writing(tmp_path):
 
 def test_partial_rename_restores_every_file(tmp_path, monkeypatch):
     mod = load()
-    root = copy_pin_tree(tmp_path)
+    root = historical_tree(tmp_path)
     before = snapshot(root)
     tag, raw, sidecar, _model_sha, _asset = make_release(b"weights", 37005)
     real = os.replace
