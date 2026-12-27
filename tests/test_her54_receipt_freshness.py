@@ -63,3 +63,29 @@ def test_her54_pass_does_not_make_stale_runner_serve():
     fresh["spark_live_step_at"] = fresh["generated_at_utc"]
     assert check_receipt(fresh, NOW)["runner_serving_fresh"] is True
     assert check_receipt(receipt(), NOW)["runner_serving_fresh"] is False
+
+
+def test_independent_checkpoint_proves_runner_between_receipts():
+    # Receipt step timestamp is 600s old (600s publish cadence) but the
+    # independent checkpoint is 120s old: runner serving is FRESH under
+    # the unchanged 480s bound.
+    old = receipt(age_s=600)
+    old["spark_live_step_at"] = old["generated_at_utc"]
+    checkpoint = {
+        "schema": "zeref-runner-checkpoint/v1",
+        "source": "forever-checkpoint",
+        "label": "RECORDED-derived",
+        "live_step": old["spark_live_step"] + 10000,
+        "step_at": (NOW - timedelta(seconds=120)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at_utc": (NOW - timedelta(seconds=110)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "state_sha256": "a" * 64,
+    }
+    result = check_receipt(old, NOW, checkpoint=checkpoint)
+    assert result["runner_serving_fresh"] is True
+    assert result["runner_serving_age_s"] == 120
+    assert result["runner_checkpoint_transport"] is True
+    stale = dict(checkpoint)
+    stale["step_at"] = (NOW - timedelta(seconds=481)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert check_receipt(old, NOW, checkpoint=stale)["runner_serving_fresh"] is False
+    regressed = dict(checkpoint, live_step=old["spark_live_step"] - 1)
+    assert check_receipt(old, NOW, checkpoint=regressed)["runner_serving_fresh"] is False
