@@ -33,7 +33,7 @@ HISTORICAL_SOURCES = {
     "evidence/zeref-world-001/qa.jsonl": ("f5b869d73654377130eeebcb1b1860df348a1eae1268d5ac44657ea6978785a7", 21, "1872282dd51a0ab8b6abe8c981836f73d25f492e43a508785682124962c07983"),
 }
 STOP = set("the a an of to or and in on for with by that is are as at from it its be being used use one any other than into such which who when where this means word meaning definition".split())
-KINDS = ("definition", "use", "copy", "door_shape")
+KINDS = ("definition", "use", "copy", "door_shape", "long")
 
 
 def sha_bytes(value):
@@ -111,6 +111,8 @@ def prompts(topic):
         "use": "Use %s correctly in a sentence." % topic,
         "copy": "Repeat exactly the definition of %s that you remember." % topic,
         "door_shape": "Cory here. Can you tell me what %s means?" % topic,
+        "long": ("We talked about light, then sound, then our day. "
+                 "After all that, what does %s mean?" % topic),
     }
 
 
@@ -161,7 +163,7 @@ def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None, historic
         if prompt_hash(row_prompt(row)) in screen:
             raise ValueError("joined TAUGHT prompt collides with heldout screen")
         # Only the original definition question may have been trained.
-        if any(prompt_hash(p[k]) in mix_prompts for k in ("use", "copy", "door_shape")):
+        if any(prompt_hash(p[k]) in mix_prompts for k in ("use", "copy", "door_shape", "long")):
             continue
         if prompt_hash(p["definition"]) in screen:
             continue
