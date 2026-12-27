@@ -157,14 +157,14 @@ def verify_measurement_policy_release(root, extracted, step, model_sha, tag, ass
     if not report_path.is_file():
         # Historical helper fixtures/releases precede the new policy. The
         # first new-policy candidate must not move on a fingerprint alone.
-        if int(tag.split("-")[3]) > 121 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
+        if int(tag.split("-")[3]) > 120 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
             raise PromotePinError("new promotion requires verified report and approval")
         return None
     report=json.loads(report_path.read_bytes())
     is_new=report.get("round_policy")==MEASURE_2026_12_27
     if not is_new:
-        if int(tag.split("-")[3]) > 121 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
-            raise PromotePinError("cycle after 121 requires current technical screening; legacy report refused")
+        if int(tag.split("-")[3]) > 120 or (current.get("promotion") or {}).get("promotion_rule")==MEASURE_2026_12_27:
+            raise PromotePinError("cycle after 120 requires current technical screening; legacy report refused")
         # An intact historical release still follows its historical predicate.
         return None
     eval_path=extracted/"chat-eval.json"
