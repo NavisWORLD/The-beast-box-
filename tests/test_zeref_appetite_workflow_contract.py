@@ -20,6 +20,32 @@ def test_appetite_runner_revalidates_after_runtime_changes():
     assert "world/**" in push
 
 
+def test_appetite_fetch_and_sync_fallbacks_are_receipted():
+    # Continue-on-error fallback stays (heartbeat, unsynced own state),
+    # but it is named in the step summary and the receipt artifact, never
+    # silent. The failure status is written before the risky fetch, so a
+    # failed step still leaves the fallback receipt behind.
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert text.count("continue-on-error: true") >= 2
+    assert (text.index("study_fetch_status=fetch_failed_heartbeat_fallback")
+            < text.index("git fetch --quiet --depth 1 origin zeref-self-study"))
+    assert "study_fetch_status=fetched_study_event" in text
+    assert "study_fetch_status=no_study_event_heartbeat" in text
+    assert (text.index("sync_status=sync_failed_unsynced_fallback")
+            < text.index("git fetch --quiet --depth 1 origin zeref-onyxx-layer"))
+    assert "sync_status=merged_with_onyxx" in text
+    assert "sync_status=merged_own_state_only_onyxx_unavailable" in text
+    assert "sync_status=sync_skipped_no_appetite_state" in text
+    assert "merge_loss=" in text
+    for status_file in ("build/appetite/study-fetch-status.txt",
+                        "build/appetite/sync-status.txt"):
+        # Written by its step, kept in the artifact, shown in the summary.
+        assert text.count(status_file) >= 3
+    assert "study_fetch_status=missing_heartbeat_fallback" in text
+    assert "sync_status=missing_unsynced_fallback" in text
+    assert "\u2014" not in text
+
+
 ONYXX = ROOT / ".github" / "workflows" / "zeref-onyxx-layer.yml"
 TABLE_SHA256 = "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5"
 
