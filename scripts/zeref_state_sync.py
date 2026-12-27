@@ -15,6 +15,15 @@ holds across both writers. Onyxx-only keys (onyxx, her54_state,
 spark_sensor_state, cns_state, last_experiment_id) are preserved from
 whichever side carries them. The merged state is what the cycle runs
 on, so both branches converge on one chain alternating writers.
+
+Merge loss is receipted, never silent: if a lower tick side consumed a
+study event the base side never saw, the union still marks it consumed
+(exactly-once), but the base weights and ledger do not carry that side's
+weight update. The merged state then carries merge_loss naming the
+discarded study event hashes and ids with weight_update_applied False.
+The state does not carry the event text, so replay is not possible here;
+the receipt names the hash so the event can be replayed later from the
+self-study ledger instead of being lost without a trace.
 Zero em dashes.
 """
 from __future__ import annotations
@@ -28,23 +37,39 @@ ONYXX_KEYS = ("onyxx", "her54_state", "spark_sensor_state",
               "cns_state", "last_experiment_id")
 
 
+def _consumed(side: dict) -> tuple[set, set]:
+    """Consumed study event ids and hashes one side carries."""
+    ids = {str(x) for x in side.get("consumed_study_event_ids", []) if x}
+    hashes = {str(x) for x in side.get("consumed_study_event_hashes", []) if x}
+    for prior in side.get("ledger", []):
+        payload = prior.get("payload") if isinstance(prior, dict) else None
+        if isinstance(payload, dict) and payload.get("study_hash"):
+            hashes.add(str(payload["study_hash"]))
+    return ids, hashes
+
+
 def merge_states(a: dict | None, b: dict | None) -> dict | None:
     """Merge two til states into the single-chain state, or None."""
     sides = [s for s in (a, b) if isinstance(s, dict) and s]
     if not sides:
         return None
-    base = copy.deepcopy(max(sides, key=lambda s: int(s.get("tick", 0))))
+    base_side = max(sides, key=lambda s: int(s.get("tick", 0)))
+    base = copy.deepcopy(base_side)
     ids, hashes = set(), set()
     for s in sides:
-        ids.update(str(x) for x in s.get("consumed_study_event_ids", []) if x)
-        hashes.update(
-            str(x) for x in s.get("consumed_study_event_hashes", []) if x)
-        for prior in s.get("ledger", []):
-            payload = prior.get("payload") if isinstance(prior, dict) else None
-            if isinstance(payload, dict) and payload.get("study_hash"):
-                hashes.add(str(payload["study_hash"]))
+        side_ids, side_hashes = _consumed(s)
+        ids.update(side_ids)
+        hashes.update(side_hashes)
     base["consumed_study_event_ids"] = sorted(ids)
     base["consumed_study_event_hashes"] = sorted(hashes)
+    base_ids, base_hashes = _consumed(base_side)
+    base["merge_loss"] = {
+        "discarded_study_event_hashes": sorted(hashes - base_hashes),
+        "discarded_study_event_ids": sorted(ids - base_ids),
+        "weight_update_applied": False,
+        "base_tick": int(base_side.get("tick", 0)),
+        "source_ticks": sorted(int(s.get("tick", 0)) for s in sides),
+    }
     for s in sides:
         for key in ONYXX_KEYS:
             if base.get(key) is None and s.get(key) is not None:
@@ -72,10 +97,13 @@ def main(argv=None) -> int:
         return 0
     Path(args.out).write_text(
         json.dumps(merged, indent=1, sort_keys=True), encoding="utf-8")
-    print("state sync: merged tick %d consumed_ids %d consumed_hashes %d"
+    print("state sync: merged tick %d consumed_ids %d consumed_hashes %d "
+          "merge_loss_hashes %s"
           % (int(merged.get("tick", 0)),
              len(merged["consumed_study_event_ids"]),
-             len(merged["consumed_study_event_hashes"])))
+             len(merged["consumed_study_event_hashes"]),
+             ",".join(merged["merge_loss"]["discarded_study_event_hashes"])
+             or "none"))
     return 0
 
 

@@ -70,6 +70,33 @@ def test_state_sync_merges_to_one_chain_union_consumed():
     assert merged["her54_state"] == {"x": 1}
     # Symmetric: order does not matter, no history rewound.
     assert S.merge_states(b, a)["tick"] == 99
+    assert merged["merge_loss"]["discarded_study_event_hashes"] == []
+    assert merged["merge_loss"]["discarded_study_event_ids"] == []
+
+
+def test_state_sync_fork_receipts_discarded_study_event():
+    # Fork: the lower tick side consumed a study event the higher tick
+    # base never saw. The union marks it consumed (exactly-once), but the
+    # base weights do not carry that update, so merge_loss must name the
+    # discarded hash and must not claim the update was applied.
+    lower = {"tick": 41, "weights": [[9.0]],
+             "ledger": [{"payload": {"study_hash": "h-lost"}}],
+             "consumed_study_event_ids": ["e-lost"],
+             "consumed_study_event_hashes": ["h-lost"]}
+    higher = {"tick": 99, "weights": [[1.0]], "ledger": [],
+              "consumed_study_event_ids": ["e-kept"],
+              "consumed_study_event_hashes": ["h-kept"]}
+    for merged in (S.merge_states(lower, higher),
+                   S.merge_states(higher, lower)):
+        assert merged["tick"] == 99
+        assert merged["weights"] == [[1.0]]
+        assert merged["consumed_study_event_hashes"] == ["h-kept", "h-lost"]
+        loss = merged["merge_loss"]
+        assert loss["discarded_study_event_hashes"] == ["h-lost"]
+        assert loss["discarded_study_event_ids"] == ["e-lost"]
+        assert loss["weight_update_applied"] is False
+        assert loss["base_tick"] == 99
+        assert loss["source_ticks"] == [41, 99]
 
 
 def summary_body():
