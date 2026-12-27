@@ -95,6 +95,9 @@ def pool_entry(example):
     lane inline dict) left run 106 fresh_tranche_rows at 0.
     """
     entry = {"input": example["input"], "target": example["target"], "source": example.get("source", "chat")}
+    if example.get("talk_copy"):
+        entry["talk_copy"] = True
+        entry["copy_kind"] = example.get("copy_kind")
     if example.get("fresh_tranche"):
         entry["fresh_tranche"] = True
     for k in ("cond_cluster", "recorded_cond62",
