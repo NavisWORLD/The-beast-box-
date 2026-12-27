@@ -54,17 +54,12 @@ def age_seconds(latest: Mapping[str, Any] | None, now: float | None = None) -> f
 TICKS_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/ticks.jsonl"
 
 
-def load_ticks(path_or_url: str, limit: int = 400) -> list[dict[str, Any]]:
-    """Last `limit` successful spark ticks (file path or https URL). Failed ticks are skipped, never filled in."""
-    try:
-        if path_or_url.startswith("https://"):
-            with urllib.request.urlopen(path_or_url, timeout=20) as resp:  # noqa: S310 (fixed https URL)
-                raw = resp.read(40_000_000).decode("utf-8", "replace")
-        else:
-            with open(path_or_url, encoding="utf-8") as fh:
-                raw = fh.read()
-    except OSError:
-        return []
+def parse_ticks(raw: str, limit: int = 400) -> list[dict[str, Any]]:
+    """Last `limit` successful spark ticks from JSONL text.
+
+    Failed ticks are skipped, never filled in. A partial first line
+    (Range tail) fails JSON parsing and is skipped the same way.
+    """
     out = []
     for line in raw.splitlines():
         try:
@@ -81,6 +76,65 @@ def load_ticks(path_or_url: str, limit: int = 400) -> list[dict[str, Any]]:
                 continue
             out.append(row)
     return out[-limit:]
+
+
+def load_ticks(path_or_url: str, limit: int = 400) -> list[dict[str, Any]]:
+    """Last `limit` successful spark ticks (file path or https URL)."""
+    try:
+        if path_or_url.startswith("https://"):
+            with urllib.request.urlopen(path_or_url, timeout=20) as resp:  # noqa: S310 (fixed https URL)
+                raw = resp.read(40_000_000).decode("utf-8", "replace")
+        else:
+            with open(path_or_url, encoding="utf-8") as fh:
+                raw = fh.read()
+    except OSError:
+        return []
+    return parse_ticks(raw, limit)
+
+
+# One tick line is about 1.4 KB; a 600 tick tail is under 1 MB. The
+# full ticks.jsonl grows without bound, so consumers fetch a Range
+# tail of the producer branch directly instead of waiting on a
+# slower transport cycle whose period exceeds the freshness bound.
+TAIL_BYTES_PER_TICK = 2048
+
+
+def fetch_ticks_tail(limit: int = 600, url: str = TICKS_URL,
+                     timeout: float = 20.0, opener=None) -> list[dict[str, Any]]:
+    """Last `limit` ticks via one HTTP Range request. [] on failure."""
+    tail = max(65536, int(limit) * TAIL_BYTES_PER_TICK)
+    req = urllib.request.Request(url, headers={"Range": f"bytes=-{tail}"})
+    open_fn = opener or urllib.request.urlopen
+    try:
+        with open_fn(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URL)
+            raw = resp.read(tail + 65536).decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return []
+    return parse_ticks(raw, limit)
+
+
+def fresh_spark_block(now: float | None = None, ticks=None,
+                      limit: int = 600) -> dict[str, Any]:
+    """Published spark block aged at use time, from the producer tail.
+
+    This is the consumer transport that can actually be fresh: the
+    producer ticks every 60 s and the freshness bound is 180 s, while
+    the Onyxx cycle that used to carry the block runs every 300 to
+    600 s. Stale or absent ticks publish exact zeros labelled STALE
+    or ABSENT, never a held last vector.
+    """
+    from .spark_signal import absent_signal, published_block, spark_signal
+
+    at = time.time() if now is None else float(now)
+    rows = list(ticks) if ticks is not None else fetch_ticks_tail(limit)
+    if not rows:
+        block = published_block(absent_signal(
+            "ABSENT", "no spark ticks reachable from the producer tail"))
+    else:
+        block = published_block(spark_signal(rows, now=at))
+    block["source"] = "producer_ticks_tail"
+    block["generated_at_epoch"] = at
+    return block
 
 
 def tick_condition54(row: Mapping[str, Any]) -> dict[str, Any]:
