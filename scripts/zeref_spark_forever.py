@@ -54,6 +54,7 @@ import os
 import random
 from contextlib import contextmanager
 import time
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, "run.log")
@@ -185,6 +186,19 @@ def _write_json_atomic(path, payload):
     os.replace(tmp_path, path)
 
 
+CHECKPOINT_SCHEMA = "zeref-spark-state/v2"
+
+
+def checkpoint_payload(t, N, now=None):
+    """Versioned clock inside the atomic state, never inferred from mtime."""
+    now = now or datetime.now(timezone.utc)
+    payload = {"schema": CHECKPOINT_SCHEMA, "t": t, "N": N,
+               "checkpoint_at_utc": now.isoformat()}
+    payload["checkpoint_sha256"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    return payload
+
+
 def save_state_atomic(state_path, t, N):
     """Checkpoint {"t": t, "N": N} to state_path and state_path + ".bak".
 
@@ -192,7 +206,7 @@ def save_state_atomic(state_path, t, N):
     then the .bak copy with identical content, so a crash at any point
     leaves at least one complete, parseable copy of the identity state.
     """
-    payload = {"t": t, "N": N}
+    payload = checkpoint_payload(t, N)
     _write_json_atomic(state_path, payload)
     _write_json_atomic(state_path + ".bak", payload)
 
@@ -201,8 +215,20 @@ def valid_checkpoint(loaded):
     if not isinstance(loaded, dict):
         return False
     n, t = loaded.get("N"), loaded.get("t")
-    return (type(t) is int and t >= 0 and isinstance(n, list) and len(n) == D
-            and all(type(x) in (float, int) and -1 <= x <= 1 for x in n))
+    valid = (type(t) is int and t >= 0 and isinstance(n, list) and len(n) == D
+             and all(type(x) in (float, int) and -1 <= x <= 1 for x in n))
+    if not valid or "schema" not in loaded:
+        return valid  # legacy state resumes unchanged; not a clock attestation
+    if loaded.get("schema") != CHECKPOINT_SCHEMA:
+        return False
+    try:
+        stamp = datetime.fromisoformat(loaded["checkpoint_at_utc"].replace("Z", "+00:00"))
+        payload = {k: v for k, v in loaded.items() if k != "checkpoint_sha256"}
+        expected = hashlib.sha256(json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        return stamp.tzinfo is not None and loaded.get("checkpoint_sha256") == expected
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
 
 
 @contextmanager

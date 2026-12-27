@@ -123,7 +123,7 @@ def test_public_runner_fetch_verifies_commit_blob_and_preserves_original_age(tmp
     assert direct["transport"] == result["transport"]
 
 
-def test_corrupt_immutable_blob_can_only_fall_back_to_honestly_old_branch():
+def test_corrupt_immutable_blob_fails_closed_instead_of_raw_fallback():
     import base64
     import io
     raw = json.dumps(her54(at="2026-12-19T18:00:00Z")).encode()
@@ -133,6 +133,16 @@ def test_corrupt_immutable_blob_can_only_fall_back_to_honestly_old_branch():
         if "api.github.com" in req.full_url:
             return io.BytesIO(json.dumps({"type": "file", "encoding": "base64",
                 "size": len(raw), "sha": "b"*40, "content": base64.b64encode(raw).decode()}).encode())
+        raise AssertionError("corrupt immutable bytes must not trigger raw fallback")
+    assert B.fetch_public_receipt(now=NOW, opener=opener, token="test-token") is None
+
+
+def test_transport_failure_can_only_fall_back_to_honestly_old_branch():
+    import io
+    raw = json.dumps(her54(at="2026-12-19T18:00:00Z")).encode()
+    def opener(req, timeout):
+        if "api.github.com" in req.full_url:
+            raise OSError("transient transport failure")
         assert "Authorization" not in req.headers
         return io.BytesIO(raw)
     result = B.fetch_public_receipt(now=NOW, opener=opener, token="test-token")
