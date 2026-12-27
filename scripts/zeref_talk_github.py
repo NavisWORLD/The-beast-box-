@@ -724,6 +724,18 @@ def assemble_talk_messages(history: list[dict], text: str,
         "prompt_bytes": _prompt_bytes(msgs),
         "prompt_ceiling_bytes": ceiling,
         "prompt_ceiling_met": _prompt_bytes(msgs) <= ceiling,
+        "senses_block_original_chars": original_block_chars["senses"],
+        "senses_block_final_chars": len(senses_block or ""),
+        "senses_block_truncated_chars": max(
+            0, original_block_chars["senses"] - len(senses_block or "")),
+        "lesson_block_original_chars": original_block_chars["lesson"],
+        "lesson_block_final_chars": len(lesson_block or ""),
+        "lesson_block_truncated_chars": max(
+            0, original_block_chars["lesson"] - len(lesson_block or "")),
+        "teacher_block_original_chars": original_block_chars["teacher"],
+        "teacher_block_final_chars": len(teacher_block or ""),
+        "teacher_block_truncated_chars": max(
+            0, original_block_chars["teacher"] - len(teacher_block or "")),
         "door_kind": door_question_kind(text),
         "door_kinds": door_question_kinds(text),
         "novelty": novelty_receipt(text, history),
