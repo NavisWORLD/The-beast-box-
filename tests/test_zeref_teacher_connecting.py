@@ -19,12 +19,48 @@ def _oracle_doc(hashes):
             "oracle_sha256": "e" * 64, "hashes": hashes}
 
 
+def _h16(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _gate_doc(prompts=(), answers=()):
+    """Synthetic hashed gate screen in the build_heldout_screen shape.
+
+    Test prompts are invented here, hashed the same way the builder
+    hashes gate items, and never written as heldout text anywhere.
+    """
+    rows = []
+    for prompt in prompts:
+        words = prompt.lower().split()
+        rows.append({
+            "p": _h16(" ".join(words)),
+            "a": None,
+            "pb": sorted({_h16(words[i] + " " + words[i + 1])
+                          for i in range(len(words) - 1)}),
+        })
+    for answer in answers:
+        rows.append({"p": _h16("unrelated gate prompt " + answer),
+                     "a": _h16(answer.lower()),
+                     "pb": [_h16("unrelated gate"), _h16("gate prompt")]})
+    if not rows:
+        rows = [{"p": "0" * 16, "a": None, "pb": ["1" * 16, "2" * 16]}]
+    return {"schema": "zeref-heldout-screen/v1", "items": len(rows),
+            "sources": ["synthetic-test-gate"], "rows": rows}
+
+
+def _write_gate(root, doc):
+    gate_dir = root / "apps/beastbox-cloud/lib/zeref"
+    gate_dir.mkdir(parents=True, exist_ok=True)
+    (gate_dir / "heldout-screen.json").write_text(json.dumps(doc))
+
+
 def _shelf_root(tmp_path):
     dict_dir = tmp_path / "evidence/zeref-dictionary-shelf"
     dict_dir.mkdir(parents=True)
     screen_dir = tmp_path / "evidence/zeref-self-study"
     screen_dir.mkdir(parents=True)
     (screen_dir / "heldout-hashes.json").write_text(json.dumps(_oracle_doc(["f" * 64])))
+    _write_gate(tmp_path, _gate_doc())
     (dict_dir / "entries.jsonl").write_text(json.dumps({
         "word": "lantern", "part_of_speech": "Noun",
         "definition": "A case made to protect a flame, used to "
@@ -536,3 +572,208 @@ def test_prepare_workflow_screens_after_legacy_appenders_and_packs_final_receipt
     assert "final screen changed immutable self-study join bytes" in workflow
     assert "build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json" in workflow
     assert "            build/zeref-006/chat-mix.heldout-screen.json\n" in workflow
+
+
+def _lessons_row(user, assistant, topic):
+    return {"source": "zeref-lessons-006", "split": "train",
+            "teacher_role": "AUTHORED_BY_EMETH_FOR_CORY",
+            "author": "original authored text", "user": user,
+            "assistant": assistant, "topic": topic}
+
+
+def _write_lessons(root, rows):
+    lessons_dir = root / "evidence/zeref-lessons-006"
+    lessons_dir.mkdir(parents=True, exist_ok=True)
+    (lessons_dir / "dialogue.jsonl").write_text(
+        "\n".join(map(json.dumps, rows)) + "\n")
+
+
+def test_gate_screen_drops_query_and_receipt_names_both_screens(tmp_path):
+    root = _shelf_root(tmp_path)
+    _write_gate(root, _gate_doc(prompts=["what does lantern mean"]))
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    assert receipt["retrieved"] == []
+    retrieval = receipt["retrieval"]
+    assert retrieval["state"] == "screened_empty"
+    assert retrieval["state_reason"] == "query_screened"
+    assert retrieval["query_screened_by"] == ["gate"]
+    assert retrieval["oracle"]["hash_count"] == 1
+    assert len(retrieval["oracle"]["sha256"]) == 64
+    assert retrieval["gate"]["items"] == 1
+    assert retrieval["gate"]["prompt_hash_count"] == 1
+    assert retrieval["gate"]["bigram_hash_count"] == 3
+    assert len(retrieval["gate"]["file_sha256"]) == 64
+    assert "CHARACTER_PROMPTS" in retrieval["gate"]["coverage_gap"]
+
+
+def test_missing_gate_screen_fails_closed(tmp_path):
+    root = _shelf_root(tmp_path)
+    (root / "apps/beastbox-cloud/lib/zeref/heldout-screen.json").unlink()
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    assert receipt["retrieved"] == []
+    assert receipt["retrieval"]["state"] == "screen_unavailable"
+    assert receipt["retrieval"]["blocker"].startswith(
+        "gate_screen_unavailable:")
+
+
+def test_gate_screen_drops_row_question_not_just_query(tmp_path):
+    root = _shelf_root(tmp_path)
+    _write_gate(root, _gate_doc(
+        prompts=["how does a lantern glow at night"]))
+    _write_lessons(root, [_lessons_row(
+        "How does a lantern glow at night?",
+        "A lantern glows when its flame burns steady inside the case.",
+        "lantern-glow")])
+    receipt = tc.connecting_receipt(
+        "Tell me how a lantern can glow", 1.0, root=root)
+    sources = [item["source"] for item in receipt["retrieved"]]
+    assert "lessons-006" not in sources
+    shelf = receipt["retrieval"]["shelves"]["lessons-006"]
+    assert shelf["gate_screened_rows"] == 1
+    assert shelf["heldout_screened_rows"] == 1
+    assert shelf["rows_scanned"] == 1
+    assert shelf["file_sha256"]
+
+
+def test_answer_bigram_containment_drops_candidate(tmp_path):
+    root = _shelf_root(tmp_path)
+    # Gate prompt bigrams: purple lantern glows / lantern glows softly /
+    # glows softly tonight / softly tonight friend. The lesson answer
+    # carries three of the four, over the 0.6 containment bar.
+    _write_gate(root, _gate_doc(
+        prompts=["purple lantern glows softly tonight friend"]))
+    _write_lessons(root, [_lessons_row(
+        "What makes a lantern glow?",
+        "The purple lantern glows softly tonight in the quiet room.",
+        "lantern-glow")])
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    sources = [item["source"] for item in receipt["retrieved"]]
+    assert "lessons-006" not in sources
+    assert receipt["retrieval"]["bigram_dropped_rows"] == 1
+    shelf = receipt["retrieval"]["shelves"]["lessons-006"]
+    assert shelf["bigram_dropped_rows"] == 1
+    assert shelf["answer_screened_rows"] == 1
+
+
+def test_answer_below_bigram_bar_still_rides(tmp_path):
+    root = _shelf_root(tmp_path)
+    _write_gate(root, _gate_doc(
+        prompts=["purple lantern glows softly tonight friend"]))
+    _write_lessons(root, [_lessons_row(
+        "What does lantern mean?",
+        "A lantern protects a small flame from the wind.",
+        "lantern-meaning")])
+    items = tc.retrieve_shelves("What does lantern mean?", root=root)
+    assert any(item["source"] == "lessons-006" for item in items)
+
+
+def test_receipt_states_distinguish_missing_no_match_screened(tmp_path):
+    # Missing shelf: screens present, no shelf file at all.
+    root = tmp_path / "missing"
+    screen_dir = root / "evidence/zeref-self-study"
+    screen_dir.mkdir(parents=True)
+    (screen_dir / "heldout-hashes.json").write_text(
+        json.dumps(_oracle_doc(["f" * 64])))
+    _write_gate(root, _gate_doc())
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    assert receipt["retrieval"]["state"] == "missing_shelf"
+    assert receipt["retrieval"]["missing_shelves"] >= 1
+    assert receipt["retrieval"]["rows_scanned"] == 0
+
+    # No match: shelf present and scanned, nothing relevant.
+    root = _shelf_root(tmp_path / "nomatch")
+    receipt = tc.connecting_receipt("quantum zebra flux capacitor", 1.0,
+                                    root=root)
+    assert receipt["retrieved"] == []
+    assert receipt["retrieval"]["state"] == "no_match"
+    assert receipt["retrieval"]["rows_scanned"] >= 1
+    dictionary = receipt["retrieval"]["shelves"]["dictionary-shelf"]
+    assert dictionary["present"] is True
+    assert dictionary["rows_scanned"] == 1
+    assert dictionary["file_sha256"]
+
+    # Screened empty: the only relevant candidate answer is screened.
+    root = _shelf_root(tmp_path / "screened")
+    (root / "evidence/zeref-dictionary-shelf/entries.jsonl").unlink()
+    _write_gate(root, _gate_doc(
+        prompts=["purple lantern glows softly tonight friend"]))
+    _write_lessons(root, [_lessons_row(
+        "What does lantern mean?",
+        "The purple lantern glows softly tonight in the quiet room.",
+        "lantern-glow")])
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    assert receipt["retrieved"] == []
+    assert receipt["retrieval"]["state"] == "screened_empty"
+    assert receipt["retrieval"]["state_reason"] == (
+        "candidate_answers_screened")
+
+
+def test_dictionary_definition_outranks_exact_clean_talk_rows(tmp_path):
+    root = _shelf_root(tmp_path)
+    talk_dir = root / "evidence/zeref-talk-lessons"
+    talk_dir.mkdir(parents=True)
+    answers = [
+        "A lantern is a case that protects a flame and gives light.",
+        "A lantern holds a flame safe so the light can shine out.",
+        "A lantern is a small lamp with a protected flame inside.",
+    ]
+    rows = []
+    for index, answer in enumerate(answers):
+        rows.append({
+            "label": "TAUGHT", "mode": "chat",
+            "source": "zeref-talk-teacher",
+            "license": "same as repository",
+            "origin": f"talk-turn:test-{index}",
+            "topic": "meaning of lantern",
+            "user": "What does lantern mean?",
+            "assistant": answer,
+            "provenance": {
+                "teacher_review_passed": True,
+                "teacher_model": "test-teacher",
+                "label": "TEACHER_NOT_BEAST_VOICE",
+            },
+        })
+    (talk_dir / "dialogue.jsonl").write_text(
+        "\n".join(map(json.dumps, rows)) + "\n")
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    items = receipt["retrieved"]
+    assert items[0]["source"] == "dictionary-shelf"
+    assert items[0]["rode_because"] == "dictionary_exact_definition"
+    assert "protect a flame" in items[0]["text"]
+    clean_talk = [item for item in items
+                  if item["source"] == "clean-talk-rows"]
+    assert 1 <= len(clean_talk) <= 2
+    assert len(items) <= tc.MAX_RETRIEVED
+    assert all(item.get("rode_because") for item in items)
+
+
+def test_dedupe_by_key_plus_text_hash_receipted(tmp_path):
+    root = _shelf_root(tmp_path)
+    _write_lessons(root, [
+        _lessons_row("What does lantern mean?",
+                     "A lantern protects a flame and gives light.",
+                     "lantern-meaning"),
+        # Same key, different text: one memory, counted duplicate.
+        _lessons_row("What does lantern mean?",
+                     "A lantern keeps a flame safe from the wind.",
+                     "lantern-meaning"),
+        # Same text, different key: one memory, counted duplicate.
+        _lessons_row("What does lantern mean?",
+                     "A lantern protects a flame and gives light.",
+                     "lantern-other"),
+    ])
+    receipt = tc.connecting_receipt("What does lantern mean?", 1.0,
+                                    root=root)
+    lessons = [item for item in receipt["retrieved"]
+               if item["source"] == "lessons-006"]
+    assert len(lessons) == 1
+    assert receipt["retrieval"]["duplicate_rows"] >= 2
+    shelf = receipt["retrieval"]["shelves"]["lessons-006"]
+    assert shelf["duplicate_rows"] >= 2
+    assert shelf["candidate_rows"] == 3
