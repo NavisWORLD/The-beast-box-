@@ -364,6 +364,7 @@ def build_cond62(*, scope: str, now: float | None = None,
     step_receipt.update({
         "slot_names": list(STEP_SLOT_NAMES),
         "slot_labels": list(STEP_SLOT_LABELS),
+        "labels": list(STEP_SLOT_LABELS),
         "slot_presence": t_presence,
         "slot_ages_seconds": t_ages,
         "runner_age_seconds": t_meta.get("runner_age_seconds"),
