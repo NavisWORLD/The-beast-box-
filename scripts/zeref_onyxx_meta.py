@@ -195,6 +195,12 @@ def build_meta(record: dict, run_id: str, repository: str, source_commit: str,
                             "generated_at_utc": generated_at}
     except Exception as exc:
         cond62_block = {"schema": "beastbox-cond62/v1",
+                        "scope": "onyxx",
+                        "slots_12_17_semantics": "her54_body_derived",
+                        "slots_12_17_semantics_contract":
+                            "beastbox-cond62-slots12-17/v1",
+                        "present_mask": [False] * 62,
+                        "vector_sha256": None,
                         "presence": "INVALID",
                         "reason": f"cond62 builder failed: {type(exc).__name__}"}
 
