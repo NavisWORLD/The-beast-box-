@@ -50,6 +50,17 @@ def fake_hebbian(state, dyn12, text, step):
                       "state12": dyn12, "step": step}}
 
 
+def test_hebbian_fast_step_receipts_intended_and_applied():
+    state = {"weights": [[0.0] * 12 for _ in range(12)],
+             "state12": [0.0] * 12, "step": 1}
+    out = tt.hebbian_fast_step(state, [0.1] * 12, "A lantern gives light.", 2)
+    receipt = out["receipt"]
+    assert receipt["applied"] is True
+    assert receipt["intended_delta_norm"] >= receipt["applied_delta_norm"] > 0.0
+    assert abs(receipt["applied_delta_norm"] - receipt["weight_delta_norm"]) < 1e-12
+    assert receipt["zero_reason"] is None
+
+
 def test_grounded_facts_and_door_failures_from_code_not_teacher():
     facts = tt.grounded_facts(RESULT["cory"], RESULT)
     assert facts["arithmetic"] == "2 + 2 = 4"

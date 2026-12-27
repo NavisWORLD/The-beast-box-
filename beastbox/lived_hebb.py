@@ -65,6 +65,57 @@ def text_drive(text: str, scale: float = DRIVE_SCALE) -> list[float]:
     return drive
 
 
+APPLIED_THRESHOLD = 1e-12
+
+
+def update_weights_with_receipt(
+    weights: Sequence[Sequence[float]],
+    pre: Sequence[float],
+    post: Sequence[float],
+    dt: float,
+    spark_factor: float = 1.0,
+) -> tuple[list[list[float]], dict[str, Any]]:
+    """One lived-hebb-v1 step plus intended and applied delta receipt.
+
+    Intended is the unclipped update norm. Applied is the norm after
+    the [0, 1] weight clip. A study event can therefore receipt a
+    nonzero intended delta and a zero applied delta when the matrix
+    is saturated, instead of calling mode alone applied learning.
+    """
+    step = clip_dt(dt) * clamp_factor(spark_factor)
+    out: list[list[float]] = []
+    intended_sq = 0.0
+    applied_sq = 0.0
+    clipped = 0
+    for i in range(12):
+        row: list[float] = []
+        for j in range(12):
+            current = float(weights[i][j])
+            intended = step * (
+                _HALF * float(pre[i]) * float(post[j]) - _HALF * current)
+            unclipped = current + intended
+            nxt = min(1.0, max(0.0, unclipped))
+            if nxt != unclipped:
+                clipped += 1
+            intended_sq += intended * intended
+            applied_sq += (nxt - current) ** 2
+            row.append(nxt)
+        out.append(row)
+    intended_norm = math.sqrt(intended_sq)
+    applied_norm = math.sqrt(applied_sq)
+    receipt = {
+        "intended_delta_norm": intended_norm,
+        "applied_delta_norm": applied_norm,
+        "applied": applied_norm > APPLIED_THRESHOLD,
+        "applied_threshold": APPLIED_THRESHOLD,
+        "clip_fraction": clipped / 144.0,
+        "zero_reason": None if applied_norm > APPLIED_THRESHOLD else (
+            "saturated_or_zero_delta" if intended_norm > APPLIED_THRESHOLD
+            else "zero_intended_delta"),
+    }
+    return out, receipt
+
+
 def update_weights(
     weights: Sequence[Sequence[float]],
     pre: Sequence[float],
@@ -81,20 +132,9 @@ def update_weights(
     (beastbox/spark_hebb.py), so the effective step is at most
     2 * DT_MAX and the [0, 1] clip still bounds every weight.
     """
-    step = clip_dt(dt) * clamp_factor(spark_factor)
-    out: list[list[float]] = []
-    for i in range(12):
-        row: list[float] = []
-        for j in range(12):
-            current = float(weights[i][j])
-            nxt = current + step * (_HALF * float(pre[i]) * float(post[j]) - _HALF * current)
-            if nxt < 0.0:
-                nxt = 0.0
-            elif nxt > 1.0:
-                nxt = 1.0
-            row.append(nxt)
-        out.append(row)
-    return out
+    weights_out, _receipt = update_weights_with_receipt(
+        weights, pre, post, dt, spark_factor=spark_factor)
+    return weights_out
 
 
 def _hebb_drive(weights: Sequence[Sequence[float]], state: Sequence[float]) -> list[float]:
@@ -145,9 +185,12 @@ def recorded_transition(
     nxt = _step12(list(state), mixed, int(step), params["retain"])
     post = [abs(float(item)) for item in nxt]
     factor = clamp_factor(spark_factor)
+    weights_out, hebb_receipt = update_weights_with_receipt(
+        weights, pre, post, dt, spark_factor=factor)
     return {
         "state12": nxt,
-        "weights": update_weights(weights, pre, post, dt, spark_factor=factor),
+        "weights": weights_out,
+        "hebbian_receipt": hebb_receipt,
         "drive": mixed,
         "pre_activation": pre,
         "post_activation": post,
