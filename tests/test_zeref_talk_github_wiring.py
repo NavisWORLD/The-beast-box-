@@ -658,3 +658,89 @@ def test_hebbian_telemetry_absence_is_named_not_zero():
         receipt = talk.hebbian_telemetry_receipt(metrics)
         assert receipt["hebbian_applied"] is False
         assert "hebbian_fast_weight_norm" not in receipt
+
+
+def test_door_secret_word_for_this_talk_reaches_scaffold_and_score():
+    # Door proof 2026-12-26 at pin 55,984: this exact phrasing
+    # extracted nothing, so no recall fact reached the scaffold and
+    # door_reply_score never created the recalls_secret_word check.
+    door = ("Our secret word for this talk is sunflower. "
+            "What is our secret word?")
+    assert talk._secret_word([], door) == "sunflower"
+    scaffold = talk.grounded_scaffold(door, [])
+    assert scaffold is not None
+    assert "I remember, the secret word is sunflower" in scaffold
+    good = talk.door_reply_score(
+        "I remember, the secret word is sunflower.", door, [])
+    bad = talk.door_reply_score("I am not sure.", door, [])
+    assert good["checks"]["recalls_secret_word"] is True
+    assert bad["checks"]["recalls_secret_word"] is False
+    msgs, _window = talk.assemble_talk_messages([], door)
+    assert "secret word is sunflower" in talk.format_prompt(msgs)
+
+
+def test_secret_word_natural_variants_and_fail_closed():
+    assert talk._secret_word(
+        [], "Our secret word for today will be moonlight.") == "moonlight"
+    assert talk._secret_word(
+        [], "The secret word we picked is sunflower.") == "sunflower"
+    assert talk._secret_word([], "What is our secret word?") is None
+    assert talk._secret_word(
+        [], "The secret word is not sunflower.") is None
+    # Two different claimed words is ambiguous: no invented fact.
+    assert talk._secret_word(
+        [], "The secret word is sunflower. "
+            "The secret word is moonlight.") is None
+    # The same word claimed twice is one gift, still extracted.
+    assert talk._secret_word(
+        [], "Our secret word for this talk is sunflower. "
+            "The secret word is sunflower.") == "sunflower"
+
+
+def test_cond62_sent_when_config_declares_but_metadata_lacks_key():
+    # Receipts at pins 55,024 / 55,344 / 55,664: cond62 was trained
+    # (config cond54 true, cond_width 62) but Talk read checkpoint
+    # metadata, which has no top-level cond54 key, so present was
+    # false and width_sent was null on every candidate.
+    class _Config:
+        cond54 = True
+        cond54_direct = True
+        cond_extra_dim = 8
+
+    class _Model:
+        config = _Config()
+        cond_width = 62
+
+    class _Engine:
+        metadata = {"training_steps": 55984}
+        model = _Model()
+
+    decision = talk.cond54_send_decision(_Engine(), [0.1] * 62)
+    assert decision["present"] is True
+    assert decision["checkpoint_declares_cond54"] is True
+    assert decision["declaration_source"] == "model.config"
+    assert decision["width_sent"] == 62
+    assert decision["cond_width_declared"] == 62
+    assert len(decision["vector"]) == 62
+
+
+def test_cond54_not_forced_when_config_declares_false():
+    # Metadata claiming cond54 cannot override the loaded config:
+    # Engine.complete raises for a config without cond54.
+    class _Config:
+        cond54 = False
+        cond_extra_dim = 0
+
+    class _Model:
+        config = _Config()
+        cond_width = 54
+
+    class _Engine:
+        metadata = {"cond54": True}
+        model = _Model()
+
+    decision = talk.cond54_send_decision(_Engine(), [0.1] * 62)
+    assert decision["present"] is False
+    assert decision["checkpoint_declares_cond54"] is False
+    assert decision["width_sent"] is None
+    assert decision["vector"] is None

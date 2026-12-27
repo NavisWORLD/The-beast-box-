@@ -336,6 +336,17 @@ def tokenizer_fold_receipt(messages: list[dict], window: dict, tokenizer,
             "bounded_resident": prompt_tokens + reply_cap <= context_limit}
 
 
+_SECRET_FILLER = (
+    r"(?:for|in|of|to|this|that|our|the|a|an|talk|chat|conversation|"
+    r"today|now|us|we|you|me|please|remember|picked|chose|chosen|"
+    r"agreed|shared|special|magic|one|word)")
+_SECRET_REJECT = {
+    "a", "an", "and", "for", "is", "it", "me", "never", "no", "not",
+    "our", "please", "secret", "talk", "that", "the", "this", "unknown",
+    "us", "what", "word", "you",
+}
+
+
 def _secret_word(history: list[dict], text: str) -> str | None:
     """Secret word Cory actually gave in this thread, any natural form.
 
@@ -344,11 +355,33 @@ def _secret_word(history: list[dict], text: str) -> str | None:
     both sessions because extraction only accepted "secret word is X".
     The grounded fact never reached the scaffold and candidate scoring
     never checked recall. Colon and equals forms are the same gift.
+
+    Door proof 2026-12-26: "Our secret word for this talk is
+    sunflower. What is our secret word?" also extracted nothing, so
+    the recall fact and the recalls_secret_word check never fired.
+    Filler words between "secret word" and the copula are part of the
+    same gift. Fail closed: two different claimed words, a negated
+    claim, or a question with no claim all return None, so the
+    scaffold never invents a recall fact.
     """
     joined = " ".join(str(t.get("content") or "") for t in (history or []))
-    match = re.search(r"secret word\s*(?:is|:|=)\s*([A-Za-z]+)",
-                      joined + " " + (text or ""), re.I)
-    return match.group(1) if match else None
+    haystack = joined + " " + (text or "")
+    pattern = re.compile(
+        r"secret word\b"
+        r"(?:\s+" + _SECRET_FILLER + r"){0,6}?"
+        r"\s*(?:is(?:\s+going\s+to\s+be)?|will\s+be|:|=)\s*"
+        r"[\"\'\u201c\u201d]?([A-Za-z][A-Za-z\-]*)",
+        re.I)
+    found = []
+    for match in pattern.finditer(haystack):
+        word = match.group(1).strip("-")
+        if not word or word.lower() in _SECRET_REJECT:
+            continue
+        found.append(word)
+    distinct = {w.lower() for w in found}
+    if len(distinct) != 1:
+        return None
+    return found[0]
 
 
 def grounded_scaffold(text: str, history: list[dict],
@@ -1041,6 +1074,57 @@ def door_extension_step(attempt: int) -> dict:
             "control12": attempt % 2 == 0}
 
 
+def cond54_declaration(engine) -> tuple[bool, str | None, int | None]:
+    """Whether the loaded checkpoint declares cond54, and its width.
+
+    The declaration lives in the model config the checkpoint was built
+    from (config.cond54, config.cond_extra_dim, model.cond_width),
+    and Engine.info() reports the same fields. Checkpoint metadata
+    carries no top-level cond54 key from the trainer, so reading
+    metadata here silently sent nothing at Talk while training used
+    cond62 (receipts at pins 55,024 / 55,344 / 55,664: present false,
+    checkpoint_declares_cond54 false, cond_width_declared 62).
+    Metadata is deliberately not consulted: Engine.complete raises
+    when config.cond54 is false, so config is the only safe source.
+    Returns (declares, source, cond_width).
+    """
+    model = getattr(engine, "model", None)
+    config = getattr(model, "config", None)
+    width = getattr(model, "cond_width", None)
+    if config is not None and hasattr(config, "cond54"):
+        return bool(config.cond54), "model.config", width
+    info = getattr(engine, "info", None)
+    if callable(info):
+        try:
+            data = info() or {}
+        except Exception:
+            data = {}
+        if isinstance(data, dict) and "cond54" in data:
+            return (bool(data.get("cond54")), "engine.info",
+                    data.get("cond_width", width))
+    return False, None, width
+
+
+def cond54_send_decision(engine, cond62) -> dict:
+    """Decide the condition54 tensor Talk sends, receipt-shaped.
+
+    Sends the cond62 vector sliced to the declared cond_width only
+    when the loaded config declares cond54 and a vector exists.
+    """
+    declares, source, width = cond54_declaration(engine)
+    sent = bool(cond62) and declares
+    vector = list(cond62[:width]) if sent and width else (
+        list(cond62) if sent else None)
+    return {
+        "present": sent,
+        "checkpoint_declares_cond54": declares,
+        "declaration_source": source,
+        "width_sent": len(vector) if sent and vector else None,
+        "cond_width_declared": width,
+        "vector": vector,
+    }
+
+
 def control12_vector(dyn12, carried_state12) -> tuple[list[float] | None, dict]:
     """12D tensor lane available on the current pin: Engine control_vector
     drives state slots 0-11 even without cond54. Fresh dyn12 leads,
@@ -1144,11 +1228,14 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         raise ValueError("context limit exceeded")
     # 12D into the mouth, only in the shape the checkpoint declares. A pin
     # without cond54 is never forced; the receipt names the absence.
-    cond54_sent = bool(cond54) and engine.metadata.get("cond54") is True
+    # Width negotiation: step slots only to a checkpoint that
+    # declares them; older pins take slots 0-53, receipted. The
+    # declaration comes from the loaded model config, not checkpoint
+    # metadata, which the trainer never writes a cond54 key into.
+    cond_decision = cond54_send_decision(engine, cond62)
+    cond54_sent = cond_decision["present"]
     if cond54_sent:
-        # Width negotiation: step slots only to a checkpoint that
-        # declares them; older pins take slots 0-53, receipted.
-        cond54 = cond62[:engine.model.cond_width]
+        cond54 = cond_decision["vector"]
     t0 = time.perf_counter()
     door_kind = window.get("door_kind")
     if decoding_profile not in ("chat", "study"):
@@ -1289,9 +1376,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             "source": ("/".join(senses.get("labels") or [senses["label"]])
                        + " dyn12 in slots 0-11, spark vector36 in 18-53, step vector8 in 54-61"
                        if senses and cond54 else None),
-            "checkpoint_declares_cond54": engine.metadata.get("cond54") is True,
-            "width_sent": len(cond54) if cond54_sent else None,
-            "cond_width_declared": engine.model.cond_width,
+            "checkpoint_declares_cond54": cond_decision["checkpoint_declares_cond54"],
+            "declaration_source": cond_decision["declaration_source"],
+            "width_sent": cond_decision["width_sent"],
+            "cond_width_declared": cond_decision["cond_width_declared"],
             "spark_signal": (cond_receipt or {}).get("spark_signal"),
             "step_signal": (cond_receipt or {}).get("step_signal"),
             "absent_reason": (None if cond54_sent else
