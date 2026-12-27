@@ -1460,6 +1460,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         carried_tick["zero_reason"] = "talk_read_only_carried_state_no_write"
     fold_receipt = tokenizer_fold_receipt(
         msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
+    from zeref_recorded_talk_condition import capture
     return {
         "label": LABEL.format(
             step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
@@ -1503,6 +1504,9 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "no usable Onyxx dyn12" if not cond54 else
                               "pinned checkpoint does not declare cond54; not forced"),
         },
+        "recorded_condition": capture(
+            cond_decision, cond_receipt, senses, text,
+            engine.metadata["checkpoint_sha256"], decoding_profile),
         "control12": control12_receipt,
         "hebbian_fast_weight": selected.get("hebbian_telemetry"),
         "hebbian_carried": ({"step": carried["step"],
