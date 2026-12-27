@@ -8,6 +8,8 @@ on:
       - 'scripts/zeref_chat_corpus.py'
       - 'scripts/zeref_pin_preflight.py'
       - 'scripts/zeref_training_recipe.py'
+      - 'scripts/zeref_self_study_join.py'
+      - 'tests/test_zeref_self_study_join.py'
       - 'scripts/zeref_served_shape.py'
       - 'scripts/zeref_resume_parent.py'
       - 'tests/test_zeref_resume_parent.py'
@@ -384,6 +386,34 @@ jobs:
             --branch-url "https://raw.githubusercontent.com/${{ github.repository }}/zeref-self-learn/candidates.jsonl" \
             --export-url "${ZEREF_SELF_LEARN_EXPORT_URL:-}" \
             --receipt build/zeref-006/self-learn-join.json || echo 'ZEREF_SELF_LEARN_JOIN_UNAVAILABLE (continuing without it)'
+      - name: Join immutable screened self-study TAUGHT and corrective copy rows
+        run: |
+          set -Eeuo pipefail
+          out=build/zeref-006
+          receipt="$out/self-study-join.json"
+          # One read of the existing public data branch. No new writer or dispatch.
+          # Fetch the exact observed commit, not a mutable raw URL or a stale cache.
+          if commit="$(gh api "repos/${{ github.repository }}/git/ref/heads/zeref-self-study" --jq .object.sha)" \
+            && [[ "$commit" =~ ^[0-9a-f]{40}$ ]] \
+            && git fetch --depth=1 --no-tags origin "$commit" \
+            && blob="$(git rev-parse "$commit:zeref/self-study-rows.jsonl")" \
+            && git show "$commit:zeref/self-study-rows.jsonl" > "$out/self-study-source.jsonl"; then
+            python scripts/zeref_self_study_join.py \
+              --mix "$out/chat-mix.jsonl" --source "$out/self-study-source.jsonl" \
+              --main evidence/zeref-growing-self-study/dialogue.jsonl \
+              --oracle evidence/zeref-self-study/heldout-hashes.json \
+              --gate apps/beastbox-cloud/lib/zeref/heldout-screen.json \
+              --commit "$commit" --blob "$blob" --receipt "$receipt" \
+              || {
+                # A malformed/missing screen is an honest rejection. An
+                # unexpected write failure is technical and must fail closed.
+                python -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="rejected"' "$receipt"
+                echo 'ZEREF_SELF_STUDY_JOIN_REJECTED (no new branch rows admitted)'
+              }
+          else
+            printf '%s\n' '{"schema":"zeref-006-self-study-join/v1","status":"transport_unavailable","rows":[]}' > "$receipt"
+            echo 'ZEREF_SELF_STUDY_TRANSPORT_UNAVAILABLE (existing training continues)'
+          fi
       - name: Free pretraining slice (TinyStories past the first 50k, CDLA-Sharing-1.0, rotated per run)
         run: |
           set -Eeuo pipefail
@@ -586,6 +616,7 @@ jobs:
                    build/zeref-006/chat-mix.jsonl build/zeref-006/chat-mix.manifest.json \
                    build/zeref-006/pretrain-slice.jsonl build/zeref-006/spark-ticks.jsonl \
                    build/zeref-006/english-mix.json build/zeref-006/self-learn-join.json \
+                   build/zeref-006/self-study-join.json \
                    build/zeref-006/public-14k-receipt.json build/zeref-006/train-env.sh \
                    build/zeref-006/run-phase.sh build/zeref-006/trainer.log \
                    build/zeref-006/growth build/public-14k \
@@ -869,6 +900,7 @@ jobs:
             build/zeref-006/rejected.json
             build/zeref-006/failure.json
             build/zeref-006/chat-mix.manifest.json
+            build/zeref-006/self-study-join.json
             build/zeref-006/chat-eval.json
             build/zeref-006/promotion-decision.json
             build/zeref-006/character-check.json
@@ -988,6 +1020,7 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_parallel_aggregate.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
+          python -m unittest discover -s tests -p test_zeref_self_study_join.py
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
           python -m pytest tests/test_zeref_growth_torch.py -q
