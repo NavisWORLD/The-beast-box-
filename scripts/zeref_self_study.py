@@ -1565,6 +1565,25 @@ def teacher_recovery_candidate(topic: str, abstract: str,
     return None
 
 
+RECOVERY_REVIEW_PROMPT_VERSION = "source-definition-entailment/v2"
+
+
+def recovery_review_prompt(topic: str, source: str, candidate: str) -> str:
+    """Ask the teacher to assess the candidate, not the earlier failed speech.
+
+    Keep the source and definition as the only evidence. The existing
+    deterministic grounding, anti-copy, privacy and heldout checks still
+    apply separately. A verdict of FAIL is final for this review.
+    """
+    return (
+        "Source: " + source + "\nDefinition: " + candidate +
+        "\nDoes the source support this definition of " + topic +
+        "? PASS only if every fact is supported, relevant and clean. "
+        "FAIL for any unsupported fact, unrelated, rude, meta or instruction-echo text. "
+        "First line exactly PASS or FAIL. One short reason."
+    )
+
+
 def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: Path) -> dict:
     """Teacher tutors, pinned Zeref explains, teacher checks, and raw reply is retained."""
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -1727,16 +1746,7 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     }
     if recovery is not None:
         candidate, method = recovery
-        review_prompt = (
-            "Review the teacher recovery lesson. Compare every factual claim "
-            "with the source notes. Reject unsupported, unrelated, meta, rude, "
-            "or instruction-echo text. Your entire first line must be a single "
-            "token, either PASS or FAIL. Use PASS only when the lesson is "
-            "factually supported and teaches the topic. Then give one short "
-            "reason.\nSource notes: " + excerpt +
-            "\nTeacher notes: " + teacher_reply[:650] +
-            "\nTeacher recovery lesson: " + candidate[:700] +
-            "\nVerdict, first line PASS or FAIL:")
+        review_prompt = recovery_review_prompt(topic, excerpt, candidate)
         try:
             recovery_review, recovery_review_tries = review_with_format_retry(
                 lambda text: _smollm_teacher(text, teacher_model,
@@ -1753,6 +1763,8 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
                 candidate.encode("utf-8")).hexdigest(),
             "teacher_review": recovery_review[:500],
             "teacher_review_attempts": recovery_review_tries,
+            "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
+            "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
             "teacher_review_passed": recovery_passed,
             "candidate_admitted": recovery_passed,
             "corrective_copy_examples": [
@@ -1837,12 +1849,164 @@ def narrate_with_pinned_zeref(topic: str, abstract: str, question: str, asset: P
     }
 
 
+# Explicit historical repair priority: the admitted source whose run first
+# exposed the teacher-to-TAUGHT gap, then Spain, then other eligible topics.
+_HISTORICAL_RECOVERY_FIRST = "2873c1475728a7de"
+
+
+def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows: list[dict],
+                             screen: Screen, now_local: datetime, reviewer=None,
+                             target_topic: str | None = None) -> dict | None:
+    """Recover one already-recorded source without rewriting its failed attempt.
+
+    The caller owns the existing serialized study writer and pacing guards.
+    The fresh teacher review is mandatory; old attempts are linked, never
+    passed off as fresh pinned speech. No new model inference or source fetch
+    is required for the preserved candidate.
+    """
+    from zeref_self_study_training import validate_self_study_row
+    from zeref_talk_teacher import review_with_format_retry
+
+    if not screen.prompt_hashes:
+        raise ValueError("historical recovery held-out screen is empty")
+    # Apply the separate full heldout prompt oracle also used by the landing
+    # bridge, before invoking the teacher or appending a teaching row.
+    full_screen = json.loads((ROOT / "evidence/zeref-self-study/heldout-hashes.json").read_text())
+    hashes = full_screen.get("hashes")
+    if (not isinstance(hashes, list) or not hashes
+            or any(not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h) for h in hashes)
+            or not re.fullmatch(r"[a-f0-9]{64}", str(full_screen.get("oracle_sha256", "")))
+            or full_screen.get("oracle_unique_normalized") != len(set(hashes))):
+        raise ValueError("historical recovery full held-out screen invalid")
+    heldout = set(hashes)
+
+    prior_questions = [str(e.get("question") or "") for e in entries if e.get("status") == "studied"]
+    prior_questions.extend(str(row.get("user") or row.get("prompt") or "") for row in rows)
+    recovered = {
+        ((e.get("narration_provenance") or {}).get("recovery") or {}).get("parent_ledger_sha256")
+        for e in entries if e.get("status") in ("studied", "historical_recovery_failed")
+    }
+    # Preserve the source order within priority groups, most recent first.
+    ordered = sorted(reversed(entries), key=lambda entry: (
+        0 if entry.get("id") == _HISTORICAL_RECOVERY_FIRST
+        else 1 if entry.get("topic") == "spain" else 2))
+    for old in ordered:
+        if old.get("status") != "narration_failed" or old.get("hash") in recovered:
+            continue
+        previous = old.get("narration_provenance") or {}
+        topic = str(old.get("topic") or "")
+        question = str(old.get("question") or "")
+        abstract = str(previous.get("source_excerpt") or "")
+        teacher_reply = str(previous.get("teacher_reply") or "")
+        url, license_name, source_name = (str(old.get(k) or "") for k in ("source_url", "license", "source"))
+        if target_topic and norm(topic) != norm(target_topic):
+            continue
+        if (not re.fullmatch(r"[A-Za-z][A-Za-z-]*", topic)
+                or not question or not abstract or not teacher_reply
+                or previous.get("narrator") != "pinned-rawrphos"
+                or previous.get("teacher_model") != "smollm2:360m"
+                or previous.get("release_asset_verified") is not True
+                or not isinstance(previous.get("narration_attempts"), list)
+                or not previous["narration_attempts"]
+                or not is_approved_study_source(source_name, url, license_name)
+                or not _definition_title_matches("What does " + topic + " mean?", url)
+                or _is_name_description(abstract, question)):
+            continue
+        # Historical mismatched source or a lesson already learned must not
+        # be revived. The original attempt stays available in the ledger.
+        normalized = " ".join("".join(
+            ch if ch.isalnum() or ch.isspace() else " " for ch in question.lower()).split())
+        if (hashlib.sha256(normalized.encode()).hexdigest() in heldout
+                or any(norm(p) == norm(question) for p in prior_questions)
+                or any(norm(str(r.get("user") or r.get("prompt") or "")) == norm(question)
+                       for r in lesson_rows)):
+            continue
+
+        proposal = teacher_recovery_candidate(topic, abstract, teacher_reply)
+        # In particular, long copied Spain definitions need a new concise
+        # teacher paraphrase instead of relaxing the eight-word copy screen.
+        if proposal is None:
+            try:
+                paraphrase = _smollm_teacher(
+                    "Teach " + topic + " in one original short sentence in different words "
+                    "from these source notes. Keep only supported facts. Source notes: " + abstract,
+                    "smollm2:360m", num_predict=80)
+            except Exception:
+                return None
+            proposal = teacher_recovery_candidate(topic, abstract, paraphrase)
+            if proposal is None:
+                return None
+            teacher_reply = paraphrase
+        candidate, method = proposal
+        ok, _reason = screen_row(question, candidate, screen, lesson_rows, prior_questions)
+        if not ok:
+            continue
+        review_prompt = recovery_review_prompt(topic, abstract, candidate)
+        ask = reviewer or (lambda text: _smollm_teacher(text, "smollm2:360m", num_predict=80))
+        try:
+            review, tries = review_with_format_retry(ask, review_prompt)
+        except Exception:
+            return None
+        passed = _teacher_review_passed(review)
+        # Each recovery includes the full immutable parent hash. Original
+        # attempts are never overwritten and old measurement remains dated.
+        recovery = {
+            "reason": "historical_pinned_narration_failed",
+            "parent_ledger_sha256": old["hash"],
+            "parent_ledger_id": old["id"],
+            "parent_run_id": previous.get("run_id"),
+            "speaker_label": TEACHER_SPEAKER_LABEL,
+            "method": method,
+            "candidate": candidate,
+            "candidate_sha256": hashlib.sha256(candidate.encode()).hexdigest(),
+            "candidate_admitted": passed,
+            "teacher_review": review[:500],
+            "teacher_review_attempts": tries,
+            "teacher_review_passed": passed,
+            "review_prompt_version": RECOVERY_REVIEW_PROMPT_VERSION,
+            "review_prompt_sha256": hashlib.sha256(review_prompt.encode()).hexdigest(),
+            "corrective_copy_examples": [
+                {"user": "Remember this word: " + topic + ". What word did I say?",
+                 "assistant": topic + ".", "label": "CORRECTIVE_COPY"},
+                {"user": "What does " + topic + " mean?",
+                 "assistant": candidate, "label": "TAUGHT"},
+            ],
+        }
+        provenance = dict(previous, narrator=TEACHER_RECOVERY_NARRATOR,
+                          speaker_label=TEACHER_SPEAKER_LABEL,
+                          zeref_attempt_text=old.get("zeref_narration", ""),
+                          teacher_reply=teacher_reply, teacher_review=review[:500],
+                          teacher_review_passed=passed, recovery=recovery,
+                          historical_source_teacher_reply=previous["teacher_reply"],
+                          historical_source_run_id=previous.get("run_id"),
+                          run_id=os.environ.get("GITHUB_RUN_ID"),
+                          edited=False)
+        row = {"mode": "chat", "source": ROW_SOURCE, "label": ROW_LABEL,
+               "user": question, "assistant": candidate, "origin": url, "license": license_name,
+               "narrator": TEACHER_RECOVERY_NARRATOR, "speaker_label": TEACHER_SPEAKER_LABEL,
+               "narration_provenance": provenance}
+        if passed and not validate_self_study_row(row):
+            continue
+        if not passed:
+            row = None
+        picked = {"question": question, "search_query": old.get("search_query") or question,
+                  "topic": topic, "trigger": "historical_teacher_recovery"}
+        entry = build_entry(entries, now_local, picked,
+                            {"url": url, "source": source_name, "license": license_name},
+                            row, "studied" if passed else "historical_recovery_failed",
+                            narration=old.get("zeref_narration"),
+                            narration_provenance=provenance)
+        return {"entry": entry, "row": row}
+    return None
+
+
 def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path: Path,
         screen_path: Path | None, now: datetime | None = None,
         fetcher=None, dry_run: bool = False,
         curiosity_logs: list[Path] | None = None, narrator=None,
         extra_lesson_paths: list[Path] | None = None,
-        forced_topic: str | None = None) -> dict:
+        forced_topic: str | None = None,
+        recover_history: bool = False) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -1860,7 +2024,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     prior_questions = [
         e.get("question") or ""
         for e in entries
-        if not (
+        if e.get("status") != "historical_recovery_failed" and not (
             str(e.get("status") or "").startswith("narration_failed")
             and (e.get("narration_provenance") or {}).get("narrator") == "pinned-rawrphos"
         )
@@ -1890,6 +2054,25 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     for extra_path in extra_lesson_paths or []:
         if Path(extra_path).is_file():
             lesson_rows = lesson_rows + _load_lessons(Path(extra_path))
+    if recover_history and entries:
+        recovered = recover_historical_study(
+            entries, _load_jsonl(rows_path), lesson_rows, Screen(ROOT, screen_path), now_local,
+            target_topic=forced_topic)
+        if recovered is not None:
+            entry, row = recovered["entry"], recovered["row"]
+            _write_attempt(ledger_path, rows_path, entries, entry, row, dry_run)
+            provenance = entry["narration_provenance"]["recovery"]
+            receipt.update({"status": entry["status"], "events": int(row is not None), "recovery": True,
+                            "study_trigger": "historical_teacher_recovery",
+                            "speaker_label": TEACHER_SPEAKER_LABEL,
+                            "question": entry["question"], "topic": entry["topic"],
+                            "parent_ledger_sha256": provenance["parent_ledger_sha256"],
+                            "teacher_review": provenance["teacher_review"],
+                            "teacher_review_passed": provenance["teacher_review_passed"],
+                            "review_prompt_version": provenance["review_prompt_version"],
+                            "new_ledger_sha256": entry["hash"],
+                            "source_url": entry["source_url"], "license": entry["license"]})
+            return receipt
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
@@ -2112,7 +2295,7 @@ def main(argv=None) -> int:
                       curiosity_logs=[Path(t) for t in args.curiosity_log],
                       narrator=narrator,
                       extra_lesson_paths=[Path(t) for t in args.extra_lessons],
-                      forced_topic=args.topic)
+                      forced_topic=args.topic, recover_history=True)
     except Exception as exc:  # fail closed with a receipt, never an empty one
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
