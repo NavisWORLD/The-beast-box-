@@ -775,6 +775,33 @@ def _strip_html(text: str) -> str:
 
 
 
+def _definition_title_matches(query: str, link: str) -> bool:
+    """Conservative relevance check for a bare single-word definition.
+
+    Search can return a list or a biography solely because it contains
+    the word somewhere. Those are not definition evidence. Allow exact
+    titles and conservative morphological variants, not substring hits.
+    Other question shapes keep their existing behavior.
+    """
+    match = re.fullmatch(r"\s*what does ([A-Za-z][A-Za-z-]*) mean[?!.]*\s*",
+                         str(query), flags=re.IGNORECASE)
+    if not match:
+        return True
+    word = norm(match.group(1))
+    path = urllib.parse.urlsplit(link).path
+    raw = urllib.parse.unquote(path.rsplit("/", 1)[-1]).replace("_", " ")
+    title = norm(re.sub(r"\s*\([^()]*\)\s*$", "", raw))
+    if not title or " " in title:
+        return False
+    variants = set(topic_variants(word))
+    # Inflected verb -> corresponding action noun (alternating ->
+    # alternation), while retaining exact/ordinary inflection support.
+    for base in tuple(variants):
+        if base.endswith("ate") and len(base) > 4:
+            variants.add(base[:-1] + "ion")
+    return title in variants or bool(set(topic_variants(title)) & variants)
+
+
 def fetch_abstract(query: str, opener=None) -> dict:
     """Fetch an open definition, preferring exact sources over search.
 
@@ -803,6 +830,7 @@ def fetch_abstract(query: str, opener=None) -> dict:
             link = (body.get("AbstractURL") or "").strip()
             if (abstract and "wikipedia" in source.lower()
                     and link.startswith("https://en.wikipedia.org/wiki/")
+                    and _definition_title_matches(query, link)
                     and not _is_name_description(abstract, query)):
                 return {"abstract": abstract, "url": link, "source": source,
                         "license": "CC-BY-SA-4.0"}
@@ -836,6 +864,7 @@ def fetch_abstract(query: str, opener=None) -> dict:
         link = (desktop.get("page") or summary.get("canonicalurl") or "").strip()
         if (not abstract or page_type != "standard"
                 or not link.startswith("https://" + host + "/wiki/")
+                or not _definition_title_matches(query, link)
                 or _is_name_description(abstract, query)):
             return None
         return {"abstract": abstract, "url": link, "source": source_name,
