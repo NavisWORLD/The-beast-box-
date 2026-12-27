@@ -4,9 +4,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from zeref_dictionary_shelf import (  # noqa: E402
-    admit_dictionary_candidates, coverage_gap, ingest_wordlist,
-    lesson_candidate, load_entries, novelty,
-    select_wiktionary_sense, shelf_counts, validate_entry)
+    admit_dictionary_candidates, consume_audited_continuation,
+    coverage_gap, ingest_wordlist, lesson_candidate, load_entries,
+    novelty, select_wiktionary_sense, shelf_counts, validate_entry,
+    whole_set_coverage)
 from zeref_talk_teacher import validate_talk_lesson_row  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -343,7 +344,11 @@ def test_whole_set_coverage_counter_and_caps():
     assert cov["landed_in_whole_set"] == 2353
     assert cov["shelf_words_outside_whole_set"] == 19
     assert cov["skipped_no_fit_accounted"] == 679
-    assert cov["remaining_unaccounted"] == 35725
+    assert cov["accounted_exclusions_total"] > 0
+    assert cov["remaining_unaccounted"] == (
+        35725 - cov["accounted_exclusions_total"])
+    assert sum(cov["accounted_exclusions"].values()) == \
+        cov["accounted_exclusions_total"]
     assert cov["whole_dictionary_ingested"] is False
     assert cov["lifetime_ceiling"] is None
     assert 0 < cov["coverage_percent"] < 100
