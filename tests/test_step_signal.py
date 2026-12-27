@@ -262,7 +262,8 @@ def test_talk_condition62_splices_spark_and_step():
     vector, receipt = talk.condition62_from_dyn12(
         [0.1] * 12, record, PIN, now=1.8e9 + 20)
     assert len(vector) == 62
-    assert vector[:12] == [0.1] * 12
+    from beastbox.cond62 import float32 as _f32
+    assert vector[:12] == [_f32(0.1)] * 12
     assert vector[12:18] == [0.0] * 6
     assert vector[18:54] == [0.25] * 36
     assert vector[54] == pytest.approx(pin_step_value(54704))
