@@ -15,6 +15,9 @@ import struct
 SCHEMA = "zeref-recorded-talk-condition/v1"
 SOURCE = "RECORDED public Onyxx Talk conditioning"
 FIELDS = ("recorded_cond62", "recorded_cond62_mask", "recorded_cond_source")
+SEMANTICS_CONTRACT = "beastbox-cond62-slots12-17/v1"
+SEMANTICS = "her54_body_derived"
+BODY_SOURCE = "owner:onyxx_her54_output_condition54_12_17"
 
 
 def _sha(text):
@@ -56,9 +59,15 @@ def capture(decision, cond_receipt, senses, text, checkpoint_sha, profile):
     receipt = (cond_receipt or {}).get("cond62") or {}
     vector, mask = decision.get("vector"), receipt.get("present_mask")
     dyn = (receipt.get("blocks") or {}).get("dyn12") or {}
+    body = (receipt.get("blocks") or {}).get("her54_body") or {}
     if (receipt.get("schema") != "beastbox-cond62/v1"
             or receipt.get("scope") != "owner"
             or receipt.get("width") != 62 or decision.get("width_sent") != 62
+            or receipt.get("slots_12_17_semantics") != SEMANTICS
+            or receipt.get("slots_12_17_semantics_contract")
+            != SEMANTICS_CONTRACT
+            or body.get("semantics") != SEMANTICS
+            or body.get("source") != BODY_SOURCE
             or dyn.get("source") != "owner:onyxx_cns_dyn12"
             or not _valid_pair(vector, mask)
             or receipt.get("vector_sha256") != _vector_sha(vector)):
@@ -68,7 +77,9 @@ def capture(decision, cond_receipt, senses, text, checkpoint_sha, profile):
             "source_labels": list(labels), "question_sha256": _sha(text.strip()),
             "checkpoint_sha256": checkpoint_sha, "vector62": list(vector),
             "present_mask": list(mask), "vector_sha256": _vector_sha(vector),
-            "mask_sha256": _mask_sha(mask)}
+            "mask_sha256": _mask_sha(mask),
+            "slots_12_17_semantics": SEMANTICS,
+            "slots_12_17_semantics_contract": SEMANTICS_CONTRACT}
 
 
 def attach(result, row):
@@ -97,6 +108,8 @@ def attach(result, row):
         return {"present": False, "reason": "invalid_condition_proof"}
     row.update(candidate)
     return {"present": True, "width": 62, "mask_count": sum(mask),
+            "slots_12_17_semantics": SEMANTICS,
+            "slots_12_17_semantics_contract": SEMANTICS_CONTRACT,
             "vector_sha256": proof["vector_sha256"], "mask_sha256": proof["mask_sha256"],
             "label": "RECORDED", "lesson_label": "TAUGHT"}
 
@@ -121,7 +134,55 @@ def valid_row(row):
         and isinstance(proof.get("checkpoint_sha256"), str)
         and re.fullmatch(r"[0-9a-f]{64}", proof["checkpoint_sha256"]) is not None
         and proof["checkpoint_sha256"] == provenance.get("checkpoint_sha256")
+        and proof.get("slots_12_17_semantics") == SEMANTICS
+        and proof.get("slots_12_17_semantics_contract") == SEMANTICS_CONTRACT
         and _valid_pair(vector, mask)
         and proof.get("vector_sha256") == _vector_sha(vector)
         and proof.get("mask_sha256") == _mask_sha(mask)
     )
+
+
+def preservable_exact_question(result):
+    """Exact Cory question only when the recorded proof fully verifies.
+
+    Returns None for any forged, stale, mismatched, or wrong-semantics
+    proof, so the canonical teacher path runs unchanged and attach
+    receipts the honest reason. Never forces owner text into a row
+    that would admit without recorded fields.
+    """
+    if not isinstance(result, dict):
+        return None
+    proof = result.get("recorded_condition")
+    cory = result.get("cory")
+    if not isinstance(proof, dict) or not isinstance(cory, str):
+        return None
+    text = cory.strip()
+    if not text:
+        return None
+    labels = proof.get("source_labels")
+    vector, mask = proof.get("vector62"), proof.get("present_mask")
+    carrier = (result.get("condition54") or {}).get("cond62") or {}
+    checkpoint = proof.get("checkpoint_sha256")
+    if not (
+        proof.get("schema") == SCHEMA and proof.get("present") is True
+        and proof.get("label") == "RECORDED"
+        and proof.get("source") == SOURCE
+        and proof.get("slots_12_17_semantics") == SEMANTICS
+        and proof.get("slots_12_17_semantics_contract") == SEMANTICS_CONTRACT
+        and type(proof.get("tick")) is int
+        and isinstance(labels, list) and bool(labels)
+        and all(x in ("DERIVED", "SIMULATED", "RECORDED-derived")
+                for x in labels)
+        and proof.get("question_sha256") == _sha(text)
+        and isinstance(checkpoint, str)
+        and re.fullmatch(r"[0-9a-f]{64}", checkpoint) is not None
+        and checkpoint == result.get("checkpoint_sha256")
+        and result.get("release_asset_verified") is True
+        and _valid_pair(vector, mask)
+        and proof.get("vector_sha256") == _vector_sha(vector)
+        and proof.get("mask_sha256") == _mask_sha(mask)
+        and carrier.get("vector_sha256") == proof.get("vector_sha256")
+        and carrier.get("present_mask") == mask
+    ):
+        return None
+    return text
