@@ -754,7 +754,7 @@ def grouped_backward(model,batch,y,m,game_n,cond):
  return torch.tensor(total)
 def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0,ema_decay=None,dose_tolerance=0.0,selection_chat_a_bar=None):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
- from collections import defaultdict
+ from collections import defaultdict, Counter
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
  parent=load_checkpoint(parent_path,load_training_state=True)
  model=parent["model"];cond54_bank()
@@ -942,6 +942,15 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # Bounded fresh: newest lessons tranche capped in the recipe module,
   # TAUGHT rows keep full fresh weight, everything else weight 1.
   chat_weights=torch.tensor([row_fresh_weight(r,fresh_weight) for r in chat_pool],dtype=torch.float)
+ # Actual encoded pool and sampler weights, distinct from the JSONL join receipt.
+ study_pool={}
+ for _sr in chat_pool:
+  _key=_sr.get("study_source_row_sha256")
+  if _key:
+   _rec=study_pool.setdefault(_key,{"encoded_repeats":0,"sampling_weight":row_fresh_weight(_sr,fresh_weight) if chat_weights is not None else 1.0})
+   _rec["encoded_repeats"]+=1
+ print("ZEREF_006_STUDY_ENCODED_POOL="+json.dumps({"rows":study_pool},sort_keys=True),flush=True)
+ study_applied={}
  fresh_receipt=fresh_tranche_guard(chat_pool,fresh_weight)  # fail closed: marker dropped in transit (run 106) never trains at weight 1
  print("ZEREF_006_RECIPE="+json.dumps({"chat_per_batch":chat_pb,"pretrain_per_batch":pre_pb,"eval_every":eval_ev,"fresh_weight":fresh_weight,"ema_decay":decay,"dose_tolerance":dose_tolerance,"fresh_rows":sum(1 for r in chat_pool if is_fresh_row(r)),"fresh_tranche_rows":fresh_receipt["fresh_tranche_rows"],"fresh_tranche_weight":fresh_receipt["fresh_tranche_weight"],"lessons_006_rows":fresh_receipt["lessons_006_rows"],"selection_chat_a_bar":selection_chat_a_bar,"chat_rows":len(chat_pool)}),flush=True)
  t0=time.perf_counter();applied=0;attempted=0
@@ -1048,6 +1057,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    opt.zero_grad(set_to_none=True);continue
   gnorms.append(gn)
   opt.step();applied+=1
+  if study_pool:
+   _study_draws=Counter(r["study_source_row_sha256"] for r in batch if r.get("study_source_row_sha256"))
+   if _study_draws:
+    study_applied[n+1]=dict(_study_draws)
+    print("ZEREF_006_STUDY_APPLIED="+json.dumps({"step":n+1,"source_row_draws":dict(_study_draws)},sort_keys=True),flush=True)
   if TICK_SYNAPSE and step_counters is not None and cond is not None:
    # Tick synapse injection: per-row covariance delta into cond_in
    # columns 18-53 and 54-61, kappa from runner phase slots 57-58
@@ -1121,6 +1135,16 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  if MOUTH12 and model.config.cond54:
   MOUTH12_INFO["gain_slots0_11_kept"]=M12.floor_gain(model,M12.gain_floor())
   print("ZEREF_12D_MOUTH="+json.dumps(MOUTH12_INFO,sort_keys=True),flush=True)
+ # Only sample draws in the retained snapshot prefix count as kept exposure.
+ # No claim of a semantic improvement is made from exposure alone.
+ _study_kept_through=best[1] if best is not None else attempted
+ _study_kept=Counter()
+ for _n,_draws in study_applied.items():
+  if _n<=_study_kept_through:_study_kept.update(_draws)
+ _study_summary={"study_training":{"scope":"current_variant_invocation", "encoded_pool":study_pool,"applied_draws_by_step":study_applied,
+                  "kept_through_step":_study_kept_through,"kept_applied_draws":dict(_study_kept)}}
+ logs.append(_study_summary)
+ print("ZEREF_006_STUDY_TRAINING="+json.dumps(_study_summary,sort_keys=True),flush=True)
  logs.append({"skipped_batches":list(SKIPPED),"spike_x":SPIKE_X,"grad_norm_median":statistics.median(gnorms) if gnorms else None})
  return model,opt,g,logs
 def pair_nll(model,rows):
@@ -1358,12 +1382,24 @@ def main(recovery=False):
  if CHAT_MIX.is_file():
   raw_chat=CHAT_MIX.read_bytes();chat_digest=sha(raw_chat)
   from zeref_served_shape import encode_chat_row
+  from zeref_self_study_join import canonical as study_canonical, digest as study_digest
+  study_tracked={}
+  study_receipt_path=CHAT_MIX.with_name("self-study-join.json")
+  if study_receipt_path.is_file():
+   _study_receipt=json.loads(study_receipt_path.read_text())
+   if _study_receipt.get("status")=="screened":
+    if _study_receipt.get("mix_after_sha256")!=chat_digest:raise ValueError("self-study mix receipt mismatch")
+    for _r in _study_receipt["rows"]:
+     for _h in _r.get("mix_row_sha256s",[_r["mix_row_sha256"]]):study_tracked[_h]=_r["source_row_sha256"]
   served_probe_rows=[]
   for r in map(json.loads,raw_chat.splitlines()):
    if r.get("mode")!="chat":continue
    example=M12.encode_row(tokenizer.encode,r) if MOUTH12 else encode_chat_row(tokenizer.encode,r)
    if example is None:continue
    chat_pool.append(M12.pool_entry(example))  # one builder both lanes: preserves fresh_tranche (plain inline dict dropped it)
+   if study_tracked:
+    _study_key=study_tracked.get(study_digest(study_canonical(r)))
+    if _study_key:chat_pool[-1]["study_source_row_sha256"]=_study_key
    if r.get("served_shape") is True:served_probe_rows.append(r)
  else:
   served_probe_rows=[]
@@ -1672,6 +1708,7 @@ def main(recovery=False):
   "mouth12":MOUTH12_INFO or {"enabled":False},
   "cond54":{"enabled":bool(model.config.cond54),"gate_evaluation":"unconditioned (unchanged)","bank":COND_INFO or None,"report_only_ab_on_set_b":cond_report,"conditioned_measurement_lessons_heldout":cond_cluster_report},
   "served_shape_probe":served_shape_probe,
+  "study_training":next((r["study_training"] for r in logs if "study_training" in r),{"status":"unmeasured","reason":"selected snapshot has no study exposure receipt"}),
   "talk_copy_probe":talk_copy_probe,
   "rigetti_on_off":{"on_candidate":{"heldout_nll":new_held,"chat_nll":new_chat,"retention_nll":new_ret,**trial,
       "unique_actions":len({r["legal_action"] for r in trial_out if r["legal_action"]})},
