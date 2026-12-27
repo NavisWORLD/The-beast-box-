@@ -23,7 +23,8 @@ from typing import Any, Callable
 from . import spark_feed
 from .hashutil import sha256_obj
 from .routing import ROUTING_SHA256, route
-from .spark_signal import absent_signal, apply_to_cond54, spark_signal
+from .cond62 import SPARK_STALE_AFTER_S, from_routed
+from .spark_signal import absent_signal, spark_signal
 from .step_signal import counters_from_pin, step_signal
 
 SCHEMA = "beastbox-live-routing-v1"
@@ -75,16 +76,15 @@ class LiveRouter:
     def _spark_signal(self, latest: dict[str, Any] | None,
                       spark_src: dict[str, Any] | None,
                       now: float) -> dict[str, Any]:
-        """Spark signal for cond54 slots 18-53, public scope only.
+        """Spark signal for cond62 slots 18-53, both scopes.
 
-        Owner scope is unchanged: owner sensor bands keep their slots and
-        no spark signal is applied. Public guests have no private bands,
-        so slots 18-53 carry state/derivative SIMULATED plus respark
-        RECORDED-derived from the same producer training uses. Stale or
-        absent spark is exact zeros with a labeled sidecar.
+        One geometry for every route: slots 18-53 carry spark state
+        and derivative SIMULATED plus respark RECORDED-derived from
+        the same producer training uses. Owner private bands stay in
+        the routed state and receipt inputs; they no longer occupy
+        mouth slots 18-53, which training never fed them into.
+        Stale or absent spark is exact zeros with a labeled sidecar.
         """
-        if self.scope != "public":
-            return absent_signal("ABSENT", "owner scope unchanged; spark signal not applied")
         good = latest.get("last_ok") if isinstance(latest, dict) else None
         if spark_src is not None and isinstance(good, dict):
             tick_row = {"tick": good.get("tick"), "at_epoch": good.get("at_epoch"),
@@ -99,7 +99,8 @@ class LiveRouter:
                 del self._spark_history[:-600]
         if spark_src is None:
             return absent_signal("ABSENT", "no fresh Rigetti SIMULATED spark source")
-        return spark_signal(self._spark_history, now=now)
+        return spark_signal(self._spark_history, now=now,
+                            stale_after_s=SPARK_STALE_AFTER_S)
 
     def _step_signal(self) -> dict[str, Any]:
         """Step signal for cond62 slots 54-61, both scopes, public counters."""
@@ -128,16 +129,18 @@ class LiveRouter:
         if spark_src is not None:
             sources["quantum_rigetti"] = spark_src
         routed = route(sources, now=now)
-        condition54 = [float(v) for v in routed["d12"] + routed["d42"]]
         signal = self._spark_signal(latest, spark_src, now)
-        if self.scope == "public":
-            condition54 = apply_to_cond54(condition54, signal)
-        # Step slots append in both scopes (guest parity on public
-        # counters). The condition54 key now carries the 62-wide
-        # vector; condition62 is the same list under its true name.
-        # Senders slice to 54 for a checkpoint without step slots.
         step = self._step_signal()
-        condition62 = condition54 + list(step["vector8"])
+        # One shared cond62 builder for guest and owner routes. The
+        # condition54 key carries the 62-wide vector; condition62 is
+        # the same list under its true name. Senders slice to 54 for
+        # a checkpoint without step slots. Present mask and per-block
+        # ages ride the summary so a present zero stays distinct
+        # from an absent or stale zero.
+        built = from_routed(
+            routed, scope="guest" if self.scope == "public" else "owner",
+            now=now, spark_result=signal, step_result=step)
+        condition62 = built["vector62"]
         condition54 = condition62
         receipt_sidecar = {k: v for k, v in signal["sidecar"].items()
                            if k not in ("alpha", "kappa", "eta", "blocks")}
@@ -155,15 +158,21 @@ class LiveRouter:
         # masked exact zeros. Owner scope routes fresh device feature
         # summaries, stale or missing slots masked exact zeros.
         her54_block = condition62[:18]
+        cond_blocks = built["receipt"]["blocks"]
+        her54_present = built["present_mask"][:18]
         her54_sidecar = {
             "slots": "0-17",
-            "applied": any(v != 0.0 for v in her54_block),
-            "presence": "PRESENT" if any(v != 0.0 for v in her54_block) else "ABSENT",
+            "applied": any(her54_present),
+            "presence": "PRESENT" if any(her54_present) else "ABSENT",
+            "present_mask": her54_present,
+            "dyn12": cond_blocks["dyn12"],
+            "her54_body": cond_blocks["her54_body"],
             "label": ("HER54/dyn12 DERIVED from routed Rigetti SIMULATED "
                       "quantum band (rigetti.sim.qvm, not a QPU); masked "
-                      "slots exact zeros" if self.scope == "public" else
+                      "slots exact zeros with mask False" if self.scope == "public" else
                       "HER54/dyn12 DERIVED from routed owner feature "
-                      "summaries; stale or missing slots exact zeros"),
+                      "summaries; stale or missing slots exact zeros "
+                      "with mask False"),
             "norm": round(sum(v * v for v in her54_block) ** 0.5, 6),
             "nonzero": sum(1 for v in her54_block if v != 0.0),
             "max_abs": round(max((abs(v) for v in her54_block), default=0.0), 6),
@@ -174,6 +183,7 @@ class LiveRouter:
                    "condition62_sha256": sha256_obj(condition62),
                    "condition_width": len(condition62), "spark": spark_status,
                    "her54_dyn12": her54_sidecar,
+                   "cond62": built["receipt"],
                    "step_signal": step["sidecar"],
                    # Receipt sidecar: presence, source labels, age, norm,
                    # saturation. Transform constants stay out of the

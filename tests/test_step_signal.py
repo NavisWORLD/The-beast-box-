@@ -262,7 +262,8 @@ def test_talk_condition62_splices_spark_and_step():
     vector, receipt = talk.condition62_from_dyn12(
         [0.1] * 12, record, PIN, now=1.8e9 + 20)
     assert len(vector) == 62
-    assert vector[:12] == [0.1] * 12
+    from beastbox.cond62 import float32 as _f32
+    assert vector[:12] == [_f32(0.1)] * 12
     assert vector[12:18] == [0.0] * 6
     assert vector[18:54] == [0.25] * 36
     assert vector[54] == pytest.approx(pin_step_value(54704))
@@ -286,8 +287,11 @@ def test_talk_condition62_splices_spark_and_step():
     recomputed, stale_receipt = talk.condition62_from_dyn12(
         [0.1] * 12, stale_record, PIN)
     assert recomputed[56:59] == [0.0, 0.0, 0.0]
-    assert stale_receipt["step_signal"]["source"] == (
-        "pin_counters_plus_external_spark")
+    # Shared builder contract: runner slots zero labeled STALE by
+    # age, round and slow slots keep the block values with ages.
+    assert stale_receipt["step_signal"]["source"] == "onyxx_meta_step_signal"
+    assert stale_receipt["step_signal"]["slot_presence"][2:5] == ["STALE"] * 3
+    assert stale_receipt["step_signal"]["runner_age_seconds"] == 1900
     absent, _ = talk.condition62_from_dyn12([0.1] * 12, {}, PIN)
     assert absent[18:54] == [0.0] * 36
 

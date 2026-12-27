@@ -1,0 +1,246 @@
+"""Shared cond62 builder contract: golden vectors, present mask,
+freshness, guest isolation, and five-route parity.
+
+Routes: training, browser Talk (JS mirror golden), server Talk,
+guest, Onyxx. Same inputs give a bit-identical float32 vector.
+Deterministic now is injected everywhere; no wall clock in tests.
+"""
+import importlib.util
+import struct
+from pathlib import Path
+
+import pytest
+
+from beastbox.cond62 import (build_cond62, float32, from_onyxx_record, guest_block,
+                             from_routed, from_training_row, vector_sha256)
+
+ROOT = Path(__file__).resolve().parents[1]
+NOW = 1_000_000.0
+DYN12 = [0.1, -0.2, 0.0, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 0.25]
+BODY = [0.0, 0.11, -0.22, 0.33, -0.44, 0.55]
+SPARK = [((i % 7) - 3) / 10 for i in range(36)]
+STEP = [0.1, 0.2, 0.3, 0.0, -0.5, 0.0, 0.5, -0.1]
+GOLDEN_SHA256 = "22eee635130e9c804f0a5600290b85bf0db1fed659097bd263fca5989da78627"
+
+
+def golden_inputs(scope="owner"):
+    prefix = "guest:" if scope == "guest" else "owner:"
+    return dict(
+        scope=scope, now=NOW,
+        dyn12={"values": DYN12, "age_s": 10.0, "source": prefix + "test",
+               "label": "DERIVED"},
+        her54_body={"values": BODY, "age_s": 10.0,
+                    "source": prefix + "test", "label": "DERIVED"},
+        spark={"vector36": SPARK, "mask36": [True] * 36, "applied": True,
+               "presence": "PRESENT", "tick": 42,
+               "tick_at_epoch": NOW - 10.0, "source": "test"},
+        step={"vector8": STEP, "mask8": [True] * 8,
+              "slot_presence": ["PRESENT"] * 8,
+              "runner_age_seconds": 100.0, "age_seconds": 10.0,
+              "source": "test"})
+
+
+def test_golden_vector_float32_parity():
+    built = build_cond62(**golden_inputs())
+    assert len(built["vector62"]) == 62
+    assert built["present_mask"] == [True] * 62
+    assert built["vector62"][:18] == [float32(v) for v in DYN12 + BODY]
+    assert built["vector62"][18:54] == [float32(v) for v in SPARK]
+    assert built["vector62"][54:62] == [float32(v) for v in STEP]
+    assert vector_sha256(built["vector62"]) == GOLDEN_SHA256
+    assert built["receipt"]["vector_sha256"] == GOLDEN_SHA256
+    # Present zeros stay present: dyn12 slot 2, body slot 12, step 57/59.
+    for slot in (2, 12, 57, 59):
+        assert built["vector62"][slot] == 0.0
+        assert built["present_mask"][slot] is True
+        assert built["slot_presence"][slot] == "PRESENT"
+
+
+def test_absent_and_stale_zero_mask_false_labelled():
+    inputs = golden_inputs()
+    inputs["her54_body"] = {"values": BODY, "age_s": 901.0,
+                            "source": "owner:test", "label": "DERIVED"}
+    inputs["spark"] = {**inputs["spark"], "tick_at_epoch": NOW - 481.0}
+    built = build_cond62(**inputs)
+    assert built["vector62"][12:18] == [0.0] * 6
+    assert built["present_mask"][12:18] == [False] * 6
+    assert built["slot_presence"][12:18] == ["STALE"] * 6
+    assert built["receipt"]["blocks"]["her54_body"]["presence"] == "STALE"
+    assert built["receipt"]["blocks"]["her54_body"]["age_seconds"] == 901.0
+    assert built["vector62"][18:54] == [0.0] * 36
+    assert built["present_mask"][18:54] == [False] * 36
+    assert built["receipt"]["blocks"]["spark_state"]["presence"] == "STALE"
+    assert built["receipt"]["blocks"]["respark"]["label"] == "RECORDED-derived"
+    absent = build_cond62(scope="owner", now=NOW)
+    assert absent["vector62"] == [0.0] * 62
+    assert absent["present_mask"] == [False] * 62
+    assert absent["receipt"]["present"] is False
+
+
+def test_age_unprovable_fails_closed():
+    inputs = golden_inputs()
+    inputs["dyn12"] = {"values": DYN12, "source": "owner:test"}
+    built = build_cond62(**inputs)
+    assert built["vector62"][:12] == [0.0] * 12
+    assert built["present_mask"][:12] == [False] * 12
+    assert "unprovable" in built["receipt"]["blocks"]["dyn12"]["reason"]
+
+
+def test_step_slot_ages_and_bounds():
+    inputs = golden_inputs()
+    inputs["step"] = {**inputs["step"], "runner_age_seconds": 471.0,
+                      "age_seconds": 10.0}
+    built = build_cond62(**inputs)
+    # Runner age 471 + block age 10 = 481 past the 480 bound: stale.
+    assert built["vector62"][56:59] == [0.0] * 3
+    assert built["slot_presence"][56:59] == ["STALE"] * 3
+    step = built["receipt"]["blocks"]["step"]
+    assert step["slot_ages_seconds"][2] == 481.0
+    assert step["runner_age_seconds"] == 481.0
+    assert step["slot_labels"][2] == "RECORDED-derived"
+    # Round slots age from block age; slow counters stay present.
+    inputs["step"] = {**inputs["step"], "runner_age_seconds": 0.0,
+                      "age_seconds": 481.0}
+    built = build_cond62(**inputs)
+    assert built["slot_presence"][59:61] == ["STALE", "STALE"]
+    assert built["present_mask"][54] is True
+    assert built["present_mask"][61] is True
+
+
+def test_guest_isolation_rejects_owner_sources():
+    # A guest-looking source name does not authorize guest data.
+    with pytest.raises(ValueError, match="provenance"):
+        build_cond62(**golden_inputs(scope="guest") | {
+            "dyn12": {"values": DYN12, "age_s": 0.0,
+                      "source": "guest:routed_public_d12"}})
+    with pytest.raises(ValueError, match="provenance"):
+        build_cond62(**golden_inputs(scope="guest") | {
+            "dyn12": {"values": DYN12, "age_s": 0.0,
+                      "source": "owner:onyxx_cns_dyn12"}})
+    with pytest.raises(ValueError, match="allowlist"):
+        guest_block(values=DYN12, age_s=0.0, producer="owner_her54")
+    inputs = golden_inputs(scope="guest")
+    inputs["dyn12"] = guest_block(values=DYN12, age_s=10.0,
+                                  producer="guest_routed_d12",
+                                  label="DERIVED")
+    inputs["her54_body"] = guest_block(values=BODY, age_s=10.0,
+                                       producer="routed_quantum_band",
+                                       label="DERIVED")
+    guest = build_cond62(**inputs)
+    owner = build_cond62(**golden_inputs(scope="owner"))
+    assert guest["vector62"] == owner["vector62"]
+    assert guest["present_mask"] == owner["present_mask"]
+    # Routed owner state with private receipts cannot become guest.
+    routed = {"d12": DYN12, "d42": BODY + [0.0] * 36,
+              "mask12": [True] * 12, "mask42": [True] * 42,
+              "receipts": [{"source": "heart", "masked": False}]}
+    with pytest.raises(ValueError, match="private"):
+        from_routed(routed, scope="guest", now=NOW)
+
+
+def _record(age_s=10.0):
+    import datetime as dt
+    ts = dt.datetime.fromtimestamp(NOW - age_s, dt.timezone.utc)
+    return {
+        "generated_at_utc": ts.isoformat().replace("+00:00", "Z"),
+        "cns": {"roles": {"dyn12": DYN12}},
+        "her54": {"output_condition54": [0.0] * 12 + BODY + [0.0] * 36},
+        "spark_signal": {"vector36": SPARK, "mask36": [True] * 36,
+                         "applied": True, "presence": "PRESENT", "tick": 42,
+                         "tick_at_epoch": NOW - 10.0},
+        "step_signal": {"vector8": STEP, "mask8": [True] * 8,
+                        "slot_presence": ["PRESENT"] * 8,
+                        "runner_age_seconds": 90.0},
+    }
+
+
+def test_five_route_parity_same_inputs():
+    # Onyxx route and server Talk route share the record adapter.
+    onyxx = from_onyxx_record(_record(), now=NOW, scope="onyxx")
+    # Step runner age: record adapter adds record age 10 to 90 = 100,
+    # matching the golden step input. Block age 10 matches golden.
+    golden = build_cond62(**golden_inputs())
+    assert onyxx["vector62"] == golden["vector62"]
+    assert onyxx["present_mask"] == golden["present_mask"]
+
+    spec = importlib.util.spec_from_file_location(
+        "zeref_talk_github_cond62", ROOT / "scripts" / "zeref_talk_github.py")
+    talk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(talk)
+    vector, receipt = talk.condition62_from_dyn12(
+        DYN12, record=_record(), pin=None, now=NOW)
+    assert vector == golden["vector62"]
+    assert receipt["cond62"]["present_mask"] == [True] * 62
+    assert receipt["her54_dyn12"]["slots_12_17"] == "present HER54 body"
+    assert vector[12:18] == [float32(v) for v in BODY]
+    assert any(v != 0.0 for v in vector[12:18])
+
+    # Guest route through routed public state.
+    routed = {"d12": DYN12, "d42": BODY + [0.0] * 36,
+              "mask12": [True] * 12, "mask42": [True] * 6 + [False] * 36}
+    guest = from_routed(
+        routed, scope="guest", now=NOW, age_s=10.0,
+        spark_result={"vector36": SPARK, "mask36": [True] * 36,
+                      "applied": True, "presence": "PRESENT", "tick": 42,
+                      "tick_at_epoch": NOW - 10.0, "source": "public:test"},
+        step_result={"vector8": STEP, "mask8": [True] * 8,
+                     "slot_presence": ["PRESENT"] * 8,
+                     "runner_age_seconds": 90.0, "age_seconds": 10.0,
+                     "source": "public:test"})
+    assert guest["vector62"] == golden["vector62"]
+    assert guest["receipt"]["blocks"]["dyn12"]["source"] == "guest:guest_routed_d12"
+    assert guest["receipt"]["blocks"]["her54_body"]["source"] == "guest:routed_quantum_band"
+
+    # Training route: bank row shape, slot 7 present in dyn12.
+    row = [0.0] * 54
+    row[7] = DYN12[7]
+    row[12:18] = BODY
+    row[18:54] = SPARK
+    training = from_training_row(row, step_vector8=STEP)
+    assert training["vector62"][7] == float32(DYN12[7])
+    assert training["vector62"][12:62] == golden["vector62"][12:62]
+    assert training["present_mask"][:12] == [False] * 7 + [True] + [False] * 4
+    assert training["slot_presence"][0] == "ABSENT"
+
+
+def test_server_talk_body_absent_labelled_exact_zero():
+    spec = importlib.util.spec_from_file_location(
+        "zeref_talk_github_cond62_absent",
+        ROOT / "scripts" / "zeref_talk_github.py")
+    talk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(talk)
+    vector, receipt = talk.condition62_from_dyn12(
+        DYN12, record={}, pin=None, now=NOW)
+    assert vector[12:18] == [0.0] * 6
+    assert receipt["cond62"]["present_mask"][12:18] == [False] * 6
+    assert receipt["her54_dyn12"]["slots_12_17"] == \
+        "exact zeros labelled ABSENT"
+
+
+def test_onyxx_meta_publishes_cond62_receipt():
+    spec = importlib.util.spec_from_file_location(
+        "zeref_onyxx_meta_cond62", ROOT / "scripts" / "zeref_onyxx_meta.py")
+    meta_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(meta_mod)
+    record = _record()
+    record.update({
+        "schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True,
+        "tick": 7, "mode": "heartbeat", "chain_seq": 7,
+        "chain_head": "a" * 64,
+        "world_spark": {"condition54": [0.0] * 54, "state12": [0.0] * 12,
+                        "info": {"steps": 10, "p": 0.5}},
+    })
+    record["her54"].update({"energy_measured": 1.0, "entropy54": 2.0,
+                            "simulated": True})
+    import datetime as dt
+    generated = dt.datetime.fromtimestamp(
+        NOW, dt.timezone.utc).isoformat().replace("+00:00", "Z")
+    meta = meta_mod.build_meta(record, "1", "NavisWORLD/The-beast-box-",
+                               "b" * 40, "c" * 64, "d" * 64,
+                               generated_at=generated)
+    cond62 = meta["cond62"]
+    assert cond62["schema"] == "beastbox-cond62/v1"
+    assert cond62["present_mask"] == [True] * 62
+    assert cond62["vector62"][12:18] == [float32(v) for v in BODY]
+    assert cond62["blocks"]["her54_body"]["age_seconds"] == 10.0
+    assert cond62["blocks"]["step"]["slot_ages_seconds"][2] == 100.0

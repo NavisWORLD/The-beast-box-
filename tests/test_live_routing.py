@@ -50,7 +50,11 @@ def test_owner_router_injects_private_features_and_receipts_hold_hashes_only(tmp
     r = LiveRouter(tmp_path / "r.jsonl", scope="owner", store_dir=tmp_path / "features", fetch=lambda: latest(now), clock=lambda: now)
     out = r.route_turn(7)
     assert {"heart", "light", "quantum_rigetti"} <= set(out["summary"]["inputs"])
-    assert out["routed"]["d12"][11] != 0.0 and any(out["condition54"][30:36])  # heart band is live
+    assert out["routed"]["d12"][11] != 0.0 and any(out["routed"]["d42"][18:24])  # heart band live in routed state
+    # Mouth vector is cond62 geometry: slots 18-53 spark, present mask rides summary.
+    assert out["summary"]["cond62"]["present_mask"][18:30] == [True] * 12
+    assert out["summary"]["cond62"]["present_mask"][42:54] == [True] * 12
+    assert out["summary"]["cond62"]["blocks"]["spark_state"]["label"] == "SIMULATED"
     raw = (tmp_path / "r.jsonl").read_text()
     line = json.loads(raw.splitlines()[0])
     assert set(line["inputs"]["heart"]) == {"feature_sha256", "kind", "age_seconds"}

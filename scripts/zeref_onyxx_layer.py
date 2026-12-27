@@ -1035,6 +1035,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
 
     onyxx_record = {
         "schema": SCHEMA,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "tick": record["tick"],
         "mode": record["mode"],
         "genesis": GENESIS_ID,

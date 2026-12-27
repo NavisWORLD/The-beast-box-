@@ -24,8 +24,8 @@ Wiring (2026-12-19, "fully connected and wired up"):
     senses block is sent and the receipt says so. Feed off sends nothing.
   * 12D into the mouth: the record's dyn12 (cns.roles.dyn12, SIMULATED
     derived state, not owner private state12) is sent to Engine.complete as
-    condition54 in the trained owner shape, clip(dyn12) in slots 0-11 plus
-    42 zeros, when the pinned checkpoint declares cond54. If it does not,
+    condition62 in the trained owner shape, clip(dyn12) in slots 0-11,
+    HER54 body in slots 12-17, spark in 18-53, step in 54-61, when the pinned checkpoint declares cond54. If it does not,
     nothing is forced and the receipt names the absence.
 
 Path:
@@ -852,143 +852,106 @@ def _spark_block_age(block, record, now):
 
 def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
                            now=None):
-    """Owner condition62: dyn12, spark splice, step slots. Parity shape.
+    """Owner condition62 through the one shared builder.
 
-    Slots 0-11 clip(dyn12), 12-17 zeros, 18-53 the spark vector36
-    (state and derivative SIMULATED, respark RECORDED-derived) when
-    it is fresh at use time, else exact zeros labeled STALE or
-    ABSENT. Freshness is aged here, never trusted from an applied
-    flag minted earlier: the Onyxx cycle cadence (300 to 600 s)
-    exceeds the 180 s spark bound, so a block copied through Onyxx
-    is stale for most of its life. A spark_block fetched from the
-    producer tail at use time wins over the record copy. Slots
-    54-61 the step vector8 from the record step_signal block when
-    present, valid, and not stale by its own ages, else computed
-    from the public pin counters plus the record external_spark
-    runner attestation with its age advanced by the meta age. Round
-    phase outside training is the pin cycle position equivalent
-    from counters_from_pin, labeled in the receipt counters. Stale
-    runner attestation zeroes slots 56-58 labeled STALE, never held
-    last. Returns
-    (vector62 or None, receipt).
+    Slots 0-11 clip(dyn12), 12-17 the HER54 body from the record
+    her54.output_condition54, 18-53 spark (state and derivative
+    SIMULATED, respark RECORDED-derived), 54-61 step. Dyn12 and body
+    age from the record timestamp; absent or stale blocks are exact
+    zeros with present mask False, never held last. A fresh spark
+    block from the producer tail wins over the record copy; both are
+    aged at use time by the builder. Returns (vector62 or None,
+    receipt) with legacy her54_dyn12, spark_signal, and step_signal
+    sidecars plus the full cond62 receipt.
     """
-    base = condition54_from_dyn12(dyn12)
-    if base is None:
+    state = _finite_numbers(dyn12, 12)
+    if state is None:
         return None, {"present": False, "reason": "no usable dyn12"}
     record = record if isinstance(record, dict) else {}
     at = time.time() if now is None else float(now)
+    sys.path.insert(0, str(REPO))
+    from beastbox.cond62 import build_cond62, record_age_seconds, \
+        step_block_from_counters
+    record_age = record_age_seconds(record, at)
+    if record_age is not None:
+        dyn12_block = {"values": state, "age_s": record_age,
+                       "source": "owner:onyxx_cns_dyn12",
+                       "label": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)"}
+    else:
+        # No record timestamp: carried state12, labelled CARRIED by
+        # the senses block. Age 0 here means at use, not fresh senses.
+        dyn12_block = {"values": state, "age_s": 0.0,
+                       "source": "owner:carried_state12",
+                       "label": "CARRIED (talk Hebbian state12)"}
+    her54 = record.get("her54") if isinstance(record.get("her54"), dict) else {}
+    condition = her54.get("output_condition54")
+    body_values = condition[12:18] if isinstance(condition, (list, tuple)) \
+        and len(condition) == 54 else None
+    body_block = {"values": body_values, "age_s": record_age,
+                  "source": "owner:onyxx_her54_output_condition54_12_17",
+                  "label": "DERIVED (HER54 body state)"}
     if isinstance(spark_block, dict):
         spark, spark_source = spark_block, "fresh_spark_block"
     elif isinstance(record.get("spark_signal"), dict):
         spark, spark_source = record["spark_signal"], "onyxx_record"
     else:
         spark, spark_source = None, None
-    her54_block = base[:18]
+    if isinstance(spark, dict):
+        spark = {**spark, "source": spark_source}
+    step_block = record.get("step_signal") if isinstance(
+        record.get("step_signal"), dict) else None
+    if step_block is not None:
+        step = {**step_block, "source": "onyxx_meta_step_signal",
+                "generated_age_seconds": record_age if record_age is not None
+                else step_block.get("generated_age_seconds")}
+    else:
+        step = step_block_from_counters(record, pin, record_age)
+    built = build_cond62(scope="owner", now=at, dyn12=dyn12_block,
+                         her54_body=body_block, spark=spark, step=step)
+    vector = built["vector62"]
+    blocks = built["receipt"]["blocks"]
+    her54_block = vector[:18]
+    body_receipt = blocks["her54_body"]
     her54_receipt = {
-        "slots": "0-17", "applied": any(v != 0.0 for v in her54_block),
-        "presence": "PRESENT" if any(v != 0.0 for v in her54_block) else "ABSENT",
+        "slots": "0-17",
+        "applied": any(built["present_mask"][:18]),
+        "presence": "PRESENT" if any(built["present_mask"][:18]) else "ABSENT",
+        "present_mask": built["present_mask"][:18],
+        "dyn12": blocks["dyn12"],
+        "her54_body": body_receipt,
+        "age_seconds": record_age,
         "label": ("HER54/dyn12 DERIVED: clip(dyn12) in slots 0-11, "
-                  "slots 12-17 exact zeros on the server Talk path; "
-                  "browser Talk feeds HER54 state in slots 0-17"),
+                  "HER54 body state in slots 12-17 when present and "
+                  "fresh; absent or stale body exact zeros with mask "
+                  "False, same geometry as browser Talk"),
         "norm": round(sum(v * v for v in her54_block) ** 0.5, 6),
         "nonzero": sum(1 for v in her54_block if v != 0.0),
         "max_abs": round(max((abs(v) for v in her54_block), default=0.0), 6),
-        "slots_12_17": "exact zeros",
+        "slots_12_17": ("present HER54 body" if body_receipt["applied"]
+                        else "exact zeros labelled " + body_receipt["presence"]),
     }
-    spark_receipt = {"slots": "18-53", "applied": False,
-                     "presence": "ABSENT", "source": spark_source,
-                     "tick": None, "tick_age_seconds": None,
-                     "stale_after_s": SPARK_STALE_AFTER_S,
-                     "label": "spark state/derivative SIMULATED; respark RECORDED-derived"}
-    if spark is not None:
-        vector36 = _finite_numbers(spark.get("vector36"), 36)
-        age = _spark_block_age(spark, record, at)
-        bound = spark.get("stale_after_s")
-        bound = float(bound) if isinstance(bound, (int, float)) \
-            and not isinstance(bound, bool) and float(bound) > 0 \
-            else SPARK_STALE_AFTER_S
-        spark_receipt["tick"] = spark.get("tick")
-        spark_receipt["tick_age_seconds"] = age
-        spark_receipt["stale_after_s"] = bound
-        spark_receipt["presence"] = spark.get("presence") or "ABSENT"
-        if vector36 is not None and spark.get("applied") is True:
-            if age is not None and age <= bound:
-                base[18:54] = [max(-1.0, min(1.0, x)) for x in vector36]
-                spark_receipt["applied"] = True
-            else:
-                # Stale or unageable: exact zeros stay in slots 18-53.
-                spark_receipt["presence"] = "STALE"
-                spark_receipt["reason"] = (
-                    "spark tick age exceeds the freshness bound"
-                    if age is not None else
-                    "spark block carries no tick epoch; age unprovable")
-    step_block = record.get("step_signal") if isinstance(
-        record.get("step_signal"), dict) else None
-    vector8 = _finite_numbers(step_block.get("vector8"), 8) if step_block else None
-    # A spliced Onyxx vector whose runner age plus generated age is
-    # past the stale bound is not spliced: fall through to the pin
-    # counters recompute, which zeroes stale runner slots labeled.
-    splice_stale = False
-    if step_block:
-        _runner_age = step_block.get("runner_age_seconds")
-        _generated_age = step_block.get("generated_age_seconds")
-        if (isinstance(_runner_age, (int, float))
-                and not isinstance(_runner_age, bool)
-                and isinstance(_generated_age, (int, float))
-                and not isinstance(_generated_age, bool)
-                and float(_runner_age) + float(_generated_age) > 1800.0):
-            splice_stale = True
-    if (vector8 is not None and not splice_stale
-            and all(abs(x) <= 1.0 for x in vector8)):
-        step_receipt = {"slots": "54-61", "source": "onyxx_meta_step_signal",
-                        "presence": step_block.get("presence"),
-                        "mask8": step_block.get("mask8"),
-                        "slot_presence": step_block.get("slot_presence"),
-                        "labels": step_block.get("labels"),
-                        "slot_map": step_block.get("slot_map"),
-                        "counters": step_block.get("counters"),
-                        "runner_age_seconds": step_block.get("runner_age_seconds"),
-                        "generated_age_seconds": step_block.get("generated_age_seconds")}
-        return base + [float(x) for x in vector8], {
-            "present": True, "her54_dyn12": her54_receipt,
-            "spark_signal": spark_receipt,
-            "step_signal": step_receipt}
-    sys.path.insert(0, str(REPO))
-    from beastbox.step_signal import counters_from_pin, step_signal
-    counters = counters_from_pin(pin)
-    external = record.get("external_spark") if isinstance(
-        record.get("external_spark"), dict) else None
-    if external is not None and isinstance(external.get("live_step"), int):
-        counters["runner_t"] = external["live_step"]
-        age = external.get("age_s")
-        generated = record.get("generated_at_utc")
-        if isinstance(age, (int, float)) and isinstance(generated, str):
-            try:
-                import datetime as _dt
-                born = _dt.datetime.fromisoformat(
-                    generated.replace("Z", "+00:00"))
-                age = float(age) + max(
-                    0.0, (_dt.datetime.now(_dt.timezone.utc) - born).total_seconds())
-            except ValueError:
-                pass
-        if isinstance(age, (int, float)):
-            counters["runner_age_s"] = float(age)
-        counters["runner_fresh"] = external.get("fresh") is True and not (
-            isinstance(age, (int, float)) and float(age) > 1800.0)
-    signal = step_signal(**counters)
-    sidecar = signal["sidecar"]
-    step_receipt = {"slots": "54-61", "source": "pin_counters_plus_external_spark",
-                    "presence": sidecar["presence"],
-                    "mask8": sidecar["mask8"],
-                    "slot_presence": sidecar["slot_presence"],
-                    "labels": sidecar["labels"],
-                    "slot_map": sidecar["slot_map"],
-                    "counters": sidecar["counters"],
-                    "runner_age_seconds": sidecar["runner_age_seconds"]}
-    return base + list(signal["vector8"]), {
-        "present": True, "her54_dyn12": her54_receipt,
-        "spark_signal": spark_receipt,
-        "step_signal": step_receipt}
+    spark_blocks = {name: blocks[name] for name in
+                    ("spark_state", "spark_derivative", "respark")}
+    spark_receipt = {
+        "slots": "18-53",
+        "applied": any(built["present_mask"][18:54]),
+        "presence": ("PRESENT" if any(built["present_mask"][18:54])
+                     else blocks["spark_state"]["presence"]),
+        "present_mask": built["present_mask"][18:54],
+        "blocks": spark_blocks,
+        "source": spark_source,
+        "tick": blocks["spark_state"].get("tick"),
+        "tick_age_seconds": blocks["spark_state"]["age_seconds"],
+        "stale_after_s": blocks["spark_state"]["stale_after_s"],
+        "label": "spark state/derivative SIMULATED; respark RECORDED-derived",
+    }
+    step_receipt = dict(blocks["step"])
+    step_receipt["source"] = (step or {}).get("source")
+    step_receipt["generated_age_seconds"] = record_age
+    return vector, {"present": True, "her54_dyn12": her54_receipt,
+                    "spark_signal": spark_receipt,
+                    "step_signal": step_receipt,
+                    "cond62": built["receipt"]}
 
 
 def load_onyxx_record(path) -> dict | None:
@@ -1485,7 +1448,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             "present": cond54_sent,
             "available": bool(cond54),
             "source": ("/".join(senses.get("labels") or [senses["label"]])
-                       + " dyn12 in slots 0-11, spark vector36 in 18-53, step vector8 in 54-61"
+                       + " dyn12 in slots 0-11, HER54 body in 12-17, spark vector36 in 18-53, step vector8 in 54-61"
                        if senses and cond54 else None),
             "checkpoint_declares_cond54": cond_decision["checkpoint_declares_cond54"],
             "declaration_source": cond_decision["declaration_source"],
@@ -1493,6 +1456,8 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             "cond_width_declared": cond_decision["cond_width_declared"],
             "spark_signal": (cond_receipt or {}).get("spark_signal"),
             "step_signal": (cond_receipt or {}).get("step_signal"),
+            "her54_dyn12": (cond_receipt or {}).get("her54_dyn12"),
+            "cond62": (cond_receipt or {}).get("cond62"),
             "absent_reason": (None if cond54_sent else
                               "senses feed off" if not senses_enabled else
                               "no usable Onyxx dyn12" if not cond54 else
