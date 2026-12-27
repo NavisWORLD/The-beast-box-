@@ -34,6 +34,12 @@ def test_public_router_routes_only_the_simulated_spark(tmp_path):
     assert out["summary"]["spark_signal"]["blocks"]["state"]["source"] == "SIMULATED"
     assert out["summary"]["spark_signal"]["blocks"]["respark"]["source"] == "RECORDED-derived"
     assert out["summary"]["spark"]["state"] == "ok" and "SIMULATED" in out["summary"]["label"]
+    # Slots 0-17 carry a HER54/dyn12 sidecar at parity with spark/step.
+    her54 = out["summary"]["her54_dyn12"]
+    assert her54["slots"] == "0-17" and her54["presence"] == "PRESENT"
+    assert "SIMULATED" in her54["label"] and "not a QPU" in her54["label"]
+    assert her54["nonzero"] == sum(1 for v in out["condition62"][:18] if v != 0.0)
+    assert abs(her54["norm"] - sum(v * v for v in out["condition62"][:18]) ** 0.5) < 1e-6
 
 
 def test_owner_router_injects_private_features_and_receipts_hold_hashes_only(tmp_path):
@@ -70,6 +76,10 @@ def test_stale_private_feature_is_masked_and_failed_spark_is_reported(tmp_path):
     assert not any(missing["condition54"][:54])  # spark slots fail closed
     assert missing["condition54"][54] > 0  # step slots still read the pin
     assert missing["summary"]["step_signal"]["slot_presence"][2] == "ABSENT"
+    # Absent spark means slots 0-17 are exact zeros, labelled ABSENT.
+    assert missing["summary"]["her54_dyn12"]["presence"] == "ABSENT"
+    assert missing["summary"]["her54_dyn12"]["applied"] is False
+    assert missing["summary"]["her54_dyn12"]["norm"] == 0.0
 
 
 def test_spark_fetch_is_cached_and_failed_fetch_keeps_last_record(tmp_path):

@@ -883,6 +883,18 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
         spark, spark_source = record["spark_signal"], "onyxx_record"
     else:
         spark, spark_source = None, None
+    her54_block = base[:18]
+    her54_receipt = {
+        "slots": "0-17", "applied": any(v != 0.0 for v in her54_block),
+        "presence": "PRESENT" if any(v != 0.0 for v in her54_block) else "ABSENT",
+        "label": ("HER54/dyn12 DERIVED: clip(dyn12) in slots 0-11, "
+                  "slots 12-17 exact zeros on the server Talk path; "
+                  "browser Talk feeds HER54 state in slots 0-17"),
+        "norm": round(sum(v * v for v in her54_block) ** 0.5, 6),
+        "nonzero": sum(1 for v in her54_block if v != 0.0),
+        "max_abs": round(max((abs(v) for v in her54_block), default=0.0), 6),
+        "slots_12_17": "exact zeros",
+    }
     spark_receipt = {"slots": "18-53", "applied": False,
                      "presence": "ABSENT", "source": spark_source,
                      "tick": None, "tick_age_seconds": None,
@@ -938,7 +950,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
                         "runner_age_seconds": step_block.get("runner_age_seconds"),
                         "generated_age_seconds": step_block.get("generated_age_seconds")}
         return base + [float(x) for x in vector8], {
-            "present": True, "spark_signal": spark_receipt,
+            "present": True, "her54_dyn12": her54_receipt,
+            "spark_signal": spark_receipt,
             "step_signal": step_receipt}
     sys.path.insert(0, str(REPO))
     from beastbox.step_signal import counters_from_pin, step_signal
@@ -973,7 +986,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
                     "counters": sidecar["counters"],
                     "runner_age_seconds": sidecar["runner_age_seconds"]}
     return base + list(signal["vector8"]), {
-        "present": True, "spark_signal": spark_receipt,
+        "present": True, "her54_dyn12": her54_receipt,
+        "spark_signal": spark_receipt,
         "step_signal": step_receipt}
 
 

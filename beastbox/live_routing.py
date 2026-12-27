@@ -147,11 +147,33 @@ class LiveRouter:
         inputs = {name: {"feature_sha256": sha256_obj({k: src["features"][k] for k in sorted(src["features"])}),
                          "kind": src.get("kind"), "age_seconds": round(now - float(src.get("captured_at", now)), 3)}
                   for name, src in sorted(sources.items())}
+        # Slots 0-17 sidecar, parity with the spark (18-53) and step
+        # (54-61) sidecars: what fed the HER54/dyn12 block, its label,
+        # norm and nonzero count. Values themselves stay out of the
+        # hashes-only receipt. Public scope routes only the Rigetti
+        # SIMULATED quantum band into slots 7 and 12-17, the rest are
+        # masked exact zeros. Owner scope routes fresh device feature
+        # summaries, stale or missing slots masked exact zeros.
+        her54_block = condition62[:18]
+        her54_sidecar = {
+            "slots": "0-17",
+            "applied": any(v != 0.0 for v in her54_block),
+            "presence": "PRESENT" if any(v != 0.0 for v in her54_block) else "ABSENT",
+            "label": ("HER54/dyn12 DERIVED from routed Rigetti SIMULATED "
+                      "quantum band (rigetti.sim.qvm, not a QPU); masked "
+                      "slots exact zeros" if self.scope == "public" else
+                      "HER54/dyn12 DERIVED from routed owner feature "
+                      "summaries; stale or missing slots exact zeros"),
+            "norm": round(sum(v * v for v in her54_block) ** 0.5, 6),
+            "nonzero": sum(1 for v in her54_block if v != 0.0),
+            "max_abs": round(max((abs(v) for v in her54_block), default=0.0), 6),
+        }
         summary = {"schema": SCHEMA, "scope": self.scope, "routing_sha256": ROUTING_SHA256,
                    "receipt_sha256": routed["receipt_sha256"], "tally": routed["tally"], "inputs": inputs,
                    "condition54_sha256": sha256_obj(condition54),
                    "condition62_sha256": sha256_obj(condition62),
                    "condition_width": len(condition62), "spark": spark_status,
+                   "her54_dyn12": her54_sidecar,
                    "step_signal": step["sidecar"],
                    # Receipt sidecar: presence, source labels, age, norm,
                    # saturation. Transform constants stay out of the
