@@ -52,6 +52,8 @@ import json
 import math
 import os
 import random
+from contextlib import contextmanager
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, "run.log")
@@ -195,6 +197,31 @@ def save_state_atomic(state_path, t, N):
     _write_json_atomic(state_path + ".bak", payload)
 
 
+def valid_checkpoint(loaded):
+    if not isinstance(loaded, dict):
+        return False
+    n, t = loaded.get("N"), loaded.get("t")
+    return (type(t) is int and t >= 0 and isinstance(n, list) and len(n) == D
+            and all(type(x) in (float, int) and -1 <= x <= 1 for x in n))
+
+
+@contextmanager
+def one_writer(state_path):
+    """OS lease survives stale lock files and is released on process death."""
+    with open(state_path + ".lock", "a+b") as lease:
+        lease.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError("runner writer lock unavailable") from exc
+        yield
+
+
 def load_state(state_path):
     """Saved {"t", "N"} dict, or None if neither copy is usable.
 
@@ -207,7 +234,7 @@ def load_state(state_path):
         try:
             with open(candidate) as f:
                 loaded = json.load(f)
-            if len(loaded["N"]) == D and int(loaded["t"]) >= 0:
+            if valid_checkpoint(loaded):
                 return loaded
         except Exception:
             continue
@@ -215,6 +242,21 @@ def load_state(state_path):
 
 
 def main():
+    with one_writer(STATE):
+        if load_state(STATE) is None and any(os.path.exists(p) for p in (STATE, STATE + ".bak")):
+            raise RuntimeError("unusable checkpoint pair, refusing identity reset")
+        with open(LOG + ".lifecycle", "a", buffering=1) as history:
+            history.write(f"{time.time()} start pid={os.getpid()} t={(load_state(STATE) or {}).get('t', 0)}\n")
+            try:
+                _run()
+            except BaseException as exc:
+                history.write(f"{time.time()} exit pid={os.getpid()} error={type(exc).__name__}\n")
+                raise
+            else:
+                history.write(f"{time.time()} stopped pid={os.getpid()} see run.log\n")
+
+
+def _run():
     P, v = build_operator()
     cfg = load_bias_config()
     table = load_table(cfg) if cfg else None
