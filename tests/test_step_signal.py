@@ -287,8 +287,11 @@ def test_talk_condition62_splices_spark_and_step():
     recomputed, stale_receipt = talk.condition62_from_dyn12(
         [0.1] * 12, stale_record, PIN)
     assert recomputed[56:59] == [0.0, 0.0, 0.0]
-    assert stale_receipt["step_signal"]["source"] == (
-        "pin_counters_plus_external_spark")
+    # Shared builder contract: runner slots zero labeled STALE by
+    # age, round and slow slots keep the block values with ages.
+    assert stale_receipt["step_signal"]["source"] == "onyxx_meta_step_signal"
+    assert stale_receipt["step_signal"]["slot_presence"][2:5] == ["STALE"] * 3
+    assert stale_receipt["step_signal"]["runner_age_seconds"] == 1900
     absent, _ = talk.condition62_from_dyn12([0.1] * 12, {}, PIN)
     assert absent[18:54] == [0.0] * 36
 
