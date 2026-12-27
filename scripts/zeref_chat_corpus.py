@@ -175,7 +175,7 @@ def dictionary_slice(base_rows,held):
   if SECRET.search(q+" "+a):continue
   out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
    "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
-   "dictionary_source":r.get("source"),
+   "dictionary_source":r.get("source"),"dictionary_example":r.get("example"),
    # Deterministic text-linked cond cluster (DERIVED assignment, not a
    # recorded live state): same part of speech, same bank vector.
    "cond_cluster":"dict-pos:"+(pos.lower() or "unknown")})
@@ -183,7 +183,7 @@ def dictionary_slice(base_rows,held):
  cap=int(base_rows*DICTIONARY_FRAC/(1-DICTIONARY_FRAC))
  if len(out)<=cap:
   DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":len(out),"fresh_rows":min(DICTIONARY_FRESH_TAIL,len(out)),"epoch":0,"offset":0})
-  return out
+  return _dictionary_unit_rows(out)
  # Deterministic cursor, not random rotation: hash ordered shelf,
  # contiguous window by cycle, newest tranche always resident.
  # Every shelf word enters once per epoch; no word is left to chance.
@@ -196,23 +196,42 @@ def dictionary_slice(base_rows,held):
  window=[rest[(offset+i)%len(rest)] for i in range(span)]
  DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":cap,"fresh_rows":len(fresh),"epoch":(cycle*span)//len(rest),"offset":offset,"cycle":cycle})
  window=window+fresh
+ return _dictionary_unit_rows(window)
+def _dictionary_unit_rows(window):
+ """Convert the last bounded window rows in place to dictionary units.
+
+ The old code built units from the first 24 words and replaced the
+ last 24 fresh rows, duplicating early words and losing fresh words.
+ Conversion now preserves each word exactly once, includes the
+ example tail when the shelf entry carries one, and receipts the
+ words and any fallback instead of silently returning plain rows.
+ """
  try:
   from zeref_served_shape import _copy_row,_talk_teacher_block
-  units=[]
-  for r in window[:24]:
+  count=min(48,len(window))
+  units=[];words=[]
+  for r in window[-count:] if count else []:
    word=r["user"].removeprefix("What does ").removesuffix(" mean?")
    definition=r["assistant"].split(": ",1)[-1]
+   fact=f"{word} means {definition}."
+   example=str(r.get("dictionary_example") or "").strip()
+   if example:
+    fact+=f" Example: {example}"
    unit=_copy_row("dictionary_unit",[],r["user"],
     f"I learned {word} means {definition} Rawr.",definition,
-    teacher_block=_talk_teacher_block(f"{word} means {definition}.",source="dictionary-shelf"))
+    teacher_block=_talk_teacher_block(fact,source="dictionary-shelf"))
    unit.update({"source":"zeref-dictionary-shelf","license":r.get("license"),
     "origin":r.get("origin"),"dictionary_source":r.get("dictionary_source"),
     "cond_cluster":r.get("cond_cluster"),"dictionary_unit":True})
-   units.append(unit)
+   units.append(unit);words.append(word)
   DICTIONARY_WINDOW["dictionary_unit_rows"]=len(units)
+  DICTIONARY_WINDOW["dictionary_unit_words"]=words
+  DICTIONARY_WINDOW.pop("dictionary_unit_fallback",None)
   return window[:-len(units)]+units if units else window
- except Exception:
+ except Exception as exc:
   DICTIONARY_WINDOW["dictionary_unit_rows"]=0
+  DICTIONARY_WINDOW["dictionary_unit_words"]=[]
+  DICTIONARY_WINDOW["dictionary_unit_fallback"]=type(exc).__name__
   return window
 # Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
 # (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
