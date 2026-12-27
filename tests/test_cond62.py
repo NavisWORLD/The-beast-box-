@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from beastbox.cond62 import (build_cond62, float32, from_onyxx_record,
+from beastbox.cond62 import (build_cond62, float32, from_onyxx_record, guest_block,
                              from_routed, from_training_row, vector_sha256)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,14 +108,34 @@ def test_step_slot_ages_and_bounds():
 
 
 def test_guest_isolation_rejects_owner_sources():
-    with pytest.raises(ValueError, match="guest"):
+    # A guest-looking source name does not authorize guest data.
+    with pytest.raises(ValueError, match="provenance"):
+        build_cond62(**golden_inputs(scope="guest") | {
+            "dyn12": {"values": DYN12, "age_s": 0.0,
+                      "source": "guest:routed_public_d12"}})
+    with pytest.raises(ValueError, match="provenance"):
         build_cond62(**golden_inputs(scope="guest") | {
             "dyn12": {"values": DYN12, "age_s": 0.0,
                       "source": "owner:onyxx_cns_dyn12"}})
-    guest = build_cond62(**golden_inputs(scope="guest"))
+    with pytest.raises(ValueError, match="allowlist"):
+        guest_block(values=DYN12, age_s=0.0, producer="owner_her54")
+    inputs = golden_inputs(scope="guest")
+    inputs["dyn12"] = guest_block(values=DYN12, age_s=10.0,
+                                  producer="guest_routed_d12",
+                                  label="DERIVED")
+    inputs["her54_body"] = guest_block(values=BODY, age_s=10.0,
+                                       producer="routed_quantum_band",
+                                       label="DERIVED")
+    guest = build_cond62(**inputs)
     owner = build_cond62(**golden_inputs(scope="owner"))
     assert guest["vector62"] == owner["vector62"]
     assert guest["present_mask"] == owner["present_mask"]
+    # Routed owner state with private receipts cannot become guest.
+    routed = {"d12": DYN12, "d42": BODY + [0.0] * 36,
+              "mask12": [True] * 12, "mask42": [True] * 42,
+              "receipts": [{"source": "heart", "masked": False}]}
+    with pytest.raises(ValueError, match="private"):
+        from_routed(routed, scope="guest", now=NOW)
 
 
 def _record(age_s=10.0):
@@ -168,8 +188,8 @@ def test_five_route_parity_same_inputs():
                      "runner_age_seconds": 90.0, "age_seconds": 10.0,
                      "source": "public:test"})
     assert guest["vector62"] == golden["vector62"]
-    assert guest["receipt"]["blocks"]["dyn12"]["source"].startswith("guest:")
-    assert guest["receipt"]["blocks"]["her54_body"]["source"].startswith("public:")
+    assert guest["receipt"]["blocks"]["dyn12"]["source"] == "guest:guest_routed_d12"
+    assert guest["receipt"]["blocks"]["her54_body"]["source"] == "guest:routed_quantum_band"
 
     # Training route: bank row shape, slot 7 present in dyn12.
     row = [0.0] * 54
