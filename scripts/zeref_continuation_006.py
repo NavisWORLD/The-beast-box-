@@ -627,6 +627,29 @@ def identity_probe(path):
  for kind in("identity","controls"):out[kind+"_hits"]=sum(x["hit"] for x in out[kind])
  out["hebbian"]=bool(e.model.config.hebbian);del e
  return out
+def talk_copy_candidate_probe(path):
+ """REPORTED, NOT GATED: held paraphrase door and copy tasks in exact Talk shape.
+
+ Candidate pool hit rates only. This runs after the gate decision is
+ computed, its receipt is never a gate or selection input, and a
+ probe failure is recorded as an error receipt instead of blocking
+ the round. Probe phrasings and probe secret words are held out of
+ the Talk copy training rows.
+ """
+ from zeref_served_shape import (render_prompt,talk_copy_probe_cases,
+  talk_copy_probe_receipt)
+ cases=talk_copy_probe_cases();e=Engine(path);pools=[]
+ temps=(0.6,0.35,0.8,0.1,0.6,0.35,0.8,0.1)
+ for ci,case in enumerate(cases):
+  prompt=render_prompt(case["messages"])
+  pools.append([e.complete(prompt,max_tokens=32,temperature=t,
+   seed=9100+ci*16+j) for j,t in enumerate(temps)])
+ del e
+ receipt=talk_copy_probe_receipt(cases,pools)
+ receipt["candidate_pool"]={"draws_per_case":len(temps),
+  "temperatures":list(temps),"max_tokens":32,
+  "decoding":"door candidate ladder shape, report only"}
+ return receipt
 def grouped_backward(model,batch,y,m,game_n,cond):
  """Backward of the 006 batch loss (token-mean CE over ALL rows + DECISION_WEIGHT x mean decision-token CE
  over the game rows) computed in length groups. y/m are the full padded batch tensors (used only for the
@@ -1520,6 +1543,16 @@ def main(recovery=False):
  except Exception as _exc:
   served_shape_probe={"report_only":True,"gate_input":False,"error":type(_exc).__name__}
  print("ZEREF_006_SERVED_SHAPE_PROBE="+json.dumps(served_shape_probe),flush=True)
+ # Report-only Talk copy candidate probe. The gate decision above is
+ # already computed; this receipt never gates and never selects.
+ try:
+  talk_copy_probe=talk_copy_candidate_probe(temp)
+ except Exception as _exc:
+  talk_copy_probe={"schema":"zeref-talk-copy-probe/v1","report_only":True,
+   "gate_input":False,"selection_input":False,"error":type(_exc).__name__}
+ save_json(ROOT/"talk-copy-probe.json",talk_copy_probe)
+ print("ZEREF_006_TALK_COPY_PROBE="+json.dumps({k:talk_copy_probe.get(k) for k in
+  ("pool_hits","pool_draws","pool_hit_rate","cases_any_hit","cases_total","error")}),flush=True)
  report={"schema":"beastbox-zeref-resumable-training-cycle-006",
   "qbeast_id":ZEREF,"original_ibm_job_id":IBM,
   "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],
@@ -1549,6 +1582,7 @@ def main(recovery=False):
   "mouth12":MOUTH12_INFO or {"enabled":False},
   "cond54":{"enabled":bool(model.config.cond54),"gate_evaluation":"unconditioned (unchanged)","bank":COND_INFO or None,"report_only_ab_on_set_b":cond_report},
   "served_shape_probe":served_shape_probe,
+  "talk_copy_probe":talk_copy_probe,
   "rigetti_on_off":{"on_candidate":{"heldout_nll":new_held,"chat_nll":new_chat,"retention_nll":new_ret,**trial,
       "unique_actions":len({r["legal_action"] for r in trial_out if r["legal_action"]})},
     "off_control_torch_seed":control,"off_seed":control_seed},

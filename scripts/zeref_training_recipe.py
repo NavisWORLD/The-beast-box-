@@ -197,6 +197,30 @@ def is_dictionary_row(row):
     return isinstance(row, dict) and row.get("source") == DICTIONARY_SOURCE
 
 
+# Talk copy shape exposure (2026-12-26, lane F): 216 rows built in the
+# exact Talk assembly shape teach reading a secret word, senses label,
+# or teacher fact out of labelled system context. At weight 1 in a
+# pool near 10374 a round drew about 65 copy rows spread over 216, so
+# most rows were never drawn. Bounded weight 3.0, the same cap as the
+# fresh tranche and dictionary rows, gives about one expected draw
+# per copy row per candidate. Candidate selection and gate bars are
+# unchanged; this is training dose only.
+TALK_COPY_SOURCE = "zeref-talk-copy-shape"
+TALK_COPY_WEIGHT = 3.0
+
+
+def is_talk_copy_row(row):
+    return isinstance(row, dict) and row.get("source") == TALK_COPY_SOURCE
+
+
+def talk_copy_receipt(rows):
+    """Count Talk copy rows in a pool and the weight they get."""
+    count = sum(1 for row in rows or [] if is_talk_copy_row(row))
+    return {"talk_copy_rows": count,
+            "talk_copy_weight": TALK_COPY_WEIGHT if count else None,
+            "talk_copy_source": TALK_COPY_SOURCE}
+
+
 def dictionary_receipt(rows):
     """Count dictionary rows in a pool and the weight they get."""
     count = sum(1 for row in rows or [] if is_dictionary_row(row))
@@ -210,6 +234,8 @@ def row_fresh_weight(row, fresh_weight):
         return min(float(fresh_weight), FRESH_TRANCHE_WEIGHT_CAP)
     if is_dictionary_row(row):
         return DICTIONARY_WEIGHT
+    if is_talk_copy_row(row):
+        return TALK_COPY_WEIGHT
     if is_fresh_row(row):
         return float(fresh_weight)
     return 1.0

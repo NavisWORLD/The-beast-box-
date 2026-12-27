@@ -336,8 +336,17 @@ def main(dolly,out):
  # Served-shape share (Cory, fix 3). Same authored rows, about 15%, chosen by a
  # seeded hash that is not the rotation seed. Heldout, gate, and eval prompts
  # stay out of the row and out of the prior-turn pool.
- from zeref_served_shape import apply_served_shape,load_forbidden_texts,load_recorded,load_training_encoder
- served_shape=apply_served_shape(rows,set(held)|load_forbidden_texts(),load_recorded(),load_training_encoder())
+ from zeref_served_shape import apply_served_shape,build_talk_copy_rows,load_forbidden_texts,load_recorded,load_training_encoder,talk_copy_manifest
+ forbidden=set(held)|load_forbidden_texts()
+ served_shape=apply_served_shape(rows,forbidden,load_recorded(),load_training_encoder())
+ # Talk copy shape (2026-12-26, lane F): rows built by
+ # assemble_talk_messages itself, so senses, lesson, teacher,
+ # resident history, and grounded scaffold train in serving order.
+ # Screened against held, gate, and hashed heldout prompts inside
+ # build_talk_copy_rows, which fails closed without the hash screen.
+ talk_copy_rows=build_talk_copy_rows(forbidden)
+ rows+=talk_copy_rows
+ talk_copy=talk_copy_manifest(talk_copy_rows)
  from zeref_training_recipe import fresh_tranche_guard
  fresh_tranche=fresh_tranche_guard(rows,20.0,exact=True)  # fail closed at mix build if the newest tranche is lost or partial
  body="".join(json.dumps(r,sort_keys=True)+"\n" for r in rows).encode()
@@ -363,7 +372,7 @@ def main(dolly,out):
   "world_rows":len(world),"world_share":WORLD_SHARE,"world_source":"evidence/zeref-world-001/qa.jsonl (Simple English Wikipedia contributors, CC BY-SA 4.0; GSM8K Cobbe et al. 2021, MIT; per-row source+licence kept; gate/held-out overlaps removed)",
  "private_transcripts":False,"chat_test_prompts_excluded":True,
  "fresh_tranche":fresh_tranche,
- "served_shape":served_shape}
+ "served_shape":served_shape,"talk_copy_shape":talk_copy}
  if fshare>0:
   man["funny"]={"rows":len(funny),"share":fshare,"repeat":FUNNY_REPEAT,"source":str(FUNNY),
    "label":"teacher-written, not Zeref output (Grok Bot for Cory, 2026-11-21); humor-probe-heldout.jsonl never loaded"}
