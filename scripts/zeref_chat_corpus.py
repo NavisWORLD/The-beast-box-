@@ -210,7 +210,7 @@ def dictionary_slice(base_rows,held):
     "cond_cluster":r.get("cond_cluster"),"dictionary_unit":True})
    units.append(unit)
   DICTIONARY_WINDOW["dictionary_unit_rows"]=len(units)
-  return window+units
+  return window[:-len(units)]+units if units else window
  except Exception:
   DICTIONARY_WINDOW["dictionary_unit_rows"]=0
   return window
