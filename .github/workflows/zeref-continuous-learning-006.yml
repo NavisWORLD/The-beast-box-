@@ -11,6 +11,9 @@ on:
       - 'scripts/zeref_self_study_join.py'
       - 'tests/test_zeref_self_study_join.py'
       - 'scripts/zeref_served_shape.py'
+      - 'scripts/zeref_recorded_cond62_train.py'
+      - 'tests/test_recorded_cond62_training.py'
+      - 'tests/test_cond_cluster_pairing.py'
       - 'scripts/zeref_resume_parent.py'
       - 'tests/test_zeref_resume_parent.py'
       - 'tests/test_zeref_served_shape.py'
@@ -1054,6 +1057,7 @@ jobs:
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
           python -m pytest tests/test_zeref_growth_torch.py -q
+          python -m pytest tests/test_recorded_cond62_training.py tests/test_cond_cluster_pairing.py -q
       - run: python -m unittest discover -s tests -p test_zeref_study_recollection.py
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.

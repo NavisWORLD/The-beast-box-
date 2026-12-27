@@ -240,6 +240,10 @@ def extra_slice(path,frac,repeat,base_rows,held):
   if r.get("subject"):row["cond_cluster"]="subject:"+str(r["subject"])
   for k in("recorded_cond62","recorded_cond62_mask","recorded_cond_source"):
    if k in r:row[k]=r[k]
+  # Keep the already validated public producer proof through tokenization.
+  # It contains hashes/labels/tick only, never owner text or device data.
+  if "recorded_cond_proof" in (r.get("provenance") or {}):
+   row["recorded_cond_proof"]=(r["provenance"])["recorded_cond_proof"]
   out+=[row]*repeat
  if path==LESSONS_006_PATH:
   # Mark the newest ADMITTED lessons rows, not the newest file
