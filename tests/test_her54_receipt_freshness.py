@@ -118,3 +118,28 @@ def test_independent_checkpoint_proves_runner_between_receipts():
     assert check_receipt(old,NOW,checkpoint={**checkpoint,"step_at":(NOW-timedelta(seconds=481)).isoformat()})["runner_serving_fresh"] is False
     assert check_receipt(old,NOW,checkpoint={**checkpoint,"live_step":old["spark_live_step"]-1})["runner_serving_fresh"] is False
     assert check_receipt(old,NOW,checkpoint={**checkpoint,"transport":None})["runner_serving_fresh"] is False
+
+
+def test_same_runner_step_keeps_verified_clock_even_when_carrier_is_newer():
+    from scripts import zeref_spark_receipt_bridge as bridge
+    carrier = receipt(age_s=30)
+    carrier["schema"] = "onyxx-her54-receipt/v1"
+    carrier["spark_live_step_at"] = carrier["generated_at_utc"]
+    for age in (479, 481, 1801):
+        checkpoint = {
+            "schema": bridge.STEP_SCHEMA, "source": "forever-checkpoint",
+            "label": "RECORDED-derived", "clock_source": "checkpoint_payload",
+            "pin_scope": "pin-independent-runner", "checkpoint_sha256": "b"*64,
+            "state_sha256": "a"*64, "parent_state_sha256": "c"*64,
+            "live_step": carrier["spark_live_step"],
+            "step_at": (NOW-timedelta(seconds=age)).isoformat(),
+            "generated_at_utc": (NOW-timedelta(seconds=age-1)).isoformat(),
+            "transport": {"method": "github_checkpoint_blob_verified",
+                          "source_commit": "a"*40, "source_blob_sha": "b"*40,
+                          "source_bytes_sha256": "c"*64},
+        }
+        result = check_receipt(carrier, NOW, checkpoint=checkpoint)
+        assert result["runner_serving_source"] == "forever-checkpoint"
+        assert result["runner_serving_age_s"] == age
+        assert result["runner_serving_fresh"] is (age <= 480)
+        assert result["age_s"] == 30
