@@ -247,12 +247,38 @@ COND54_DROP=float(os.environ.get("ZEREF_COND54_DROP","0.5"))
 # instead of whichever tick the step counter happened to land on. This is content-KEYED, not semantic: the ticks carry no meaning
 # about the text. Gate scoring stays unconditioned either way.
 COND54_PAIR=os.environ.get("ZEREF_COND54_PAIR","time")
-if COND54_PAIR not in ("time","content"):COND54_PAIR="time"
+if COND54_PAIR not in ("time","content","cluster"):COND54_PAIR="time"
 def cond54_key(row):
  """Deterministic content key of one training row (its input token ids). Stable across runs, batches and positions."""
  return int(sha(json.dumps([int(t) for t in row["input"]],separators=(",",":")).encode())[:12],16)
+def cond54_cluster_key(row):
+ """Stable cluster key for a row, or None. Subject / dictionary POS
+ clusters are shared across train and heldout rows, unlike the
+ per-row content hash, so a conditioned heldout measurement can in
+ principle move. DERIVED assignment, not a recorded live state."""
+ c=row.get("cond_cluster") if isinstance(row,dict) else None
+ return str(c) if c else None
+def cond54_recorded(row):
+ """Exact recorded cond54 slice for a row recorded live, or None.
+ Only a finite 62-wide recorded_cond62 with a source label counts;
+ anything else is absent, never invented."""
+ if not isinstance(row,dict):return None
+ v=row.get("recorded_cond62")
+ if not (isinstance(v,(list,tuple)) and len(v)==62 and row.get("recorded_cond_source")):return None
+ try:out=[float(x) for x in v[:54]]
+ except (TypeError,ValueError):return None
+ return out if all(math.isfinite(x) for x in out) else None
 def cond54_pick(bank,row,pos):
- """Bank vector for one row: by content key (opt-in) or by batch-position time index (default, unchanged)."""
+ """Bank vector for one row. Recorded cond wins in every mode (it is
+ the state the row was actually recorded under). Cluster mode pairs
+ dictionary/subject rows deterministically by cluster; content mode
+ by per-row hash; time mode (default) by batch position."""
+ rec=cond54_recorded(row)
+ if rec is not None:return rec
+ if COND54_PAIR=="cluster":
+  ck=cond54_cluster_key(row)
+  if ck:return bank[int(sha(ck.encode())[:12],16)%len(bank)]
+  return bank[cond54_key(row)%len(bank)]
  return bank[cond54_key(row)%len(bank)] if COND54_PAIR=="content" else bank[pos%len(bank)]
 COND_INFO={}
 _COND_BANK=[]
@@ -365,7 +391,8 @@ def cond54_bank():
  COND_INFO.update({"respark":_respark_info,"spark_signal":_spark_info,"spark_signal_rows":_spark_signal_rows,"bank_rows":len(_COND_BANK),"ticks":len(rows),"first_tick":rows[0]["tick"] if rows else None,"last_tick":rows[-1]["tick"] if rows else None,
   "bank_sha256":sha(json.dumps([r["receipt_sha256"] for r in rows]).encode()),"drop":COND54_DROP,
   "label":"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark signal (state/derivative SIMULATED, respark RECORDED-derived)",
-  "pairing":("by deterministic sha256 content key of each row's token ids (opt-in ZEREF_COND54_PAIR=content; content-keyed, not semantic)" if COND54_PAIR=="content"
+  "pairing":("recorded cond62 per row where present, else deterministic sha256 cluster key (subject / dictionary part of speech; DERIVED assignment, not live state) (ZEREF_COND54_PAIR=cluster)" if COND54_PAIR=="cluster"
+   else "by deterministic sha256 content key of each row's token ids (opt-in ZEREF_COND54_PAIR=content; content-keyed, not semantic)" if COND54_PAIR=="content"
    else "by training-step time, not by meaning (no owner sensor feed in training yet)")})
  print("ZEREF_COND54_BANK="+json.dumps(COND_INFO,sort_keys=True),flush=True)
  return _COND_BANK
@@ -413,6 +440,49 @@ def cond54_ab(model,rows):
  res["content_keyed_ticks"]=run(lambda i:bank[cond54_key(rows[i])%M]);res["content_keyed_shuffled"]=run(lambda i:bank[(cond54_key(rows[i])*7+M//2+1)%M])
  res["pairing_mode"]=COND54_PAIR;res["label"]="SIMULATED spark ticks + RECORDED-derived/SIMULATED-respark vectors; report-only; gate scoring unconditioned";res["respark"]=COND_INFO.get("respark")
  res["gain_abs_sum"]=float(model.cond_gain.detach().abs().sum());res["gain_nonzero_slots"]=int((model.cond_gain.detach().abs()>1e-9).sum())
+ model.train();return res
+def cond_cluster_ab(model,rows):
+ """REPORT-ONLY conditioned measurement on heldout rows that carry a
+ cond_cluster or a recorded cond62: real pairing vs shuffled pairing
+ (cluster rotated to the next cluster / recorded vector rotated to
+ the next row) vs zeros vs unconditioned. This is a measurement with
+ a corrective action, never a gate, selection, or promotion input:
+ behavioral blockers stay disabled and a real>=shuffled result calls
+ for more cluster dose, lower cond drop, or a gradient check, not
+ for stopping growth. No claim is made from a single round."""
+ bank=cond54_bank()
+ usable=[r for r in rows if cond54_recorded(r) is not None or cond54_cluster_key(r)]
+ if not (bank and model.config.cond54 and len(usable)>=2):return None
+ clusters=sorted({cond54_cluster_key(r) for r in usable if cond54_cluster_key(r)})
+ rotate={c:clusters[(i+1)%len(clusters)] for i,c in enumerate(clusters)} if len(clusters)>1 else {}
+ def real(r):return cond54_pick(bank,r,0)
+ def shuffled(r):
+  recs=[cond54_recorded(x) for x in usable]
+  if cond54_recorded(r) is not None:
+   i=usable.index(r);return recs[(i+1)%len(usable)] or real(r)
+  ck=cond54_cluster_key(r)
+  if ck in rotate:return bank[int(sha(rotate[ck].encode())[:12],16)%len(bank)]
+  return bank[(cond54_key(r)*7+len(bank)//2+1)%len(bank)]
+ model.eval();res={}
+ def run(pick):
+  tot=0.
+  with torch.inference_mode():
+   for r in usable:
+    x=torch.tensor([r["input"]]);y=torch.tensor([r["target"]])
+    c=None if pick is None else torch.tensor(assemble_cond_rows(model,[pick(r)]),dtype=torch.float32)
+    tot+=float(model(x,targets=y,**({} if c is None else {"condition54":c}))["loss"])
+  return tot/len(usable)
+ res["unconditioned"]=run(None);res["zeros"]=run(lambda r:[0.]*54)
+ res["real"]=run(real);res["shuffled"]=run(shuffled)
+ res.update({"rows":len(usable),"clusters":clusters,
+  "recorded_rows":sum(1 for r in usable if cond54_recorded(r) is not None),
+  "real_minus_shuffled_nats":res["real"]-res["shuffled"],
+  "real_below_shuffled":res["real"]<res["shuffled"],
+  "report_only":True,"gate_input":False,"selection_input":False,
+  "promotion_input":False,"blocker":False,
+  "corrective_action":("none; keep measuring" if res["real"]<res["shuffled"] else
+   "real not below shuffled: raise cluster/recorded dose, lower ZEREF_COND54_DROP for paired rows, verify cond_in gradient norms; do not block growth or promotion on this measurement"),
+  "label":"conditioned heldout measurement; cluster pairing DERIVED deterministic assignment, recorded rows RECORDED cond62; gate scoring unconditioned unchanged"})
  model.train();return res
 EMA_DECAY=float(os.environ.get("ZEREF_006_EMA_DECAY","0.98"))  # 008 steadier training (0 = off)
 GRAD_CKPT=os.environ.get("ZEREF_006_GRAD_CKPT","1") not in ("0","false","False","")  # 2026-11-18 memory fix: rounds died of trainer RAM (14.8 GB on a 16 GB runner); checkpointing keeps the math, drops the retained t x t attention
@@ -1425,6 +1495,15 @@ def main(recovery=False):
  new_chat_b=pair_nll(model,chat_b)
  try:cond_report=cond54_ab(model,chat_b)  # report-only; gate numbers above are unconditioned
  except Exception as exc:cond_report={"error":type(exc).__name__}
+ try:
+  _held=[json.loads(x) for x in Path("evidence/zeref-lessons-006/heldout.jsonl").read_text().splitlines() if x.strip()]
+  _rows=[]
+  for _r in _held:
+   _f=tokenizer.encode(f"user: {_r['user']}\nassistant:",add_bos=True);_t=tokenizer.encode(" "+(_r.get("reference_answer") or ""),add_eos=True)
+   _rows.append({"input":(_f+_t)[:-1],"target":[-100]*(len(_f)-1)+_t,
+    "cond_cluster":"subject:"+str(_r["subject"]) if _r.get("subject") else None})
+  cond_cluster_report=cond_cluster_ab(model,_rows)  # measurement only; heldout never trained on
+ except Exception as exc:cond_cluster_report={"error":type(exc).__name__,"report_only":True,"gate_input":False,"blocker":False}
  # Candidate evaluation must NEVER use the heldout actions as training targets.
  temp=ROOT/"unreviewed-candidate"
  if recovery:kept_at=recovery_progress["applied_optimizer_steps"]
@@ -1591,7 +1670,7 @@ def main(recovery=False):
     "chat_gate_public14k_ref_nll":public_ref_chat,"chat_metric":"fix-003 per-pair mean (same as rawrphos_chat_eval.ref_nll), no margin","character_check":{k:character[k] for k in("warmth_delta","no_rude_or_unsafe_regression")},"chat_gate_rule":"fix-002: not worse than the public-pin parent (absolute); promotion additionally requires rawrphos_chat_eval not worse than 14000 AND ref_nll below the current pin","lr_schedule":"cosine to %d%% of lr"%round(SEL["lr_min_fraction"]*100),"loss_weighting":LOSS_WEIGHTING,"best_in_cycle":True,"fresh_train_rows":len(train)},
   "rigetti_batch_order":rigetti,
   "mouth12":MOUTH12_INFO or {"enabled":False},
-  "cond54":{"enabled":bool(model.config.cond54),"gate_evaluation":"unconditioned (unchanged)","bank":COND_INFO or None,"report_only_ab_on_set_b":cond_report},
+  "cond54":{"enabled":bool(model.config.cond54),"gate_evaluation":"unconditioned (unchanged)","bank":COND_INFO or None,"report_only_ab_on_set_b":cond_report,"conditioned_measurement_lessons_heldout":cond_cluster_report},
   "served_shape_probe":served_shape_probe,
   "talk_copy_probe":talk_copy_probe,
   "rigetti_on_off":{"on_candidate":{"heldout_nll":new_held,"chat_nll":new_chat,"retention_nll":new_ret,**trial,

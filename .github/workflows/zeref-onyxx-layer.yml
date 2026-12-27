@@ -179,6 +179,8 @@ jobs:
           echo "spark tick bytes: $(wc -c < build/onyxx/spark-ticks.jsonl) (SIMULATED, rigetti.sim.qvm)"
       - name: Run one Onyxx cycle and publish its ledger pointers
         id: cycle
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           if git fetch --quiet --depth 1 origin zeref-appetite-loop; then
@@ -187,6 +189,8 @@ jobs:
           if [ -f onyxx-data/zeref/onyxx-state.json ]; then
             python3 scripts/zeref_state_sync.py --a onyxx-data/zeref/onyxx-state.json --b build/onyxx/appetite-state.json --out build/onyxx/merged-state.json || true
           fi
+          # Resolve the current public commit and verify the content blob;
+          # raw branch fallback cannot renew the original runner timestamp.
           GH_TOKEN="${{ github.token }}" python3 scripts/zeref_spark_receipt_bridge.py --fetch-public --out build/onyxx/spark-receipt.json
           args=(--state-out onyxx-data/zeref/onyxx-state.json --out build/onyxx/record.json --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --dice-table build/onyxx/quantum-dice-table.bin)
           if [ -s build/onyxx/merged-state.json ]; then args+=(--state-in build/onyxx/merged-state.json);

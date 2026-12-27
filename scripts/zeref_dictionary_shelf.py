@@ -596,6 +596,15 @@ _FORM_OF_MARKERS = (
     "obsolete form of", "archaic form of",
     "alternative spelling of", "misspelling of", "rare form of",
     "inflection of",
+    # Tranche 15 audit, 2026-12-27: abbreviation, clipping, letter-name
+    # and code-name senses were the largest auto-detectable skip class
+    # in 900 frequency-ordered candidates. Defer them in code so an
+    # autonomous run skips them instead of teaching them.
+    "abbreviation of", "initialism of", "acronym of",
+    "contraction of", "clipping of", "roman numeral",
+    "name of the latin script letter", "radiotelephony",
+    "letter of the greek alphabet", "uncommon spelling of",
+    "standard spelling of", "gerund of", "action of the verb",
 )
 
 
@@ -757,38 +766,60 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
     return {"entry": chosen, "deferred": deferred}
 
 
-def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
-    """Everyday English definition for one word, CC-BY-SA.
+def fetch_wiktionary_result(word: str, opener=None) -> dict:
+    """Full sense-selection result for one word, CC-BY-SA.
 
     Sense selection is semantic-fit, not first-valid: wrong first
     senses are deferred with reasons (see select_wiktionary_sense)
-    and a word with no fit sense returns None so ingest skips it
-    instead of teaching a wrong meaning.
+    and a word with no fit sense returns entry None so ingest skips
+    it instead of teaching a wrong meaning. Deferred reasons ride
+    the result so a run receipts why each sense was not chosen.
     """
     url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
            + urllib.request.quote(word))
     request = urllib.request.Request(
-        url, headers={"User-Agent": "beast-box-dictionary-shelf/1.0"})
+        url, headers={"User-Agent": "beast-box-dictionary-shelf/1.0 "
+                      "(https://github.com/NavisWORLD/The-beast-box-)"})
     open_fn = opener or urllib.request.urlopen
     with open_fn(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    return select_wiktionary_sense(word, payload)["entry"]
+    return select_wiktionary_sense(word, payload)
+
+
+def fetch_wiktionary_entry(word: str, opener=None) -> dict | None:
+    """Everyday English definition entry for one word, or None."""
+    return fetch_wiktionary_result(word, opener=opener)["entry"]
 
 
 def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
-                    fetcher=None) -> dict:
-    """Bounded-rate ingest: at most cap new entries, exactly once."""
-    fetch = fetcher or fetch_wiktionary_entry
-    have = {(e["word"], e.get("part_of_speech") or "")
-            for e in existing if validate_entry(e)}
-    added, skipped, failed, deferred = [], 0, [], []
+                    fetcher=None, excluded=None,
+                    attempt_cap: int | None = None) -> dict:
+    """Bounded-rate ingest: at most cap new entries, exactly once.
+
+    Excluded words (skipped-no-fit, heldout prompt words) are never
+    fetched. attempt_cap bounds fetches per run so a run over the
+    whole remaining set cannot scan unboundedly when many words have
+    no fit sense; the default is three attempts per cap slot, the
+    audited tranche 15 ratio was 900 attempts for 500 kept.
+    No-fit words are receipted apart from fetch errors: a no-fit word
+    is accounted in skipped-no-fit, an errored word is retried next
+    run and never accounted as skipped.
+    """
+    fetch = fetcher or fetch_wiktionary_result
+    have = {e["word"] for e in existing if validate_entry(e)}
+    excluded = {str(w).strip().lower() for w in (excluded or [])}
+    if attempt_cap is None:
+        attempt_cap = cap * 3
+    added, skipped, failed, deferred, no_fit = [], 0, [], [], []
+    attempts = 0
     for word in words:
-        if len(added) >= cap:
+        if len(added) >= cap or attempts >= attempt_cap:
             break
         word = str(word).strip().lower()
-        if not word or any(w == word for w, _ in have):
+        if not word or word in have or word in excluded:
             skipped += 1
             continue
+        attempts += 1
         try:
             fetched = fetch(word)
             if isinstance(fetched, dict) and "deferred" in fetched:
@@ -801,13 +832,99 @@ def ingest_wordlist(words, existing, cap: int = DEFAULT_INGEST_CAP,
             failed.append({"word": word, "error": type(exc).__name__})
             continue
         if entry is None:
-            failed.append({"word": word, "error": "no_valid_definition"})
+            no_fit.append(word)
             continue
         added.append(entry)
-        have.add((entry["word"], entry.get("part_of_speech") or ""))
+        have.add(entry["word"])
     return {"added": added, "skipped": skipped, "failed": failed,
-            "deferred": deferred,
+            "no_fit": no_fit, "deferred": deferred,
+            "attempts": attempts, "attempt_cap": attempt_cap,
             "cap": cap, "counts": shelf_counts(list(existing) + added)}
+
+
+def _is_inflection(word: str, whole: set) -> bool:
+    """Obvious inflection of another whole-set word, not a headword."""
+    stems = set()
+    if word.endswith("ies") and len(word) > 4:
+        stems.add(word[:-3] + "y")
+    if word.endswith("es"):
+        stems.update({word[:-2], word[:-1]})
+    elif word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        stems.add(word[:-1])
+    if word.endswith("ing") and len(word) > 5:
+        stems.update({word[:-3], word[:-3] + "e"})
+        if len(word) > 6 and word[-4] == word[-5]:
+            stems.add(word[:-4])
+    if word.endswith("ed") and len(word) > 4:
+        stems.update({word[:-2], word[:-1]})
+        if len(word) > 5 and word[-3] == word[-4]:
+            stems.add(word[:-3])
+    if word.endswith("ly") and len(word) > 4:
+        stems.add(word[:-2])
+    return any(stem in whole and stem != word for stem in stems)
+
+
+def candidate_words(whole_words, existing, skipped_words,
+                    heldout_hashes=None, frequency_words=None) -> list:
+    """Next ingest candidates, deterministic, screens first.
+
+    Whole-set words not on the shelf, not in skipped-no-fit, and not
+    heldout prompt words, in frequency order when a frequency list is
+    supplied locally, else whole-set order. Shape and inflection
+    filters keep the attempt budget on headwords. The frequency list
+    is a local ordering input only; it is never written to the shelf.
+    """
+    whole = list(whole_words)
+    whole_set = set(whole)
+    have = {e["word"] for e in existing if validate_entry(e)}
+    skipped = {str(w) for w in (skipped_words or [])}
+    held = set()
+    if heldout_hashes:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import prompt_is_heldout
+        held = {w for w in whole
+                if prompt_is_heldout(f"What does {w} mean?",
+                                     heldout_hashes)}
+    ordered = []
+    seen = set()
+    source = list(frequency_words or []) + whole
+    for word in source:
+        word = str(word).strip().lower()
+        if word in seen or word not in whole_set:
+            continue
+        seen.add(word)
+        if word in have or word in skipped or word in held:
+            continue
+        if not 3 <= len(word) <= 12 or "'" in word or "-" in word:
+            continue
+        if not re.search(r"[aeiouy]", word):
+            continue
+        if _is_inflection(word, whole_set):
+            continue
+        ordered.append(word)
+    return ordered
+
+
+def update_manifest_counts(manifest: dict, entries: list,
+                           whole_words: list, skipped_words: list,
+                           tranche: int, skipped_added: int) -> dict:
+    """Recount manifest totals from the files, preserving prose.
+
+    Counts are derived, never hand typed: entries, license and source
+    tallies from shelf_counts, coverage from whole_set_coverage.
+    Vocab gap and note prose stay the landing lane's to refresh.
+    """
+    counts = shelf_counts(entries)
+    manifest = dict(manifest)
+    manifest["tranche"] = tranche
+    manifest["entries"] = counts["entries"]
+    manifest["invalid"] = counts["invalid"]
+    manifest["by_license"] = counts["by_license"]
+    manifest["by_source"] = counts["by_source"]
+    manifest["coverage"] = whole_set_coverage(
+        entries, whole_words, skipped_no_fit=skipped_words)
+    manifest[f"skipped_no_fit_tranche_{tranche}"] = skipped_added
+    return manifest
 
 
 def load_entries(path: Path) -> list:
@@ -824,6 +941,24 @@ def main(argv=None) -> int:
     ap.add_argument("--ingest-words",
                     help="wordlist file, one word per line, bounded ingest")
     ap.add_argument("--ingest-cap", type=int, default=DEFAULT_INGEST_CAP)
+    ap.add_argument("--attempt-cap", type=int, default=None,
+                    help="max fetches this run, default 3x ingest cap")
+    ap.add_argument("--whole-set",
+                    default="evidence/zeref-dictionary-shelf/"
+                            "whole-set-wordlist.txt")
+    ap.add_argument("--skipped",
+                    default="evidence/zeref-dictionary-shelf/"
+                            "skipped-no-fit.jsonl")
+    ap.add_argument("--manifest",
+                    default="evidence/zeref-dictionary-shelf/manifest.json")
+    ap.add_argument("--tranche", type=int, default=None,
+                    help="tranche number for skipped rows and manifest")
+    ap.add_argument("--candidates-from-whole-set", action="store_true",
+                    help="generate candidates from the whole set minus "
+                         "shelf, skipped-no-fit and heldout prompts")
+    ap.add_argument("--frequency-file",
+                    help="local frequency-ordered wordlist for candidate "
+                         "ordering only, never written to the shelf")
     ap.add_argument("--admit", action="store_true",
                     help="admit bounded definition lessons to talk data")
     ap.add_argument("--cap", type=int, default=DEFAULT_LESSON_CAP)
@@ -837,17 +972,65 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     entries_path = Path(args.entries)
     entries = load_entries(entries_path)
-    if args.ingest_words:
-        words = Path(args.ingest_words).read_text(
-            encoding="utf-8").splitlines()
-        result = ingest_wordlist(words, entries, cap=args.ingest_cap)
+    if args.ingest_words or args.candidates_from_whole_set:
+        skipped_path = Path(args.skipped)
+        skipped_rows = load_entries(skipped_path)
+        skipped_words = [str(r.get("word") or "") for r in skipped_rows]
+        whole_words = Path(args.whole_set).read_text(
+            encoding="utf-8").split() if Path(args.whole_set).is_file() else []
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import heldout_prompt_hashes
+        if args.candidates_from_whole_set:
+            frequency = None
+            if args.frequency_file:
+                frequency = Path(args.frequency_file).read_text(
+                    encoding="utf-8").split()
+            words = candidate_words(
+                whole_words, entries, skipped_words,
+                heldout_hashes=heldout_prompt_hashes(),
+                frequency_words=frequency)
+        else:
+            words = Path(args.ingest_words).read_text(
+                encoding="utf-8").splitlines()
+        result = ingest_wordlist(
+            words, entries, cap=args.ingest_cap,
+            excluded=skipped_words, attempt_cap=args.attempt_cap)
         entries_path.parent.mkdir(parents=True, exist_ok=True)
         with entries_path.open("a", encoding="utf-8") as fh:
             for entry in result["added"]:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        tranche = args.tranche
+        if tranche is None and Path(args.manifest).is_file():
+            tranche = int(json.loads(Path(args.manifest).read_text(
+                encoding="utf-8")).get("tranche") or 0) + 1
+        skipped_added = 0
+        if result["no_fit"]:
+            skipped_path.parent.mkdir(parents=True, exist_ok=True)
+            with skipped_path.open("a", encoding="utf-8") as fh:
+                for word in result["no_fit"]:
+                    fh.write(json.dumps({
+                        "word": word, "reason": "no_valid_definition",
+                        "tranche": tranche,
+                        "note": "skipped rather than taught wrong; "
+                                "remains in whole-set denominator"},
+                        ensure_ascii=False) + "\n")
+                    skipped_added += 1
+        if whole_words and Path(args.manifest).is_file():
+            manifest = json.loads(Path(args.manifest).read_text(
+                encoding="utf-8"))
+            manifest = update_manifest_counts(
+                manifest, entries + result["added"], whole_words,
+                skipped_words + result["no_fit"], tranche, skipped_added)
+            Path(args.manifest).write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8")
         receipt = {"ingested": len(result["added"]),
                    "skipped": result["skipped"],
+                   "no_fit": result["no_fit"],
                    "failed": result["failed"],
+                   "attempts": result["attempts"],
+                   "attempt_cap": result["attempt_cap"],
+                   "tranche": tranche,
                    "counts": result["counts"]}
         print("ZEREF_DICTIONARY_INGEST " + json.dumps(receipt))
         if args.out:

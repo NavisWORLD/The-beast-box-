@@ -1,0 +1,57 @@
+name: Zeref dictionary ingest (whole-set cursor)
+# Autonomous continuation toward the whole named dictionary.
+# Each run ingests the next bounded tranche and opens a PR for audit.
+# Wrong-sense audit remains required before merge; behavioral
+# measurements never block growth, technical integrity stays exact.
+on:
+  schedule:
+    - cron: '47 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      ingest_cap:
+        description: 'Max new entries this run'
+        required: false
+        default: '500'
+      attempt_cap:
+        description: 'Max candidate words attempted this run'
+        required: false
+        default: '900'
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: zeref-dictionary-ingest
+  cancel-in-progress: false
+  queue: max
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ingest next whole-set tranche
+        run: |
+          python3 scripts/zeref_dictionary_shelf.py \
+            --candidates-from-whole-set \
+            --ingest-cap "${{ inputs.ingest_cap || '500' }}" \
+            --attempt-cap "${{ inputs.attempt_cap || '900' }}" \
+            --out dictionary-ingest-receipt.json
+          cat dictionary-ingest-receipt.json
+      - name: Open audit PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'zeref-dictionary-ingest[bot]'
+          git config user.email 'zeref-dictionary-ingest@users.noreply.github.com'
+          BRANCH="zeref/dictionary-ingest-${{ github.run_id }}"
+          git checkout -b "$BRANCH"
+          git add evidence/zeref-dictionary-shelf/
+          git diff --cached --quiet && { echo "no new entries"; exit 0; }
+          git commit -m "zeref dictionary ingest tranche ${{ github.run_id }}"
+          git push origin "$BRANCH"
+          gh pr create --head "$BRANCH" --base main \
+            --title "Zeref dictionary ingest ${{ github.run_id }}" \
+            --body "Bounded whole-set ingest. Audit every definition for everyday sense, move wrong senses to skipped-no-fit, recount manifest and test counts, then merge on green technical checks. License and source URL ride every entry."

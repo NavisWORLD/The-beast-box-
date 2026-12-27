@@ -184,12 +184,12 @@ class TalkCopyShapeTest(unittest.TestCase):
         from scripts.zeref_training_recipe import (
             TALK_COPY_WEIGHT, is_talk_copy_row, row_fresh_weight,
             talk_copy_receipt)
-        self.assertEqual(TALK_COPY_WEIGHT, 3.0)
+        self.assertEqual(TALK_COPY_WEIGHT, 6.0)
         self.assertTrue(is_talk_copy_row(self.rows[0]))
-        self.assertEqual(row_fresh_weight(self.rows[0], 20.0), 3.0)
+        self.assertEqual(row_fresh_weight(self.rows[0], 20.0), 6.0)
         receipt = talk_copy_receipt(self.rows)
         self.assertEqual(receipt["talk_copy_rows"], len(self.rows))
-        self.assertEqual(receipt["talk_copy_weight"], 3.0)
+        self.assertEqual(receipt["talk_copy_weight"], 6.0)
 
 
 class TalkCopyProbeTest(unittest.TestCase):

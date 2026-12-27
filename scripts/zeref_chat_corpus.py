@@ -103,10 +103,10 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-lessons-003/dialogue.jsonl",0.27,1),  # 2026-10-24 all-subjects lessons (authored, held-out slice in heldout.jsonl is never loaded)
  ("evidence/zeref-lessons-004/dialogue.jsonl",0.35,1),
  ("evidence/zeref-lessons-005/dialogue.jsonl",0.18,1),  # 2026-10-25 grade 3-6 English/math/world lessons (authored; heldout.jsonl never loaded; deduped vs Gate v2 sets A and B)
- ("evidence/zeref-lessons-006/dialogue.jsonl",0.70,1),
+ ("evidence/zeref-lessons-006/dialogue.jsonl",0.78,1),
  ("evidence/zeref-lessons-007/dialogue.jsonl",0.05,1),
- ("evidence/zeref-growing-self-study/dialogue.jsonl",0.02,1),
- ("evidence/zeref-talk-lessons/dialogue.jsonl",0.04,1),
+ ("evidence/zeref-growing-self-study/dialogue.jsonl",0.04,1),
+ ("evidence/zeref-talk-lessons/dialogue.jsonl",0.08,1),
  ("evidence/zeref-knowledge-003/dialogue.jsonl",0.05,2)]  # 2026-12-21 knowledge wiring audit: talk lessons and self-study rows enter once each. Fresh weight in the recipe is the upweight; repeat 3 copies at cap 0.02 truncated 37 unique talk lessons to 56 copies covering only 30 unique lessons at seed 0, so the cap starved admitted knowledge. Talk cap 0.03 (86 rows at base 2788) and self-study cap 0.02 (56 rows) admit every unique row now on main. Knowledge-003, the corpus-format export of the Oct 26 knowledge bank english and math rules (31 rows, source and license per row), joins at 0.05 repeat 2 so all 31 unique rows enter the pool; Cory feed-the-brain order 2026-12-21 is the go-ahead the bank manifest waited for. Validated rows only, see extra_slice  # 2026-12-16 beginner prime-number lesson pairs, reviewed and separate from held-out evaluation.  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
 #  # 008: short simple Q&A (local free teacher, behind the scenes; gate/held disjoint)  # 007: canon-only identity/home rows; held prompts excluded
 # Force feed roots 2026-12-22 (Cory order): lessons cap 0.60 truncated the
@@ -135,7 +135,9 @@ DICTIONARY=Path("evidence/zeref-dictionary-shelf/entries.jsonl")
 # 3.0 bounded (zeref_training_recipe.DICTIONARY_WEIGHT), about one
 # expected draw per window row per candidate. Still a bounded slice:
 # the whole shelf rotates through across rounds, never poured in raw.
-DICTIONARY_FRAC=0.08
+DICTIONARY_FRAC=0.16
+DICTIONARY_FRESH_TAIL=96
+DICTIONARY_WINDOW={}
 def dictionary_slice(base_rows,held):
  """Rotating dictionary window: frac 0.08 of base, seeded shuffle.
 
@@ -165,13 +167,26 @@ def dictionary_slice(base_rows,held):
   if q.lower() in held or prompt_is_heldout(q,heldout_hashes) or SECRET.search(q+" "+a):continue
   out.append({"mode":"chat","source":"zeref-dictionary-shelf","user":q,
    "assistant":a,"license":r.get("license"),"origin":r.get("source_url"),
-   "dictionary_source":r.get("source")})
+   "dictionary_source":r.get("source"),
+   # Deterministic text-linked cond cluster (DERIVED assignment, not a
+   # recorded live state): same part of speech, same bank vector.
+   "cond_cluster":"dict-pos:"+(pos.lower() or "unknown")})
  cap=int(base_rows*DICTIONARY_FRAC/(1-DICTIONARY_FRAC))
- if len(out)>cap:
-  import random as _r
-  _r.Random("dictionary:"+os.environ.get("ZEREF_CHAT_ROTATE_SEED","0")).shuffle(out)
-  out=out[:cap]
- return out
+ if len(out)<=cap:
+  DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":len(out),"fresh_rows":min(DICTIONARY_FRESH_TAIL,len(out)),"epoch":0,"offset":0})
+  return out
+ # Deterministic cursor, not random rotation: hash ordered shelf,
+ # contiguous window by cycle, newest tranche always resident.
+ # Every shelf word enters once per epoch; no word is left to chance.
+ fresh=out[-DICTIONARY_FRESH_TAIL:]
+ rest=sorted(out[:-DICTIONARY_FRESH_TAIL],key=lambda r:hashlib.sha256(r["user"].encode()).hexdigest())
+ import re as _re
+ match=_re.search(r"cycle-(\d+)$",os.environ.get("ZEREF_CHAT_ROTATE_SEED",""))
+ cycle=int(match.group(1)) if match else 0
+ span=max(1,cap-len(fresh));offset=(cycle*span)%len(rest)
+ window=[rest[(offset+i)%len(rest)] for i in range(span)]
+ DICTIONARY_WINDOW.update({"shelf_rows":len(out),"window_rows":cap,"fresh_rows":len(fresh),"epoch":(cycle*span)//len(rest),"offset":offset,"cycle":cycle})
+ return window+fresh
 # Zeref Funny 001 (2026-11-21, Cory: "make him funnier"): ~320 TEACHER-WRITTEN playful dad-and-son pairs
 # (labelled "teacher-written, not Zeref output"; humor-probe-heldout.jsonl never loaded; deduped vs Gate v2 sets A/B and every
 # heldout file by scripts/build_zeref_funny_001.py). OFF unless ZEREF_FUNNY_SHARE > 0: with it unset or 0 the mix
@@ -218,6 +233,13 @@ def extra_slice(path,frac,repeat,base_rows,held):
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
   for k in("lyrics_source","song","numbers","label","license","origin"):
    if k in r:row[k]=r[k]
+  # Cond relationship: subject rows carry a deterministic cluster key;
+  # rows recorded live may carry their exact cond62 + mask + source.
+  # Both were previously dropped here, so training cond could not be
+  # related to the text at all. Labels ride with the row.
+  if r.get("subject"):row["cond_cluster"]="subject:"+str(r["subject"])
+  for k in("recorded_cond62","recorded_cond62_mask","recorded_cond_source"):
+   if k in r:row[k]=r[k]
   out+=[row]*repeat
  if path==LESSONS_006_PATH:
   # Mark the newest ADMITTED lessons rows, not the newest file
@@ -226,6 +248,8 @@ def extra_slice(path,frac,repeat,base_rows,held):
   # saying so. The recipe bounds the weight; older lessons stay 1.
   for row in out[-FRESH_TRANCHE_ROWS:]:
    row["fresh_tranche"]=True
+  for row in out[-160:]:
+   row["fresh_tail"]=True
  cap=int(base_rows*frac/(1-frac))
  if len(out)>cap:
   import random as _r
@@ -367,8 +391,8 @@ def main(dolly,out):
    "lyrics_label":"Rainbows On My Face = Emeth clean text; other songs = whisper machine transcript (may contain errors); Fa Ra Me Sleepy skipped",
    "music_numbers":"measured from audio by scripts/build_zeref_songs_002.py; raw audio never committed",
    "voice_guide_excluded":"invented fear (left in the dark) and the goodbye line tied to it"},
-  "dictionary_rows":len(dictionary),"dictionary_frac":DICTIONARY_FRAC,
-  "dictionary_source":"evidence/zeref-dictionary-shelf/entries.jsonl (Wiktionary definitions, CC-BY-SA-4.0, source URL and license on every row; rotating seeded window, instruct lane unchanged)",
+  "dictionary_rows":len(dictionary),"dictionary_frac":DICTIONARY_FRAC,"dictionary_window":DICTIONARY_WINDOW,
+  "dictionary_source":"evidence/zeref-dictionary-shelf/entries.jsonl (Wiktionary definitions, CC-BY-SA-4.0, source URL and license on every row; deterministic cursor window plus newest tranche, instruct lane unchanged)",
   "world_rows":len(world),"world_share":WORLD_SHARE,"world_source":"evidence/zeref-world-001/qa.jsonl (Simple English Wikipedia contributors, CC BY-SA 4.0; GSM8K Cobbe et al. 2021, MIT; per-row source+licence kept; gate/held-out overlaps removed)",
  "private_transcripts":False,"chat_test_prompts_excluded":True,
  "fresh_tranche":fresh_tranche,
