@@ -30,4 +30,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check published HER54 receipt freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python scripts/her54_receipt_freshness.py --max-age-s 5400 --require-runner-serving

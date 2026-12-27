@@ -65,27 +65,56 @@ def test_her54_pass_does_not_make_stale_runner_serve():
     assert check_receipt(receipt(), NOW)["runner_serving_fresh"] is False
 
 
+def test_watchdog_uses_independent_verified_source_without_renewing_her54(monkeypatch, capsys):
+    import json
+    import scripts.her54_receipt_freshness as watchdog
+    import scripts.zeref_spark_receipt_bridge as bridge
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    old = receipt(age_s=600)
+    old["generated_at_utc"] = (now - timedelta(seconds=600)).isoformat()
+    old["spark_live_step_at"] = old["generated_at_utc"]
+    independent = {
+        "schema": bridge.STEP_SCHEMA, "source": "forever-checkpoint",
+        "label": "RECORDED-derived", "clock_source": "checkpoint_payload",
+        "pin_scope":"pin-independent-runner", "checkpoint_sha256":"b"*64,
+        "state_sha256":"c"*64, "parent_state_sha256":"d"*64,
+        "transport":{"method":"github_checkpoint_blob_verified","source_commit":"a"*40,
+                     "source_blob_sha":"b"*40,"source_bytes_sha256":"c"*64},
+        "live_step": old["spark_live_step"]+1,
+        "step_at":(now-timedelta(seconds=100)).isoformat(),
+        "generated_at_utc":(now-timedelta(seconds=99)).isoformat(),
+    }
+    monkeypatch.setattr(bridge, "fetch_public_receipt", lambda **kw: old)
+    monkeypatch.setattr(bridge, "fetch_checkpoint", lambda **kw: bridge.normalized_checkpoint(independent))
+    assert watchdog.main(["--require-runner-serving"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["runner_serving_source"] == "forever-checkpoint"
+    assert result["age_s"] >= 600 and result["runner_serving_age_s"] < 101
+    monkeypatch.setattr(bridge, "fetch_checkpoint", lambda **kw: None)
+    assert watchdog.main(["--require-runner-serving"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["runner_serving_status"] == "STALE"
+    assert result["independent_checkpoint_status"] == "UNAVAILABLE"
+
+
 def test_independent_checkpoint_proves_runner_between_receipts():
-    # Receipt step timestamp is 600s old (600s publish cadence) but the
-    # independent checkpoint is 120s old: runner serving is FRESH under
-    # the unchanged 480s bound.
+    from scripts import zeref_spark_receipt_bridge as bridge
     old = receipt(age_s=600)
     old["spark_live_step_at"] = old["generated_at_utc"]
-    checkpoint = {
-        "schema": "zeref-runner-checkpoint/v1",
-        "source": "forever-checkpoint",
-        "label": "RECORDED-derived",
-        "live_step": old["spark_live_step"] + 10000,
-        "step_at": (NOW - timedelta(seconds=120)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "generated_at_utc": (NOW - timedelta(seconds=110)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "state_sha256": "a" * 64,
-    }
-    result = check_receipt(old, NOW, checkpoint=checkpoint)
+    checkpoint = {"schema":bridge.STEP_SCHEMA,"source":"forever-checkpoint",
+                  "label":"RECORDED-derived","clock_source":"checkpoint_payload",
+                  "pin_scope":"pin-independent-runner","checkpoint_sha256":"b"*64,
+                  "state_sha256":"a"*64,"parent_state_sha256":"c"*64,
+                  "live_step":old["spark_live_step"]+10000,
+                  "step_at":(NOW-timedelta(seconds=120)).isoformat(),
+                  "generated_at_utc":(NOW-timedelta(seconds=110)).isoformat(),
+                  "transport":{"method":"github_checkpoint_blob_verified","source_commit":"a"*40,
+                               "source_blob_sha":"b"*40,"source_bytes_sha256":"c"*64}}
+    result=check_receipt(old,NOW,checkpoint=checkpoint)
     assert result["runner_serving_fresh"] is True
-    assert result["runner_serving_age_s"] == 120
+    assert result["runner_serving_age_s"]==120
     assert result["runner_checkpoint_transport"] is True
-    stale = dict(checkpoint)
-    stale["step_at"] = (NOW - timedelta(seconds=481)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    assert check_receipt(old, NOW, checkpoint=stale)["runner_serving_fresh"] is False
-    regressed = dict(checkpoint, live_step=old["spark_live_step"] - 1)
-    assert check_receipt(old, NOW, checkpoint=regressed)["runner_serving_fresh"] is False
+    assert check_receipt(old,NOW,checkpoint={**checkpoint,"step_at":(NOW-timedelta(seconds=481)).isoformat()})["runner_serving_fresh"] is False
+    assert check_receipt(old,NOW,checkpoint={**checkpoint,"live_step":old["spark_live_step"]-1})["runner_serving_fresh"] is False
+    assert check_receipt(old,NOW,checkpoint={**checkpoint,"transport":None})["runner_serving_fresh"] is False
