@@ -29,35 +29,70 @@ def _respark12(chunk):
     return [lanes[i] / counts[i] if counts[i] else 0.0 for i in range(12)]
 
 
-def shadow_ab(chunk):
-    """Correct vs shuffled vs zero respark signal, shadow only.
+def shadow_ab(chunk, shuffles=32):
+    """Correct vs bit-shuffled null vs zero, shadow only.
 
-    No weight write and no attributed per-shot effect: this proves the
-    archive chunk carries a distinct RECORDED-derived 12D signal under
-    the same lane reduction the respark slots use, and that shuffling
-    the chunk changes it. Hebbian application stays with the tick
-    synapse receipts in training, never claimed here.
+    The reduction is lane_mean_mod12_shadow, an audit reduction of
+    this chunk. It is not the production spark transform and does
+    not prove a slot signal or Hebbian effect. Thirty-two seeded bit
+    shuffles give a null distribution for norm and cosine. No weight
+    write is claimed here.
     """
     correct = _respark12(chunk)
-    shuffled_bytes = bytearray(chunk)
-    random.Random(hashlib.sha256(chunk).hexdigest()).shuffle(shuffled_bytes)
-    shuffled = _respark12(bytes(shuffled_bytes))
+    bits = bytearray()
+    for byte in chunk:
+        bits.extend((byte >> bit) & 1 for bit in range(8))
+    rng = random.Random(hashlib.sha256(chunk).hexdigest())
+
     def norm(v):
         return math.sqrt(sum(x * x for x in v))
-    denom = norm(correct) * norm(shuffled)
-    cosine = (sum(a * b for a, b in zip(correct, shuffled)) / denom
+
+    correct_norm = norm(correct)
+    shuffled_norms = []
+    cosines = []
+    first_shuffled = None
+    for _ in range(max(1, int(shuffles))):
+        shuffled_bits = bytearray(bits)
+        rng.shuffle(shuffled_bits)
+        lanes = [0] * 12
+        counts = [0] * 12
+        for i, bit in enumerate(shuffled_bits):
+            lane = i % 12
+            lanes[lane] += 1 if bit else -1
+            counts[lane] += 1
+        shuffled = [lanes[i] / counts[i] if counts[i] else 0.0
+                    for i in range(12)]
+        if first_shuffled is None:
+            first_shuffled = shuffled
+        shuffled_norm = norm(shuffled)
+        shuffled_norms.append(shuffled_norm)
+        denom = correct_norm * shuffled_norm
+        if denom:
+            cosines.append(
+                sum(a * b for a, b in zip(correct, shuffled)) / denom)
+    denom = correct_norm * norm(first_shuffled)
+    cosine = (sum(a * b for a, b in zip(correct, first_shuffled)) / denom
               if denom else None)
     return {
         "mode": "shadow",
         "applied": False,
         "label": "RECORDED-derived",
         "slots": "42-53",
-        "correct_norm": norm(correct),
-        "shuffled_norm": norm(shuffled),
+        "reduction": "lane_mean_mod12_shadow",
+        "production_transform": False,
+        "correct_norm": correct_norm,
+        "shuffled_norm": norm(first_shuffled),
+        "shuffle_count": len(shuffled_norms),
+        "shuffled_norm_mean": sum(shuffled_norms) / len(shuffled_norms),
+        "shuffled_norm_max": max(shuffled_norms),
+        "correct_norm_rank_among_shuffles": 1 + sum(
+            1 for value in shuffled_norms if value >= correct_norm),
+        "cosine_mean": sum(cosines) / len(cosines) if cosines else None,
         "zero_norm": 0.0,
         "correct_shuffled_cosine": cosine,
         "weight_write": False,
-        "note": "signal A/B only; no Hebbian weight effect claimed",
+        "note": "shadow lane-mean A/B only; no production slot signal "
+                "or Hebbian weight effect claimed",
     }
 
 
@@ -67,6 +102,15 @@ def scan(table, tick, prior=None):
         raise ValueError("invalid cycle")
     cursor, parent = 0, "genesis"
     if prior is not None:
+        if not isinstance(prior, dict):
+            raise ValueError("invalid cursor parent")
+        required = {"seal", "table_sha256", "proof_sha256", "schema",
+                    "tick", "lifetime_bytes"}
+        if not required.issubset(prior):
+            raise ValueError("invalid cursor parent fields")
+        if type(prior["tick"]) is not int or type(
+                prior["lifetime_bytes"]) is not int:
+            raise ValueError("invalid cursor parent types")
         fields = dict(prior)
         parent = fields.pop("seal")
         if (digest(fields) != parent or fields["table_sha256"] != dice.TABLE_SHA256
@@ -104,6 +148,7 @@ def scan(table, tick, prior=None):
                epoch=epoch, start_bit=start * 8, end_bit_exclusive=end * 8,
                chunk_sha256=hashlib.sha256(chunk).hexdigest(), chunk_ones=ones,
                total=dice.TABLE_BITS, processed_this_pass=end * 8,
+               chunk_bits=size * 8,
                unique_processed=min(dice.TABLE_BITS, (cursor + size) * 8),
                remaining_this_pass=(dice.TABLE_BYTES - end) * 8,
                replayed=max(0, (cursor + size - dice.TABLE_BYTES) * 8),
