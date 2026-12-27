@@ -75,6 +75,35 @@ def run(engine, checks):
     return result
 
 
+def verified_child(verified, root):
+    """Recompute a direct child's technical proof without changing any pin or contacting a host."""
+    current = json.loads((pin.ROOT / pin.PIN_REL).read_text())
+    if verified["parent"] != current["checkpoint_sha256"] or int(verified["tag"].split("-")[3]) < 122:
+        return
+    patch = pin.verify_measurement_policy_release(
+        pin.ROOT, root, verified["step"], verified["checkpoint_sha256"],
+        verified["tag"], verified["release_asset_sha256"])
+    if not patch or not pin.current_pin_policy_passed(patch):
+        raise ValueError("unverified direct child")
+    Path("verified-child.json").write_text(json.dumps(patch, indent=1) + "\n")
+    print("REPLAY_VERIFIED_CHILD=" + verified["checkpoint_sha256"], flush=True)
+
+
+def dictionary_diagnostic(engine):
+    """Fixed public examples, no lookup in the prompt. No assumption of a kept draw."""
+    from scripts.zeref_study_recollection import prompts, score
+    source = pin.ROOT / "evidence/zeref-dictionary-shelf/entries.jsonl"
+    entries = {e["word"]: e for e in map(json.loads, source.read_text().splitlines())}
+    rows = []
+    for index, topic in enumerate(("caterpillar", "bright", "adapt", "warm")):
+        item = {"topic": topic, "reference": entries[topic]["definition"]}
+        for kind, question in prompts(topic).items():
+            prompt = talk.format_prompt([{"role": "user", "content": question}])
+            reply = engine.complete(prompt, max_tokens=64, temperature=0.1, seed=51100 + index)
+            rows.append({**item, "kind": kind, "question": question, **score(item, kind, reply)})
+    return rows
+
+
 def main():
     from rawrphos.inference.engine import Engine
     parser = argparse.ArgumentParser(description=__doc__)
@@ -88,6 +117,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         verified = load_verified(args.tag, args.sha, root)
+        verified_child(verified, root)
         print("RELEASE_CHECK=" + json.dumps(verified), flush=True)
         engine = Engine(str(root / "accepted-checkpoint"), expected_sha256=args.sha, threads=2)
         probe = paired_copy_probe(engine, (0.6, 0.35, 0.8, 0.1, 0.6, 0.35, 0.8, 0.1))
@@ -99,8 +129,10 @@ def main():
         door = run(engine, checks)
         for turn in door["turns"]:
             print("REPLAY_TURN=" + json.dumps(turn), flush=True)
+        dictionary = dictionary_diagnostic(engine)
+        print("DICTIONARY_DIAGNOSTIC=" + json.dumps(dictionary), flush=True)
         Path("release-replay.json").write_text(json.dumps(
-            {"release":verified, "copy":probe, "door":door}, indent=2) + "\n")
+            {"release":verified, "copy":probe, "door":door, "dictionary":dictionary}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
