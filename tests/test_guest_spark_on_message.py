@@ -51,6 +51,9 @@ def _serve(monkeypatch, tmp_path, *, per_minute="6"):
     monkeypatch.setenv("RAWRPHOS_API_KEY", "k" * 40)
     monkeypatch.setenv("BEASTBOX_GUEST_PER_CLIENT_MINUTE_MAX", per_minute)
     monkeypatch.delenv("BEASTBOX_LIVE_ROUTING", raising=False)
+    # Freeze the quota clock inside one minute window: the burst cap is
+    # clock // 60, so real-clock messages straddling a boundary flake.
+    monkeypatch.setattr(guest_local, "_now_s", lambda: 1_700_000_040)
     monkeypatch.setattr(guest_local, "_local_opener", lambda: Opener())
     monkeypatch.setattr(guest_local, "native_status", lambda: {"readiness": "INSTALLED_AND_READY",
                         "loaded_step": guest_local.STEP, "checkpoint_sha256": guest_local.SHA,
