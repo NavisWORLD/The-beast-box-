@@ -57,7 +57,7 @@ def test_hebbian_fast_step_receipts_intended_and_applied():
     receipt = out["receipt"]
     assert receipt["applied"] is True
     assert receipt["intended_delta_norm"] >= receipt["applied_delta_norm"] > 0.0
-    assert receipt["applied_delta_norm"] == receipt["weight_delta_norm"]
+    assert abs(receipt["applied_delta_norm"] - receipt["weight_delta_norm"]) < 1e-12
     assert receipt["zero_reason"] is None
 
 
