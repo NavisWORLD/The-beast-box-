@@ -49,3 +49,17 @@ def test_missing_timestamp_fails_not_invented():
     result = check_receipt(bad, NOW)
     assert result["ok"] is False
     assert result["age_s"] is None
+
+
+
+def test_her54_pass_does_not_make_stale_runner_serve():
+    old = receipt(age_s=600)
+    old["spark_live_step_at"] = old["generated_at_utc"]
+    result = check_receipt(old, NOW)
+    assert result["ok"] is True
+    assert result["runner_serving_fresh"] is False
+    assert result["runner_serving_age_s"] == 600
+    fresh = receipt(age_s=479)
+    fresh["spark_live_step_at"] = fresh["generated_at_utc"]
+    assert check_receipt(fresh, NOW)["runner_serving_fresh"] is True
+    assert check_receipt(receipt(), NOW)["runner_serving_fresh"] is False

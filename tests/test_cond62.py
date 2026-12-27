@@ -311,7 +311,7 @@ def test_direct_runner_transport_does_not_refresh_round_or_accept_bad_receipts()
 def test_talk_workflow_fetches_runner_attestation_at_generation():
     workflow = (ROOT / ".github/workflows/talk-to-zeref.yml").read_text()
     serve = workflow.split("- name: Zeref replies (pinned checkpoint, verbatim)", 1)[1]
-    assert "docs/live/zeref_pin_weights.json" in serve
-    assert '--max-filesize 262144' in serve
+    assert "scripts/zeref_spark_receipt_bridge.py" in serve
+    assert "--fetch-public --raw" in serve
     assert "args+=(--runner-receipt build/zeref-talk/runner-receipt.json)" in serve
     assert serve.index("--runner-receipt") < serve.index("python scripts/zeref_talk_github.py")

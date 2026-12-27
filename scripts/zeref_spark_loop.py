@@ -407,6 +407,13 @@ def apply(d, plan_path, receipt_path, now):
     (d / "latest.json").write_text(json.dumps(latest, indent=1, sort_keys=True) + "\n")
     try:
         signal = publish_cond62_spark(d, entry, now)
+        # Advertise the same small pointer inside the already-existing
+        # latest.json. Older producers omit it, so browsers can stay on
+        # the honest carrier without probing a missing file (404).
+        latest["cond62_spark"] = signal
+        latest_tmp = d / "latest.json.tmp"
+        latest_tmp.write_text(json.dumps(latest, indent=1, sort_keys=True) + "\n")
+        latest_tmp.replace(d / "latest.json")
         print("ZEREF_SPARK_DIRECT=" + json.dumps({
             "tick": signal.get("tick"), "head": entry["tick"],
             "mask": sum(signal.get("mask36", [])), "source": signal.get("source"),
@@ -415,6 +422,7 @@ def apply(d, plan_path, receipt_path, now):
         # Optional transport must never stop or fake the original tick.
         (d / "cond62-spark.json").unlink(missing_ok=True)
         (d / "cond62-spark.json.tmp").unlink(missing_ok=True)
+        (d / "latest.json.tmp").unlink(missing_ok=True)
         print("ZEREF_SPARK_DIRECT_UNAVAILABLE=" + type(exc).__name__)
     print("ZEREF_SPARK_TICK=" + json.dumps({k: latest[k] for k in ("tick", "status", "late", "late_by_s", "since_previous_s")}))
 
