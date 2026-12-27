@@ -17,6 +17,7 @@ on:
       - "world/her54_oscillator.py"
       - "world/prime_spectral.py"
       - "tests/test_prime_spectral_her54.py"
+      - "tests/test_her54_measurement_v2.py"
       - "world/spark_sensor.py"
       - "beastbox/cns.py"
       - "beastbox/state.py"
@@ -49,6 +50,7 @@ on:
       - "world/her54_oscillator.py"
       - "world/prime_spectral.py"
       - "tests/test_prime_spectral_her54.py"
+      - "tests/test_her54_measurement_v2.py"
       - "tests/test_zeref_onyxx_layer.py"
       - "tests/test_spark_hebb.py"
       - "tests/test_zeref_study_event_selector.py"
@@ -88,7 +90,7 @@ jobs:
             apps/beastbox-cloud/tests/azure-peer-isolation.test.mjs
       - name: Verify prime-spectral feature layer against HER54
         run: |
-          python -m pytest -q tests/test_prime_spectral_her54.py
+          python -m pytest -q tests/test_prime_spectral_her54.py tests/test_her54_measurement_v2.py
       - name: Verify self-study chain and Onyxx to HER54 persistence
         run: |
           python -m pytest -q \
