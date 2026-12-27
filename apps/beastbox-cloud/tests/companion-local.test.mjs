@@ -65,7 +65,7 @@ test('memory grows, recalls, and exports a spark-loadable qbeast without raw med
   assert.equal(loopbackOnly('https://example.com/api/chat'), false);
 });
 
-test('Brain Bay card is additive and deployment follows the intentional main contract', () => {
+test('Brain Bay card is additive and automatic deployments stay disabled', () => {
   const bay = read('../components/companion-local-bay.tsx');
   const studio = read('../components/studio.tsx');
   const vercel = read('../vercel.json');
@@ -81,8 +81,7 @@ test('Brain Bay card is additive and deployment follows the intentional main con
   assert.match(studio, /<CompanionLocalBay variant="chat"\/>/);
   assert.match(studio, /<LiveSenses visible=\{page==='SETTINGS'\}/);
   const deployments = JSON.parse(vercel).git.deploymentEnabled;
-  assert.equal(deployments.main, true);
-  assert.equal(deployments['feature/cosmic-chaos-vercel-app-001'], false);
+  assert.equal(deployments, false);
   assert.doesNotMatch(read('../components/cosmos-world.tsx'), /CompanionLocalBay/);
   assert.doesNotMatch(read('../components/model-switcher.tsx'), /CompanionLocalBay/);
 });

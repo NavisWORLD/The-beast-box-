@@ -61,7 +61,7 @@ test("Brain Bay, Model Bay, cosmos world, and owner settings are not edited for 
   assert.match(read("components/beast-adventure.tsx"), /\/api\/bridge\/chat-start/);
 });
 
-test("cage keeps game discovery paths and main deployment remains intentionally enabled", () => {
+test("cage keeps game discovery paths and automatic deployments stay disabled", () => {
   const portal = read("components/beast-cage-portal.tsx");
   assert.match(portal, /href="\/beast-cage\/play">Adventure walk<\/Link>/);
   assert.match(portal, /href="\/sol-game"/);
@@ -70,8 +70,7 @@ test("cage keeps game discovery paths and main deployment remains intentionally 
   assert.match(read("app/layout.tsx"), /<CompanionProvider>\{children\}<\/CompanionProvider>/);
   assert.match(read("components/studio.tsx"), /<CosmosWorld /);
   const guard = JSON.parse(read("vercel.json"));
-  assert.equal(guard.git.deploymentEnabled.main, true);
-  assert.equal(guard.git.deploymentEnabled['feature/cosmic-chaos-vercel-app-001'], false);
+  assert.equal(guard.git.deploymentEnabled, false);
 });
 
 test("the field HUD is a portrait, quick buttons, a round menu, and swipe sheets over the same talk path", () => {
