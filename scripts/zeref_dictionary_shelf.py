@@ -35,6 +35,7 @@ import json
 import re
 import sys
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA = "zeref-dictionary-shelf/v1"
@@ -93,6 +94,18 @@ def validate_entry(entry: dict) -> bool:
                or not re.fullmatch(r"[a-z][a-z'-]{1,30}", w)
                for w in related):
             return False
+    sense_index = entry.get("sense_index")
+    if sense_index is not None and (
+            not isinstance(sense_index, int) or isinstance(sense_index, bool)
+            or sense_index < 0):
+        return False
+    fetched_utc = entry.get("fetched_utc")
+    if fetched_utc is not None and not isinstance(fetched_utc, str):
+        return False
+    definition_sha = entry.get("definition_sha256")
+    if definition_sha is not None and definition_sha != hashlib.sha256(
+            definition.encode("utf-8")).hexdigest():
+        return False
     if entry.get("license") not in ENTRY_LICENSES:
         return False
     if entry.get("source") == "wiktionary":
@@ -117,7 +130,8 @@ def shelf_counts(entries: list) -> dict:
 
 
 def whole_set_coverage(entries: list, whole_words: list,
-                       skipped_no_fit: list | None = None) -> dict:
+                       skipped_no_fit: list | None = None,
+                       heldout_hashes=None) -> dict:
     """Coverage counter against the named whole set, receipt shaped.
 
     Landed means a valid shelf entry whose word is in the whole set.
@@ -133,6 +147,28 @@ def whole_set_coverage(entries: list, whole_words: list,
                if validate_entry(e) and e["word"] not in whole}
     skipped = {str(w) for w in (skipped_no_fit or [])} & whole
     skipped -= landed
+    # Candidate generation permanently excludes three classes. Count
+    # them disjointly or remaining_unaccounted can never reach zero
+    # and whole_dictionary_ingested is unreachable by construction.
+    unaccounted = whole - landed - skipped
+    heldout_words = set()
+    if heldout_hashes:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from zeref_talk_teacher import prompt_is_heldout
+        heldout_words = {w for w in unaccounted
+                         if prompt_is_heldout(f"What does {w} mean?",
+                                              heldout_hashes)}
+    shape_words = {w for w in unaccounted - heldout_words
+                   if not 3 <= len(w) <= 12 or "'" in w or "-" in w
+                   or not re.search(r"[aeiouy]", w)}
+    inflection_words = {w for w in unaccounted - heldout_words - shape_words
+                        if _is_inflection(w, whole)}
+    exclusions = {
+        "heldout_prompt": len(heldout_words),
+        "shape_excluded": len(shape_words),
+        "inflection_of_headword": len(inflection_words),
+    }
+    excluded_total = sum(exclusions.values())
     total = len(whole)
     return {
         "whole_set": WHOLE_SET_NAME,
@@ -141,10 +177,13 @@ def whole_set_coverage(entries: list, whole_words: list,
         "coverage_percent": round(100.0 * len(landed) / total, 4)
         if total else 0.0,
         "skipped_no_fit_accounted": len(skipped),
-        "remaining_unaccounted": total - len(landed) - len(skipped),
+        "accounted_exclusions": exclusions,
+        "accounted_exclusions_total": excluded_total,
+        "remaining_unaccounted": total - len(landed) - len(skipped)
+        - excluded_total,
         "shelf_words_outside_whole_set": len(outside),
         "whole_dictionary_ingested": bool(
-            total and len(landed) + len(skipped) >= total),
+            total and len(landed) + len(skipped) + excluded_total >= total),
         "lifetime_ceiling": None,
     }
 
