@@ -249,12 +249,12 @@ def test_dictionary_rows_get_bounded_weight():
     # weight 3.0 matches the fresh tranche cap and never takes the
     # full fresh weight 20 reserved for TAUGHT rows.
     row = {"source": "zeref-dictionary-shelf", "user": "What does anchor mean?"}
-    assert DICTIONARY_WEIGHT == 3.0
-    assert row_fresh_weight(row, 20.0) == 3.0
+    assert DICTIONARY_WEIGHT == 6.0
+    assert row_fresh_weight(row, 20.0) == 6.0
     assert row_fresh_weight({"source": "zeref-talk-teacher"}, 20.0) == 20.0
     assert row_fresh_weight({"source": "dolly-15k-cc-by-sa-3.0"}, 20.0) == 1.0
     receipt = dictionary_receipt([row, row, {"source": "chat"}])
-    assert receipt == {"dictionary_rows": 2, "dictionary_weight": 3.0,
+    assert receipt == {"dictionary_rows": 2, "dictionary_weight": 6.0,
                        "dictionary_source": "zeref-dictionary-shelf"}
 
 
