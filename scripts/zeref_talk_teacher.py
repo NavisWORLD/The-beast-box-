@@ -109,10 +109,13 @@ def grounded_facts(cory: str, result: dict, thread: str = "") -> dict:
     if m:
         a, b = int(m.group(1)), int(m.group(2))
         facts["arithmetic"] = f"{a} + {b} = {a + b}"
-    m = re.search(r"secret word is ([A-Za-z][A-Za-z'-]*)",
-                  (thread or "") + "\n" + (cory or ""), re.I)
-    if m:
-        facts["secret_word"] = m.group(1)
+    if __package__:
+        from .zeref_talk_github import _secret_word, parse_thread
+    else:
+        from zeref_talk_github import _secret_word, parse_thread
+    word = _secret_word(parse_thread(thread), cory)
+    if word:
+        facts["secret_word"] = word
     # Teacher connecting rule: memory retrieved to help with the
     # answer also grounds the post-turn lesson, labelled, so a word
     # like lantern teaches from its shelf definition, not invention.
@@ -733,6 +736,13 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
                              if isinstance(item, dict) and item.get("hash")],
         "lesson_source": "teacher_model",
     }
+    # Shadow comparisons must never become owner lessons or fast weights.
+    if (result.get("planetary_shadow") is True
+            or re.search(r"\bPLANETARY\b", str(result.get("cory") or "")
+                         + "\n" + (thread or ""), re.I)):
+        receipt.update(status="skipped:planetary_shadow", teacher_attempts=0,
+                       gate_verdict="shadow only", lesson_source="PLANETARY")
+        return receipt
     call = teacher or (lambda prompt: ollama_teacher(prompt, model, timeout_s))
     lesson = None
     raw = ""

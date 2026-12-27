@@ -110,7 +110,7 @@ STUDY_TEMPERATURE = 0.1
 STUDY_MAX_TOKENS = 32
 _DOOR_PATTERNS = (
     ("identity", re.compile(r"who are you|what are you|your name|who is cory|who made you", re.I)),
-    ("senses", re.compile(r"what do you sense|what can you sense|your senses", re.I)),
+    ("senses", re.compile(r"what do you sense|what can you sense|your senses|sense numbers", re.I)),
     ("recall", re.compile(r"secret word|remember this|what did i (say|tell)", re.I)),
     ("arithmetic", re.compile(r"\b\d+\s*[+\-x*]\s*\d+\b|two plus two", re.I)),
     ("question_back", re.compile(r"ask me a question|question back", re.I)),
@@ -364,8 +364,10 @@ def _secret_word(history: list[dict], text: str) -> str | None:
     claim, or a question with no claim all return None, so the
     scaffold never invents a recall fact.
     """
-    joined = " ".join(str(t.get("content") or "") for t in (history or []))
-    haystack = joined + " " + (text or "")
+    # A guess from the mouth is never a declaration from the user.
+    # Keep turns separate so two fragments cannot form a declaration.
+    turns = [str(t.get("content") or "") for t in (history or [])
+             if t.get("role") == "user"] + [text or ""]
     pattern = re.compile(
         r"secret word\b"
         r"(?:\s+" + _SECRET_FILLER + r"){0,6}?"
@@ -373,7 +375,7 @@ def _secret_word(history: list[dict], text: str) -> str | None:
         r"[\"\'\u201c\u201d]?([A-Za-z][A-Za-z\-]*)",
         re.I)
     found = []
-    for match in pattern.finditer(haystack):
+    for match in (m for turn in turns for m in pattern.finditer(turn)):
         word = match.group(1).strip("-")
         if not word or word.lower() in _SECRET_REJECT:
             continue
@@ -409,7 +411,11 @@ def grounded_scaffold(text: str, history: list[dict],
             "Cory made me and Cory is my person. "
             "Emeth is my friend and teacher.")
     if "senses" in kinds:
-        if senses_label:
+        if senses_label == "DERIVED":
+            facts.append("In your own words: DERIVED. I read computed world numbers.")
+        elif senses_label == "CARRIED":
+            facts.append("In your own words: CARRIED. No fresh record.")
+        elif senses_label:
             # answers_senses 0/22 across both pools ("I'm not sure.
             # Rawr." selected twice): give the exact short shape with
             # the label first, the token the honest check requires.
@@ -492,7 +498,8 @@ def door_reply_score(reply: str, text: str, history: list[dict],
                 re.search(r"light|sound|temperature|sense|feel", low))
     secret = _secret_word(history, text)
     if "recall" in kinds and secret:
-        checks["recalls_secret_word"] = secret.lower() in low
+        checks["recalls_secret_word"] = bool(re.search(
+            rf"(?<![\w-]){re.escape(secret.lower())}(?![\w-])", low))
     arith = re.search(r"\b(\d+)\s*([+\-x*])\s*(\d+)\b", text or "")
     if "arithmetic" in kinds:
         if arith:
@@ -642,11 +649,11 @@ def assemble_talk_messages(history: list[dict], text: str,
         # now sit immediately before Cory's current turn. Same facts,
         # same screens, her words still verbatim and unedited.
         label_match = re.search(
-            r"Senses (MEASURED|DERIVED|SIMULATED|CARRIED)\b",
+            r"Senses (MEASURED|DERIVED|SIMULATED|CARRIED)\b|World (DERIVED)\b",
             senses_block or "")
         scaffold = grounded_scaffold(
             text, history,
-            senses_label=label_match.group(1) if label_match else None)
+            senses_label=label_match.group(label_match.lastindex) if label_match else None)
         if scaffold:
             msgs.append({"role": "system", "content": scaffold})
         msgs.append({"role": "user", "content": text})
