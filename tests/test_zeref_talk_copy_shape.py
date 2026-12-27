@@ -55,7 +55,8 @@ class TalkCopyShapeTest(unittest.TestCase):
         self.assertEqual(manifest["source"], TALK_COPY_SOURCE)
         self.assertGreaterEqual(manifest["rows"], 200)
         for kind in ("secret", "senses", "teacher", "lesson", "combined",
-                     "control_senses", "control_teacher", "control_secret"):
+                     "combined_long", "control_senses", "control_teacher",
+                     "control_secret"):
             self.assertGreater(manifest["by_kind"][kind], 0, kind)
         self.assertEqual(manifest["teacher_label"], "TEACHER_NOT_BEAST_VOICE")
 
@@ -182,16 +183,49 @@ class TalkCopyShapeTest(unittest.TestCase):
         # train the answer with no labelled context to copy from.
         self.assertIsNone(encode_chat_row(_encode, self.rows[0], limit=4))
 
-    def test_recipe_weight_is_bounded(self):
+    def test_recipe_weight_is_bounded_by_kind(self):
         from scripts.zeref_training_recipe import (
-            TALK_COPY_WEIGHT, is_talk_copy_row, row_fresh_weight,
-            talk_copy_receipt)
+            TALK_COPY_CONTROL_WEIGHT, TALK_COPY_WEIGHT, is_talk_copy_row,
+            row_fresh_weight, talk_copy_receipt)
         self.assertEqual(TALK_COPY_WEIGHT, 6.0)
         self.assertTrue(is_talk_copy_row(self.rows[0]))
-        self.assertEqual(row_fresh_weight(self.rows[0], 20.0), 6.0)
+        by_kind = {}
+        for row in self.rows:
+            by_kind.setdefault(row["copy_kind"], row)
+        self.assertEqual(row_fresh_weight(by_kind["secret"], 20.0), 12.0)
+        self.assertEqual(row_fresh_weight(by_kind["combined_long"], 20.0), 12.0)
+        self.assertEqual(row_fresh_weight(by_kind["senses"], 20.0), 8.0)
+        self.assertEqual(
+            row_fresh_weight(by_kind["control_secret"], 20.0),
+            TALK_COPY_CONTROL_WEIGHT)
+        self.assertLess(
+            row_fresh_weight(by_kind["control_secret"], 20.0),
+            row_fresh_weight(by_kind["secret"], 20.0))
         receipt = talk_copy_receipt(self.rows)
         self.assertEqual(receipt["talk_copy_rows"], len(self.rows))
         self.assertEqual(receipt["talk_copy_weight"], 6.0)
+        self.assertEqual(
+            receipt["talk_copy_weights_by_kind"]["secret"]["weight"], 12.0)
+        self.assertEqual(
+            receipt["talk_copy_weights_by_kind"]["control_secret"]["weight"],
+            TALK_COPY_CONTROL_WEIGHT)
+
+    def test_long_shape_rows_carry_every_section_inside_ceiling(self):
+        rows = [row for row in self.rows if row["copy_kind"] == "combined_long"]
+        self.assertEqual(len(rows), 16)
+        for row in rows:
+            inputs = row["talk_inputs"]
+            self.assertTrue(inputs["senses_block"])
+            self.assertTrue(inputs["lesson_block"])
+            self.assertTrue(inputs["teacher_block"])
+            contents = [m["content"] for m in row["messages"]]
+            self.assertTrue(any(c.startswith("Folded continuity digest")
+                                for c in contents))
+            self.assertTrue(any(c.startswith("Grounded facts")
+                                for c in contents))
+            self.assertLessEqual(
+                len(render_prompt(row["messages"]).encode("utf-8")), 2600)
+            self.assertIn(row["expected"], row["assistant"])
 
 
 class TalkCopyProbeTest(unittest.TestCase):
