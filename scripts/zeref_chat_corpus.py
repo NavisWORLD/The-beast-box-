@@ -154,9 +154,12 @@ def dictionary_slice(base_rows,held):
  if not DICTIONARY.is_file():return []
  from zeref_teacher_distill import SECRET
  from zeref_talk_teacher import heldout_prompt_hashes,prompt_is_heldout
+ from zeref_dictionary_shelf import validate_entry
  heldout_hashes=heldout_prompt_hashes()
  out=[];seen=set()
  for r in map(json.loads,DICTIONARY.read_text().splitlines()):
+  # The same provenance/shape validator used at ingestion and lookup.
+  if not validate_entry(r):continue
   word=str(r.get("word") or "").strip()
   definition=str(r.get("definition") or "").strip()
   if not word or not definition or word.lower() in seen:continue

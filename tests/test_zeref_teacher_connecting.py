@@ -1,6 +1,7 @@
 """Teacher connecting rule: teachers help with the answer, answers
 and memories help the system grow. Cory reminder 2026-12-21."""
 import json
+import hashlib
 import sys
 from pathlib import Path
 
@@ -15,11 +16,15 @@ import zeref_teacher_connecting as tc
 def _shelf_root(tmp_path):
     dict_dir = tmp_path / "evidence/zeref-dictionary-shelf"
     dict_dir.mkdir(parents=True)
+    screen_dir = tmp_path / "evidence/zeref-self-study"
+    screen_dir.mkdir(parents=True)
+    (screen_dir / "heldout-hashes.json").write_text(json.dumps({"hashes": ["f" * 64]}))
     (dict_dir / "entries.jsonl").write_text(json.dumps({
         "word": "lantern", "part_of_speech": "Noun",
         "definition": "A case made to protect a flame, used to "
                       "illuminate its surroundings.",
-        "source": "wiktionary", "license": "CC-BY-SA-4.0"}) + "\n")
+        "source": "wiktionary", "license": "CC-BY-SA-4.0",
+        "source_url": "https://en.wiktionary.org/wiki/lantern"}) + "\n")
     return tmp_path
 
 
@@ -254,3 +259,162 @@ def test_instruction_echo_three_lines_never_a_lesson():
            "lesson": "Now your three lines."}
     ok, reason = tt.lesson_quality_ok(bad)
     assert not ok and reason == "meta_echo"
+
+
+def test_dictionary_receipt_preserves_source_and_rejects_invalid_row(tmp_path):
+    root = _shelf_root(tmp_path)
+    shelf = root / "evidence/zeref-dictionary-shelf/entries.jsonl"
+    good = json.loads(shelf.read_text())
+    bad = dict(good, definition="Poison row with false source", source_url="none")
+    good_line = json.dumps(good)
+    shelf.write_text(json.dumps(bad) + "\n" + good_line + "\n")
+    item = tc.retrieve_shelves("What does lantern mean?", root=root)[0]
+    assert item["source_url"] == good["source_url"]
+    assert item["license"] == "CC-BY-SA-4.0"
+    assert item["source_row_sha256"] == hashlib.sha256(good_line.encode()).hexdigest()
+    assert item["source_ref"].endswith("#L2")
+    assert item["excerpt_sha256"] == hashlib.sha256(item["text"].encode()).hexdigest()
+    assert item["lookup_only"] is True
+
+
+def test_heldout_prompt_never_reaches_scaffold_and_missing_screen_fails_closed(tmp_path):
+    root = _shelf_root(tmp_path)
+    screen = root / "evidence/zeref-self-study/heldout-hashes.json"
+    held = hashlib.sha256(b"what does lantern mean").hexdigest()
+    screen.write_text(json.dumps({"hashes": [held]}))
+    assert tc.retrieve_shelves("What does lantern mean?", root=root) == []
+    # Alternate phrasing still cannot retrieve the held-out source row.
+    assert tc.retrieve_shelves("define lantern", root=root) == []
+    screen.unlink()
+    assert tc.retrieve_shelves("What does lantern mean?", root=root) == []
+
+
+def test_streaming_retrieval_does_not_materialize_whole_dictionary(tmp_path, monkeypatch):
+    root = _shelf_root(tmp_path)
+    shelf = root / "evidence/zeref-dictionary-shelf/entries.jsonl"
+    good = json.loads(shelf.read_text())
+    with shelf.open("w") as stream:
+        # Many overlapping rows, and an invalid oversized line. The valid
+        # row remains retrievable without materializing the entire file.
+        stream.write('{"oversized":"' + "x" * (2 * tc.MAX_SHELF_ROW_BYTES) + '"}\n')
+        for i in range(38757):
+            word = "lantern" + "".join(chr(97 + (i // (26 ** j)) % 26)
+                                       for j in range(4))
+            row = dict(good, word=word, source_url="https://en.wiktionary.org/wiki/" + word)
+            stream.write(json.dumps(row) + "\n")
+        stream.write(json.dumps(good) + "\n")
+    original = Path.read_text
+    def prohibit_bulk_read(path, *args, **kwargs):
+        if path == shelf:
+            raise AssertionError("dictionary lookup must stream")
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", prohibit_bulk_read)
+    items = tc.retrieve_shelves("What does lantern mean?", root=root)
+    assert len(items) <= tc.MAX_RETRIEVED
+    assert items[0]["exact_word"] is True
+    assert items[0]["source_ref"].endswith("#L38759")
+
+
+def test_licensed_world_and_subjects_reach_teacher_scaffold_with_source(tmp_path):
+    root = _shelf_root(tmp_path)
+    world_dir = root / "evidence/zeref-world-001"
+    world_dir.mkdir(parents=True)
+    row = {"assistant": "Aristotle was a Greek philosopher.",
+           "author": "Simple English Wikipedia contributors",
+           "license": "CC BY-SA 4.0",
+           "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+           "revision_id": 10803673,
+           "source": "https://simple.wikipedia.org/w/index.php?title=Aristotle&oldid=10803673",
+           "split": "bank", "subject": "world_knowledge",
+           "title": "Aristotle", "user": "Who was Aristotle?"}
+    bad = dict(row, split="heldout", assistant="held-out answer")
+    (world_dir / "qa.jsonl").write_text(json.dumps(bad) + "\n" + json.dumps(row) + "\n")
+    # The separate heldout file is never read.
+    (world_dir / "heldout.jsonl").write_text(json.dumps(bad))
+    items = tc.retrieve_shelves("Who was Aristotle?", root=root)
+    item = next(i for i in items if i["source"] == "world-001")
+    assert item["text"] == row["assistant"]
+    assert item["license"] == row["license"]
+    assert item["source_url"] == row["source"]
+    assert item["revision_id"] == row["revision_id"]
+    assert "held-out answer" not in tc.teacher_block(items)
+    assert "TEACHER_NOT_BEAST_VOICE" in tc.teacher_block(items)
+
+    subject_dir = root / "evidence/zeref-knowledge-003"
+    subject_dir.mkdir(parents=True)
+    subject = {"assistant": "A complete sentence expresses a full thought.",
+               "author": "Grok Bot for Cory Davis, original",
+               "bank_id": "english-001", "license": "same as repository",
+               "source": "zeref-knowledge-003", "topic": "english",
+               "user": "What should I know about a sentence?"}
+    (subject_dir / "dialogue.jsonl").write_text(json.dumps(subject) + "\n")
+    result = tc.connecting_receipt(subject["user"], 1.0, root=root)
+    selected = next(i for i in result["retrieved"] if i["source"] == "knowledge-003")
+    assert selected["text"] == subject["assistant"]
+    assert selected["author"] == subject["author"]
+    assert selected["license"] == "same as repository"
+    assert result["teacher_block_present"] is True
+
+
+def test_training_dictionary_slice_validates_before_dedupe(tmp_path, monkeypatch):
+    # This slice does not execute model inference. Load its real source
+    # without importing the heavyweight model evaluation engine in this CI.
+    import importlib.util
+    import types
+    eval_stub = types.ModuleType("rawrphos_chat_eval")
+    eval_stub.PAIRS, eval_stub.CHAT = [], []
+    char_stub = types.ModuleType("zeref_character_check")
+    char_stub.CHARACTER_PROMPTS = []
+    monkeypatch.setitem(sys.modules, "rawrphos_chat_eval", eval_stub)
+    monkeypatch.setitem(sys.modules, "zeref_character_check", char_stub)
+    spec = importlib.util.spec_from_file_location(
+        "dictionary_slice_contract", ROOT / "scripts/zeref_chat_corpus.py")
+    corpus = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(corpus)
+    root = _shelf_root(tmp_path)
+    shelf = root / "evidence/zeref-dictionary-shelf/entries.jsonl"
+    good = json.loads(shelf.read_text())
+    bad = dict(good, definition="Untrusted source row before valid row",
+               license="not approved")
+    other = dict(good, word="bogus", source_url="not a source")
+    shelf.write_text("\n".join(map(json.dumps, [bad, other, good])) + "\n")
+    monkeypatch.setattr(corpus, "DICTIONARY", shelf)
+    rows = corpus.dictionary_slice(100, set())
+    assert len(rows) == 1
+    assert rows[0]["user"] == "What does lantern mean?"
+    assert good["definition"] in rows[0]["assistant"]
+    assert rows[0]["license"] == good["license"]
+    assert rows[0]["origin"] == good["source_url"]
+
+
+def test_common_question_words_do_not_pull_unrelated_authored_answers(tmp_path):
+    root = _shelf_root(tmp_path)
+    d = root / "evidence/zeref-lessons-006"
+    d.mkdir(parents=True)
+    common = {"source": "zeref-lessons-006", "split": "train",
+              "teacher_role": "AUTHORED_BY_EMETH_FOR_CORY",
+              "author": "original authored text"}
+    rows = [dict(common, user="Who was the father?",
+                 assistant="He was kind to people.", topic="family"),
+            dict(common, user="Like a lantern, how does an anglerfish lure prey?",
+                 assistant="The anglerfish catches fish with light.", topic="fish")]
+    (d / "dialogue.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
+    assert tc.retrieve_shelves("Who was Aristotle?", root=root) == []
+    assert all(i["source"] == "dictionary-shelf" for i in
+               tc.retrieve_shelves("What does lantern mean?", root=root))
+
+
+def test_exact_arithmetic_lookup_does_not_mix_another_number_problem(tmp_path):
+    root = _shelf_root(tmp_path)
+    d = root / "evidence/zeref-lessons-006"
+    d.mkdir(parents=True)
+    common = {"source": "zeref-lessons-006", "split": "train",
+              "teacher_role": "AUTHORED_BY_EMETH_FOR_CORY",
+              "author": "original authored text"}
+    rows = [dict(common, user="Math lesson. What is 4 plus 3?",
+                 assistant="4 plus 3 equals 7.", topic="math-add-4-3"),
+            dict(common, user="Math lesson. What is 6 plus 7?",
+                 assistant="6 plus 7 equals 13.", topic="math-add-6-7")]
+    (d / "dialogue.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
+    items = tc.retrieve_shelves(rows[0]["user"], root=root)
+    assert [item["text"] for item in items] == [rows[0]["assistant"]]
