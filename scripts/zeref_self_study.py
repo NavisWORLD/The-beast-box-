@@ -1841,7 +1841,8 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
         screen_path: Path | None, now: datetime | None = None,
         fetcher=None, dry_run: bool = False,
         curiosity_logs: list[Path] | None = None, narrator=None,
-        extra_lesson_paths: list[Path] | None = None) -> dict:
+        extra_lesson_paths: list[Path] | None = None,
+        forced_topic: str | None = None) -> dict:
     """One self-study run. Returns the receipt dict. Writes nothing unless a
     study event completes; a guard skip or a failed study writes nothing."""
     now_local = _chicago_now(now)
@@ -1892,8 +1893,33 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     turns = _load_talk_logs(talk_logs)
     receipt["turns_seen"] = len(turns)
     receipt["confusion_before"] = window_confusion(turns)
-    candidates = pick_questions(turns, lesson_rows, prior_questions, entries, now_local, limit=5)
-    curiosity = pick_curiosity_question(curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
+    if forced_topic:
+        # Corrective education queue: a named admitted topic can be
+        # retried after narration failure without fabricating confusion.
+        # Cooldown, daily budget, source admission, teacher PASS,
+        # held-out, duplicate, and license screens still apply below.
+        topic = " ".join(str(forced_topic).strip().lower().split())
+        if not re.fullmatch(r"[a-z0-9][a-z0-9 -]{1,79}", topic) or not is_studyable_topic(topic):
+            raise ValueError("forced study topic is not studyable")
+        novelty = topic_novelty(topic, lesson_rows, entries, now_local)
+        candidates = [{
+            "question": "What does %s mean?" % topic,
+            "search_query": "What does %s mean?" % topic,
+            "topic": topic,
+            "confusion": None,
+            "signals": ["corrective_education"],
+            "score": novelty["novelty"],
+            "novelty": novelty["novelty"],
+            "coverage_gap": novelty["coverage_gap"],
+            "familiarity": novelty["familiarity"],
+            "failure_penalty": topic_failure_penalty(entries, topic, now_local),
+            "novelty_receipt": novelty,
+            "trigger": "corrective_education",
+        }]
+    else:
+        candidates = pick_questions(turns, lesson_rows, prior_questions, entries, now_local, limit=5)
+    curiosity = None if forced_topic else pick_curiosity_question(
+        curiosity_logs or [], lesson_rows, prior_questions, entries, now_local)
     if not candidates:
         candidates = [curiosity] if curiosity is not None else []
     else:
@@ -2069,6 +2095,8 @@ def main(argv=None) -> int:
                    help="admitted lesson rows that also count as coverage (repeatable)")
     p.add_argument("--screen", default=None, help="held-out screen JSON (default: in-repo hashed file)")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--topic", default=None,
+                   help="corrective education topic; all study screens still apply")
     p.add_argument("--zeref-asset", required=True,
                    help="verified pinned RAWRPHOS release asset for verbatim self-narration")
     args = p.parse_args(argv)
@@ -2083,7 +2111,8 @@ def main(argv=None) -> int:
                       Path(args.screen) if args.screen else None, dry_run=args.dry_run,
                       curiosity_logs=[Path(t) for t in args.curiosity_log],
                       narrator=narrator,
-                      extra_lesson_paths=[Path(t) for t in args.extra_lessons])
+                      extra_lesson_paths=[Path(t) for t in args.extra_lessons],
+                      forced_topic=args.topic)
     except Exception as exc:  # fail closed with a receipt, never an empty one
         print("ZEREF_SELF_STUDY=" + json.dumps({"schema": "zeref-self-study/v1", "status": "error",
                                                  "why": type(exc).__name__ + ":" + str(exc)[:200]}), flush=True)
