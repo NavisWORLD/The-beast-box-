@@ -21,6 +21,8 @@ def test_appetite_runner_revalidates_after_runtime_changes():
 
 
 ONYXX = ROOT / ".github" / "workflows" / "zeref-onyxx-layer.yml"
+WORLD = ROOT / ".github" / "workflows" / "zeref-world-tick.yml"
+PULSE = ROOT / ".github" / "workflows" / "zeref-autonomous-pulse.yml"
 TABLE_SHA256 = "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5"
 
 
@@ -32,7 +34,25 @@ def test_recorded_dice_table_fuels_appetite_and_onyxx_cycles():
     for workflow, build in ((WORKFLOW, "build/appetite"), (ONYXX, "build/onyxx")):
         text = workflow.read_text(encoding="utf-8")
         assert TABLE_SHA256 in text
-        assert "emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin" in text
+        assert "scripts.zeref_recorded_table" in text
         assert f"--dice-table {build}/quantum-dice-table.bin" in text
         assert "11,354,112 recorded shots, RECORDED" in text
         assert "\u2014" not in text
+
+
+def test_recorded_table_fetch_retries_transient_raw_errors_everywhere():
+    # World tick run 52174107482 failed on a raw 503 from bare curl.
+    # Every live dice consumer uses the shared immutable helper, which
+    # retries transient HTTP, verifies provenance, size, and SHA, and
+    # publishes only verified bytes. No synthetic fallback.
+    for workflow, build in (
+            (WORKFLOW, "build/appetite"), (ONYXX, "build/onyxx"),
+            (WORLD, "build/world-tick"), (PULSE, "build/pulse")):
+        text = workflow.read_text(encoding="utf-8")
+        assert f"python -m scripts.zeref_recorded_table {build}/quantum-dice-table.bin" in text
+        assert "raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table" not in text
+        assert TABLE_SHA256 in text
+        assert "RECORDED" in text
+    appetite = WORKFLOW.read_text(encoding="utf-8")
+    assert "scripts/zeref_recorded_table.py" in appetite
+    assert "scripts/zeref_recorded_table.json" in appetite

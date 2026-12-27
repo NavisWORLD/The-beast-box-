@@ -33,6 +33,8 @@ on:
       - 'scripts/zeref_self_study.py'
       - 'scripts/zeref_spark_live_bridge.py'
       - 'scripts/zeref_spark_injector.py'
+      - 'scripts/zeref_recorded_table.py'
+      - 'scripts/zeref_recorded_table.json'
       - 'world/**'
   workflow_run:
     workflows: ["Zeref self-study loop"]
@@ -74,6 +76,8 @@ jobs:
             scripts/zeref_spark_injector.py
             scripts/zeref_spark_receipt_bridge.py
             scripts/zeref_state_sync.py
+            scripts/zeref_recorded_table.py
+            scripts/zeref_recorded_table.json
             world
             beastbox
             apps/beastbox-cloud/lib/rawrphos-public-pin.json
@@ -126,8 +130,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/appetite
           TABLE_SHA256=fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5
-          curl -fsSL --max-time 120 -o build/appetite/quantum-dice-table.bin \
-            "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/qrec-full-loop-table/evidence/zeref-qrec-002/quantum-dice-table.bin"
+          python -m scripts.zeref_recorded_table build/appetite/quantum-dice-table.bin
           ACTUAL=$(sha256sum build/appetite/quantum-dice-table.bin | cut -d' ' -f1)
           [ "$ACTUAL" = "$TABLE_SHA256" ] || { echo "dice table sha mismatch: $ACTUAL != $TABLE_SHA256"; exit 1; }
           echo "dice table sha OK: $ACTUAL (11,354,112 recorded shots, RECORDED)"

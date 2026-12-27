@@ -220,7 +220,10 @@ def test_loop_records_null_without_live_state():
     assert record["spark_live"] is None
     assert new_state["spark_state"] is None
     record2, _ = A.run_cycle(_heartbeat_state())
-    assert record2 == record
+    # ts is wall clock receipt time and can cross a second boundary
+    # between the two calls. Every deterministic field must match.
+    assert {k: v for k, v in record2.items() if k != "ts"} == {
+        k: v for k, v in record.items() if k != "ts"}
 
 
 def test_loop_records_null_on_missing_live_file(tmp_path):
@@ -234,7 +237,8 @@ def test_loop_with_live_state_is_deterministic():
     live = _good_state()
     r1, _ = A.run_cycle(_heartbeat_state(), spark_live=live)
     r2, _ = A.run_cycle(_heartbeat_state(), spark_live=live)
-    assert r1 == r2
+    assert {k: v for k, v in r1.items() if k != "ts"} == {
+        k: v for k, v in r2.items() if k != "ts"}
 
 
 def test_cli_spark_live_state_round_trip(tmp_path):
