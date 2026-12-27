@@ -185,9 +185,12 @@ def recorded_transition(
     nxt = _step12(list(state), mixed, int(step), params["retain"])
     post = [abs(float(item)) for item in nxt]
     factor = clamp_factor(spark_factor)
+    weights_out, hebb_receipt = update_weights_with_receipt(
+        weights, pre, post, dt, spark_factor=factor)
     return {
         "state12": nxt,
-        "weights": update_weights(weights, pre, post, dt, spark_factor=factor),
+        "weights": weights_out,
+        "hebbian_receipt": hebb_receipt,
         "drive": mixed,
         "pre_activation": pre,
         "post_activation": post,
