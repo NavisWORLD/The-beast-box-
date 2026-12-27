@@ -105,21 +105,42 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p build/appetite
+          printf 'study_fetch_status=fetch_failed_heartbeat_fallback\n' > build/appetite/study-fetch-status.txt
           git fetch --quiet --depth 1 origin zeref-self-study
           : > build/appetite/study-event.json
           git show origin/zeref-self-study:zeref/self-study-ledger.jsonl | python scripts/zeref_select_study_event.py --state-file appetite-data/zeref/appetite-state.json > build/appetite/study-event.json
+          if [ -s build/appetite/study-event.json ]; then
+            printf 'study_fetch_status=fetched_study_event\n' > build/appetite/study-fetch-status.txt
+          else
+            printf 'study_fetch_status=no_study_event_heartbeat\n' > build/appetite/study-fetch-status.txt
+          fi
+          cat build/appetite/study-fetch-status.txt
           echo "validated study event bytes: $(wc -c < build/appetite/study-event.json)"
       - name: Sync with the Onyxx chain and fetch the spark receipt
         continue-on-error: true
         run: |
           set -Eeuo pipefail
           mkdir -p build/appetite
+          printf 'sync_status=sync_failed_unsynced_fallback\n' > build/appetite/sync-status.txt
+          sibling=missing
           if git fetch --quiet --depth 1 origin zeref-onyxx-layer; then
-            git show origin/zeref-onyxx-layer:zeref/onyxx-state.json > build/appetite/onyxx-state.json || true
+            if git show origin/zeref-onyxx-layer:zeref/onyxx-state.json > build/appetite/onyxx-state.json; then
+              sibling=present
+            fi
           fi
           if [ -f appetite-data/zeref/appetite-state.json ]; then
-            python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json || true
+            if python3 scripts/zeref_state_sync.py --a appetite-data/zeref/appetite-state.json --b build/appetite/onyxx-state.json --out build/appetite/merged-state.json; then
+              if [ "$sibling" = present ]; then
+                printf 'sync_status=merged_with_onyxx\n' > build/appetite/sync-status.txt
+              else
+                printf 'sync_status=merged_own_state_only_onyxx_unavailable\n' > build/appetite/sync-status.txt
+              fi
+              python3 -c "import json; m = json.load(open('build/appetite/merged-state.json')); print('merge_loss=' + json.dumps(m.get('merge_loss'), sort_keys=True))" >> build/appetite/sync-status.txt || true
+            fi
+          else
+            printf 'sync_status=sync_skipped_no_appetite_state\n' > build/appetite/sync-status.txt
           fi
+          cat build/appetite/sync-status.txt
           GH_TOKEN="${{ github.token }}" python3 scripts/zeref_spark_receipt_bridge.py --fetch-public --out build/appetite/spark-receipt.json
       - name: Fetch recorded dice table (RECORDED, sha-verified)
         run: |
@@ -166,6 +187,8 @@ jobs:
           path: |
             build/appetite/receipt.txt
             build/appetite/record.json
+            build/appetite/study-fetch-status.txt
+            build/appetite/sync-status.txt
             build/appetite/study-event.json
             appetite-data/zeref/appetite-state.json
             appetite-data/zeref/appetite-cycles.jsonl
@@ -177,5 +200,7 @@ jobs:
           {
             echo "### Zeref Appetite Loop"
             echo
+            cat build/appetite/study-fetch-status.txt 2>/dev/null || echo "study_fetch_status=missing_heartbeat_fallback"
+            cat build/appetite/sync-status.txt 2>/dev/null || echo "sync_status=missing_unsynced_fallback"
             cat build/appetite/receipt.txt 2>/dev/null || echo "no receipt"
           } >> "$GITHUB_STEP_SUMMARY"
