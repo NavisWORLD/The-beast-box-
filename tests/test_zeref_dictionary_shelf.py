@@ -409,3 +409,58 @@ def test_heldout_words_skip_before_teacher_and_hebbian():
     assert calls == []
     assert {d["status"] for d in result["duplicates"]} == {"skipped:heldout"}
     assert result["hebbian_state"] is None
+
+
+def _continuation_row(word, decision="keep", definition=None):
+    return {
+        "word": word, "part_of_speech": "Noun",
+        "definition": definition or "A small useful thing for learning.",
+        "source": "wiktionary",
+        "source_url": f"https://en.wiktionary.org/wiki/{word}",
+        "license": "CC-BY-SA-4.0", "sense_index": 0,
+        "audit_tranche": 15, "audit_decision": decision,
+        "auditor_lane": "test",
+        "deferred": [{"definition": "A niche meaning.",
+                      "reason": "later_sense_not_chosen"}],
+    }
+
+
+def test_audited_continuation_consumes_exactly_once_bounded():
+    rows = [_continuation_row("lantern"),
+            _continuation_row("badword", definition="Too short"),
+            _continuation_row("skipword", decision="skip_no_fit"),
+            _continuation_row("laterword")]
+    result = consume_audited_continuation(rows, [], [], cap=3)
+    assert [e["word"] for e in result["added"]] == ["lantern"]
+    assert result["no_fit"] == ["badword", "skipword"]
+    assert [r["word"] for r in result["remaining"]] == ["laterword"]
+    assert result["consumed"] == 3
+    assert result["deferred"]
+    assert "audit_decision" not in result["added"][0]
+
+
+def test_coverage_exclusion_classes_reach_zero():
+    entries = [{"word": "lantern", "part_of_speech": "Noun",
+                "definition": "A lamp you can carry safely.",
+                "source": "wiktionary",
+                "source_url": "https://en.wiktionary.org/wiki/lantern",
+                "license": "CC-BY-SA-4.0"}]
+    whole = ["lantern", "skippedword", "ox", "lanterns"]
+    cov = whole_set_coverage(entries, whole, skipped_no_fit=["skippedword"])
+    assert cov["accounted_exclusions"]["shape_excluded"] == 1
+    assert cov["accounted_exclusions"]["inflection_of_headword"] == 1
+    assert cov["remaining_unaccounted"] == 0
+    assert cov["whole_dictionary_ingested"] is True
+
+
+def test_sense_provenance_and_marker_word_boundaries():
+    result = select_wiktionary_sense("gadget", _payload(
+        "A small mechanical device or tool."))
+    entry = result["entry"]
+    assert entry["sense_index"] == 0
+    assert len(entry["definition_sha256"]) == 64
+    assert validate_entry(entry)
+    # A niche marker inside a longer word must not defer the sense.
+    result = select_wiktionary_sense("gadget", _payload(
+        "A small device used in dogfightinglike play and learning."))
+    assert result["entry"] is not None
