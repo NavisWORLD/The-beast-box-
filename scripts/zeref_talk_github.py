@@ -880,7 +880,7 @@ def _spark_block_age(block, record, now):
 
 
 def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
-                           now=None):
+                           now=None, runner_receipt=None):
     """Owner condition62 through the one shared builder.
 
     Slots 0-11 clip(dyn12), 12-17 the HER54 body from the record
@@ -936,7 +936,8 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
     else:
         step = step_block_from_counters(record, pin, record_age)
     built = build_cond62(scope="owner", now=at, dyn12=dyn12_block,
-                         her54_body=body_block, spark=spark, step=step)
+                         her54_body=body_block, spark=spark, step=step,
+                         runner_receipt=runner_receipt)
     vector = built["vector62"]
     blocks = built["receipt"]["blocks"]
     her54_block = vector[:18]
@@ -1248,7 +1249,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
          spark_ticks_path=None,
          decoding_profile: str = "chat",
          temperature_override: float | None = None,
-         teacher_block: str | None = None) -> dict:
+         teacher_block: str | None = None, runner_receipt_path=None) -> dict:
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
@@ -1302,8 +1303,18 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                 ticks=load_ticks(str(spark_ticks_path), 600))
         except Exception:
             spark_block = None
+    runner_receipt = None
+    if senses and runner_receipt_path:
+        try:
+            with Path(runner_receipt_path).open("rb") as stream:
+                data = stream.read(262145)
+            if len(data) <= 262144:
+                runner_receipt = json.loads(data)
+        except (OSError, ValueError, UnicodeError):
+            pass
     cond62, cond_receipt = (condition62_from_dyn12(
-        senses["dyn12"], onyxx_record, pin, spark_block=spark_block)
+        senses["dyn12"], onyxx_record, pin, spark_block=spark_block,
+        runner_receipt=runner_receipt)
         if senses else (None, None))
     cond54 = cond62
     control12, control12_receipt = control12_vector(
@@ -1584,6 +1595,7 @@ def main(argv=None) -> int:
     ap.add_argument("--current-comment-id", type=int, default=0)
     ap.add_argument("--onyxx-latest", help="fetched onyxx-latest.json (senses + dyn12 source)")
     ap.add_argument("--spark-ticks", help="producer spark ticks JSONL tail (fresh slots 18-53 source)")
+    ap.add_argument("--runner-receipt", help="public HER54 runner attestation, fresh fallback for slots 56-58")
     ap.add_argument("--hebbian-state", help="carried talk Hebbian state json from the data branch")
     ap.add_argument("--talk-rows", help="admitted talk lesson rows jsonl from the data branch")
     ap.add_argument("--senses", choices=("on", "off"),
@@ -1614,7 +1626,8 @@ def main(argv=None) -> int:
                   senses_enabled=a.senses == "on",
                   hebbian_state_path=a.hebbian_state,
                   talk_rows_path=a.talk_rows,
-                  spark_ticks_path=a.spark_ticks)
+                  spark_ticks_path=a.spark_ticks,
+                  runner_receipt_path=a.runner_receipt)
     Path(a.out_json).write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     Path(a.out_md).write_text(render_markdown(result), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("label", "cory", "zeref", "empty")}, ensure_ascii=False))

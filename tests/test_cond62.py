@@ -244,3 +244,74 @@ def test_onyxx_meta_publishes_cond62_receipt():
     assert cond62["vector62"][12:18] == [float32(v) for v in BODY]
     assert cond62["blocks"]["her54_body"]["age_seconds"] == 10.0
     assert cond62["blocks"]["step"]["slot_ages_seconds"][2] == 100.0
+
+
+def _runner_attestation(t, now, age=15):
+    from datetime import datetime, timezone
+    stamp = lambda x: datetime.fromtimestamp(x, timezone.utc).isoformat()
+    return {"schema": "onyxx-her54-receipt/v1", "phase2": {"status": "PASS"},
+            "spark_live_step": t, "spark_live_step_at": stamp(now-age),
+            "generated_at_utc": stamp(now-age)}
+
+
+def test_direct_runner_transport_repairs_only_expired_runner_slots():
+    from beastbox.step_signal import runner_t_value, runner_phase_values
+    record = _record()
+    record["step_signal"]["runner_age_seconds"] = 500
+    record["step_signal"]["counters"] = {"runner_t": 1166000000}
+    spec = importlib.util.spec_from_file_location(
+        "talk_runner_transport", ROOT / "scripts" / "zeref_talk_github.py")
+    talk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(talk)
+    before, old = talk.condition62_from_dyn12(DYN12, record, now=NOW)
+    receipt = _runner_attestation(1169050000, NOW)
+    after, new = talk.condition62_from_dyn12(DYN12, record, now=NOW,
+                                           runner_receipt=receipt)
+    assert old["cond62"]["present_mask"][56:59] == [False]*3
+    assert before[56:59] == [0.0]*3
+    assert new["cond62"]["present_mask"][54:62] == [True]*8
+    assert before[:56] == after[:56] and before[59:] == after[59:]
+    assert after[56:59] == [float32(v) for v in (
+        runner_t_value(1169050000), *runner_phase_values(1169050000))]
+    block = new["cond62"]["blocks"]["step"]
+    assert block["runner_transport"]["step_at"] == receipt["spark_live_step_at"]
+    assert block["slot_ages_seconds"][2:5] == [15]*3
+    assert block["labels"][2:5] == ["RECORDED-derived"]*3
+    assert new["cond62"]["vector_sha256"] != old["cond62"]["vector_sha256"]
+
+
+def test_direct_runner_transport_does_not_refresh_round_or_accept_bad_receipts():
+    inputs = golden_inputs()
+    inputs["step"] = {**inputs["step"], "age_seconds": 500,
+                      "counters": {"runner_t": 1000}}
+    old = build_cond62(**inputs)
+    assert old["present_mask"][56:61] == [False]*5
+    good = _runner_attestation(2000, NOW)
+    fixed = build_cond62(**inputs, runner_receipt=good)
+    assert fixed["present_mask"][56:61] == [True]*3 + [False]*2
+    assert fixed["vector62"][59:61] == [0, 0]
+    for bad in [
+        _runner_attestation(2000, NOW, 481),
+        _runner_attestation(2000, NOW, -1),
+        _runner_attestation(999, NOW),
+        {**good, "phase2": {"status": "FAIL"}},
+        {**good, "spark_live_step": True},
+        {**good, "spark_live_step_at": None},
+        {**good, "schema": "wrong"},
+    ]:
+        assert build_cond62(**inputs, runner_receipt=bad) == old
+    # Fresh carrier wins, and an owner attestation cannot enter guest
+    # or training paths through this adapter.
+    assert build_cond62(**golden_inputs(), runner_receipt=good) == build_cond62(**golden_inputs())
+    for scope in ("guest", "training"):
+        args = {"scope": scope, "now": NOW, "step": inputs["step"]}
+        assert build_cond62(**args, runner_receipt=good) == build_cond62(**args)
+
+
+def test_talk_workflow_fetches_runner_attestation_at_generation():
+    workflow = (ROOT / ".github/workflows/talk-to-zeref.yml").read_text()
+    serve = workflow.split("- name: Zeref replies (pinned checkpoint, verbatim)", 1)[1]
+    assert "docs/live/zeref_pin_weights.json" in serve
+    assert '--max-filesize 262144' in serve
+    assert "args+=(--runner-receipt build/zeref-talk/runner-receipt.json)" in serve
+    assert serve.index("--runner-receipt") < serve.index("python scripts/zeref_talk_github.py")

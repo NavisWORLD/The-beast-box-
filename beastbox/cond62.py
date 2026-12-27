@@ -327,11 +327,45 @@ def _step_parts(block, now):
     return out_values, out_mask, out_presence, slot_ages, source, None, meta
 
 
+def _fresh_runner_receipt(receipt, now, previous_counter):
+    """Validate the independent public HER54 runner attestation at use time.
+
+    Only the recorded runner triple can be repaired. The source timestamp
+    is the step timestamp, not the carrier publication or fetch time.
+    """
+    if not isinstance(receipt, Mapping) or now is None:
+        return None
+    phase2 = receipt.get("phase2")
+    if (receipt.get("schema") != "onyxx-her54-receipt/v1"
+            or not isinstance(phase2, Mapping) or phase2.get("status") != "PASS"):
+        return None
+    step = receipt.get("spark_live_step")
+    if (type(step) is not int or not 0 < step <= 2**53 - 1
+            or (isinstance(previous_counter, (int, float))
+                and not isinstance(previous_counter, bool)
+                and step < previous_counter)):
+        return None
+    step_at = parse_epoch(receipt.get("spark_live_step_at"))
+    generated = parse_epoch(receipt.get("generated_at_utc"))
+    if (step_at is None or generated is None
+            or not step_at <= generated <= now
+            or not 0 <= now - step_at <= STEP_RUNNER_STALE_AFTER_S):
+        return None
+    from .step_signal import runner_t_value, runner_phase_values
+    return {"values": [runner_t_value(step), *runner_phase_values(step)],
+            "counter": step, "age": now - step_at,
+            "step_at": receipt["spark_live_step_at"],
+            "generated_at": receipt["generated_at_utc"],
+            "source": "HER54 receipt spark_live_step",
+            "label": "RECORDED-derived"}
+
+
 def build_cond62(*, scope: str, now: float | None = None,
                  dyn12: Mapping[str, Any] | None = None,
                  her54_body: Mapping[str, Any] | None = None,
                  spark: Mapping[str, Any] | None = None,
-                 step: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                 step: Mapping[str, Any] | None = None,
+                 runner_receipt: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Build the cond62 vector, present mask, and receipt.
 
     Block inputs are mappings. dyn12 and her54_body carry
@@ -393,6 +427,24 @@ def build_cond62(*, scope: str, now: float | None = None,
 
     (t_values, t_mask, t_presence, t_ages, t_source, t_reason,
      t_meta) = _step_parts(step, now)
+    # Match browser step-signal fallback: repair only a wholly missing
+    # runner triple with fresh independent public evidence. Never renew
+    # the carrier's round slots, or import owner state into a guest.
+    runner_repair = None
+    if (scope in ("owner", "browser", "onyxx")
+            and not any(t_mask[2:5]) and runner_receipt is not None):
+        counters = t_meta.get("counters")
+        counters = dict(counters) if isinstance(counters, Mapping) else {}
+        runner_repair = _fresh_runner_receipt(
+            runner_receipt, now, counters.get("runner_t"))
+        if runner_repair is not None:
+            t_values[2:5] = runner_repair["values"]
+            t_mask[2:5] = [True] * 3
+            t_presence[2:5] = ["PRESENT"] * 3
+            t_ages[2:5] = [runner_repair["age"]] * 3
+            counters["runner_t"] = runner_repair["counter"]
+            t_meta.update(counters=counters,
+                          runner_age_seconds=runner_repair["age"])
     for i in range(8):
         _place(vector, mask62, presence62, 54 + i, [t_values[i]],
                [t_mask[i]], t_presence[i])
@@ -414,6 +466,12 @@ def build_cond62(*, scope: str, now: float | None = None,
         "round_stale_after_s": STEP_ROUND_STALE_AFTER_S,
         "counters": t_meta.get("counters"),
     })
+    if runner_repair is not None:
+        step_receipt["runner_transport"] = {
+            k: v for k, v in runner_repair.items() if k != "values"}
+        step_receipt["slot_sources"] = [
+            runner_repair["source"] if i in (2, 3, 4) else t_source
+            for i in range(8)]
     blocks["step"] = step_receipt
 
     receipt = {
