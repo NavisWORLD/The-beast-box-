@@ -387,3 +387,76 @@ def test_thread_secret_word_reaches_teacher_facts():
         result, thread="Cory: Remember, the secret word is sunflower.")
     assert built["facts"]["secret_word"] == "sunflower"
     assert built["door_failures"] == ["recalls_secret_word"]
+
+
+def _recorded_result(cory):
+    import hashlib as _hl
+    import struct as _st
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT / "scripts"))
+    from zeref_recorded_talk_condition import capture as _capture
+    vector = [0.0] * 62
+    vector[12] = 0.25
+    mask = [False] * 62
+    mask[0] = mask[12] = True
+    digest = _hl.sha256(_st.pack("<62f", *vector)).hexdigest()
+    receipt = {"cond62": {
+        "schema": "beastbox-cond62/v1", "scope": "owner", "width": 62,
+        "present_mask": mask, "vector_sha256": digest,
+        "slots_12_17_semantics": "her54_body_derived",
+        "slots_12_17_semantics_contract": "beastbox-cond62-slots12-17/v1",
+        "blocks": {
+            "dyn12": {"source": "owner:onyxx_cns_dyn12"},
+            "her54_body": {
+                "source": "owner:onyxx_her54_output_condition54_12_17",
+                "semantics": "her54_body_derived"}}}}
+    result = {**RESULT, "cory": cory, "condition54": receipt,
+              "release_asset_verified": True}
+    decision = {"vector": vector, "present": True, "width_sent": 62}
+    senses = {"labels": ["DERIVED"], "tick": 7}
+    result["recorded_condition"] = _capture(
+        decision, receipt, senses, cory, result["checkpoint_sha256"],
+        "chat")
+    assert result["recorded_condition"]["present"]
+    return result
+
+
+def test_recorded_exact_question_preserved_before_review():
+    exact = "Hey Zeref, tell me who you are please?"
+    receipt = tt.run_teacher(_recorded_result(exact),
+                             teacher=fake_teacher_factory(),
+                             hebbian_fn=fake_hebbian)
+    assert receipt["status"] == "admitted", receipt
+    assert receipt["question_source"] == "exact_cory_recorded"
+    assert receipt["recorded_question_preserved"] is True
+    assert receipt["teacher_question_sha256"]
+    assert receipt["row"]["user"] == exact
+    assert receipt["recorded_condition"]["present"] is True
+    assert receipt["row"]["recorded_cond62"][12] == 0.25
+    proof = receipt["row"]["provenance"]["recorded_cond_proof"]
+    assert proof["slots_12_17_semantics"] == "her54_body_derived"
+    assert tt.validate_talk_lesson_row(receipt["row"])
+
+
+def test_recorded_exact_question_quality_and_heldout_reject_whole():
+    long_exact = "Who are you " + "please tell me kindly " * 12 + "?"
+    receipt = tt.run_teacher(_recorded_result(long_exact),
+                             teacher=fake_teacher_factory(),
+                             hebbian_fn=fake_hebbian)
+    assert receipt["status"] == "rejected:quality"
+    assert receipt["recorded_question_preserved"] is True
+    assert "row" not in receipt
+    assert receipt["hebbian"]["applied"] is False
+    import hashlib as _hl
+    original = tt.heldout_prompt_hashes
+    tt.heldout_prompt_hashes = lambda path=None: {
+        _hl.sha256(b"who are you").hexdigest()}
+    try:
+        receipt = tt.run_teacher(_recorded_result("Who are you?"),
+                                 teacher=fake_teacher_factory(),
+                                 hebbian_fn=fake_hebbian)
+    finally:
+        tt.heldout_prompt_hashes = original
+    assert receipt["status"] == "rejected:heldout_exact_question"
+    assert receipt["recorded_question_preserved"] is True
+    assert "row" not in receipt
