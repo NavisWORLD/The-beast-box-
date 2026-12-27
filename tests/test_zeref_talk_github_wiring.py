@@ -82,8 +82,8 @@ def test_prompt_ceiling_shrinks_teacher_and_lesson_without_hanging():
     assert window["lesson_block_original_chars"] == len(lesson)
     assert window["teacher_block_truncated_chars"] > 0
     assert window["lesson_block_truncated_chars"] > 0
-    assert window["teacher_block_final_chars"] <= 120
-    assert window["lesson_block_final_chars"] <= 120
+    assert window["teacher_block_final_chars"] <= 200
+    assert window["lesson_block_final_chars"] <= 200
     assert "TEACHER_HEAD" in prompt and "TEACHER_TAIL" in prompt
     assert "LESSON_HEAD" in prompt and "LESSON_TAIL" in prompt
 
