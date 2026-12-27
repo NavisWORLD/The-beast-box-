@@ -1024,7 +1024,8 @@ def candidate_words(whole_words, existing, skipped_words,
 
 def update_manifest_counts(manifest: dict, entries: list,
                            whole_words: list, skipped_words: list,
-                           tranche: int, skipped_added: int) -> dict:
+                           tranche: int, skipped_added: int,
+                           heldout_hashes=None) -> dict:
     """Recount manifest totals from the files, preserving prose.
 
     Counts are derived, never hand typed: entries, license and source
@@ -1039,7 +1040,8 @@ def update_manifest_counts(manifest: dict, entries: list,
     manifest["by_license"] = counts["by_license"]
     manifest["by_source"] = counts["by_source"]
     manifest["coverage"] = whole_set_coverage(
-        entries, whole_words, skipped_no_fit=skipped_words)
+        entries, whole_words, skipped_no_fit=skipped_words,
+        heldout_hashes=heldout_hashes)
     manifest[f"skipped_no_fit_tranche_{tranche}"] = skipped_added
     return manifest
 
@@ -1163,7 +1165,8 @@ def main(argv=None) -> int:
                 encoding="utf-8"))
             manifest = update_manifest_counts(
                 manifest, entries + result["added"], whole_words,
-                skipped_words + result["no_fit"], tranche, skipped_added)
+                skipped_words + result["no_fit"], tranche, skipped_added,
+                heldout_hashes=heldout_hashes)
             Path(args.manifest).write_text(
                 json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8")
