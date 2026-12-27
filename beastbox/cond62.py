@@ -163,6 +163,9 @@ def _simple_block(block, width, stale_after_s):
     source = str(block.get("source") or "unnamed")
     label = block.get("label")
     age = _age(block.get("age_s", block.get("age_seconds")))
+    if block.get("values") is None:
+        return ([0.0] * width, [False] * width, "ABSENT", age,
+                source, label, "block values absent")
     values = _finite_list(block.get("values"), width)
     mask = _mask_list(block.get("mask"), width)
     if values is None or mask is None:
@@ -211,8 +214,8 @@ def _spark_parts(block, now):
         elif base_age is not None and block.get("age_is_at_use") is True:
             age = base_age
     if age is None:
-        return ([0.0] * 36, [False] * 36, "ABSENT", None, source,
-                None, "spark age unprovable; never held as fresh", tick)
+        return ([0.0] * 36, [False] * 36, "STALE", None, source,
+                None, "spark age unprovable; fail closed stale", tick)
     if age > SPARK_STALE_AFTER_S:
         return ([0.0] * 36, [False] * 36, "STALE", age, source,
                 None, "spark tick age exceeds the freshness bound", tick)
