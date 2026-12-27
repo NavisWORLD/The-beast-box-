@@ -157,12 +157,12 @@ def normalized_checkpoint(data, now=None):
 
 
 def newer_checkpoint(her, heartbeat):
-    if not heartbeat or not heartbeat["fresh"]:
+    if not heartbeat:
         return her
-    # A new independent observation must not move step or time backwards.
-    # Equal step/time carries no new state; honor the explicit checkpoint.
-    if her and (her["live_step"] > heartbeat["live_step"]
-                or _parse_ts(her["step_at"]) > _parse_ts(heartbeat.get("observed_checkpoint_at", heartbeat["step_at"]))):
+    # A later observation of the same state is not a new checkpoint.
+    # Keep the independently verified clock even if it is stale; the
+    # HER54 carrier's newer observation must not renew the runner's TTL.
+    if her and her["live_step"] > heartbeat["live_step"]:
         return her
     return heartbeat
 
