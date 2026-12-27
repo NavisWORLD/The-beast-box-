@@ -750,11 +750,14 @@ def test_condition62_receipt_names_her54_dyn12_slots_0_17():
     dyn12 = [0.1, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.5, 0.05, -0.05]
     vector, receipt = talk.condition62_from_dyn12(dyn12, record={}, pin=None)
     assert len(vector) == 62
-    assert vector[:12] == [max(-1.0, min(1.0, x)) for x in dyn12]
+    import struct as _struct
+    _f32 = lambda x: _struct.unpack("<f", _struct.pack("<f", x))[0]
+    assert vector[:12] == [_f32(max(-1.0, min(1.0, x))) for x in dyn12]
     assert vector[12:18] == [0.0] * 6
     her54 = receipt["her54_dyn12"]
     assert her54["slots"] == "0-17" and her54["presence"] == "PRESENT"
-    assert her54["slots_12_17"] == "exact zeros"
+    assert her54["slots_12_17"] == "exact zeros labelled ABSENT"
+    assert receipt["cond62"]["present_mask"][12:18] == [False] * 6
     assert "DERIVED" in her54["label"]
     assert her54["nonzero"] == 12
     assert abs(her54["norm"] - sum(v * v for v in vector[:18]) ** 0.5) < 1e-6
