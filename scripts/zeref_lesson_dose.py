@@ -1,0 +1,94 @@
+"""Bounded first exposures for the screened, encoded chat pool only.
+
+A lesson admitted once can be rehearsed. Membership is never a kept draw.
+Stay within the existing batch, optimizer, clock, spike and EMA budgets.
+"""
+from collections import Counter, deque
+from hashlib import sha256
+import json
+
+
+def identity(row):
+    keys = ("source", "user", "assistant", "license", "origin")
+    if not all(isinstance(row.get(k), str) and row[k].strip() for k in keys):
+        raise ValueError("missing taught row provenance")
+    return sha256(json.dumps([row[k] for k in keys], ensure_ascii=False,
+                             separators=(",", ":")).encode()).hexdigest()
+
+
+def link(row, entry, study_hash=None):
+    src = row.get("source")
+    if row.get("label") == "TAUGHT" and src in ("zeref-talk-teacher", "zeref-self-study-taught"):
+        entry["lesson_id"] = row.get("admission_sha256") or identity(row)
+    elif row.get("talk_copy") or row.get("label") == "CORRECTIVE_COPY":
+        entry["lesson_id"] = sha256(json.dumps([src, row["user"], row["assistant"]],
+                                               ensure_ascii=False).encode()).hexdigest()
+        entry["lesson_copy"] = True
+    if "lesson_id" in entry:
+        entry["lesson_license"] = row.get("license")
+        entry["lesson_origin"] = row.get("source_url") or row.get("origin")
+    if study_hash:
+        entry["study_source_row_sha256"] = study_hash
+
+
+class Exposure:
+    def __init__(self, pool, weights):
+        self.rows = {}
+        self.applied = {}
+        self.seen = set()
+        taught, study, copies = [], [], []
+        for i, entry in enumerate(pool):
+            key = entry.get("lesson_id")
+            if not key:
+                continue
+            if key in self.rows:
+                raise ValueError("duplicate encoded lesson")
+            self.rows[key] = {"source": entry["source"], "license": entry["lesson_license"],
+                              "origin": entry["lesson_origin"], "encoded_repeats": 1,
+                              "base_sampling_weight": float(weights[i]) if weights is not None else 1.0}
+            if entry.get("lesson_copy"):
+                copies.append(entry)
+            elif entry.get("study_source_row_sha256"):
+                study.append(entry)
+            else:
+                taught.append(entry)
+        # Newest admissions first. No dependency on model scores or heldout text.
+        self.queues = [(deque(study + taught[::-1]), 3), (deque(copies), 2)]
+
+    def reserve(self, draws):
+        # Existing weighted draws fill remaining slots. Do not consume random
+        # numbers or duplicate a reserved lesson inside the batch.
+        first, keys = [], set()
+        for queue, n in self.queues:
+            while queue and queue[0]["lesson_id"] in self.seen:
+                queue.popleft()
+            for row in queue:
+                if not n or len(first) >= len(draws) // 2:
+                    break
+                key = row["lesson_id"]
+                if key not in self.seen:
+                    first.append(row)
+                    keys.add(key)
+                    n -= 1
+        if not first:
+            return draws
+        rest = [r for r in draws if r.get("lesson_id") not in keys]
+        # Avoid shrinking a tiny batch or repeating a reserved sample.
+        return (first + rest)[:len(draws)] if len(first) + len(rest) >= len(draws) else draws
+
+    def commit(self, step, batch):
+        counter = Counter(r["lesson_id"] for r in batch if r.get("lesson_id"))
+        self.seen.update(counter)
+        if counter:
+            self.applied[step] = counter
+
+    def receipt(self, kept):
+        totals, retained = Counter(), Counter()
+        for step, counts in self.applied.items():
+            totals.update(counts)
+            if step <= kept:
+                retained.update(counts)
+        return {"schema": "zeref-lesson-exposure/v1", "kept_through_attempt": kept,
+                "max_reserved_taught": 3, "max_reserved_copy": 2,
+                "rows": {key: dict(meta, applied_draws=totals[key], kept_draws=retained[key])
+                         for key, meta in self.rows.items()}}

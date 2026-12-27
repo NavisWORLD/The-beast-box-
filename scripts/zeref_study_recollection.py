@@ -135,7 +135,14 @@ def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None, historic
     selected = []
     seen_topics = set()
     for record in join.get("rows", []):
-        if record.get("kind") != "TAUGHT" or record.get("status") != "added":
+        # A verified exact join to an existing source is eligible ONLY
+        # with a kept optimizer draw. Membership alone remains insufficient.
+        present = (record.get("status") == "already_in_mix"
+                   and record.get("pool_repeats") == 1
+                   and record.get("mix_row_sha256s") == [record.get("mix_row_sha256")]
+                   and kept_draws is not None
+                   and kept_draws.get(record.get("source_row_sha256"), 0) > 0)
+        if record.get("kind") != "TAUGHT" or not (record.get("status") == "added" or present):
             continue
         source_hash = record.get("source_row_sha256", "")
         digest = record.get("mix_row_sha256", "")
@@ -161,6 +168,7 @@ def build_plan(mix_rows, join, screen, shelf, limit=3, kept_draws=None, historic
         seen_topics.add(norm)
         selected.append({"topic": topic, "reference": row["assistant"], "prompts": p,
                          "source_row_sha256": source_hash, "mix_row_sha256": digest,
+                         "join_status": record["status"],
                          "source_commit": join["source_commit"], "license": row["license"],
                          "origin": row["origin"],
                          "exposure": ("round_kept_optimizer_draws" if kept_draws is not None

@@ -51,6 +51,19 @@ class RecollectionContract(unittest.TestCase):
         self.assertEqual(result["taught"][0]["kept_applied_draws"], 3)
         self.assertEqual(result["taught"][0]["exposure"], "round_kept_optimizer_draws")
 
+    def test_existing_study_requires_one_exact_join_and_retained_draw(self):
+        a = taught()
+        j = join(a)
+        rec = j["rows"][0]
+        rec.update(status="already_in_mix", pool_repeats=1, mix_row_sha256s=[R.row_sha(a)])
+        def plan(kept):
+            return R.build_plan([a], j, screen("dragonfly"), [control()], kept_draws=kept)["taught"]
+        self.assertFalse(plan(None))
+        self.assertFalse(plan({}))
+        self.assertEqual(plan({"b"*64: 1})[0]["topic"], "caterpillar")
+        rec.update(pool_repeats=2)
+        self.assertFalse(plan({"b"*64: 1}))
+
     def test_historically_overlapping_control_is_insufficient(self):
         a = taught()
         oracle = screen("dragonfly")
