@@ -665,6 +665,31 @@ def assemble_talk_messages(history: list[dict], text: str,
         msgs.append({"role": "user", "content": text})
         return msgs
 
+    original_block_chars = {
+        "senses": len(senses_block or ""),
+        "lesson": len(lesson_block or ""),
+        "teacher": len(teacher_block or ""),
+    }
+
+    def shrink_block(block: str | None) -> str | None:
+        """Halve an over-ceiling scaffold block, keeping head and tail.
+
+        The old fixed 180 plus 60 truncation produced about 247 chars
+        from any longer block, so a prompt still over ceiling repeated
+        the identical truncation forever. Every call here is strictly
+        shorter until the 120 char floor, so assembly always ends and
+        prompt_ceiling_met stays an honest receipt.
+        """
+        if not block or len(block) <= 120:
+            return block
+        marker = " [...] "
+        target = max(120, len(block) // 2)
+        room = target - len(marker)
+        head = max(40, room * 3 // 4)
+        tail = max(20, room - head)
+        shrunk = block[:head].rstrip() + marker + block[-tail:].lstrip()
+        return shrunk if len(shrunk) < len(block) else block[:119].rstrip()
+
     budget = DIGEST_MAX_BYTES
     digest, truncated = fold_digest(folded, budget)
     msgs = build(digest)
@@ -679,10 +704,22 @@ def assemble_talk_messages(history: list[dict], text: str,
             resident = resident[2:]
             while resident and resident[0].get("role") != "user":
                 folded.append(resident.pop(0))
-        elif teacher_block and len(teacher_block) > 240:
-            teacher_block = teacher_block[:180].rstrip() + " [...] " + teacher_block[-60:].lstrip()
-        elif lesson_block and len(lesson_block) > 240:
-            lesson_block = lesson_block[:180].rstrip() + " [...] " + lesson_block[-60:].lstrip()
+        elif max(len(teacher_block or ""), len(lesson_block or ""),
+                 len(senses_block or "")) > 120:
+            # Shrink the largest scaffold first. Draining teacher to
+            # the floor while a huge lesson block rides whole would
+            # cut the answer source the ceiling exists to protect.
+            largest = max(
+                (("teacher", len(teacher_block or "")),
+                 ("lesson", len(lesson_block or "")),
+                 ("senses", len(senses_block or ""))),
+                key=lambda item: item[1])[0]
+            if largest == "teacher":
+                teacher_block = shrink_block(teacher_block)
+            elif largest == "lesson":
+                lesson_block = shrink_block(lesson_block)
+            else:
+                senses_block = shrink_block(senses_block)
         else:
             break
         digest, truncated = fold_digest(folded, budget)
@@ -697,6 +734,18 @@ def assemble_talk_messages(history: list[dict], text: str,
         "prompt_bytes": _prompt_bytes(msgs),
         "prompt_ceiling_bytes": ceiling,
         "prompt_ceiling_met": _prompt_bytes(msgs) <= ceiling,
+        "senses_block_original_chars": original_block_chars["senses"],
+        "senses_block_final_chars": len(senses_block or ""),
+        "senses_block_truncated_chars": max(
+            0, original_block_chars["senses"] - len(senses_block or "")),
+        "lesson_block_original_chars": original_block_chars["lesson"],
+        "lesson_block_final_chars": len(lesson_block or ""),
+        "lesson_block_truncated_chars": max(
+            0, original_block_chars["lesson"] - len(lesson_block or "")),
+        "teacher_block_original_chars": original_block_chars["teacher"],
+        "teacher_block_final_chars": len(teacher_block or ""),
+        "teacher_block_truncated_chars": max(
+            0, original_block_chars["teacher"] - len(teacher_block or "")),
         "door_kind": door_question_kind(text),
         "door_kinds": door_question_kinds(text),
         "novelty": novelty_receipt(text, history),

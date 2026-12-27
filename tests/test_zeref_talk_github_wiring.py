@@ -68,6 +68,37 @@ def test_long_folded_turns_truncate_counted_never_dropped():
         assert f"Long story {i}" in msgs[0]["content"]
 
 
+def test_prompt_ceiling_shrinks_teacher_and_lesson_without_hanging():
+    teacher = "TEACHER_HEAD " + "teacherword " * 500 + "TEACHER_TAIL"
+    lesson = "LESSON_HEAD " + "lessonword " * 500 + "LESSON_TAIL"
+    msgs, window = talk.assemble_talk_messages(
+        [], "What does the note say?",
+        lesson_block=lesson, teacher_block=teacher,
+        max_prompt_bytes=500)
+    prompt = talk.format_prompt(msgs)
+    assert window["prompt_ceiling_met"] is True
+    assert window["prompt_bytes"] <= 500
+    assert window["teacher_block_original_chars"] == len(teacher)
+    assert window["lesson_block_original_chars"] == len(lesson)
+    assert window["teacher_block_truncated_chars"] > 0
+    assert window["lesson_block_truncated_chars"] > 0
+    assert window["teacher_block_final_chars"] <= 200
+    assert window["lesson_block_final_chars"] <= 200
+    assert "TEACHER_HEAD" in prompt and "TEACHER_TAIL" in prompt
+    assert "LESSON_HEAD" in prompt and "LESSON_TAIL" in prompt
+
+
+def test_prompt_ceiling_floor_is_honest_when_current_turn_alone_is_long():
+    teacher = "TEACHER_HEAD " + "teacherword " * 500 + "TEACHER_TAIL"
+    msgs, window = talk.assemble_talk_messages(
+        [], "current " * 200, teacher_block=teacher,
+        max_prompt_bytes=500)
+    assert window["teacher_block_final_chars"] <= 120
+    assert window["teacher_block_truncated_chars"] > 0
+    assert window["prompt_ceiling_met"] is False
+    assert window["prompt_bytes"] > window["prompt_ceiling_bytes"]
+
+
 def test_senses_labelled_simulated_with_record_numbers():
     senses = talk.senses_from_onyxx(RECORD)
     assert senses["label"] == "SIMULATED"
