@@ -99,11 +99,14 @@ def _user_hashes(row):
     return hashes
 
 
-def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
+def screen_mix_rows(rows, *, oracle=None, gate_prompts=None,
+                    exclude_unhashable_candidates=False):
     """Drop a forbidden row as a whole, including its original user turns.
 
     Source rows and archives are not edited. Missing/malformed data refuses
-    the build rather than silently skipping the screen.
+    the build rather than silently skipping the screen. Only the initial
+    corpus candidate intake can explicitly quarantine unhashable rows;
+    verification and every post-appender screen remain strict.
     """
     oracle = load_oracle() if oracle is None else oracle
     hashes = oracle["hashes"]
@@ -114,17 +117,19 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
     kept, excluded_hashes = [], set()
     excluded_by_source = Counter()
     oracle_rows = gate_rows = input_rows = invalid_rows = 0
+    invalid_by_source = Counter()
     for row in rows:
         input_rows += 1
         try:
             candidate_hashes = _user_hashes(row)
         except ValueError:
+            if not exclude_unhashable_candidates:
+                raise
             invalid_rows += 1
-            source = str(row.get("source") or "UNLABELLED") if isinstance(row, dict) else "UNLABELLED"
-            if source.startswith(("https://", "http://")):
-                source = "zeref-world-001" if row.get("split") == "bank" else "URL_SOURCE"
-            elif not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", source):
-                source = "UNLABELLED"
+            source = str(row.get('source') or 'UNLABELLED') if isinstance(row, dict) else 'UNLABELLED'
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', source):
+                source = 'UNLABELLED'
+            invalid_by_source[source] += 1
             excluded_by_source[source] += 1
             continue
         oracle_hit = candidate_hashes & hashes
@@ -157,6 +162,7 @@ def screen_mix_rows(rows, *, oracle=None, gate_prompts=None):
         "excluded_prompt_hashes_sha256": _digest_hashes(excluded_hashes),
         "heldout_collisions_after": 0, "gate_collisions_after": 0,
         "invalid_rows": invalid_rows,
+        "invalid_excluded_by_source": dict(sorted(invalid_by_source.items())),
     }
 
 

@@ -377,7 +377,7 @@ def main(dolly,out):
   funny=[r for r in extra_slice(str(FUNNY),fshare,FUNNY_REPEAT,base,held) if not world_overlaps(r["user"],fgate)];rows+=funny
  world=world_slice(len(rows));rows+=world
  from zeref_educational_screen import screen_mix_rows,verify_mix_rows
- rows,pre_shape_screen=screen_mix_rows(rows,gate_prompts=held)
+ rows,pre_shape_screen=screen_mix_rows(rows,gate_prompts=held,exclude_unhashable_candidates=True)
  # Served-shape share (Cory, fix 3). Same authored rows, about 15%, chosen by a
  # seeded hash that is not the rotation seed. Heldout, gate, and eval prompts
  # stay out of the row and out of the prior-turn pool.

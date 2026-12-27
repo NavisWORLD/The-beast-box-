@@ -42,7 +42,11 @@ jobs:
           git fetch origin main
           git show origin/main:evidence/zeref-talk-lessons/dialogue.jsonl > /tmp/dialogue-main.jsonl || : > /tmp/dialogue-main.jsonl
           git show origin/main:evidence/zeref-self-study/heldout-hashes.json > /tmp/heldout-hashes.json
-          git show origin/main:scripts/zeref_talk_teacher.py > /tmp/zeref_talk_teacher.py
+          # Load both validator modules from the same immutable main snapshot.
+          MAIN_SHA=$(git rev-parse origin/main)
+          git show "$MAIN_SHA:scripts/zeref_talk_teacher.py" > /tmp/zeref_talk_teacher.py
+          git show "$MAIN_SHA:scripts/zeref_recorded_talk_condition.py" > /tmp/zeref_recorded_talk_condition.py
+          PYTHONPATH=/tmp python3 -c 'from zeref_talk_teacher import validate_talk_lesson_row'
           wc -l /tmp/dialogue-main.jsonl
 
       - name: Screen rows and split clean / held
