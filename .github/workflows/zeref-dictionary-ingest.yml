@@ -35,7 +35,7 @@ jobs:
       - name: Refuse duplicate audit tranche
         id: duplicate
         env:
-GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           open=$(gh pr list --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("zeref/dictionary-ingest-"))] | length')
