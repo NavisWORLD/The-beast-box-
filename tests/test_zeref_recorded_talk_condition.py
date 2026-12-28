@@ -119,3 +119,52 @@ def test_capture_rejects_wrong_semantics_and_preservable_exact():
     forged["recorded_condition"]["slots_12_17_semantics"] = \
         "quantum_band_simulated"
     assert preservable_exact_question(forged) is None
+
+def test_new_public_capture_matches_original_body_and_rejects_stripped_device_or_missing_record():
+    from beastbox.cond62 import from_onyxx_record
+    from zeref_recorded_talk_condition import capture_public_turn, PUBLIC_SCHEMA
+    d, carrier, senses, result, row = fixture()
+    record = {
+        "schema": "zeref-onyxx-layer-cycle/v1", "tick": senses["tick"],
+        "generated_at_utc": "2026-12-27T00:00:00Z",
+        "chain_verified": True, "chain_head": "c"*64,
+        "sensor_simulation": {"device_measurements": False},
+        "experiment": {"inputs": {"sensor_channels": []}},
+        "onyxx_sensors": None,
+        "cns": {"roles": {"dyn12": [0.1]*12}},
+        "her54": {"output_condition54": [0.0]*54},
+    }
+    now = 1798329601.0
+    from beastbox.cond62 import parse_epoch
+    now = parse_epoch(record["generated_at_utc"]) + 1
+    built = from_onyxx_record(record, now=now, scope="owner")
+    d["vector"] = built["vector62"]
+    carrier["cond62"] = built["receipt"]
+    result["condition54"] = carrier
+    def do(record=record, applied=True):
+        return capture_public_turn(d, carrier, senses, result["cory"],
+            result["checkpoint_sha256"], "chat", source_record=record,
+            selected_condition_applied=applied)
+    proof = do()
+    assert proof["present"] and proof["schema"] == PUBLIC_SCHEMA
+    assert proof["body_summary_contract"] == "beastbox-her54-body-summary/v1"
+    assert proof["public_source_proof"]["private_device_inputs"] is False
+    assert proof["present_mask"][:18] == [True]*18
+    assert not do(None)["present"]
+    assert not do(applied=False)["present"]
+    private = deepcopy(record)
+    private["onyxx_sensors"] = {"sound": {"label": "MEASURED", "loudness": 0.3}}
+    assert not do(private)["present"]
+    changed = deepcopy(record)
+    changed["her54"]["output_condition54"][12] = 0.3
+    assert not do(changed)["present"]
+    result["recorded_condition"] = proof
+    assert preservable_exact_question(result) == result["cory"]
+    assert attach(result, row)["present"]
+    assert valid_row(row)
+    bad = deepcopy(row)
+    bad["provenance"]["recorded_cond_proof"]["public_source_proof"]["private_device_inputs"] = True
+    assert not valid_row(bad)
+    # Current canonical carrier cannot be downgraded to a legacy proof.
+    result["recorded_condition"] = {**proof, "schema": "zeref-recorded-talk-condition/v1"}
+    assert preservable_exact_question(result) is None

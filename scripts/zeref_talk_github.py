@@ -960,7 +960,7 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
     at = time.time() if now is None else float(now)
     sys.path.insert(0, str(REPO))
     from beastbox.cond62 import build_cond62, record_age_seconds, \
-        step_block_from_counters
+        step_block_from_counters, her54_body_summary
     record_age = record_age_seconds(record, at)
     if record_age is not None:
         dyn12_block = {"values": state, "age_s": record_age,
@@ -974,12 +974,9 @@ def condition62_from_dyn12(dyn12, record=None, pin=None, spark_block=None,
                        "label": "CARRIED (talk Hebbian state12)"}
     her54 = record.get("her54") if isinstance(record.get("her54"), dict) else {}
     condition = her54.get("output_condition54")
-    body_values = condition[12:18] if isinstance(condition, (list, tuple)) \
-        and len(condition) == 54 else None
-    body_block = {"values": body_values, "age_s": record_age,
-                  "source": "owner:onyxx_her54_output_condition54_12_17",
-                  "label": "DERIVED (HER54 body state)",
-                  "semantics": "her54_body_derived"}
+    body_block = her54_body_summary(
+        condition, age_s=record_age,
+        source="owner:onyxx_her54_output_condition54_12_17")
     if isinstance(spark_block, dict):
         spark, spark_source = spark_block, "fresh_spark_block"
     elif isinstance(record.get("spark_signal"), dict):
@@ -1525,7 +1522,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         carried_tick["zero_reason"] = "talk_read_only_carried_state_no_write"
     fold_receipt = tokenizer_fold_receipt(
         msgs, window, engine.tokenizer, max_tokens, engine.model.config.max_seq_len)
-    from zeref_recorded_talk_condition import capture
+    from zeref_recorded_talk_condition import capture_public_turn
     return {
         "label": LABEL.format(
             step=pin["training_steps"], sha=pin["checkpoint_sha256"][:12], where=where(),
@@ -1569,9 +1566,10 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                               "no usable Onyxx dyn12" if not cond54 else
                               "pinned checkpoint does not declare cond54; not forced"),
         },
-        "recorded_condition": capture(
+        "recorded_condition": capture_public_turn(
             cond_decision, cond_receipt, senses, text,
-            engine.metadata["checkpoint_sha256"], decoding_profile),
+            engine.metadata["checkpoint_sha256"], decoding_profile,
+            source_record=onyxx_record, selected_condition_applied=selected["condition54"]),
         "control12": control12_receipt,
         "hebbian_fast_weight": selected.get("hebbian_telemetry"),
         "hebbian_carried": ({"step": carried["step"],

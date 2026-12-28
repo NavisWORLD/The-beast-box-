@@ -372,3 +372,42 @@ def test_slots_12_17_semantics_contract_fail_closed():
     guest = build_cond62(**inputs)
     assert guest["vector62"][12:18] == [0.0] * 6
     assert guest["receipt"]["blocks"]["her54_body"]["presence"] == "INVALID"
+
+def test_training_routed_scope_and_body_summary_profile():
+    from beastbox.cond62 import her54_body_summary, HER54_BODY_SUMMARY_CONTRACT
+    routed = {"d12": DYN12, "d42": BODY + [0.0]*36,
+              "mask12": [True]*12, "mask42": [True]*42, "receipts": []}
+    legacy = from_routed(routed, scope="training", now=NOW)
+    assert legacy["receipt"]["slots_12_17_semantics"] == "quantum_band_simulated"
+    assert legacy["receipt"]["body_summary_status"] == "legacy_quantum_band_simulated"
+    assert legacy["vector62"][12:18] == [float32(v) for v in BODY]
+    for scope in ("guest", "training", "owner"):
+        isolated = from_routed(routed, scope=scope, now=NOW, body_summary_only=True)
+        assert isolated["vector62"][12:18] == [0.0]*6
+        assert isolated["present_mask"][12:18] == [False]*6
+        assert isolated["receipt"]["body_summary_profile"] == HER54_BODY_SUMMARY_CONTRACT
+    state = DYN12 + BODY + [0.0]*36
+    body = her54_body_summary(state, age_s=10.0,
+        source="owner:onyxx_her54_output_condition54_12_17")
+    canonical = build_cond62(scope="owner", now=NOW, her54_body=body, body_summary_only=True)
+    train = from_training_row(state, body_summary_only=True, recorded_her54=state)
+    assert canonical["vector62"][12:18] == train["vector62"][12:18]
+    assert canonical["receipt"]["body_summary_status"] == "canonical_her54_body"
+    assert canonical["present_mask"][12:18] == [True]*6
+    assert canonical["vector62"][12] == 0.0  # present zero
+    stale = build_cond62(scope="owner", now=NOW,
+        her54_body={**body, "age_s": 901}, body_summary_only=True)
+    assert stale["present_mask"][12:18] == [False]*6
+    assert stale["slot_presence"][12:18] == ["STALE"]*6
+    missing = from_training_row(state, body_summary_only=True)
+    assert missing["vector62"][12:18] == [0.0]*6
+    assert missing["present_mask"][12:18] == [False]*6
+
+
+def test_future_spark_clock_cannot_be_renewed_into_fresh_zero_age():
+    inputs = golden_inputs()
+    inputs["spark"]["tick_at_epoch"] = NOW + 0.05
+    bad = build_cond62(**inputs)
+    assert bad["vector62"][18:54] == [0.0]*36
+    assert bad["present_mask"][18:54] == [False]*36
+    assert bad["slot_presence"][18:54] == ["INVALID"]*36
