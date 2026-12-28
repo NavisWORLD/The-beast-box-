@@ -359,8 +359,12 @@ def apply(d, plan_path, receipt_path, now):
             ok = False
     since = None if st["last_at"] is None else round(now - st["last_at"], 1)
     late_by = None if since is None else max(0.0, round(since - LATE_FACTOR * INTERVAL_S, 1))
+    # Retain the actual producer epoch, including fractional seconds.
+    # Rounding to tenths can put the hash-chained tick ahead of its
+    # direct pointer's generated_at_epoch, making fresh Spark unavailable
+    # to the strict Pages reader. Existing committed ticks stay untouched.
     entry = {"schema": SCHEMA, "beast_id": BEAST_ID, "tick": pl["tick"],
-             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "at_epoch": round(now, 1),
+             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "at_epoch": float(now),
              "simulated": True, "label": LABEL, "interval_target_s": INTERVAL_S,
              "since_previous_s": since, "late": bool(late_by), "late_by_s": late_by,
              "continues_from": {"tick": st["tick"], "hash": st["last_hash"], "counts_sha256": st["last_counts_sha256"],
@@ -380,7 +384,7 @@ def apply(d, plan_path, receipt_path, now):
                                   "seconds": rc.get("seconds"), "features": f}
         angles = next_angles(pl["angles"], f, entry["growth_source"]["counts_sha256"])
         st.update(angles=angles, last_counts_sha256=entry["growth_source"]["counts_sha256"], last_ok_at=now, consecutive_failures=0)
-        st["last_ok"] = {"tick": entry["tick"], "at_epoch": round(now, 1), "job_id": str(rc["job_id"]), "shots": int(rc["shots"]),
+        st["last_ok"] = {"tick": entry["tick"], "at_epoch": entry["at_epoch"], "job_id": str(rc["job_id"]), "shots": int(rc["shots"]),
                          "counts": counts, "counts_sha256": entry["growth_source"]["counts_sha256"]}
         entry["next_angles"] = angles
     else:

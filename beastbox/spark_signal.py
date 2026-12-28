@@ -375,7 +375,13 @@ def spark_signal_series(
     if out and now is not None:
         last = out[-1]["sidecar"]
         age = last["age_seconds"]
-        if last["applied"] and age is not None and age > stale_after_s:
+        if last["applied"] and age is not None and age < 0:
+            out[-1] = absent_signal(
+                "INVALID",
+                "latest spark tick is ahead of the producer/consumer clock",
+                tick=last["tick"], at_epoch=last["tick_at_epoch"],
+                age_seconds=age, ticks_seen=last["ticks_seen"])
+        elif last["applied"] and age is not None and age > stale_after_s:
             out[-1] = absent_signal(
                 "STALE",
                 f"latest spark tick age {age:.1f}s exceeds {stale_after_s:.0f}s",
