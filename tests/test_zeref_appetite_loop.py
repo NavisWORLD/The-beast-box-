@@ -203,7 +203,15 @@ def test_pin_hook_only_unlocks_on_growth():
     assert A.pin_check_hook(None, 1)["pin_step"] is None
 
 
-def test_full_cycle_study_mode():
+def test_full_cycle_study_mode(monkeypatch):
+    # The runtime records the observed UTC wall clock. Freeze that input for
+    # deterministic replay rather than comparing two unrelated seconds.
+    class FixedDateTime(A.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 3, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(A, "datetime", FixedDateTime)
     state = A.initial_state()
     record, new_state = A.run_cycle(state, study_event=EVENT,
                                     pin={"training_steps": 50544})
@@ -234,7 +242,8 @@ def test_full_cycle_study_mode():
     assert len(new_state["ledger"]) == 1
     assert new_state["ledger"][0]["hash"] == record["chain_head"]
     assert new_state["weights"] != A.initial_state()["weights"]
-    # Deterministic: the same inputs give the same record.
+    # Deterministic: the same inputs, including observation time, give the same record.
+    assert record["ts"] == "2026-12-03T12:00:00Z"
     record2, _ = A.run_cycle(state, study_event=EVENT,
                              pin={"training_steps": 50544})
     assert record2 == record
