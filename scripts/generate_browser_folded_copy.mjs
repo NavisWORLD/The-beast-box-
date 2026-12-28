@@ -90,7 +90,7 @@ function pad(text, target) {
 // printed section order, and both arms must still agree byte for byte.
 function contextText(variant, i) {
   const sizes = {
-    allocation: [140, 85, 50, 45, 50, 55, 45],
+    allocation: [140, 85, 45, 45, 50, 55, 45],
     grounded: [75, 45, 55, 40, 45, 50, 40],
     base: [80, 55, 50, 45, 50, 55, 45],
     long_tail: [60, 45, 45, 40, 45, 50, 40],
