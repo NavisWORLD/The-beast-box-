@@ -29,9 +29,7 @@ def parameters(d, o=1):
 
 
 def beta(step, opened, maximum=0.001, warm=100):
-    check(
-        step >= 0 and warm > 0 and math.isfinite(maximum) and maximum >= 0, "bad warmup"
-    )
+    check(step >= 0 and warm > 0 and math.isfinite(maximum) and maximum >= 0, "bad warmup")
     if opened is None:
         return 0.0
     check(0 <= opened <= step, "opening step")
@@ -47,6 +45,7 @@ class Tape:
     depth: torch.Tensor
     cache: tuple
     z: torch.Tensor
+    active_counts: tuple = ()
 
     def expect(self):
         return self.p @ self.p.new_tensor([1, 2, 3, 4])
@@ -85,9 +84,7 @@ class Loop46(nn.Module):
             a = w.detach().cpu().double().abs()
             return math.sqrt(float(a.sum(0).max()) * float(a.sum(1).max()))
 
-        b = upper(
-            self.w_hh.detach().cpu().double() + torch.eye(self.d, dtype=torch.double)
-        )
+        b = upper(self.w_hh.detach().cpu().double() + torch.eye(self.d, dtype=torch.double))
         u, r, v = map(upper, (self.w_hs, self.w_sh, self.w_ss))
         q = max(b + u, r * (b + u) + v, b * (1 + r), u * (1 + r) + v)
         return q
@@ -120,9 +117,7 @@ class Loop46(nn.Module):
             "shape/mask",
         )
         check(
-            0 < tau <= 1
-            and fixed in (None, 1, 2, 4)
-            and (prior is None or 0 < prior < 1),
+            0 < tau <= 1 and fixed in (None, 1, 2, 4) and (prior is None or 0 < prior < 1),
             "depth",
         )
         check(
@@ -140,25 +135,18 @@ class Loop46(nn.Module):
         survival = h.new_ones(len(h))
         active = torch.arange(len(h), device=h.device)
         depth = torch.zeros_like(survival, dtype=torch.long)
-        masses, cache, logits = [], [], []
+        masses, cache, logits, active_counts = [], [], [], []
         for k in range(1, 5):
+            active_counts.append(int(active.numel()))
             mass = torch.zeros_like(survival)
             full_z = torch.zeros_like(survival)
             if active.numel():
                 i = active
                 x = h[i] + ah[i] + self.pass_embeddings[k - 1]
-                a = torch.tanh(
-                    x + F.linear(x, self.w_hh) + F.linear(s[i], self.w_hs, self.bias_h)
-                )
-                b = torch.tanh(
-                    F.linear(s[i], self.w_ss) + F.linear(a, self.w_sh, self.bias_s)
-                )
-                y = torch.tanh(
-                    F.linear(a, self.w_oh) + F.linear(b, self.w_os, self.bias_o)
-                )
-                h, s, o = (
-                    old.index_copy(0, i, new) for old, new in ((h, a), (s, b), (o, y))
-                )
+                a = torch.tanh(x + F.linear(x, self.w_hh) + F.linear(s[i], self.w_hs, self.bias_h))
+                b = torch.tanh(F.linear(s[i], self.w_ss) + F.linear(a, self.w_sh, self.bias_s))
+                y = torch.tanh(F.linear(a, self.w_oh) + F.linear(b, self.w_os, self.bias_o))
+                h, s, o = (old.index_copy(0, i, new) for old, new in ((h, a), (s, b), (o, y)))
                 norm = a * torch.rsqrt(a.square().mean(-1, keepdim=True) + 1e-8)
                 feat = torch.cat((norm, b, y, cond[i]), -1)
                 z = finite(feat @ self.halt_w + self.halt_b)
@@ -182,13 +170,12 @@ class Loop46(nn.Module):
             # K and V are identity views of h. index_copy above is out of place.
             cache.append((h, h, s, o))
         p = torch.stack(masses, -1)
+        check(sum(active_counts) == int(depth.sum()), "executed row accounting")
         check(torch.allclose(p.sum(-1), torch.ones_like(survival), atol=1e-6), "mass")
         if soft:
 
             def mix(slot, base=0):
-                return sum(
-                    p[:, j, None] * (row[slot] - base) for j, row in enumerate(cache)
-                )
+                return sum(p[:, j, None] * (row[slot] - base) for j, row in enumerate(cache))
 
             delta, s, o = mix(0, origin), mix(2), mix(3)
         else:
@@ -202,6 +189,7 @@ class Loop46(nn.Module):
             depth.view(batch, t),
             tuple(cache),
             torch.stack(logits, -1).reshape(batch, t, 4),
+            tuple(active_counts),
         )
 
 
@@ -210,15 +198,14 @@ def intervention(c, mask, variant):
     if variant == "correct":
         return c, mask
     if variant == "zero":
-        return c * 0, mask
+        return c * 0, torch.zeros_like(mask)
     check(
         variant == "shuffled"
         and len(c) > 1
-        and torch.equal(mask, mask.roll(1, 0))
-        and not torch.equal(c, c.roll(1, 0)),
+        and (not torch.equal(c, c.roll(1, 0)) or not torch.equal(mask, mask.roll(1, 0))),
         "need nonconstant matched rows",
     )
-    return c.roll(1, 0), mask
+    return c.roll(1, 0), mask.roll(1, 0)
 
 
 class Route(nn.Module):
@@ -236,16 +223,17 @@ class Route(nn.Module):
         variant="correct",
         prior=None,
         tau=0.99,
+        commit_hebbian=True,
     ):
         super().__init__()
-        check(mode in ("off", "shadow", "fit", "live"), "route")
+        check(mode in ("off", "shadow", "fit", "fit_hard", "live"), "route")
+        check(type(commit_hebbian) is bool, "commit flag")
         check(
             len(base.blocks) == 46
             and base.config.d_model == loop.d
             and base.config.cond54_direct
             and base.config.hebbian
-            and (base.state_width, base.cond_width, base.config.hebbian_dim)
-            == (54, 62, 32),
+            and (base.state_width, base.cond_width, base.config.hebbian_dim) == (54, 62, 32),
             "house",
         )
         self.base, self.loop, self.mode = base, loop, mode
@@ -254,7 +242,10 @@ class Route(nn.Module):
         self.variant, self.fixed, self.prior, self.tau = variant, fixed, prior, tau
         self.session = object()
         self.last = None
-        self.writes = self.total_passes = 0
+        self.commit_hebbian = commit_hebbian
+        self.writes = self.total_passes = self.counterfactual_positions = 0
+        self.executed_histogram = [0] * 4
+        self.peak_loop_cache_bytes = 0
 
     def forward(
         self,
@@ -267,8 +258,12 @@ class Route(nn.Module):
     ):
         check(control_vector is None, "use cond62 only")
         check(
-            self.mode != "fit" or (past_key_values is None and not use_cache),
+            self.mode not in ("fit", "fit_hard") or (past_key_values is None and not use_cache),
             "fit without cache",
+        )
+        check(
+            self.commit_hebbian or (past_key_values is None and not use_cache),
+            "counterfactual scoring may not expose or consume a persistent cache",
         )
         if past_key_values is not None:
             check(
@@ -288,7 +283,14 @@ class Route(nn.Module):
                 prior=self.prior,
                 tau=self.tau,
             )
-            self.total_passes += int(self.last.depth.sum())
+            hist = torch.bincount(self.last.depth.detach().flatten(), minlength=5)[1:].tolist()
+            self.executed_histogram = [a + b for a, b in zip(self.executed_histogram, hist)]
+            self.total_passes += sum(self.last.active_counts)
+            # Count unique backing storage, including carried snapshots, without counting K/V aliases twice.
+            stores = {
+                x.untyped_storage().data_ptr(): x.untyped_storage().nbytes() for row in self.last.cache for x in row
+            }
+            self.peak_loop_cache_bytes = max(self.peak_loop_cache_bytes, sum(stores.values()))
             return (h if self.mode == "shadow" else self.last.h), dict(
                 loop46=self.mode, depth=self.last.depth.detach(), label="DERIVED"
             )
@@ -306,7 +308,10 @@ class Route(nn.Module):
             for row in out["past_key_values"]:
                 row["loop_session"] = self.session
             finite(out["past_key_values"][-1]["hebbian_fast"])
-        self.writes += ids.numel()
+        if self.commit_hebbian:
+            self.writes += ids.numel()
+        else:
+            self.counterfactual_positions += ids.numel()
         return out
 
 
