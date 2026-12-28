@@ -138,9 +138,26 @@ and measured, is: tap a copy of the house state and the cond62 vector
 at one serving surface behind a default-off flag, run this layer in
 shadow with alpha still 0, and collect receipts against pin 58,224
 until alpha-zero identity and latency on Cory's phone are proven from
-receipts. Only after that does a training change get proposed: learn
-`alpha`, `f_theta` and `g` in the training lane with a ponder cost on
-E[K], promote through the normal board, and re-run the 9-arm A/B with
-a real scorer before any live routing decision. Until those receipts
-exist, the honest sentence is: shadow layer built and tested, live
-effect unproven.
+receipts.
+
+Placement proposed for that later wiring, recorded from the Dec 27
+refinement discussion and not implemented here: after layer 46 and
+before Hebbian memory, Trinity state carried per pass with an Omega
+readout per pass, cond62 also feeding the halting head, zero-init
+output projection, soft stopping mixture in training with hard stop
+in inference (this shadow module already hard-stops), ponder cost on
+E[K], per-pass cache, K around 4, and proof against both the current
+house and a fixed-K arm at the same compute.
+
+One gradient bound to respect in that training step: a zero output
+projection initially blocks gradient into the loop and the halting
+head except for the ponder penalty, so alpha (beta) must warm up from
+zero, or halting must be held while the projection opens, otherwise
+depth can collapse to one pass before the loop learns anything.
+
+Only after the shadow receipts exist does a training change get
+proposed: learn `alpha`, `f_theta` and `g` in the training lane with
+the ponder cost and the warmup bound above, promote through the
+normal board, and re-run the 9-arm A/B with a real scorer before any
+live routing decision. Until those receipts exist, the honest
+sentence is: shadow layer built and tested, live effect unproven.
