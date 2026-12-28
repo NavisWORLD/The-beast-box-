@@ -1,4 +1,6 @@
 import sys
+import json
+import hashlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -38,9 +40,11 @@ def test_tranche_counts_honest():
     # for the next tranche).
     entries = load_entries(ENTRIES)
     counts = shelf_counts(entries)
-    assert counts["entries"] == 2788
-    assert counts["invalid"] == 0
-    assert counts["by_license"] == {"CC-BY-SA-4.0": 2788}
+    manifest = json.loads(ENTRIES.with_name("manifest.json").read_text())
+    assert counts["entries"] == manifest["entries"] >= 2788
+    assert counts["invalid"] == manifest["invalid"] == 0
+    assert counts["by_license"] == manifest["by_license"] == {
+        "CC-BY-SA-4.0": counts["entries"]}
     words = [e["word"] for e in entries]
     assert len(words) == len(set(words))
     by_word = {e["word"]: e["definition"] for e in entries}
@@ -338,15 +342,20 @@ def test_whole_set_coverage_counter_and_caps():
                (ROOT / "evidence" / "zeref-dictionary-shelf"
                 / "skipped-no-fit.jsonl").read_text().splitlines()
                if line.strip()]
-    assert len(skipped) == 781
-    cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped)
+    from zeref_dictionary_shelf import dictionary_denylist
+    assert len(skipped) >= 781
+    cov = whole_set_coverage(entries, whole, skipped_no_fit=skipped,
+                             heldout_hashes=dictionary_denylist())
+    manifest = json.loads(ENTRIES.with_name("manifest.json").read_text())
+    assert cov == manifest["coverage"]
     assert cov["whole_set_total"] == 38757
-    assert cov["landed_in_whole_set"] == 2769
-    assert cov["shelf_words_outside_whole_set"] == 19
-    assert cov["skipped_no_fit_accounted"] == 780
+    assert cov["landed_in_whole_set"] >= 2769
+    assert cov["shelf_words_outside_whole_set"] >= 19
+    assert cov["skipped_no_fit_accounted"] >= 780
     assert cov["accounted_exclusions_total"] > 0
     assert cov["remaining_unaccounted"] == (
-        38757 - 2769 - 780 - cov["accounted_exclusions_total"])
+        38757 - cov["landed_in_whole_set"] - cov["skipped_no_fit_accounted"]
+        - cov["accounted_exclusions_total"])
     assert sum(cov["accounted_exclusions"].values()) == \
         cov["accounted_exclusions_total"]
     assert cov["whole_dictionary_ingested"] is False
@@ -431,10 +440,11 @@ def test_audited_continuation_consumes_exactly_once_bounded():
             _continuation_row("skipword", decision="skip_no_fit"),
             _continuation_row("laterword")]
     result = consume_audited_continuation(rows, [], [], cap=3)
-    assert [e["word"] for e in result["added"]] == ["lantern"]
-    assert result["no_fit"] == ["badword", "skipword"]
-    assert [r["word"] for r in result["remaining"]] == ["laterword"]
-    assert result["consumed"] == 3
+    assert result["no_fit"] == ["skipword"]
+    assert [r["word"] for r in result["remaining"]] == ["badword"]
+    assert [r["word"] for r in result["added"]] == ["lantern", "laterword"]
+    assert result["pending"] == [{"word": "badword", "reason": "invalid_keep_entry"}]
+    assert result["consumed"] == len(result["journal"]) == 3
     assert result["deferred"]
     assert "audit_decision" not in result["added"][0]
 
@@ -450,7 +460,9 @@ def test_coverage_exclusion_classes_reach_zero():
     assert cov["accounted_exclusions"]["shape_excluded"] == 1
     assert cov["accounted_exclusions"]["inflection_of_headword"] == 1
     assert cov["remaining_unaccounted"] == 0
-    assert cov["whole_dictionary_ingested"] is True
+    assert cov["whole_set_accounted"] is True
+    assert cov["whole_dictionary_ingested"] is False
+    assert whole_set_coverage(entries, ["lantern"])["whole_dictionary_ingested"]
 
 
 def test_sense_provenance_and_marker_word_boundaries():
@@ -464,3 +476,78 @@ def test_sense_provenance_and_marker_word_boundaries():
     result = select_wiktionary_sense("gadget", _payload(
         "A small device used in dogfightinglike play and learning."))
     assert result["entry"] is not None
+
+
+
+def test_explicit_ingest_refuses_heldout_invalid_mismatch_and_duplicate_fetch():
+    from zeref_educational_screen import prompt_hash
+    calls = []
+    def fetch(word):
+        calls.append(word)
+        if word == "wrongword":
+            return {"entry": _continuation_row("differentword"), "deferred": []}
+        if word == "badword":
+            return {"entry": _continuation_row(word, definition="Too short"), "deferred": []}
+        return {"entry": _continuation_row(word), "deferred": []}
+    result = ingest_wordlist(["heldword", "wrongword", "wrongword", "badword",
+                              "goodword"], [], cap=5, fetcher=fetch,
+                             heldout_hashes={prompt_hash("What does heldword mean?")})
+    assert calls == ["wrongword", "badword", "goodword"]
+    assert [e["word"] for e in result["added"]] == ["goodword"]
+    assert len(result["failed"]) == 2 and not result["no_fit"]
+    assert not validate_entry(_continuation_row("otherword") | {
+        "source_url": "https://en.wiktionary.org/wiki/unrelated"})
+
+
+def test_audited_queue_retains_unreviewed_heldout_and_beyond_cap():
+    from zeref_educational_screen import prompt_hash
+    rows = [_continuation_row("needsreview", decision="needs_review"),
+            _continuation_row("heldword", decision="skip_no_fit"),
+            _continuation_row("lantern"), _continuation_row("laterword")]
+    result = consume_audited_continuation(rows, [], [], cap=1,
+        heldout_hashes={prompt_hash("What does heldword mean?")})
+    assert result["remaining"] == [rows[0], rows[1], rows[3]]
+    assert result["no_fit"] == []
+    assert result["journal"] == [{"outcome": "kept", "audit_row": rows[2]}]
+    again = consume_audited_continuation(result["remaining"], result["added"], [], cap=2,
+        heldout_hashes={prompt_hash("What does heldword mean?")})
+    assert [e["word"] for e in again["added"]] == ["laterword"]
+    assert again["remaining"] == rows[:2]
+
+
+def test_niche_label_survives_definition_clipping_and_audited_markers():
+    result = select_wiktionary_sense("exampleword", _payload(
+        "(in computing) A fixed memory slot.", "A useful everyday word."))
+    assert result["entry"]["definition"] == "A useful everyday word."
+    assert any(d["reason"] == "niche_sense:in computing" for d in result["deferred"])
+    result = select_wiktionary_sense("aggression", _payload(
+        "The act of initiating hostilities or invasion.",
+        "Hostile or destructive behavior or actions."))
+    assert result["entry"]["sense_index"] == 1
+
+
+def test_tranche17_audit_conservation_and_historical_recount():
+    path = ENTRIES.parent
+    audit = json.loads((path / "receipts/tranche-17-source-audit.json").read_text())
+    consume = json.loads((path / "receipts/tranche-17-consume.json").read_text())
+    entries = load_entries(ENTRIES)
+    original_receipt = json.loads((path / "receipts/dictionary-ingest-52182598157.json").read_text())
+    assert original_receipt["ingested"] == 500 and len(original_receipt["no_fit"]) == 17
+    assert len(entries[:2788]) - 2372 == 416
+    assert sum(r.get("tranche") == 16 for r in load_entries(path / "skipped-no-fit.jsonl")) == 101
+    assert audit["candidate_count"] == 48 == audit["keep"] + audit["skip"] + audit["pending_review"]
+    assert consume["ingested"] == 29 and len(consume["no_fit"]) == 3
+    assert consume["continuation"]["remaining"] == 16
+    assert consume["continuation"]["journal_events"] == 32
+    # Original consumed audit objects remain in append-only journal, even
+    # after next tranches drain the work queue. None of the six unresolved
+    # audit decisions is counted as a no-fit by this tranche.
+    journal = load_entries(path / "audited-continuation-journal.jsonl")[:32]
+    assert len(journal) == 32
+    kept = [x["audit_row"] for x in journal if x["outcome"] == "kept"]
+    assert [r["word"] for r in entries[2788:2817]] == [r["word"] for r in kept]
+    assert all(r["source_payload_sha256"] == next(
+        (a["corrected_source"] or a["initial_source"])["payload_sha256"]
+        for a in audit["entries"] if a["word"] == r["word"]) for r in kept)
+    assert all(r["definition_sha256"] == hashlib.sha256(r["definition"].encode()).hexdigest()
+               for r in kept)

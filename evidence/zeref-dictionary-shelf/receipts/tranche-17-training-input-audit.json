@@ -1,0 +1,541 @@
+{
+ "schema": "zeref-dictionary-training-input-audit/v1",
+ "label": "DERIVED",
+ "scope": "Real repository corpus slice execution, staged data not yet merged or trained. Source-level history independently parsed from completed candidate job logs, not per-example draws.",
+ "windows": [
+  {
+   "cycle": 126,
+   "base_rows": 2788,
+   "window": {
+    "heldout_excluded": 35,
+    "shelf_rows": 2782,
+    "window_rows": 531,
+    "fresh_rows": 96,
+    "epoch": 20,
+    "offset": 1090,
+    "cycle": 126,
+    "dictionary_unit_rows": 48,
+    "dictionary_unit_words": [
+     "afterlife",
+     "aftermarket",
+     "aftermath",
+     "aftershave",
+     "aftershock",
+     "aftertaste",
+     "afterthought",
+     "agar",
+     "agate",
+     "agave",
+     "ageism",
+     "ageist",
+     "ageless",
+     "agelessness",
+     "ageratum",
+     "aggrandize",
+     "aggravate",
+     "aggravation",
+     "aggregate",
+     "aggregation",
+     "aggregator",
+     "aggression",
+     "aggressive",
+     "aggressor",
+     "aggrieve",
+     "aggro",
+     "aghast",
+     "agile",
+     "agility",
+     "aging",
+     "agitate",
+     "agitation",
+     "agitator",
+     "agitprop",
+     "agleam",
+     "agnostic",
+     "agnosticism",
+     "agog",
+     "agonize",
+     "agony",
+     "agoraphobic",
+     "agrarian",
+     "agrarianism",
+     "agreeably",
+     "agribusiness",
+     "agricultural",
+     "agriculture",
+     "agronomic"
+    ],
+    "dictionary_use_words": [],
+    "dictionary_use_rows": 0
+   },
+   "weights": {
+    "dictionary_rows": 531,
+    "dictionary_weight": 6.0,
+    "dictionary_source": "zeref-dictionary-shelf",
+    "dictionary_rows_by_form": {
+     "definition": 531
+    },
+    "dictionary_rows_by_actual_weight": {
+     "6.0": 483,
+     "12.0": 48
+    }
+   },
+   "screen": {
+    "schema": "zeref-educational-heldout-screen/v1",
+    "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+    "oracle_hash_count": 5827,
+    "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+    "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+    "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+    "gate_hash_count": 262,
+    "input_rows": 531,
+    "kept_rows": 531,
+    "excluded_rows": 0,
+    "oracle_collision_rows": 0,
+    "gate_collision_rows": 0,
+    "excluded_by_source": {},
+    "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "heldout_collisions_after": 0,
+    "gate_collisions_after": 0,
+    "invalid_rows": 0,
+    "invalid_excluded_by_source": {}
+   },
+   "new_tranche_17_present": 29,
+   "canonical_jsonl_sha256": "a90d789e7629df48d997e5126ea23f6d0197eb3a41ad83f3cc3696a675b6da8e",
+   "usage_rows": []
+  },
+  {
+   "cycle": 127,
+   "base_rows": 2788,
+   "window": {
+    "heldout_excluded": 35,
+    "shelf_rows": 2782,
+    "window_rows": 531,
+    "fresh_rows": 96,
+    "epoch": 20,
+    "offset": 1525,
+    "cycle": 127,
+    "dictionary_unit_rows": 48,
+    "dictionary_unit_words": [
+     "afterlife",
+     "aftermarket",
+     "aftermath",
+     "aftershave",
+     "aftershock",
+     "aftertaste",
+     "afterthought",
+     "agar",
+     "agate",
+     "agave",
+     "ageism",
+     "ageist",
+     "ageless",
+     "agelessness",
+     "ageratum",
+     "aggrandize",
+     "aggravate",
+     "aggravation",
+     "aggregate",
+     "aggregation",
+     "aggregator",
+     "aggression",
+     "aggressive",
+     "aggressor",
+     "aggrieve",
+     "aggro",
+     "aghast",
+     "agile",
+     "agility",
+     "aging",
+     "agitate",
+     "agitation",
+     "agitator",
+     "agitprop",
+     "agleam",
+     "agnostic",
+     "agnosticism",
+     "agog",
+     "agonize",
+     "agony",
+     "agoraphobic",
+     "agrarian",
+     "agrarianism",
+     "agreeably",
+     "agribusiness",
+     "agricultural",
+     "agriculture",
+     "agronomic"
+    ],
+    "dictionary_use_words": [
+     "afterlife",
+     "ageless",
+     "aggro",
+     "aghast",
+     "agility",
+     "agitation",
+     "agog"
+    ],
+    "dictionary_use_rows": 7
+   },
+   "weights": {
+    "dictionary_rows": 531,
+    "dictionary_weight": 6.0,
+    "dictionary_source": "zeref-dictionary-shelf",
+    "dictionary_rows_by_form": {
+     "definition": 524,
+     "use": 7
+    },
+    "dictionary_rows_by_actual_weight": {
+     "6.0": 483,
+     "12.0": 48
+    }
+   },
+   "screen": {
+    "schema": "zeref-educational-heldout-screen/v1",
+    "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+    "oracle_hash_count": 5827,
+    "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+    "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+    "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+    "gate_hash_count": 262,
+    "input_rows": 531,
+    "kept_rows": 531,
+    "excluded_rows": 0,
+    "oracle_collision_rows": 0,
+    "gate_collision_rows": 0,
+    "excluded_by_source": {},
+    "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "heldout_collisions_after": 0,
+    "gate_collisions_after": 0,
+    "invalid_rows": 0,
+    "invalid_excluded_by_source": {}
+   },
+   "new_tranche_17_present": 29,
+   "canonical_jsonl_sha256": "95cc5c8063eab3b799e1e4a1d5072948e8dbf3f355dd46c137a2658daa78b69e",
+   "usage_rows": [
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word afterlife in a sentence.",
+     "assistant": "Example: Many religious people believe in an afterlife.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "Many religious people believe in an afterlife.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] afterlife means A conscious existence after death. Example: Many religious people believe in an afterlife."
+      },
+      {
+       "role": "user",
+       "content": "Use the word afterlife in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word afterlife in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] afterlife means A conscious existence after death. Example: Many religious people believe in an afterlife."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/afterlife",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:noun",
+     "dictionary_unit": true,
+     "dictionary_word": "afterlife",
+     "dictionary_form": "use",
+     "dictionary_example": "Many religious people believe in an afterlife."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word ageless in a sentence.",
+     "assistant": "Example: The ageless pyramids stood prominently against the sunset.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "The ageless pyramids stood prominently against the sunset.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] ageless means Having existed for so great a period of time that its longevity cannot be expressed. Example: The ageless pyramids stood prominently against the sunset."
+      },
+      {
+       "role": "user",
+       "content": "Use the word ageless in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word ageless in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] ageless means Having existed for so great a period of time that its longevity cannot be expressed. Example: The ageless pyramids stood prominently against the sunset."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/ageless",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:adjective",
+     "dictionary_unit": true,
+     "dictionary_word": "ageless",
+     "dictionary_form": "use",
+     "dictionary_example": "The ageless pyramids stood prominently against the sunset."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word aggro in a sentence.",
+     "assistant": "Example: Move along, lads; we don't want any aggro.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "Move along, lads; we don't want any aggro.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] aggro means Aggressive behaviour; loud, intimidating behaviour that convincingly threatens violence without necessarily actually becoming violent. Example: Move along, lads; we don't want any aggro."
+      },
+      {
+       "role": "user",
+       "content": "Use the word aggro in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word aggro in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] aggro means Aggressive behaviour; loud, intimidating behaviour that convincingly threatens violence without necessarily actually becoming violent. Example: Move along, lads; we don't want any aggro."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/aggro",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:noun",
+     "dictionary_unit": true,
+     "dictionary_word": "aggro",
+     "dictionary_form": "use",
+     "dictionary_example": "Move along, lads; we don't want any aggro."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word aghast in a sentence.",
+     "assistant": "Example: I was aghast when the incident unfolded in front of me.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "I was aghast when the incident unfolded in front of me.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] aghast means Terrified; struck with amazement; showing signs of terror or horror. Example: I was aghast when the incident unfolded in front of me."
+      },
+      {
+       "role": "user",
+       "content": "Use the word aghast in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word aghast in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] aghast means Terrified; struck with amazement; showing signs of terror or horror. Example: I was aghast when the incident unfolded in front of me."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/aghast",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:adjective",
+     "dictionary_unit": true,
+     "dictionary_word": "aghast",
+     "dictionary_form": "use",
+     "dictionary_example": "I was aghast when the incident unfolded in front of me."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word agility in a sentence.",
+     "assistant": "Example: His superior agility countered his lack of strength.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "His superior agility countered his lack of strength.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agility means The quality of being agile. Example: His superior agility countered his lack of strength."
+      },
+      {
+       "role": "user",
+       "content": "Use the word agility in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word agility in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agility means The quality of being agile. Example: His superior agility countered his lack of strength."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/agility",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:noun",
+     "dictionary_unit": true,
+     "dictionary_word": "agility",
+     "dictionary_form": "use",
+     "dictionary_example": "His superior agility countered his lack of strength."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word agitation in a sentence.",
+     "assistant": "Example: During a storm the sea is in agitation.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "During a storm the sea is in agitation.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agitation means The act of agitating, or the state of being agitated. Example: During a storm the sea is in agitation."
+      },
+      {
+       "role": "user",
+       "content": "Use the word agitation in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word agitation in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agitation means The act of agitating, or the state of being agitated. Example: During a storm the sea is in agitation."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/agitation",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:noun",
+     "dictionary_unit": true,
+     "dictionary_word": "agitation",
+     "dictionary_form": "use",
+     "dictionary_example": "During a storm the sea is in agitation."
+    },
+    {
+     "mode": "chat",
+     "source": "zeref-dictionary-shelf",
+     "user": "Use the word agog in a sentence.",
+     "assistant": "Example: Everyone’s agog at the new twist to the royal scandal.",
+     "served_shape": true,
+     "talk_copy": true,
+     "copy_kind": "dictionary_unit",
+     "expected": "Everyone’s agog at the new twist to the royal scandal.",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agog means In a state of eager desire. Example: Everyone’s agog at the new twist to the royal scandal."
+      },
+      {
+       "role": "user",
+       "content": "Use the word agog in a sentence."
+      }
+     ],
+     "talk_inputs": {
+      "history": [],
+      "text": "Use the word agog in a sentence.",
+      "senses_block": null,
+      "lesson_block": null,
+      "teacher_block": "Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] agog means In a state of eager desire. Example: Everyone’s agog at the new twist to the royal scandal."
+     },
+     "license": "CC-BY-SA-4.0",
+     "origin": "https://en.wiktionary.org/wiki/agog",
+     "dictionary_source": "wiktionary",
+     "cond_cluster": "dict-pos:adjective",
+     "dictionary_unit": true,
+     "dictionary_word": "agog",
+     "dictionary_form": "use",
+     "dictionary_example": "Everyone’s agog at the new twist to the royal scandal."
+    }
+   ]
+  }
+ ],
+ "existing_subject_pack": {
+  "path": "evidence/zeref-lessons-006/dialogue.jsonl",
+  "source_sha256": "db0ebb5baf1f5d2f4f3c955f10d0528eb87bd21d1ce0b40422ce6300e318de3e",
+  "input_rows": 6485,
+  "screened_rows": 6289,
+  "by_subject": {
+   "world_knowledge": 3020,
+   "door_topics": 1962,
+   "english": 805,
+   "math": 59,
+   "science": 34,
+   "nature": 27,
+   "body": 20,
+   "geography": 30,
+   "history": 28,
+   "time": 17,
+   "money": 17,
+   "safety": 30,
+   "kindness": 24,
+   "art": 22,
+   "music": 22,
+   "cooking": 16,
+   "weather": 16,
+   "space": 21,
+   "animals": 22,
+   "plants": 20,
+   "feelings": 27,
+   "family": 17,
+   "school": 17,
+   "work": 16
+  },
+  "screen": {
+   "schema": "zeref-educational-heldout-screen/v1",
+   "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+   "oracle_hash_count": 5827,
+   "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+   "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+   "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+   "gate_hash_count": 262,
+   "input_rows": 6485,
+   "kept_rows": 6289,
+   "excluded_rows": 196,
+   "oracle_collision_rows": 196,
+   "gate_collision_rows": 0,
+   "excluded_by_source": {
+    "zeref-lessons-006": 196
+   },
+   "excluded_prompt_hashes_sha256": "248f2f7e61a1393c72cb69c7fecf22b277f6c110d26e4d3aaf1cd56750a62068",
+   "heldout_collisions_after": 0,
+   "gate_collisions_after": 0,
+   "invalid_rows": 0,
+   "invalid_excluded_by_source": {}
+  }
+ },
+ "historical_active_round_candidate1": {
+  "run_id": 52235454316,
+  "job_id": 161534795751,
+  "source": "ZEREF_006_BATCH and ZEREF_006_SKIPPED_BATCH then ZEREF_006_CANDIDATE in actual completed job log",
+  "attempted_steps": 320,
+  "accepted_steps": 316,
+  "skipped_steps": [
+   29,
+   133,
+   240,
+   293
+  ],
+  "dictionary_draw_occurrences_attempted": 528,
+  "dictionary_draw_occurrences_accepted": 523,
+  "kept_snapshot_step": 128,
+  "kept_snapshot_optimizer_steps": 127,
+  "dictionary_draw_occurrences_in_kept_snapshot_attempted": 195,
+  "dictionary_draw_occurrences_in_kept_snapshot_accepted": 194,
+  "selected_round_winner_not_yet_known": true,
+  "new_tranche_17_training_claim": false
+ },
+ "new_tranche_17_admitted_teacher_review": false,
+ "new_tranche_17_live_recollection_proven": false
+}

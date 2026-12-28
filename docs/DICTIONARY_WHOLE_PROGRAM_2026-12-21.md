@@ -75,10 +75,10 @@ The dictionary is unbounded total, bounded resident:
 - Lesson cap: 6 admitted definition lessons per instruct cycle
   (raised from 2, same decision).
 - Lifetime ceiling: null. Rate limits yes, lifetime caps no.
-- whole_dictionary_ingested stays false until landed entries plus
-  accounted no-fit skips cover the 38,757 whole set. The coverage
-  counter in the manifest is the receipt; shelf size alone never
-  flips it.
+- whole_dictionary_ingested stays false until all 38,757 entries are
+  actually landed. A separate whole_set_accounted receipt covers
+  landed entries plus accounted skips and exclusions; accounting is
+  not ingestion or learned recall.
 
 ## Coverage receipt at tranche 10
 

@@ -263,10 +263,19 @@ def talk_copy_receipt(rows):
 
 def dictionary_receipt(rows):
     """Count dictionary rows in a pool and the weight they get."""
-    count = sum(1 for row in rows or [] if is_dictionary_row(row))
+    dictionary = [row for row in rows or [] if is_dictionary_row(row)]
+    count = len(dictionary)
+    by_form, by_weight = {}, {}
+    for row in dictionary:
+        weight = str(row_fresh_weight(row, DICTIONARY_WEIGHT))
+        form = row.get("dictionary_form") or "definition"
+        by_form[form] = by_form.get(form, 0) + 1
+        by_weight[weight] = by_weight.get(weight, 0) + 1
     return {"dictionary_rows": count,
             "dictionary_weight": DICTIONARY_WEIGHT if count else None,
-            "dictionary_source": DICTIONARY_SOURCE}
+            "dictionary_source": DICTIONARY_SOURCE,
+            "dictionary_rows_by_form": by_form,
+            "dictionary_rows_by_actual_weight": by_weight}
 
 
 def row_fresh_weight(row, fresh_weight):
