@@ -90,7 +90,7 @@ function pad(text, target) {
 // printed section order, and both arms must still agree byte for byte.
 function contextText(variant, i) {
   const sizes = {
-    allocation: [240, 150, 90, 45, 50, 55, 45],
+    allocation: [200, 120, 80, 45, 50, 55, 45],
     grounded: [75, 45, 55, 40, 45, 50, 40],
     base: [80, 55, 50, 45, 50, 55, 45],
     long_tail: [80, 55, 50, 45, 50, 55, 45],
@@ -130,7 +130,7 @@ if (!systemHeader.startsWith('Reference notes,')) throw Error('system header pro
 // from a longer digest), memory 140, plus 3 separators. Control arm grants
 // the same shared sections whole and leaves the rest unused, so removing
 // the digest section from the positive arm yields the control sections.
-const allocationContextCharBudget = 723 + systemHeader.length + 1;
+const allocationContextCharBudget = 603 + systemHeader.length + 1;
 
 const contains = (s, word) => new RegExp('\\b' + word + '\\b', 'i').test(s);
 const slimSections = (allocation) => allocation.kept.map((unit) => ({
@@ -236,7 +236,7 @@ function validateEntry(item) {
   if (item.variant === 'allocation') {
     if (!foldedSections[0].truncated) fail('allocation variant digest was not truncated');
     if (positiveShared.some((s) => s.truncated)) fail('allocation variant truncated a shared section');
-    if (foldedSections[0].chars < 200) fail('allocation digest grant too small to keep the secret');
+    if (foldedSections[0].chars < 160) fail('allocation digest grant too small to keep the secret');
     if (!Number.isInteger(item.context_char_budget)) fail('allocation budget not recorded');
   } else if (item.positive_sections.some((s) => s.truncated)
       || item.control_sections.some((s) => s.truncated)) {
