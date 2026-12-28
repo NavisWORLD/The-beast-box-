@@ -130,7 +130,7 @@ if (!systemHeader.startsWith('Reference notes,')) throw Error('system header pro
 // from a longer digest), memory 140, plus 3 separators. Control arm grants
 // the same shared sections whole and leaves the rest unused, so removing
 // the digest section from the positive arm yields the control sections.
-const allocationContextCharBudget = 543 + systemHeader.length + 1;
+const allocationContextCharBudget = 603 + systemHeader.length + 1;
 
 const contains = (s, word) => new RegExp('\\b' + word + '\\b', 'i').test(s);
 const slimSections = (allocation) => allocation.kept.map((unit) => ({
