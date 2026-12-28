@@ -92,6 +92,19 @@ def test_absent_and_stale_are_exact_zeros_with_mask_off():
     assert stale["sidecar"]["blocks"]["state"]["source"] == "SIMULATED"
 
 
+def test_future_tick_fails_closed_with_original_timestamp():
+    rows = ticks(80)
+    at = rows[-1]["at_epoch"]
+    result = spark_signal(rows, now=at - 0.05)
+    assert result["vector36"] == [0.0] * 36
+    sidecar = result["sidecar"]
+    assert sidecar["presence"] == "INVALID"
+    assert sidecar["applied"] is False
+    assert not any(sidecar["mask36"])
+    assert sidecar["tick_at_epoch"] == at
+    assert sidecar["age_seconds"] < 0
+
+
 def test_invalid_latest_tick_fails_closed():
     rows = ticks(10)
     rows.append({"beast_id": "bb-deada969", "simulated": True, "status": "ok",

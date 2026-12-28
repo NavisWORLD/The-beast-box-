@@ -477,3 +477,23 @@ def test_producer_direct_signal_real_tick_hash_and_failure_expiry(tmp_path):
     assert stale["presence"] == "STALE"
     assert stale["vector36"] == [0.0]*36 and stale["mask36"] == [False]*36
     assert stale["source_tick_sha256"] == direct["source_tick_sha256"]
+
+
+def test_direct_pointer_never_rounds_a_tick_into_the_future(tmp_path):
+    # Observed producer tick 90665: the rounded tick timestamp was
+    # 0.045675 s ahead of its pointer generated_at_epoch, so the deployed
+    # Pages reader rejected the otherwise fresh 36/36 direct block.
+    for i in range(51):
+        tick(tmp_path, 1000.0 + 60*i)
+    d = tmp_path / "zeref"
+    prior = (d / "ticks.jsonl").read_bytes()
+    now = 4060.075
+    latest = tick(tmp_path, now)
+    direct = latest["cond62_spark"]
+    assert latest["at_epoch"] == latest["last_ok"]["at_epoch"] == now
+    assert direct["tick_at_epoch"] == direct["generated_at_epoch"] == now
+    assert direct["tick_age_seconds"] == 0.0
+    assert direct["mask36"] == [True] * 36
+    assert direct["source_head_sha256"] == direct["source_tick_sha256"] == latest["hash"]
+    assert (d / "ticks.jsonl").read_bytes().startswith(prior)
+    spark.verify_chain(str(d))
