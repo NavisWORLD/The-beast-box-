@@ -1,0 +1,104 @@
+{
+  "after_weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159",
+  "before_chain_head": "da990cf65315c0d31b9a4f904e58ba2b38c2ef6cb01736a72ee020350b342181",
+  "before_weights_sha256": "fa1cde277ea775296aa68f568392476bf9598f75052eb618537d7221e514365a",
+  "candidate_label": "RECORDED-derived respark rate modulation, not live measurement",
+  "candidate_offline_only": {
+    "absent": {
+      "factor": 1.0,
+      "receipt": {
+        "applied": true,
+        "applied_delta_norm": 0.014485604123740515,
+        "applied_threshold": 1e-12,
+        "clip_fraction": 0.0,
+        "intended_delta_norm": 0.014485604123740507,
+        "zero_reason": null
+      },
+      "weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159"
+    },
+    "correct": {
+      "factor": 1.7045604758757436,
+      "receipt": {
+        "applied": true,
+        "applied_delta_norm": 0.024691588258510765,
+        "applied_threshold": 1e-12,
+        "clip_fraction": 0.0,
+        "intended_delta_norm": 0.024691588258510755,
+        "zero_reason": null
+      },
+      "weights_sha256": "3fa7ffd336a7f217e3e8570a973f5aaf3697ee9a9aecd0c3db0b9f924af6caa7"
+    },
+    "shuffled": {
+      "factor": 1.5703125,
+      "receipt": {
+        "applied": true,
+        "applied_delta_norm": 0.02274692522556127,
+        "applied_threshold": 1e-12,
+        "clip_fraction": 0.0,
+        "intended_delta_norm": 0.022746925225561265,
+        "zero_reason": null
+      },
+      "weights_sha256": "f94ae027e68956da2914c7cc166bcec08a6a8579a6e6f56e50b5c1704faaeb9c"
+    }
+  },
+  "candidate_production_transform": false,
+  "chain_head": "bc09917bcc66ae3f9c5957502332802706e5ade5f4ad9b83869e46d1e0a7dca8",
+  "current_archive_path": {
+    "absent": {
+      "applied": 0.014485604123740515,
+      "bit": null,
+      "drawn": false,
+      "intended": 0.014485604123740507,
+      "position": null,
+      "weight_input": false,
+      "weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159"
+    },
+    "correct": {
+      "applied": 0.014485604123740515,
+      "bit": 0,
+      "drawn": true,
+      "intended": 0.014485604123740507,
+      "position": 10072644,
+      "weight_input": false,
+      "weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159"
+    },
+    "shuffled": {
+      "applied": 0.014485604123740515,
+      "bit": 1,
+      "drawn": true,
+      "intended": 0.014485604123740507,
+      "position": 11072647,
+      "weight_input": false,
+      "weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159"
+    }
+  },
+  "duplicate_update_applied": false,
+  "event_id": "52a9772b7efe49a67d8adf1b45db010e77cd442f69e0c7af22f66023ad4b158c",
+  "event_sha256": "a4f795359f5bd6725d46fe05450f2d6d68f60865310b0d3ecd1b613f636877ed",
+  "historical_receipt": {
+    "applied": true,
+    "applied_delta_norm": 0.014485604123740515,
+    "applied_threshold": 1e-12,
+    "clip_fraction": 0.0,
+    "dt": 0.05,
+    "dt_eff": 0.05,
+    "factor": 1.0,
+    "intended_delta_norm": 0.014485604123740507,
+    "rule": "lived-hebb-v1",
+    "tick": 1612,
+    "weight_delta_norm": 0.014485604123740515,
+    "weight_norm_after": 0.19375403403262384,
+    "weight_norm_before": 0.18390243167020315,
+    "weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159",
+    "zero_reason": null
+  },
+  "independent_applied_delta": 0.014485604123740515,
+  "latest_chain_head": "99fdc505c23345ddfce24ea9b05509b72bff44615b01c9f432f0d6e73e2e5348",
+  "latest_tick": 1622,
+  "latest_weights_sha256": "5bfd487832beed9a979c26a2ee1fe4ced050c9bef426acc0ebf0d56a0b116159",
+  "pinned_write": false,
+  "retained_exact_at_latest": true,
+  "schema": "zeref-appetite-persisted-audit/v1",
+  "scope": "carried_lived_12x12_not_pin",
+  "tick": 1612
+}

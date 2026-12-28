@@ -603,6 +603,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
     # bank rules; without one the cycle runs in heartbeat mode.
     mode = "heartbeat"
     event = None
+    already_consumed = False
     if study_event is not None:
         candidate = validate_study_event(study_event)
         event_id = candidate.get("event_id") or ""
@@ -788,10 +789,12 @@ def run_cycle(state: dict, study_event: dict | None = None,
     hebb_applied = False
     hebb_applied_threshold = 1e-12
     hebb_clip_fraction = 0.0
-    hebb_zero_reason = "heartbeat_no_study_event"
+    hebb_zero_reason = ("already_consumed_study_event" if already_consumed
+                        else "heartbeat_no_study_event")
     hebb_weight_norm_before = None
     hebb_weight_norm_after = None
     weights = new_state.get("weights")
+    hebb_weights_sha256_before = _sha256_obj(weights)
     if mode == "study":
         if spark_amplitude is not None:
             from beastbox.spark_hebb import spark_rate_factor
@@ -819,9 +822,23 @@ def run_cycle(state: dict, study_event: dict | None = None,
         hebb_clip_fraction = float(receipt.get("clip_fraction") or 0.0)
         hebb_zero_reason = receipt.get("zero_reason")
         hebb_weight_norm_after = _weight_frobenius_norm(weights)
+        # Reconcile the claimed applied update to actual matrices before
+        # committing the next identity-chain link. No mode-only success.
+        if (not all(math.isfinite(x) for x in (
+                    hebb_intended_delta_norm, hebb_applied_delta_norm,
+                    hebb_applied_threshold, hebb_clip_fraction,
+                    hebb_weight_delta_norm))
+                or hebb_intended_delta_norm < 0.0
+                or hebb_applied_delta_norm < 0.0
+                or hebb_applied_threshold != 1e-12
+                or not 0.0 <= hebb_clip_fraction <= 1.0
+                or not math.isclose(hebb_applied_delta_norm,
+                                    hebb_weight_delta_norm,
+                                    rel_tol=1e-12, abs_tol=1e-15)
+                or hebb_applied != (hebb_weight_delta_norm > hebb_applied_threshold)):
+            raise ValueError("Hebbian receipt disagrees with actual matrix delta")
         if spark_amplitude is not None:
             hebb_spark = {
-                "applied": True,
                 "source": spark_source,
                 "branch_value": spark_amplitude,
                 "amplitude": abs(float(spark_amplitude)),
@@ -853,6 +870,7 @@ def run_cycle(state: dict, study_event: dict | None = None,
         "hebb_rule": hebb_rule,
         "hebb_spark": hebb_spark,
         "hebbian": {
+            "attempted": mode == "study",
             "applied": hebb_applied,
             "tick": tick if mode == "study" else None,
             "rule": hebb_rule,
@@ -867,7 +885,11 @@ def run_cycle(state: dict, study_event: dict | None = None,
             "weight_delta_norm": hebb_weight_delta_norm,
             "weight_norm_before": hebb_weight_norm_before,
             "weight_norm_after": hebb_weight_norm_after,
+            "weights_sha256_before": hebb_weights_sha256_before,
             "weights_sha256": _sha256_obj(weights),
+            "weight_scope": "carried_lived_12x12",
+            "pinned_serving_write": False,
+            "recorded_archive_weight_input": False,
         },
         "weights_hash": _sha256_obj(weights),
     }
@@ -875,7 +897,9 @@ def run_cycle(state: dict, study_event: dict | None = None,
     entry = chain_append(ledger, payload)
 
     # Stage 6: recorded spark draw (verified table only, else missing).
-    spark = draw_spark(dice_table, shuffled_position(entry["seq"]))
+    spark = dict(draw_spark(dice_table, shuffled_position(entry["seq"])),
+                 weight_input=False, weight_write=False,
+                 reason_weight_input_absent="archive_draw_after_hebbian")
 
     # Stage 7: god-core recompute. The whole chain must recompute to the
     # head just appended, or the cycle fails.
