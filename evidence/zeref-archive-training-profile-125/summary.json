@@ -1,0 +1,105 @@
+{
+  "arms": {
+    "correct": {
+      "archive_applied": 4,
+      "archive_attempted": 4,
+      "archive_slots_net": 0.00016682194083152696,
+      "artifact_sha256": "25e423b43eff6e0e70ad02eea2e4c89bfbaa4bda4870c4d719ac07da7bc1ecfb",
+      "changed_tensors": [
+        "cond_in.weight",
+        "norm.weight"
+      ],
+      "losses": [
+        3.904108762741089,
+        4.139125823974609,
+        4.055666446685791,
+        4.45925235748291
+      ],
+      "optimizer_steps": 4,
+      "processed_counts": 524288
+    },
+    "shuffled": {
+      "archive_applied": 4,
+      "archive_attempted": 4,
+      "archive_slots_net": 0.00016682767016646608,
+      "artifact_sha256": "e71901c0aa0953c2e50e21d0fad146e7812068b6463daa0c0f87756df908adfa",
+      "changed_tensors": [
+        "cond_in.weight",
+        "norm.weight"
+      ],
+      "losses": [
+        3.904108762741089,
+        4.139125823974609,
+        4.055666446685791,
+        4.45925235748291
+      ],
+      "optimizer_steps": 4,
+      "processed_counts": 524288
+    },
+    "zero": {
+      "archive_applied": 0,
+      "archive_attempted": 4,
+      "archive_slots_net": 0.0,
+      "artifact_sha256": "eada320dd16d3527dc4eb96fdbfb82bd55b15f7fb3477e48881a6fd6888ef3f0",
+      "changed_tensors": [
+        "norm.weight"
+      ],
+      "losses": [
+        3.904108762741089,
+        4.139125823974609,
+        4.055666446685791,
+        4.45925235748291
+      ],
+      "optimizer_steps": 4,
+      "processed_counts": 524288
+    }
+  },
+  "corpus_sha256": "61a2faef5260f9aeed2cf29cc3b22a23be624f417711e0ff1c445faedbce7be6",
+  "dropped": 0,
+  "exact_archive_slots_correct_shuffled_delta": 5.8334457799632705e-06,
+  "journal_head": "d290961d8176df8aae3690ce96c64500cfae7fd4c4dbace063a820958528f378",
+  "journal_sha256": "ba048ff068a6944277fe78b91f238e2419985e60b810b637fddf1ea6cf2cf34a",
+  "label": "DERIVED from mixed RECORDED and UNVERIFIED parity counts",
+  "lineage": {
+    "classical_simulator_excluded": 1024,
+    "legacy_unlabelled": 3584000,
+    "measured_ibm_hardware": 7770112,
+    "note": "Every non-simulator shot in the archive feeds the table: verified IBM hardware rounds plus legacy unlabelled counts (provider metadata not retained; never counted as verified hardware provenance). The 1,024 Rigetti SIMULATOR shots are excluded. The classical-control rounds in the CHSH file are not in this archive.",
+    "other": 0,
+    "total_in_table": 11354112
+  },
+  "live_write": false,
+  "optimizer_parameter_scope": "norm_only",
+  "other_slots_correct_shuffled_delta": 0.0,
+  "processed_each_arm": 524288,
+  "production_transform": false,
+  "profile": "archive-native-training-diagnostic/v1",
+  "promotable_checkpoint": false,
+  "screen": {
+    "excluded_by_source": {},
+    "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "excluded_rows": 0,
+    "gate_collision_rows": 0,
+    "gate_collisions_after": 0,
+    "gate_hash_count": 262,
+    "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+    "heldout_collisions_after": 0,
+    "input_rows": 193,
+    "invalid_excluded_by_source": {},
+    "invalid_rows": 0,
+    "kept_rows": 193,
+    "oracle_collision_rows": 0,
+    "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+    "oracle_hash_count": 5827,
+    "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+    "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+    "schema": "zeref-educational-heldout-screen/v1"
+  },
+  "semantic_alignment_claim": false,
+  "source_checkpoint_sha256": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "source_unchanged": true,
+  "table_sha256": "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5",
+  "total_archive_counts": 11354112,
+  "train_rows_each_arm": 32,
+  "unprocessed_each_arm": 10829824
+}
