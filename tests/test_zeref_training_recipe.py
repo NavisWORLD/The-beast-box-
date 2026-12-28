@@ -255,7 +255,9 @@ def test_dictionary_rows_get_bounded_weight():
     assert row_fresh_weight({"source": "dolly-15k-cc-by-sa-3.0"}, 20.0) == 1.0
     receipt = dictionary_receipt([row, row, {"source": "chat"}])
     assert receipt == {"dictionary_rows": 2, "dictionary_weight": 6.0,
-                       "dictionary_source": "zeref-dictionary-shelf"}
+                       "dictionary_source": "zeref-dictionary-shelf",
+                       "dictionary_rows_by_form": {"definition": 2},
+                       "dictionary_rows_by_actual_weight": {"6.0": 2}}
 
 
 def _replay_kept(evals, dose_tolerance, bar):

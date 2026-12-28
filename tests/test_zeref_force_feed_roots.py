@@ -205,8 +205,11 @@ def test_pin_preflight_blocks_promotion_race_only():
 def test_stale_counters_recounted_and_ledger_derives():
     shelf = json.loads((ROOT / "evidence/zeref-dictionary-shelf"
                         / "manifest.json").read_text())
-    assert shelf["vocab_gap"]["single_token"] == 986
-    assert shelf["vocab_gap"]["not_single_token"] == 1386
+    from zeref_dictionary_shelf import dictionary_vocab_gap, load_entries
+    calculated = dictionary_vocab_gap(load_entries(ROOT / "evidence/zeref-dictionary-shelf/entries.jsonl"),
+                                      ROOT / "site/weights/tokenizer.json")
+    assert shelf["vocab_gap"] == calculated
+    assert calculated["single_token"] + calculated["not_single_token"] == shelf["entries"]
     assert shelf["vocab_gap"]["fragmentation_accepted"] is True
     assert shelf["lifetime_ceiling"] is None
     manifest = json.loads((ROOT / "evidence/zeref-browser-brain-001"
@@ -334,3 +337,38 @@ def test_fresh_tranche_exact_guard_and_cap_preservation(monkeypatch):
             (ROOT / "evidence/zeref-lessons-006/dialogue.jsonl")
             .read_text().splitlines()]
     assert [r["user"] for r in fresh] == [r["user"] for r in rows[-700:]]
+
+
+
+def test_dictionary_direct_definition_and_licensed_use_rotate_without_extra_rows(monkeypatch):
+    from zeref_educational_screen import screen_mix_rows, prompt_hash
+    from zeref_training_recipe import dictionary_receipt
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "seed-cycle-126")
+    even = corpus.dictionary_slice(BASE, corpus.held)
+    monkeypatch.setenv("ZEREF_CHAT_ROTATE_SEED", "seed-cycle-127")
+    odd = corpus.dictionary_slice(BASE, corpus.held)
+    assert len(even) == len(odd) == 531
+    assert len({row["dictionary_word"] for row in odd}) == len(odd)
+    assert all(row["dictionary_form"] == "definition" for row in even)
+    use = [row for row in odd if row["dictionary_form"] == "use"]
+    assert 0 < len(use) <= 8
+    assert all(row["assistant"] == "Example: " + row["dictionary_example"]
+               and row["expected"] == row["dictionary_example"]
+               and row["license"] == "CC-BY-SA-4.0"
+               and "TEACHER_NOT_BEAST_VOICE" in row["talk_inputs"]["teacher_block"]
+               for row in use)
+    assert all(not row["assistant"].startswith("I learned") for row in odd if row.get("dictionary_unit"))
+    assert len(screen_mix_rows(odd, gate_prompts=corpus.held)[0]) == len(odd)
+    assert dictionary_receipt(odd)["dictionary_rows_by_actual_weight"] == {"6.0": 483, "12.0": 48}
+    # An explicitly blocked usage prompt must fall back to definition;
+    # the corresponding shelf word never acquires an unreviewed form.
+    use_prompt = use[0]["user"]
+    w = use[0]["dictionary_word"]
+    shelf = next(row for row in map(json.loads, corpus.DICTIONARY.read_text().splitlines())
+                 if row["word"] == w)
+    plain = {"user": f"What does {w} mean?", "assistant": f"{w}: {shelf['definition']}",
+             "dictionary_example": shelf["example"], "license": shelf["license"],
+             "origin": shelf["source_url"], "dictionary_source": shelf["source"]}
+    safe = corpus._dictionary_unit_rows([plain], 127, {prompt_hash(use_prompt)})[0]
+    assert safe["dictionary_form"] == "definition" and safe["user"] != use_prompt
