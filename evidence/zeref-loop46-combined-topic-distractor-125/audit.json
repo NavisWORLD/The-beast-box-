@@ -1,0 +1,73 @@
+{
+  "schema": "loop46-combined-topic-audit/v1",
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "head": "c921245d1148861789cbcb2968268698a30b98e63b622d7bc8fa630f4ec445cb",
+  "rows": 62,
+  "verbatim_rows": 60,
+  "dropped": 0,
+  "results": {
+    "bypass": {
+      "n": 20,
+      "strict_exact": 0,
+      "normalized_exact": 0,
+      "wrong_intent_exact": 0,
+      "wrong_topic_exact": 0,
+      "target_mentioned": 0,
+      "wrong_intent_mentioned": 0,
+      "wrong_topic_mentioned": 0,
+      "neither_mentioned": 20,
+      "hist": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "mean_j": 0.0,
+      "loop_macs_per_token": 0.0,
+      "median_latency_ns": 1263695240.0,
+      "median_loop_cache_bytes": 0.0
+    },
+    "adaptive": {
+      "n": 20,
+      "strict_exact": 0,
+      "normalized_exact": 0,
+      "wrong_intent_exact": 0,
+      "wrong_topic_exact": 0,
+      "target_mentioned": 0,
+      "wrong_intent_mentioned": 0,
+      "wrong_topic_mentioned": 0,
+      "neither_mentioned": 20,
+      "hist": [
+        829,
+        297,
+        250,
+        112
+      ],
+      "mean_j": 1.7614247311827957,
+      "loop_macs_per_token": 301547.9697580645,
+      "median_latency_ns": 339222706.0,
+      "median_loop_cache_bytes": 330904.0
+    },
+    "fixed2": {
+      "n": 20,
+      "strict_exact": 0,
+      "normalized_exact": 0,
+      "wrong_intent_exact": 0,
+      "wrong_topic_exact": 0,
+      "target_mentioned": 0,
+      "wrong_intent_mentioned": 0,
+      "wrong_topic_mentioned": 0,
+      "neither_mentioned": 20,
+      "hist": [
+        0,
+        1488,
+        0,
+        0
+      ],
+      "mean_j": 2.0,
+      "loop_macs_per_token": 324638.0,
+      "median_latency_ns": 314610547.0,
+      "median_loop_cache_bytes": 165452.0
+    }
+  }
+}
