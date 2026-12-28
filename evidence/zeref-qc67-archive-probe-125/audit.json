@@ -1,0 +1,66 @@
+{
+  "probe": {
+    "chunks": 87,
+    "correct_shuffled_archive_delta_norm": 3.465858158855683e-05,
+    "dropped": 0,
+    "journal_head": "7034d760679fdf356b70917a0672be7522bc8767e3df7a15fcac4cb15ef621f8",
+    "journal_verified": true,
+    "source_checkpoint_sha256": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+    "summary_totals": {
+      "correct": {
+        "absent": 0,
+        "applied": 87,
+        "attempted": 87,
+        "spark_applied_path": 0.004109792187043427,
+        "spark_intended_total": 0.004109791967493948,
+        "step_applied_path": 0.0,
+        "step_intended_total": 0.0
+      },
+      "shuffled": {
+        "absent": 0,
+        "applied": 87,
+        "attempted": 87,
+        "spark_applied_path": 0.004110566279886586,
+        "spark_intended_total": 0.0041105662276095245,
+        "step_applied_path": 0.0,
+        "step_intended_total": 0.0
+      },
+      "zero": {
+        "absent": 87,
+        "applied": 0,
+        "attempted": 87,
+        "spark_applied_path": 0.0,
+        "spark_intended_total": 0.0,
+        "step_applied_path": 0.0,
+        "step_intended_total": 0.0
+      }
+    },
+    "unique_processed_each_arm": 11354112,
+    "verified_tensors": 3
+  },
+  "source": {
+    "archive_file_sha256": "986b4778097affe6fbda6170e3401bb4d5ae0ff2b2eef5764b42a4a8399a3b82",
+    "backend_counts": {
+      "None": 3584000,
+      "ibm_fez": 5562368,
+      "ibm_kingston": 1007616,
+      "ibm_marrakesh": 1200128,
+      "rigetti.sim.qvm": 1024
+    },
+    "byte_mismatches": 0,
+    "classes": {
+      "classical_simulator": 1024,
+      "legacy_unlabelled": 3584000,
+      "measured_quantum_hardware": 7770112
+    },
+    "ones": 5672109,
+    "records_by_class": {
+      "classical_simulator": 2,
+      "legacy_unlabelled": 877,
+      "measured_quantum_hardware": 1897
+    },
+    "table_bytes": 1419264,
+    "table_sha256": "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5",
+    "unique_in_table": 11354112
+  }
+}
