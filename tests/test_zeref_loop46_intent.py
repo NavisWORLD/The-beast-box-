@@ -43,3 +43,14 @@ def test_disjoint_natural_intent_pairs_and_mentions():
     assert {r['topic'] for b in p['train'] for r in b}.isdisjoint({r['topic'] for b in p['test'] for r in b})
     assert mentions('The blue object','blue') and not mentions('blueberry','blue')
     assert normalized('  Blue  ')=='blue'
+
+
+def test_fresh_capacity_and_combined_distractor_plans():
+    from scripts.zeref_loop46_intent_capacity import plan as fresh_plan
+    from scripts.zeref_loop46_intent_distractor import combined_test
+    original=plan()['test'];combined=combined_test();fresh=fresh_plan()
+    assert set(fresh)=={'train','dev'} and len(fresh['train'])==len(fresh['dev'])==5
+    for b,c in zip(original,combined,strict=True):
+        assert all(r['context']==b[0]['context']+' '+b[2]['context'] for r in c)
+        assert [r['answer'] for r in b]==[r['answer'] for r in c]
+        assert [r['question'] for r in b]==[r['question'] for r in c]
