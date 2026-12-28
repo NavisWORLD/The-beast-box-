@@ -999,6 +999,14 @@ def build_talk_copy_rows(forbidden=None, heldout_hashes=None):
             raise ValueError("duplicate rendered browser Talk copy prompt")
         prompts.add(key)
         kept.append(row)
+    short = _sibling_module("zeref_browser_short_copy")
+    for row in short.rows_for_pool(banned | probe_questions, heldout_hashes,
+                                   teacher.prompt_is_heldout, TALK_COPY_SOURCE):
+        key = render_prompt(row["messages"])
+        if key in prompts:
+            raise ValueError("duplicate rendered short-note copy prompt")
+        prompts.add(key)
+        kept.append(row)
     return kept
 
 
@@ -1014,7 +1022,8 @@ def talk_copy_manifest(rows):
                   "teacher block, resident history, grounded scaffold, "
                   "user turn; browser rows use core.mjs folded continuity"),
         "teacher_label": "TEACHER_NOT_BEAST_VOICE",
-        "browser_folded_rows": sum("browser_copy_provenance" in r for r in rows),
+        "browser_folded_rows": sum("browser_copy_provenance" in r and r.get("copy_kind", "").endswith("folded_secret") for r in rows),
+        "browser_short_rows": sum(r.get("copy_kind", "").endswith("short_note") for r in rows),
         "browser_commits": sorted({r["browser_copy_provenance"]["browser_commit"]
                                    for r in rows if "browser_copy_provenance" in r}),
         "held_probe_excluded": True,
