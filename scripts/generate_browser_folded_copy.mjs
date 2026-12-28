@@ -161,7 +161,7 @@ function declarationFor(variant, word, i) {
 
 function foldedExtra(variant, i) {
   if (variant === 'allocation') {
-    return preferences.map((_, j) => preferences[(i + j) % preferences.length])
+    return preferences.slice(0, 2).map((_, j) => preferences[(i + j) % preferences.length])
       .flatMap((u) => [{ role: 'user', content: u },
         { role: 'assistant', content: 'That sounds peaceful.' }]);
   }
