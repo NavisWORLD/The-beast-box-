@@ -163,6 +163,21 @@ def pair_cache(e, pair, key="lesson", grounded=False):
     ]
 
 
+def form_js(logits_a, targets_a, logits_b, targets_b):
+    """Bounded Jensen-Shannon divergence of aligned answer-token distributions.
+
+    Correct answer tokens (including EOS) must be identical across forms.
+    Each KL to the mixture is at most ln 2; averaging retains this bound.
+    """
+    a, b = targets_a != -100, targets_b != -100
+    check(torch.equal(targets_a[a], targets_b[b]) and int(a.sum()) > 0, "same answer token sequence")
+    lp, lq = F.log_softmax(logits_a[a].float(), -1), F.log_softmax(logits_b[b].float(), -1)
+    lm = torch.logaddexp(lp, lq) - math.log(2)
+    js = 0.5 * ((lp.exp() * (lp - lm)).sum(-1) + (lq.exp() * (lq - lm)).sum(-1)).mean()
+    check(-1e-6 <= float(js.detach()) <= math.log(2) + 1e-6, "form JS bound")
+    return finite(js.clamp_min(0))
+
+
 def train_pair(
     e,
     loop,
@@ -179,6 +194,8 @@ def train_pair(
     tau=0.75,
     fixed=None,
     project_guard=False,
+    cross_form_rows=None,
+    consistency_weight=0.0,
 ):
     opt.zero_grad(set_to_none=True)
     soft = [tail(e, loop, r, soft=True, fixed=fixed, tau=tau, commit=i < 2) for i, r in enumerate(rows)]
@@ -197,6 +214,17 @@ def train_pair(
     ponder = beta(step, dev_opened, maximum=0.001, warm=warm)
     expected = torch.cat([x[2].expect().flatten() for x in own]).mean()
     loss = objective(ce, margin, expected, hard_ce, alpha=alpha, temperature=temperature, ponder=ponder, gamma=gamma)
+    extra = []
+    js = None
+    if cross_form_rows is not None:
+        check(
+            len(cross_form_rows) == 2 and math.isfinite(consistency_weight) and 0 <= consistency_weight <= 4,
+            "cross-form configuration",
+        )
+        extra = [tail(e, loop, r, soft=True, fixed=fixed, tau=tau) for r in cross_form_rows]
+        js = sum(form_js(own[i][3], rows[i].target, extra[i][3], cross_form_rows[i].target) for i in range(2)) / 2
+        weight = 0.0 if opened is None else consistency_weight * min(1.0, (step - opened) / warm)
+        loss = finite(loss + weight * js)
     loss.backward()
     torch.nn.utils.clip_grad_norm_(loop.parameters(), 1.0, error_if_nonfinite=True)
     # Preserve the existing spectral guard. Reject an update that would violate it.
@@ -248,7 +276,17 @@ def train_pair(
         "committed_writes": sum(x[4] for x in soft),
         "canonical_tokens": sum(r.tokens for r in rows[:2]),
         "counterfactual_committed_writes": sum(x[4] for x in soft[2:] + hard),
-        "counterfactual_local_positions": sum(r.tokens for r in rows[2:] + rows[:2]),
+        "counterfactual_local_positions": sum(r.tokens for r in rows[2:] + rows[:2])
+        + sum(r.tokens for r in (cross_form_rows or [])),
+        **(
+            {
+                "cross_form_js": float(js.detach()),
+                "consistency_weight": weight,
+                "cross_form_persistent_writes": sum(x[4] for x in extra),
+            }
+            if js is not None
+            else {}
+        ),
     }
 
 

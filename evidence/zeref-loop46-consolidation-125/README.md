@@ -1,0 +1,5 @@
+# Cycle 125 loop46 consolidation evidence
+
+Exact evaluation checkpoint c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00, production pin 58,224. This directory is experimental evidence, **not training data**. Gzipped JSONL retains every original hash-chain row. The preflight was interrupted before any score; it is preserved separately rather than omitted. The primary plan was locked locally before scoring. New support exposures are explicitly isolated; cold random labels are negative controls. Original support-prompt scores are training diagnostics, not held-out generalization.
+
+Scripts validate the source pin, separate support from query strings and token sequences, enforce zero counterfactual persistent writes, and independently recompute reply hashes, exact hits and score aggregates. Sidecar hashes identify disposable trained copies; this PR does not publish or promote their weights. Synthetic condition and folded fixtures do not measure fresh device senses. No awake or consciousness conclusion follows from this evidence.
