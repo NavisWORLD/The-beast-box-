@@ -210,6 +210,10 @@ def verify_measurement_policy_release(root, extracted, step, model_sha, tag, ass
         "ledger_accounting_note":"S_lived retained as previous verified lower bound; TAUGHT counts read from canonical repository sources.",
         "promotion_rule":MEASURE_2026_12_27,"promote":True,
         "promotion_decision":decision,"chat_eval_schema":ev["schema"],
+        # Already checked by approval_matches_report. Never retain the prior
+        # cycle measurements when the candidate has a different score.
+        "behavioral_measurements":report["behavioral_gate"],
+        "corrective_education":report["corrective_education"],
         "chat_eval_sha256":decision["chat_eval_sha256"],
         "chat_not_worse":ev["chat_not_worse"],
         "baseline_sha256":previous["baseline_sha256"],

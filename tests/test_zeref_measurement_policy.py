@@ -162,7 +162,8 @@ class CurrentPolicy(unittest.TestCase):
                  "training_steps":56624,"checkpoint_sha256":PARENT,"gate_v2":{"historical":True},
                  "promotion":{"release_tag":"zeref-006-cycle-120-"+PARENT[:12],
                     "release_asset_sha256":"9"*64,"candidate_sha256":PARENT,
-                    "baseline_sha256":"4"*64,"ledger_accounting":{"S_lived":0,
+                    "baseline_sha256":"4"*64,"behavioral_measurements":{k:True for k in BEHAVIOR_KEYS},
+                    "corrective_education":[],"ledger_accounting":{"S_lived":0,
                      "S_taught_lessons":0,"S_taught_self_study":0,"R_pin":56624}}}
         meta={"checkpoint_sha256":CANDIDATE,"training_steps":56944,
               "parent_checkpoint_sha256":PARENT,"dataset_sha256":DATA,
@@ -204,6 +205,8 @@ class CurrentPolicy(unittest.TestCase):
             self.assertEqual(result["checkpoint_sha256"],CANDIDATE)
             updated=json.loads(pin.read_bytes())
             self.assertTrue(current_pin_policy_passed(updated["promotion"]))
+            self.assertEqual(updated["promotion"]["behavioral_measurements"],r["behavioral_gate"])
+            self.assertEqual(updated["promotion"]["corrective_education"],r["corrective_education"])
             self.assertEqual(updated["promotion"]["rollback"]["checkpoint_sha256"],PARENT)
             self.assertEqual(updated["gate_v2"],current["gate_v2"])
             p.files_agree(root)
