@@ -282,7 +282,7 @@ function entry(word, i, isProbe) {
   const digestChars = variant === 'allocation'
     ? foldConversation(history, { residentMessages: 6, digestChars: 560, query: text }).digestText.length
     : 0;
-  const entryBudget = systemHeader.length + 1 + 280 + Math.max(160, digestChars - 30);
+  const entryBudget = systemHeader.length + 1 + 286 + Math.max(160, digestChars - 12);
   const budget = variant === 'allocation' ? { contextCharBudget: entryBudget } : {};
   const positiveEvidence = variant === 'grounded'
     ? { derived: true, declaration: { complete: true, conflict: false, word } } : undefined;
