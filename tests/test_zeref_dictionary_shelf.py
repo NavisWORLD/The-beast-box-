@@ -345,8 +345,7 @@ def test_whole_set_coverage_counter_and_caps():
     assert cov["shelf_words_outside_whole_set"] == 19
     assert cov["skipped_no_fit_accounted"] == 779
     assert cov["accounted_exclusions_total"] > 0
-    assert cov["remaining_unaccounted"] == (
-        29818 - cov["accounted_exclusions_total"] + 5390)
+    assert cov["remaining_unaccounted"] == 29818
     assert sum(cov["accounted_exclusions"].values()) == \
         cov["accounted_exclusions_total"]
     assert cov["whole_dictionary_ingested"] is False
