@@ -404,7 +404,7 @@ class Loop46(nn.Module):
             # K and V are identity views of h. index_copy above is out of place.
             cache.append((h, h, s, o))
         executed = sum(active_counts)
-        if soft:
+        if soft and fixed is None:
             check(executed == 4 * len(origin), "soft execution count")
         else:
             # The controller gathers only active rows each pass, so stopped
@@ -441,15 +441,16 @@ def intervention(c, mask, variant):
     if variant == "correct":
         return c, mask
     if variant == "zero":
-        return c * 0, mask
+        return c * 0, torch.zeros_like(mask)
     check(
         variant == "shuffled"
         and len(c) > 1
-        and torch.equal(mask, mask.roll(1, 0))
-        and not torch.equal(c, c.roll(1, 0)),
+        and (
+            not torch.equal(c, c.roll(1, 0)) or not torch.equal(mask, mask.roll(1, 0))
+        ),
         "need nonconstant matched rows",
     )
-    return c.roll(1, 0), mask
+    return c.roll(1, 0), mask.roll(1, 0)
 
 
 class Route(nn.Module):
@@ -467,9 +468,11 @@ class Route(nn.Module):
         variant="correct",
         prior=None,
         tau=0.99,
+        commit_hebbian=True,
     ):
         super().__init__()
         check(mode in ("off", "shadow", "fit", "fit_hard", "live"), "route")
+        check(type(commit_hebbian) is bool, "commit flag")
         check(
             len(base.blocks) == 46
             and base.config.d_model == loop.d
@@ -485,7 +488,11 @@ class Route(nn.Module):
         self.variant, self.fixed, self.prior, self.tau = variant, fixed, prior, tau
         self.session = object()
         self.last = None
+        self.commit_hebbian = commit_hebbian
         self.writes = self.total_passes = 0
+        self.canonical_positions = self.counterfactual_positions = 0
+        self.executed_histogram = [0] * 4
+        self.peak_loop_cache_bytes = 0
         self.committed_writes = 0
         self.counterfactual_forwards = 0
         self.executed_passes = 0
@@ -504,6 +511,10 @@ class Route(nn.Module):
             self.mode not in ("fit", "fit_hard")
             or (past_key_values is None and not use_cache),
             "fit without cache",
+        )
+        check(
+            self.commit_hebbian or (past_key_values is None and not use_cache),
+            "counterfactual scoring may not expose or consume a persistent cache",
         )
         if past_key_values is not None:
             check(
@@ -525,6 +536,21 @@ class Route(nn.Module):
             )
             self.total_passes += int(self.last.executed)
             self.executed_passes += int(self.last.executed)
+            hist = torch.bincount(self.last.depth.detach().flatten(), minlength=5)[
+                1:
+            ].tolist()
+            self.executed_histogram = [
+                a + b for a, b in zip(self.executed_histogram, hist)
+            ]
+            # Count unique backing storage, without counting K/V aliases twice.
+            stores = {
+                x.untyped_storage().data_ptr(): x.untyped_storage().nbytes()
+                for row in self.last.cache
+                for x in row
+            }
+            self.peak_loop_cache_bytes = max(
+                self.peak_loop_cache_bytes, sum(stores.values())
+            )
             return (h if self.mode == "shadow" else self.last.h), dict(
                 loop46=self.mode, depth=self.last.depth.detach(), label="DERIVED"
             )
@@ -542,6 +568,11 @@ class Route(nn.Module):
             for row in out["past_key_values"]:
                 row["loop_session"] = self.session
             finite(out["past_key_values"][-1]["hebbian_fast"])
+        # Canonical mathematical recurrence positions are not durable writes.
+        if self.commit_hebbian:
+            self.canonical_positions += ids.numel()
+        else:
+            self.counterfactual_positions += ids.numel()
         if use_cache:
             # The returned hebbian_fast is the one committed write per token.
             self.committed_writes += ids.numel()
