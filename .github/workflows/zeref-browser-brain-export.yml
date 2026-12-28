@@ -61,6 +61,7 @@ on:
     paths:
       - apps/beastbox-cloud/lib/rawrphos-public-pin.json
       - .github/workflows/zeref-browser-brain-export.yml
+      - scripts/zeref_publication_preflight.py
 
 permissions:
   contents: write
@@ -87,40 +88,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
-          python - <<'PY'
-          import json, os
-          pin = json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
-          man = json.load(open("evidence/zeref-browser-brain-001/manifest.json"))
-          print("pin:", pin["training_steps"], pin["checkpoint_sha256"][:12], pin["promotion"]["release_tag"])
-          print("landed manifest:", man["provenance"]["training_steps"], man["provenance"]["checkpoint_sha256"][:12])
-          conditioning = man.get("conditioning") or {}
-          browser_conditioning_missing = (
-              conditioning.get("input") != "condition54" or
-              conditioning.get("path") != "cond54_direct" or
-              conditioning.get("dimensions") != 54
-          )
-          checkpoint_mismatch = (
-              pin["checkpoint_sha256"] != man["provenance"]["checkpoint_sha256"])
-          needed = (pin["training_steps"] > man["provenance"]["training_steps"]
-                    or checkpoint_mismatch
-                    or browser_conditioning_missing)
-          if needed:
-              import subprocess
-              result = subprocess.run(
-                  ["gh", "pr", "list", "--repo", os.environ["GITHUB_REPOSITORY"],
-                   "--state", "open", "--json", "headRefName,title",
-                   "--jq", '[.[] | select(.headRefName | startswith("zeref/browser-brain-export-"))] | length'],
-                  check=True, capture_output=True, text=True)
-              if int(result.stdout.strip() or "0") > 0:
-                  print(f"an export PR is already open for pin step {pin['training_steps']}; waiting for its checks and review")
-                  needed = False
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"export_needed={'true' if needed else 'false'}\n")
-              f.write(f"pin_step={pin['training_steps']}\n")
-          print("checkpoint mismatch:", checkpoint_mismatch)
-          print("browser condition54 export missing:", browser_conditioning_missing)
-          print("export needed:", needed)
-          PY
+          python scripts/zeref_publication_preflight.py --repo "$GITHUB_REPOSITORY" --output "$GITHUB_OUTPUT"
+      - name: Recover the verified export PR without rebuilding the brain
+        if: steps.check.outputs.recovery_branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.ZEREF_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.check.outputs.recovery_branch }}
+          EXPECTED_HEAD: ${{ steps.check.outputs.recovery_head }}
+        run: |
+          set -Eeuo pipefail
+          [ "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$EXPECTED_HEAD" ] || { echo "recovery branch moved"; exit 1; }
+          if [ "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state all --json number --jq 'length')" = "0" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+              --title "Zeref browser brain: recover verified export" \
+              --body "Previously verified export branch $BRANCH ($EXPECTED_HEAD); its original runner artifact passed 9/9 parity. Review the original run and wait for the full technical board before merging. This is not a live marker." || echo "::warning::Verified export $BRANCH remains pending an owner-lane PR; Actions PR creation denied. No duplicate export was generated."
+          fi
       - name: Read the pin for the shared asset cache
         id: pin
         if: steps.check.outputs.export_needed == 'true'
