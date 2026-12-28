@@ -1,0 +1,54 @@
+{
+  "schema": "zeref-dictionary-publication-recovery-receipt/v1",
+  "scope": "Actual public run metadata and preserved historical raw git candidate. Replayed selection with observed pre-PR state; no workflow dispatch or PR creation during replay. Current open PR read from public GitHub API.",
+  "failed_run": {
+    "id": 52182598157,
+    "path": ".github/workflows/zeref-dictionary-ingest.yml",
+    "head_branch": "main",
+    "head_sha": "4692a19ca5e03b9e5597c084017a88f8b4eb7193",
+    "status": "completed",
+    "conclusion": "failure"
+  },
+  "job_id": 161363365610,
+  "actual_error": "pull request create failed: GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)",
+  "historical_raw_head": "b539be736cc5ed65deb13c2b5edc7145e898d583",
+  "historical_parent": "4692a19ca5e03b9e5597c084017a88f8b4eb7193",
+  "actual_counts": {
+    "added": 500,
+    "skipped": 17,
+    "consumed_journal_rows": 0,
+    "entries": 2872,
+    "receipt": "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-52182598157.json",
+    "semantic_audit_required": true
+  },
+  "historical_replayed_preflight": {
+    "mode": "reuse",
+    "branch": "zeref/dictionary-ingest-52182598157",
+    "head": "b539be736cc5ed65deb13c2b5edc7145e898d583",
+    "run_id": 52182598157,
+    "parent": "4692a19ca5e03b9e5597c084017a88f8b4eb7193",
+    "added": 500,
+    "skipped": 17,
+    "consumed_journal_rows": 0,
+    "entries": 2872,
+    "receipt": "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-52182598157.json",
+    "semantic_audit_required": true
+  },
+  "current_open_pr": {
+    "number": 1598,
+    "headRefName": "zeref/dictionary-ingest-nova-tranche17-20261228",
+    "headRefOid": "2f65816c4abb30f893df577b5c21d674ea261916",
+    "state": "OPEN",
+    "mergedAt": null
+  },
+  "current_open_preflight": {
+    "mode": "wait_open",
+    "reason": "dictionary audit PR already open",
+    "pr_numbers": [
+      1598
+    ]
+  },
+  "new_wiktionary_fetches": 0,
+  "new_workflow_dispatches": 0,
+  "new_pr_writes_during_replay": 0
+}
