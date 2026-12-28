@@ -277,7 +277,13 @@ function entry(word, i, isProbe) {
     { role: 'assistant', content: 'I will keep it safe. Rawr.' },
     ...foldedExtra(variant, i), ...resident];
   const context = contextText(variant, i);
-  const budget = variant === 'allocation' ? { contextCharBudget: allocationContextCharBudget } : {};
+  // Allocation budget adapts to this entry digest length so the digest
+  // truncates by about 30 chars while shared sections stay whole.
+  const digestChars = variant === 'allocation'
+    ? foldConversation(history, { residentMessages: 6, digestChars: 560, query: text }).digestText.length
+    : 0;
+  const entryBudget = systemHeader.length + 1 + 280 + Math.max(160, digestChars - 30);
+  const budget = variant === 'allocation' ? { contextCharBudget: entryBudget } : {};
   const positiveEvidence = variant === 'grounded'
     ? { derived: true, declaration: { complete: true, conflict: false, word } } : undefined;
   const controlEvidence = variant === 'grounded'
@@ -294,7 +300,7 @@ function entry(word, i, isProbe) {
   const item = {
     word, variant, history, resident, text,
     context_text: context,
-    context_char_budget: variant === 'allocation' ? allocationContextCharBudget : null,
+    context_char_budget: variant === 'allocation' ? entryBudget : null,
     evidence_kind: variant === 'grounded' ? 'grounded_scaffold' : 'none',
     positive: positive.messages, control: control.messages,
     positive_prompt_sha256: sha256(formatPrompt(positive.messages)),
