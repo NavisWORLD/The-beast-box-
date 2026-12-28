@@ -90,7 +90,7 @@ function pad(text, target) {
 // printed section order, and both arms must still agree byte for byte.
 function contextText(variant, i) {
   const sizes = {
-    allocation: [200, 120, 80, 45, 50, 55, 45],
+    allocation: [170, 100, 70, 45, 50, 55, 45],
     grounded: [75, 45, 55, 40, 45, 50, 40],
     base: [80, 55, 50, 45, 50, 55, 45],
     long_tail: [80, 55, 50, 45, 50, 55, 45],
@@ -130,7 +130,7 @@ if (!systemHeader.startsWith('Reference notes,')) throw Error('system header pro
 // from a longer digest), memory 140, plus 3 separators. Control arm grants
 // the same shared sections whole and leaves the rest unused, so removing
 // the digest section from the positive arm yields the control sections.
-const allocationContextCharBudget = 603 + systemHeader.length + 1;
+const allocationContextCharBudget = 543 + systemHeader.length + 1;
 
 const contains = (s, word) => new RegExp('\\b' + word + '\\b', 'i').test(s);
 const slimSections = (allocation) => allocation.kept.map((unit) => ({
@@ -208,7 +208,7 @@ function validateEntry(item) {
   // The core parity assertion: removing the digest section from the
   // positive arm yields the control sections byte for byte.
   if (JSON.stringify(positiveShared) !== JSON.stringify(item.control_sections)) {
-    fail('shared sections differ between arms');
+    fail('shared sections differ between arms pos=' + item.positive_sections.map((s) => s.kind + ':' + s.chars + (s.truncated ? 'T' : '')).join(',') + ' neg=' + item.negative_sections.map((s) => s.kind + ':' + s.chars + (s.truncated ? 'T' : '')).join(',') + ' tokens=' + item.positive_tokens + '/' + item.negative_tokens);
   }
   for (const kind of ['teacherSuggestion', 'memory']) {
     if (!positiveShared.some((s) => s.kind === kind)) fail('missing shared section ' + kind);
