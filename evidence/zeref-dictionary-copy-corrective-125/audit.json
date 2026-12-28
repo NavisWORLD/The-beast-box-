@@ -1,0 +1,74 @@
+{
+  "all_journal_rows": 144,
+  "arms": {
+    "last1": {
+      "accepted_optimizer_steps": 48,
+      "changed_tensors": 13,
+      "evaluation": {
+        "no_context": {
+          "definition_example_prefix": 0,
+          "exact": 0,
+          "overlap_hits": 0,
+          "target_survived_tokenization": 0
+        },
+        "source_context": {
+          "definition_example_prefix": 0,
+          "exact": 0,
+          "overlap_hits": 0,
+          "target_survived_tokenization": 8
+        }
+      },
+      "journal_head": "776fedc2d60686781e9fadbfed47e5c2ef1c738d4e6dbade46cbe2a9790604bc",
+      "journal_rows": 64,
+      "repeat_groups": 11,
+      "repeat_mean_first_CE": 4.540617314251986,
+      "repeat_mean_last_CE": 4.117544629357078,
+      "source_checkpoint_bytes_unchanged": true,
+      "support_rows": 37,
+      "untuned_tensors_unchanged": 958
+    },
+    "last4": {
+      "accepted_optimizer_steps": 48,
+      "changed_tensors": 76,
+      "evaluation": {
+        "no_context": {
+          "definition_example_prefix": 4,
+          "exact": 0,
+          "overlap_hits": 0,
+          "target_survived_tokenization": 0
+        },
+        "source_context": {
+          "definition_example_prefix": 4,
+          "exact": 0,
+          "overlap_hits": 0,
+          "target_survived_tokenization": 8
+        }
+      },
+      "journal_head": "2fda4b733d1f541c74746537e4b36ce7bf89ade697c692f99c4c911343222ebc",
+      "journal_rows": 64,
+      "repeat_groups": 11,
+      "repeat_mean_first_CE": 4.398069251667369,
+      "repeat_mean_last_CE": 3.7036496075716885,
+      "source_checkpoint_bytes_unchanged": true,
+      "support_rows": 37,
+      "untuned_tensors_unchanged": 895
+    }
+  },
+  "baseline": {
+    "no_context": {
+      "definition_example_prefix": 0,
+      "exact": 0,
+      "overlap_hits": 0,
+      "target_survived_tokenization": 0
+    },
+    "source_context": {
+      "definition_example_prefix": 0,
+      "exact": 0,
+      "overlap_hits": 0,
+      "target_survived_tokenization": 8
+    }
+  },
+  "dropped": 0,
+  "matched_support_plan_sha256": "3fea5617b1131e73b70d800922f1213fe07a0ec65068f5358a255702dc45619d",
+  "schema": "zeref-dictionary-copy-corrective-audit/v1"
+}
