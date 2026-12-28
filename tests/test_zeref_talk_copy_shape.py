@@ -300,3 +300,26 @@ class TalkCopyProbeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class BrowserShortNoteTest(unittest.TestCase):
+    def test_synthetic_short_note_reaches_screened_pool(self):
+        forbidden = load_forbidden_texts(ROOT)
+        hashes = heldout_prompt_hashes()
+        all_rows = build_talk_copy_rows(forbidden, hashes)
+        rows = [r for r in all_rows if r["copy_kind"].endswith("short_note")]
+        self.assertEqual(len(rows), 32)
+        for pos, ctrl in zip(rows[::2], rows[1::2]):
+            self.assertEqual(pos["label"], "SIMULATED")
+            self.assertEqual(ctrl["label"], "SIMULATED")
+            self.assertEqual(pos["user"], ctrl["user"])
+            self.assertNotIn(pos["user"].strip().lower(), forbidden)
+            self.assertFalse(prompt_is_heldout(pos["user"], hashes))
+            self.assertNotIn(pos["expected"], render_prompt(ctrl["messages"]))
+            self.assertIn(pos["expected"], render_prompt(pos["messages"]))
+            self.assertEqual(pos["browser_copy_provenance"]["variant"], "short_note")
+            for row in (pos, ctrl):
+                e = encode_chat_row(_encode, row)
+                self.assertEqual(e["messages"], row["messages"])
+                self.assertTrue(e["served_shape"] and e["talk_copy"])
+        filtered = build_talk_copy_rows(forbidden | {rows[0]["user"].lower()}, hashes)
+        self.assertEqual(sum(r["copy_kind"].endswith("short_note") for r in filtered), 30)
