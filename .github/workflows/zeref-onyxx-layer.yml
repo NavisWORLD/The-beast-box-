@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_checkout.sh'
+      - 'tests/test_zeref_onyxx_checkout.py'
       - 'scripts/zeref_onyxx_layer.py'
       - 'beastbox/spark_signal.py'
       - 'beastbox/spark_feed.py'
@@ -33,6 +35,8 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - '.github/workflows/zeref-onyxx-layer.yml'
+      - 'scripts/zeref_onyxx_checkout.sh'
+      - 'tests/test_zeref_onyxx_checkout.py'
       - 'scripts/zeref_recorded_table.*'
       - 'scripts/zeref_recorded_scan.py'
       - 'tests/test_zeref_recorded_scan.py'
@@ -87,7 +91,7 @@ jobs:
       - name: Install HER54 numerical runtime
         run: python -m pip install --quiet numpy==2.2.6 pytest
       - name: Validate Onyxx and heartbeat sensor contracts
-        run: python -m pytest -q tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py tests/test_zeref_recorded_table.py tests/test_zeref_recorded_scan.py
+        run: python -m pytest -q tests/test_zeref_onyxx_checkout.py tests/test_zeref_onyxx_meta.py tests/test_zeref_onyxx_publish.py tests/test_heartbeat_sensorium.py tests/test_zeref_onyxx_layer.py tests/test_zeref_study_event_selector.py tests/test_zeref_self_study.py tests/test_spark_signal.py tests/test_zeref_injector_sensors_wire.py tests/test_cond62.py tests/test_her54_receipt_freshness.py tests/test_zeref_recorded_table.py tests/test_zeref_recorded_scan.py
 
   cycle:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -105,6 +109,7 @@ jobs:
           ref: main
           sparse-checkout: |
             scripts/zeref_onyxx_layer.py
+            scripts/zeref_onyxx_checkout.sh
             scripts/zeref_recorded_table.py
             scripts/zeref_recorded_table.json
             scripts/zeref_recorded_scan.py
@@ -138,9 +143,12 @@ jobs:
           git config --global user.name 'zeref-onyxx-layer[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          if git ls-remote --exit-code --heads "$remote" zeref-onyxx-layer >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch zeref-onyxx-layer "$remote" onyxx-data
+          if bash scripts/zeref_onyxx_checkout.sh "$remote" zeref-onyxx-layer onyxx-data; then
+            :
           else
+            checkout_rc=$?
+            # Only a successful remote query with no matching ref permits initialization.
+            if [ "$checkout_rc" != 2 ]; then exit "$checkout_rc"; fi
             mkdir onyxx-data && cd onyxx-data && git init -q -b zeref-onyxx-layer && git remote add origin "$remote"
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
