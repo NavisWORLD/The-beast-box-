@@ -1,0 +1,108 @@
+name: zeref-loop46-generalize
+
+# Manual pilot only. Generalizable binding corrective sidecar training on
+# the pinned checkpoint on the runner. No pin change, no promotion, no
+# live routing default. See docs/ZEREF_LOOP46_GENERALIZE_PREREG.md.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        type: string
+        default: "4617"
+      train_pairs:
+        type: string
+        default: "16"
+      dev_pairs:
+        type: string
+        default: "8"
+      test_pairs:
+        type: string
+        default: "16"
+      acquire_epochs:
+        type: string
+        default: "24"
+      consolidate_steps:
+        type: string
+        default: "256"
+      exposure_doses:
+        type: string
+        default: "24"
+      challenge_steps:
+        type: string
+        default: "640"
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU runtime
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          pip install -e . -e ./models/rawrphos
+      - name: Download and verify the exact pinned checkpoint release
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/generalize46
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          pin = json.loads(Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json").read_text())
+          tag = pin["promotion"]["release_tag"]
+          expected = pin["promotion"]["release_asset_sha256"]
+          url = f"https://github.com/NavisWORLD/The-beast-box-/releases/download/{tag}/{tag}.tar.gz"
+          print(f"release={tag}")
+          print(f"expected_sha256={expected}")
+          assert pin["training_steps"] == 58224
+          Path("build/generalize46/release-url.txt").write_text(url + "\n")
+          Path("build/generalize46/expected-sha256.txt").write_text(expected + "\n")
+          PY
+          URL=$(cat build/generalize46/release-url.txt)
+          curl -fSL --retry 3 --max-time 1800 -o build/generalize46/pinned-checkpoint.tar.gz "$URL"
+          EXPECTED=$(cat build/generalize46/expected-sha256.txt)
+          ACTUAL=$(sha256sum build/generalize46/pinned-checkpoint.tar.gz | cut -d' ' -f1)
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "checkpoint release SHA mismatch"; exit 1; }
+          tar -xzf build/generalize46/pinned-checkpoint.tar.gz -C build/generalize46
+          test -f build/generalize46/accepted-checkpoint/tokenizer/tokenizer.json
+      - name: Run generalizable binding corrective on the pinned checkpoint
+        run: |
+          set -Eeuo pipefail
+          python -m scripts.zeref_generalize46 \
+            build/generalize46/accepted-checkpoint \
+            build/generalize46/run \
+            --seed "${{ inputs.seed }}" \
+            --train-pairs "${{ inputs.train_pairs }}" \
+            --dev-pairs "${{ inputs.dev_pairs }}" \
+            --test-pairs "${{ inputs.test_pairs }}" \
+            --acquire-epochs "${{ inputs.acquire_epochs }}" \
+            --consolidate-steps "${{ inputs.consolidate_steps }}" \
+            --exposure-doses "${{ inputs.exposure_doses }}" \
+            --challenge-steps "${{ inputs.challenge_steps }}" \
+            | tee build/generalize46/summary-print.json
+      - name: Audit the evidence journal
+        run: |
+          set -Eeuo pipefail
+          python -m scripts.zeref_generalize46_audit build/generalize46/run \
+            | tee build/generalize46/audit.json
+          cat build/generalize46/audit.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zeref-loop46-generalize-receipt
+          path: |
+            build/generalize46/run/plan.json
+            build/generalize46/run/events.jsonl
+            build/generalize46/run/summary.json
+            build/generalize46/run/adaptive_replay.pt
+            build/generalize46/audit.json
+          if-no-files-found: error
