@@ -1,0 +1,2528 @@
+{
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "rows": 8384,
+  "dropped": 0,
+  "journals": {
+    "primary_zero_and_interrupted_legacy_replay": {
+      "head": "ff87ad918495b7aa6f0e95b3784207ada08f82fb1ddc8998474eac4aa8580877",
+      "rows": 3492,
+      "dropped": 0
+    },
+    "replay_0p125": {
+      "head": "c8bf284393d1ef724519cbf64df4a497ff40139fca90cfdf7cd139d46ec498e8",
+      "rows": 2286,
+      "dropped": 0
+    },
+    "replay_0p25": {
+      "head": "b5151c57e731f6fdb3be3426e2694031d6098f82ebb09914ffe0b7f5f67d216d",
+      "rows": 2606,
+      "dropped": 0
+    }
+  },
+  "verified_reply_rows": 1737,
+  "partial_probe_rows": [
+    {
+      "journal": "primary_zero_and_interrupted_legacy_replay",
+      "stage": "replay_0p125_64",
+      "split": "train",
+      "replies_verified": 57,
+      "margins_verified": 24,
+      "not_complete": true
+    }
+  ],
+  "training_accepts": {
+    "primary_zero_and_interrupted_legacy_replay": {
+      "attempted": {
+        "multi_train": 512,
+        "support_exposure": 512,
+        "replay_0p0_wash": 1280,
+        "replay_0p125_wash": 64,
+        "replay_0p125_replay": 8
+      },
+      "accepted": {
+        "multi_train": 512,
+        "support_exposure": 512,
+        "replay_0p0_wash": 1280,
+        "replay_0p125_wash": 64,
+        "replay_0p125_replay": 8
+      },
+      "replay_schedule_rows": {
+        "replay_0p125": 8
+      }
+    },
+    "replay_0p125": {
+      "attempted": {
+        "replay_0p125_wash": 1280,
+        "replay_0p125_replay": 160
+      },
+      "accepted": {
+        "replay_0p125_wash": 1280,
+        "replay_0p125_replay": 160
+      },
+      "replay_schedule_rows": {
+        "replay_0p125": 160
+      }
+    },
+    "replay_0p25": {
+      "attempted": {
+        "replay_0p25_wash": 1280,
+        "replay_0p25_replay": 320
+      },
+      "accepted": {
+        "replay_0p25_wash": 1280,
+        "replay_0p25_replay": 320
+      },
+      "replay_schedule_rows": {
+        "replay_0p25": 320
+      }
+    }
+  },
+  "sidecar_hashes": {
+    "train.pt": "b4f2dde3f6a158fc38d4371a6ce5950c3f67ba14c3f6b4fc53058cf8224d8cf7",
+    "immediate.pt": "790aac3997bfb6bb453f3ab35b060ef7025cc3e0fe261437085edf532a5f3718",
+    "optimizer.pt": "8611cb57cf505a173beef622e7f790c94cb85dcb3099dba989c1a45e76ccd944",
+    "replay_0p0.pt": "7a538b75c066cac913651d5d4bbff83c27e008dffed1db22a881351f48a7de29"
+  },
+  "arms": {
+    "replay_0p0": {
+      "fraction": 0,
+      "scores": {
+        "0": {
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 445839.75230414746,
+            "hist": [
+              408,
+              14,
+              46,
+              1268
+            ],
+            "mean_j": 3.2523041474654377,
+            "mean_margin": 4.6736765305201216,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 4.035214085224246
+          },
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 453770.0966684872,
+            "hist": [
+              380,
+              25,
+              29,
+              1397
+            ],
+            "mean_j": 3.334243582741671,
+            "mean_margin": 2.0616938968499503,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.015625,
+                  "pair_clustered_ci95": [
+                    0.8277181386947632,
+                    5.291328817605972
+                  ],
+                  "pairs": 8,
+                  "taught": 6,
+                  "wins": 6
+                },
+                "taught": [
+                  6,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  8,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3397817313671112,
+                    2.4202868342399597
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.125,
+                  "pair_clustered_ci95": [
+                    -0.11453819274902344,
+                    4.448117136955261
+                  ],
+                  "pairs": 8,
+                  "taught": 3,
+                  "wins": 3
+                },
+                "taught": [
+                  3,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 3.4177165635363767
+          }
+        },
+        "64": {
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 457157.11923963134,
+            "hist": [
+              364,
+              1,
+              1,
+              1370
+            ],
+            "mean_j": 3.3692396313364057,
+            "mean_margin": 2.601266066233317,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 11.556607101902816
+          },
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 465716.0049153468,
+            "hist": [
+              317,
+              19,
+              4,
+              1491
+            ],
+            "mean_j": 3.457673402512288,
+            "mean_margin": 1.0571824709574382,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.6820173263549805,
+                    2.244962215423584
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.16698646545410156,
+                    1.1718072891235352
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.12124776840209961,
+                    2.152796745300293
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 12.254535755783161
+          }
+        },
+        "320": {
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 478844.0933179724,
+            "hist": [
+              228,
+              0,
+              22,
+              1486
+            ],
+            "mean_j": 3.5933179723502304,
+            "mean_margin": 1.1603907346725464,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 3.640176499842284
+          },
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 486647.77334789734,
+            "hist": [
+              197,
+              2,
+              2,
+              1630
+            ],
+            "mean_j": 3.6739486619333697,
+            "mean_margin": 0.7226311365763346,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.447676420211792,
+                    1.5700241327285767
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3359323740005493,
+                    0.9747430086135864
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.013257503509521484,
+                    1.6923657655715942
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 3.734785014359409
+          }
+        },
+        "640": {
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 473213.2851382488,
+            "hist": [
+              239,
+              25,
+              40,
+              1432
+            ],
+            "mean_j": 3.535138248847926,
+            "mean_margin": 1.294269283612569,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 6.019940279075265
+          },
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 481837.6952484981,
+            "hist": [
+              194,
+              22,
+              62,
+              1553
+            ],
+            "mean_j": 3.6242490442381214,
+            "mean_margin": 0.7697527011235555,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.9341921806335449,
+                    2.0222829580307007
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.05708932876586914,
+                    1.2106130123138428
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.20673465728759766,
+                    2.0567164421081543
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 6.260113716125488
+          }
+        },
+        "1280": {
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 460892.40783410135,
+            "hist": [
+              239,
+              102,
+              107,
+              1288
+            ],
+            "mean_j": 3.4078341013824884,
+            "mean_margin": 1.3687092463175456,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 6.553850631083339
+          },
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 467777.4669579465,
+            "hist": [
+              198,
+              105,
+              150,
+              1378
+            ],
+            "mean_j": 3.478973238667395,
+            "mean_margin": 0.7309855222702026,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -1.0617862939834595,
+                    2.1366660594940186
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.148543119430542,
+                    1.2419159412384033
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.5545969009399414,
+                    2.3289895057678223
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 7.027202454824296
+          }
+        }
+      },
+      "unrelated": 1280,
+      "sha": "7a538b75c066cac913651d5d4bbff83c27e008dffed1db22a881351f48a7de29"
+    },
+    "replay_0p125": {
+      "arm": "replay_0p125",
+      "fraction": 0.125,
+      "head": "c8bf284393d1ef724519cbf64df4a497ff40139fca90cfdf7cd139d46ec498e8",
+      "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+      "production_changed": false,
+      "rows": 2286,
+      "scores": {
+        "0": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 453770.0966684872,
+            "hist": [
+              380,
+              25,
+              29,
+              1397
+            ],
+            "mean_j": 3.334243582741671,
+            "mean_margin": 2.0616938968499503,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.015625,
+                  "pair_clustered_ci95": [
+                    0.8277181386947632,
+                    5.291328817605972
+                  ],
+                  "pairs": 8,
+                  "taught": 6,
+                  "wins": 6
+                },
+                "taught": [
+                  6,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  8,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3397817313671112,
+                    2.4202868342399597
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.125,
+                  "pair_clustered_ci95": [
+                    -0.11453819274902344,
+                    4.448117136955261
+                  ],
+                  "pairs": 8,
+                  "taught": 3,
+                  "wins": 3
+                },
+                "taught": [
+                  3,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 3.4177165635363767
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 445839.75230414746,
+            "hist": [
+              408,
+              14,
+              46,
+              1268
+            ],
+            "mean_j": 3.2523041474654377,
+            "mean_margin": 4.6736765305201216,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 4.035214085224246
+          }
+        },
+        "1280": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 480621.9612233752,
+            "hist": [
+              177,
+              27,
+              126,
+              1501
+            ],
+            "mean_j": 3.6116876024030584,
+            "mean_margin": 0.94154026110967,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.2122957706451416,
+                    2.967454254627228
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.031369686126708984,
+                    0.6044504642486572
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.05941414833068848,
+                    2.6028802394866943
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 3.240093012966176
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 477506.07949308754,
+            "hist": [
+              206,
+              30,
+              52,
+              1448
+            ],
+            "mean_j": 3.5794930875576036,
+            "mean_margin": 2.8518724838892617,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 3.680679972835152
+          }
+        },
+        "320": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 482894.85527034407,
+            "hist": [
+              219,
+              3,
+              5,
+              1604
+            ],
+            "mean_j": 3.635172037138176,
+            "mean_margin": 0.6920275489489237,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.48920679092407227,
+                    1.2322008609771729
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3118937611579895,
+                    0.7529624700546265
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.07315641641616821,
+                    1.2160977721214294
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 2.329875905677755
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 476168.06566820276,
+            "hist": [
+              247,
+              2,
+              9,
+              1478
+            ],
+            "mean_j": 3.565668202764977,
+            "mean_margin": 1.8831570545832317,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 2.671959015291913
+          }
+        },
+        "64": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 466667.4489350082,
+            "hist": [
+              316,
+              5,
+              17,
+              1493
+            ],
+            "mean_j": 3.4675040961223376,
+            "mean_margin": 1.2121974229812622,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.2611417770385742,
+                    3.0451667308807373
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.10049676895141602,
+                    1.1385161876678467
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3610037565231323,
+                    2.81328022480011
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 4.464405332292829
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 458049.1284562212,
+            "hist": [
+              348,
+              0,
+              35,
+              1353
+            ],
+            "mean_j": 3.3784562211981566,
+            "mean_margin": 1.785312016805013,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 4.061927863717408
+          }
+        },
+        "640": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 474384.7170944839,
+            "hist": [
+              197,
+              49,
+              140,
+              1445
+            ],
+            "mean_j": 3.547241944292736,
+            "mean_margin": 0.8280884822209676,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.21671897172927856,
+                    1.9738216996192932
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.1992255449295044,
+                    0.8342924118041992
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.17814892530441284,
+                    2.1453688740730286
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 2.5308534834120007
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 470481.5069124424,
+            "hist": [
+              250,
+              11,
+              84,
+              1391
+            ],
+            "mean_j": 3.506912442396313,
+            "mean_margin": 2.3015233476956687,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 2.863117622606682
+          }
+        }
+      },
+      "sha": "c44549d1cd297c17880095298ca5d90552f2a92962b4ea76f1623a413ed93bf6",
+      "source_optimizer_sha": "8611cb57cf505a173beef622e7f790c94cb85dcb3099dba989c1a45e76ccd944",
+      "source_sha": "790aac3997bfb6bb453f3ab35b060ef7025cc3e0fe261437085edf532a5f3718",
+      "steps": 2464,
+      "unrelated": 1280
+    },
+    "replay_0p25": {
+      "arm": "replay_0p25",
+      "fraction": 0.25,
+      "head": "b5151c57e731f6fdb3be3426e2694031d6098f82ebb09914ffe0b7f5f67d216d",
+      "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+      "production_changed": false,
+      "rows": 2606,
+      "scores": {
+        "0": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 453770.0966684872,
+            "hist": [
+              380,
+              25,
+              29,
+              1397
+            ],
+            "mean_j": 3.334243582741671,
+            "mean_margin": 2.0616938968499503,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.015625,
+                  "pair_clustered_ci95": [
+                    0.8277181386947632,
+                    5.291328817605972
+                  ],
+                  "pairs": 8,
+                  "taught": 6,
+                  "wins": 6
+                },
+                "taught": [
+                  6,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  8,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3397817313671112,
+                    2.4202868342399597
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 0.125,
+                  "pair_clustered_ci95": [
+                    -0.11453819274902344,
+                    4.448117136955261
+                  ],
+                  "pairs": 8,
+                  "taught": 3,
+                  "wins": 3
+                },
+                "taught": [
+                  3,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 3.4177165635363767
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 445839.75230414746,
+            "hist": [
+              408,
+              14,
+              46,
+              1268
+            ],
+            "mean_j": 3.2523041474654377,
+            "mean_margin": 4.6736765305201216,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 4.035214085224246
+          }
+        },
+        "1280": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 466984.59694156196,
+            "hist": [
+              210,
+              40,
+              259,
+              1322
+            ],
+            "mean_j": 3.4707809939923537,
+            "mean_margin": 0.8155853152275085,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3321109414100647,
+                    2.1710094213485718
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.10376083850860596,
+                    0.6402866840362549
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    -0.375899076461792,
+                    2.328930974006653
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 2.4549710712735613
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 459721.64573732717,
+            "hist": [
+              238,
+              38,
+              259,
+              1201
+            ],
+            "mean_j": 3.39573732718894,
+            "mean_margin": 3.193197747071584,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 2.638362193567365
+          }
+        },
+        "320": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 470737.51501911524,
+            "hist": [
+              261,
+              43,
+              29,
+              1498
+            ],
+            "mean_j": 3.509557618787548,
+            "mean_margin": 0.9369286298751831,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.6776483058929443,
+                    1.8864075541496277
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.3880826234817505,
+                    0.9794631004333496
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.2565358877182007,
+                    1.7367462515830994
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 2.2649527706166426
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 461115.4101382488,
+            "hist": [
+              327,
+              2,
+              39,
+              1368
+            ],
+            "mean_j": 3.410138248847926,
+            "mean_margin": 2.6367857853571572,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 2.3167593984892876
+          }
+        },
+        "64": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 456888.7187329328,
+            "hist": [
+              363,
+              4,
+              63,
+              1401
+            ],
+            "mean_j": 3.366466411796832,
+            "mean_margin": 1.4809237718582153,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.7672972679138184,
+                    3.616115927696228
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.27197718620300293,
+                    1.3241877555847168
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.7128603458404541,
+                    2.6740328073501587
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 4.510848312781602
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 448404.27880184335,
+            "hist": [
+              403,
+              5,
+              33,
+              1295
+            ],
+            "mean_j": 3.2788018433179724,
+            "mean_margin": 2.333538214365641,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 4.393832293423739
+          }
+        },
+        "640": {
+          "test": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 466878.8809393774,
+            "hist": [
+              317,
+              6,
+              8,
+              1500
+            ],
+            "mean_j": 3.4696886947023486,
+            "mean_margin": 0.9519754449526469,
+            "rows": 56,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.4967188835144043,
+                    2.2361159920692444
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.03855711221694946,
+                    0.6558690667152405
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  8
+                ],
+                "paired": {
+                  "control": 0,
+                  "losses": 0,
+                  "p_one_sided": 1.0,
+                  "pair_clustered_ci95": [
+                    0.24416017532348633,
+                    2.0201584100723267
+                  ],
+                  "pairs": 8,
+                  "taught": 0,
+                  "wins": 0
+                },
+                "taught": [
+                  0,
+                  8
+                ]
+              }
+            },
+            "supervised_nll": 2.4447990876656993
+          },
+          "train": {
+            "condition": "ABSENT",
+            "extra_macs_per_position": 460502.15380184335,
+            "hist": [
+              328,
+              18,
+              15,
+              1375
+            ],
+            "mean_j": 3.4038018433179724,
+            "mean_margin": 3.4658873478571572,
+            "rows": 64,
+            "stats": {
+              "direct": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "original": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "paraphrase": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              },
+              "third": {
+                "control": [
+                  0,
+                  0
+                ],
+                "taught": [
+                  0,
+                  16
+                ]
+              }
+            },
+            "supervised_nll": 2.5713028053935236
+          }
+        }
+      },
+      "sha": "9d6dc6c46a7fffe4fd190337e0651d68b6677c2be01d03c3cf4df28356e09555",
+      "source_optimizer_sha": "8611cb57cf505a173beef622e7f790c94cb85dcb3099dba989c1a45e76ccd944",
+      "source_sha": "790aac3997bfb6bb453f3ab35b060ef7025cc3e0fe261437085edf532a5f3718",
+      "steps": 2624,
+      "unrelated": 1280
+    }
+  },
+  "matched_unrelated_stream_exact": true,
+  "half_life": {
+    "replay_0p0": {
+      "original": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "direct": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "paraphrase": {
+        "first_observed_at_or_below_half": null,
+        "right_censored_at": null,
+        "undefined_zero_immediate": true
+      },
+      "third": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      }
+    },
+    "replay_0p125": {
+      "original": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "direct": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "paraphrase": {
+        "first_observed_at_or_below_half": null,
+        "right_censored_at": null,
+        "undefined_zero_immediate": true
+      },
+      "third": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      }
+    },
+    "replay_0p25": {
+      "original": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "direct": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      },
+      "paraphrase": {
+        "first_observed_at_or_below_half": null,
+        "right_censored_at": null,
+        "undefined_zero_immediate": true
+      },
+      "third": {
+        "first_observed_at_or_below_half": 64,
+        "right_censored_at": null,
+        "undefined_zero_immediate": false
+      }
+    }
+  },
+  "form_transfer_gap": {
+    "replay_0p0": {
+      "0": {
+        "direct": 0.25,
+        "paraphrase": 1.0,
+        "third": 0.625
+      },
+      "64": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "320": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "640": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "1280": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      }
+    },
+    "replay_0p125": {
+      "0": {
+        "direct": 0.25,
+        "paraphrase": 1.0,
+        "third": 0.625
+      },
+      "1280": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "320": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "64": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "640": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      }
+    },
+    "replay_0p25": {
+      "0": {
+        "direct": 0.25,
+        "paraphrase": 1.0,
+        "third": 0.625
+      },
+      "1280": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "320": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "64": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      },
+      "640": {
+        "direct": 0.0,
+        "paraphrase": 0.0,
+        "third": 0.0
+      }
+    }
+  },
+  "independent_regeneration": false
+}

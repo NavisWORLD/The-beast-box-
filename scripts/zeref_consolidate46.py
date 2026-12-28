@@ -431,6 +431,7 @@ def wash(
     e, loop, opt, cache, plan, pairs, step, opened, seed, journal, arm, tau, fraction, spacing, initial, maximum=1280
 ):
     rng = random.Random(seed)
+    replay_rng = random.Random(seed + 0x46)
     dist = distractors(plan, seed + 2)
     acc = 0
     replay = 0
@@ -462,8 +463,8 @@ def wash(
                 )
             )
             a, b = pair
-            f = rng.randrange(len(a["support"]))
-            g = rng.randrange(len(b["support"]))
+            f = replay_rng.randrange(len(a["support"]))
+            g = replay_rng.randrange(len(b["support"]))
             opened, ok = train_step(e, loop, opt, cache, pair, f, g, step, opened, journal, arm + "_replay", tau)
             replay += 1
             step += 1

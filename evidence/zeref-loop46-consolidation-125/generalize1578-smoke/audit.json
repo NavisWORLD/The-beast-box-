@@ -1,0 +1,80 @@
+{
+  "schema": "zeref-loop46-generalize-audit/v1",
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "head": "1dac1aed2181db4c95af55b843d6022231bb357ed93ed1e3316cf6c5e1c24412",
+  "rows": 122,
+  "train_rows": 32,
+  "accepted": 32,
+  "committed_writes": 1838,
+  "counterfactual_forwards": 96,
+  "counterfactual_committed_writes": 0,
+  "disjoint_audit": {
+    "dev": {
+      "pairs": 2,
+      "identities": 4,
+      "answers": 4,
+      "prompts": 28
+    },
+    "test": {
+      "pairs": 2,
+      "identities": 4,
+      "answers": 4,
+      "prompts": 28
+    },
+    "train": {
+      "pairs": 2,
+      "identities": 4,
+      "answers": 4,
+      "prompts": 28
+    }
+  },
+  "exposure_guard": {
+    "training_prompts": 40,
+    "allowed": 24,
+    "clean": true
+  },
+  "immediate": {
+    "original": [
+      0,
+      2
+    ],
+    "alternate": [
+      0,
+      2
+    ],
+    "paraphrase": [
+      0,
+      2
+    ]
+  },
+  "delayed_replay": {
+    "original": [
+      0,
+      2
+    ],
+    "alternate": [
+      0,
+      2
+    ],
+    "paraphrase": [
+      0,
+      2
+    ]
+  },
+  "delayed_noreplay": {
+    "original": [
+      0,
+      2
+    ],
+    "alternate": [
+      0,
+      2
+    ],
+    "paraphrase": [
+      0,
+      2
+    ]
+  },
+  "all_targets_met": false,
+  "dropped": 0
+}
