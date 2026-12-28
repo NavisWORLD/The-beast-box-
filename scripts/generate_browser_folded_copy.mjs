@@ -89,22 +89,28 @@ function pad(text, target) {
 // scrambled on purpose: the allocator, not the caller order, decides the
 // printed section order, and both arms must still agree byte for byte.
 function contextText(variant, i) {
+  const sizes = {
+    allocation: [240, 150, 90, 45, 50, 55, 45],
+    grounded: [55, 45, 45, 40, 45, 50, 40],
+    base: [80, 55, 50, 45, 50, 55, 45],
+    long_tail: [80, 55, 50, 45, 50, 55, 45],
+  }[variant];
   const teacherSuggestion = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic teacher note ' + i + '.\n'
     + 'Teacher suggestion: Answer from the notes you can see, and say you '
-    + 'do not know when the word is not there.', variant === 'allocation' ? 240 : 80);
+    + 'do not know when the word is not there.', sizes[0]);
   const teacher = pad(
     'TEACHER_NOT_BEAST_VOICE synthetic background note ' + i
-    + ': quiet gardens and bright stars are calm.', variant === 'allocation' ? 150 : 55);
+    + ': quiet gardens and bright stars are calm.', sizes[1]);
   const memory = pad(
     'Retrieved persistent memory: synthetic garden note ' + i
-    + ' about quiet stars.', variant === 'allocation' ? 90 : 50);
+    + ' about quiet stars.', sizes[2]);
   if (variant === 'allocation') return [memory, teacher, teacherSuggestion].join('\n\n');
-  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', 45);
+  const physics = pad('DERIVED hash54 synthetic state note ' + i + ' with calm light.', sizes[3]);
   const skill = pad('Conversation skill: synthetic note ' + i
-    + ' about answering in your own words.', 50);
-  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', 55);
-  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', 45);
+    + ' about answering in your own words.', sizes[4]);
+  const bank = pad('OPEN-LICENSE KNOWLEDGE synthetic note ' + i + ' about gardens and stars.', sizes[5]);
+  const feed = pad('APPROVED READING FEED synthetic note ' + i + ' about calm mornings.', sizes[6]);
   return [feed, bank, skill, physics, memory, teacher, teacherSuggestion].join('\n\n');
 }
 
