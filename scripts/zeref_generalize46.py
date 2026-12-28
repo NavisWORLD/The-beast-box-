@@ -94,6 +94,19 @@ def design(seed, train_pairs, dev_pairs, test_pairs):
     return plan
 
 
+def decode_budget(e, plan):
+    """Lock one arm-independent cap that can fit every scored answer plus EOS.
+
+    Counts measure tokenizer survival only; no answer or query enters optimization.
+    """
+    lengths = {m["identity"]: len(e.tokenizer.encode(" " + m["answer"], add_eos=True))
+               for pair in plan["test"] for m in pair["members"]}
+    check(lengths and min(lengths.values()) > 0, "nonempty answer tokens")
+    cap = max(12, max(lengths.values()) + 1)
+    check(cap <= e.max_new_tokens, "host cannot fit scored answers")
+    return cap, lengths
+
+
 def pair_rows(e, pair, form):
     a, b = pair["members"]
     pa, pb = a["prompts"][form], b["prompts"][form]
@@ -138,7 +151,7 @@ class Trainer:
             self.opened = self.step
         return norm
 
-    def _apply(self, total, ce, hard_ce, margins, alpha, ponder, committed, counterfactual, meta):
+    def _apply(self, total, ce, hard_ce, margins, alpha, ponder, committed, counterfactual, meta, canonical_positions):
         total.backward()
         torch.nn.utils.clip_grad_norm_(self.loop.parameters(), 1.0, error_if_nonfinite=True)
         before = {k: v.detach().clone() for k, v in self.loop.state_dict().items()}
@@ -168,10 +181,11 @@ class Trainer:
             alpha=alpha, beta=ponder, opened=self.opened, accepted=accepted,
             guard_projection_fraction=projection, guard_proposal_bound=proposal,
             spectral_bound=bound, committed_writes=committed,
+            logical_canonical_positions=canonical_positions, persistent_writes=0,
             counterfactual_committed_writes=0, counterfactual_forwards=counterfactual,
             **meta,
         )
-        check(committed > 0 and counterfactual >= 0, "write accounting")
+        check(committed == canonical_positions and committed > 0 and counterfactual >= 0, "write accounting")
         self.journal.append(row)
         self.step += 1
         return row
@@ -180,7 +194,7 @@ class Trainer:
         check(len(forms) >= 2, "multi-form step needs two forms")
         self.opt.zero_grad(set_to_none=True)
         ce_parts, hard_parts, expected_parts, margin_rows = [], [], [], []
-        committed = counterfactual = 0
+        committed = counterfactual = canonical_positions = 0
         prompts = []
         for form in forms:
             rows = cached[form]
@@ -192,6 +206,7 @@ class Trainer:
             expected_parts.append(torch.cat([x[2].expect().flatten() for x in soft[:2]]).mean())
             margin_rows.append(tuple(x[0] for x in soft))
             committed += sum(x[4] for x in soft)
+            canonical_positions += sum(r.tokens for r in rows[:2])
             counterfactual += len(soft[2:]) + len(hard)
             prompts += [m["prompts"][form] for m in pair["members"]]
         ce = torch.stack(ce_parts).mean()
@@ -205,7 +220,7 @@ class Trainer:
         self.training_prompts += prompts
         return self._apply(total, ce, hard_ce, margins, alpha, ponder, committed,
                            counterfactual,
-                           dict(phase=phase, kind=kind, forms=list(forms), prompts=prompts))
+                           dict(phase=phase, kind=kind, forms=list(forms), prompts=prompts), canonical_positions)
 
     def exposure_step(self, pair, rows, swap_answer):
         """Authorized statement exposure for the taught member only. The
@@ -229,7 +244,7 @@ class Trainer:
                            dict(phase="exposure", kind="statement_only",
                                 forms=[EXPOSURE_FORM], prompts=[prompt],
                                 taught_identity=taught["identity"],
-                                swap_answer_source="train_pool"))
+                                swap_answer_source="train_pool"), rows[0].tokens)
 
     def interference_step(self, row, prompt, phase):
         self.opt.zero_grad(set_to_none=True)
@@ -240,7 +255,7 @@ class Trainer:
         total = ce + 0.5 * hard_ce
         return self._apply(total, ce, hard_ce, None, 0.0, 0.0, soft[4], 1,
                            dict(phase=phase, kind="interference", forms=[],
-                                prompts=[prompt]))
+                                prompts=[prompt]), row.tokens)
 
 
 @torch.no_grad()
@@ -265,7 +280,7 @@ def eval_groups(e, loop, groups, tau, fixed):
                 mean_passes=mean_passes, macs_per_token=macs(loop.d, mean_passes))
 
 
-def score_forms(e, loop, pairs, cached, tau, fixed, journal, arm, stage):
+def score_forms(e, loop, pairs, cached, tau, fixed, journal, arm, stage, generation_cap, answer_tokens):
     """Free-generation exact plus teacher-forced margin per scored form.
     Verbatim replies journaled. Live Route with cache commits exactly one
     Hebbian write per token; scoring branches commit zero."""
@@ -286,7 +301,7 @@ def score_forms(e, loop, pairs, cached, tau, fixed, journal, arm, stage):
                 started = time.perf_counter_ns()
                 reply = local.complete(
                     "user: " + member["prompts"][form] + "\nassistant:",
-                    max_tokens=8, temperature=0, use_cache=True)
+                    max_tokens=generation_cap, temperature=0, use_cache=True)
                 hit = reply.strip() == member["answer"]
                 member_flags.append(hit)
                 journal.append(dict(
@@ -298,6 +313,8 @@ def score_forms(e, loop, pairs, cached, tau, fixed, journal, arm, stage):
                     counterfactual_committed_writes=0,
                     executed_hist=route.executed_histogram,
                     executed_passes=route.total_passes,
+                    loop_cache_bytes=route.peak_loop_cache_bytes,
+                    answer_tokens=answer_tokens[member["identity"]], generation_cap=generation_cap,
                     latency_ns=time.perf_counter_ns() - started))
             hits += member_flags[pair["taught"]]
             flags.append((member_flags[pair["taught"]], member_flags[1 - pair["taught"]]))
@@ -318,11 +335,13 @@ def run(e, directory, seed, train_pairs, dev_pairs, test_pairs, acquire_epochs,
     path.mkdir(parents=True, exist_ok=False)
     journal = Chain(path / "events.jsonl")
     plan = design(seed, train_pairs, dev_pairs, test_pairs)
+    generation_cap, answer_tokens = decode_budget(e, plan)
     (path / "plan.json").write_bytes(canonical(plan))
     schedule = curriculum_schedule(seed, acquire_epochs * train_pairs,
                                    consolidate_steps, challenge_steps)
     journal.append(dict(
         stage="locked", pin=PIN, plan_sha=digest(canonical(plan)), seed=seed,
+        generation_cap=generation_cap, answer_tokens=answer_tokens,
         sizes=dict(train=train_pairs, dev=dev_pairs, test=test_pairs),
         acquire_epochs=acquire_epochs, consolidate_steps=consolidate_steps,
         exposure_doses=exposure_doses, challenge_steps=challenge_steps,
@@ -409,7 +428,7 @@ def run(e, directory, seed, train_pairs, dev_pairs, test_pairs, acquire_epochs,
         trainers[arm] = trainer
         immediate, margins, flags = score_forms(
             e, trainer.loop, plan["test"], scored_cache, trainer.tau, fixed,
-            journal, arm, "immediate")
+            journal, arm, "immediate", generation_cap, answer_tokens)
         results[arm] = dict(immediate=immediate, margins=margins, flags=flags)
         journal.append(dict(stage="immediate_summary", arm=arm, tau=trainer.tau,
                             exact={f: list(v) for f, v in immediate.items()}))
@@ -452,7 +471,7 @@ def run(e, directory, seed, train_pairs, dev_pairs, test_pairs, acquire_epochs,
         guard_exposure(plan, trainer.training_prompts)
         late, late_margins, late_flags = score_forms(
             e, trainer.loop, plan["test"], scored_cache, trainer.tau,
-            trainer.fixed, journal, branch, "delayed")
+            trainer.fixed, journal, branch, "delayed", generation_cap, answer_tokens)
         delayed[branch] = dict(exact=late, margins=late_margins, flags=late_flags)
         journal.append(dict(stage="delayed_summary", branch=branch,
                             exact={f: list(v) for f, v in late.items()}))
@@ -506,7 +525,7 @@ def run(e, directory, seed, train_pairs, dev_pairs, test_pairs, acquire_epochs,
         independent_recollection_protocol=(
             "authorized statement exposure, untrained alternate and "
             "paraphrase query forms"),
-        adaptive_tau=trainers["adaptive"].tau,
+        adaptive_tau=trainers["adaptive"].tau, generation_cap=generation_cap,
         immediate={f: list(v) for f, v in results["adaptive"]["immediate"].items()},
         fixed2_immediate={f: list(v) for f, v in results["fixed2"]["immediate"].items()},
         delayed_replay={f: list(v) for f, v in delayed["adaptive_replay"]["exact"].items()},

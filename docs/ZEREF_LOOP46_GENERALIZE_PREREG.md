@@ -16,10 +16,14 @@ Cycle-125 acquisition (PR #1570 binding objective, PR #1572 acquisition): origin
 6. Cond62 separation. The primary arm is real-absent: absent mask, labelled ABSENT, no MEASURED input claimed. Synthetic slot-12 correct, shuffled and zero arms are labelled SIMULATED, evaluation only, reported separately and never pooled with the real arm.
 7. Hebbian accounting. Canonical own rows commit exactly one logical write per token. Swap, hard-path and scoring branches are counterfactual, run without a persistent cache, and commit zero writes. Generation uses the live Route with cache, one committed write per token, verbatim replies journaled with hashes.
 
+## Pre-run measurement correction
+
+The original 8-token cap was below the actual native tokenizer length of six default test answers (9 content tokens). Lock a uniform cap before optimization using the maximum test answer token count including EOS plus one, with floor 12, and fail if the host cannot fit it. The cap is identical in every arm and does not expose any scored prompt or answer to optimization. Record per-answer token count, native loop cache bytes, executed positions, latency and logical versus persistent Hebbian writes. Include the experimental sidecar in the workflow artifact for exact SHA verification. No model, split, optimizer, target or training schedule is changed.
+
 ## Preregistered targets (measurements, never blockers)
 
 Free-generation exact on taught test members, immediate: original at least 0.80, alternate at least 0.70, paraphrase at least 0.70. Delayed after the 640-update replay challenge: at least 0.80 of the immediate rate in each form. Teacher-forced interaction margin per form: mean at least ln 9 with 95 percent CI lower bound above 0. Taught versus control paired exact: one-sided p below 0.01 per form. A miss triggers corrective education. It never blocks growth, promotion or wake authorization, and no target here earns live routing by itself.
 
 ## Defaults and dispatch
 
-Seed 4617, train 16 pairs, dev 8 pairs, test 16 pairs, acquire 24 epochs, consolidate 256 updates, exposure 24 doses, challenge 640 updates. Manual dispatch workflow `zeref-loop46-generalize.yml` downloads and hash-verifies the pinned checkpoint release, runs `scripts.zeref_generalize46`, then `scripts.zeref_generalize46_audit`, and uploads plan, journal, summary and audit as artifacts. No receipt is claimed until that run completes and the audit passes. Evidence is not training corpus. No scored prompt is trained.
+Seed 4617, train 16 pairs, dev 8 pairs, test 16 pairs, acquire 24 epochs, consolidate 256 updates, exposure 24 doses, challenge 640 updates. Manual dispatch workflow `zeref-loop46-generalize.yml` downloads and hash-verifies the pinned checkpoint release, runs `scripts.zeref_generalize46`, then `scripts.zeref_generalize46_audit`, and uploads plan, journal, summary, experimental sidecar and audit as artifacts. No receipt is claimed until that run completes and the audit passes. Evidence is not training corpus. No scored prompt is trained.

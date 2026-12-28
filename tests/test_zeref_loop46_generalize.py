@@ -136,3 +136,15 @@ def test_compute_matched_and_cond62_separation():
     assert arms[0]["label"] == "ABSENT"
     assert all(a["label"] == "SIMULATED" for a in arms[1:])
     assert all(a["pooled"] is False for a in arms)
+
+
+def test_decode_budget_fits_longest_answer_and_respects_host():
+    from types import SimpleNamespace
+    from scripts.zeref_generalize46 import decode_budget
+    plan = {"test": [{"members": [{"identity":"a", "answer":"abcd"}, {"identity":"b", "answer":"abcdefghijklmn"}]}]}
+    e = SimpleNamespace(tokenizer=SimpleNamespace(encode=lambda x, add_eos: list(range(len(x) + int(add_eos)))), max_new_tokens=32)
+    cap, counts = decode_budget(e, plan)
+    assert cap == 17 and counts == {"a": 6, "b": 16}
+    e.max_new_tokens = 16
+    with pytest.raises(ValueError, match="host cannot fit"):
+        decode_budget(e, plan)
