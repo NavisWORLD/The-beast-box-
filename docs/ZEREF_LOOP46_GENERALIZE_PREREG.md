@@ -1,0 +1,25 @@
+# Loop46 generalizable binding corrective, preregistration
+
+Production pin 58,224 (`c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00`) is unchanged. No architecture replacement, no new layer, no live routing, no promotion. The existing loop46 sidecar after layer 46 and before the Hebbian module is the only trained component. The base is frozen.
+
+## Measured failure this corrects
+
+Cycle-125 acquisition (PR #1570 binding objective, PR #1572 acquisition): original lesson form 14/16 free generation on training identities, alternate direct 1/16, paraphrase 0/16, and 0/16 in every form after 640 unrelated updates. Adaptive depth calibrated to mean executed J about 2.04 on held-out rows, but same-weights fixed2 had lower NLL, and the cond62 effect was tiny and inconsistent. Live routing was not earned. The learned association was prompt-sensitive and did not survive interference.
+
+## Corrective design
+
+1. Train-only multi-form augmentation. Skill training uses 16 train pairs whose identities, answers and prompt strings are disjoint from every dev and test identity, answer and prompt. Five train forms rotate through training: lesson, direct, registry, lookup, and the declarative statement form. Each acquire update scores two forms of one pair.
+2. Form-invariant contrastive margin. For pair members A and B with answers a and b, the per-form interaction margin is M = (L(A,b) + L(B,a) - L(A,a) - L(B,b)) / 2 over summed answer-token NLL. The penalty is the mean per-form term T softplus((ln 9 - M) / T) plus the same term on the weakest form, T = 0.5. A single strong form cannot satisfy the objective. Alpha ramps only after the output projection and core gradient open. Ponder beta ramps only after dev acquisition is measurable.
+3. Consolidation and replay curriculum. After acquisition, 256 consolidation updates interleave interference with train replay at a 1-in-4 ratio. After exposure and immediate scoring, a 640-update interference challenge (the same length as the prior wash) runs in two branches at matched total update count: replay (160 replay updates alternating train multi-form replay and authorized statement replay, 480 interference) against no-replay (640 interference).
+4. Authorized exposure protocol for independent recollection. A random answer for a never-exposed identity is unidentifiable, so scored recollection uses explicit authorized exposure. Dev (8 pairs) and test (16 pairs) taught members are exposed only through the statement form, 24 doses. The swap answer in exposure training comes from the train pool. Control identities, control answers and control prompts never enter training. The original scored form reuses the lesson template with unseen identities. The alternate and paraphrase query templates are untrained on every identity. An exposure guard checks every journaled binding training prompt against the allowed set, and the evidence audit recomputes it from the journal.
+5. Compute-matched fixed2 versus adaptive. Both arms are independently fitted on the identical protocol, seed, data order and update counts. Adaptive tau is calibrated on dev only by the exact CDF budget method to mean executed passes 2.0 and frozen before test scoring. Adaptive earns a compute claim only if executed mean passes land within 0.10 of 2.0 and test NLL beats independently fitted fixed2. Same-weights fixed2 is reported as a diagnostic only.
+6. Cond62 separation. The primary arm is real-absent: absent mask, labelled ABSENT, no MEASURED input claimed. Synthetic slot-12 correct, shuffled and zero arms are labelled SIMULATED, evaluation only, reported separately and never pooled with the real arm.
+7. Hebbian accounting. Canonical own rows commit exactly one logical write per token. Swap, hard-path and scoring branches are counterfactual, run without a persistent cache, and commit zero writes. Generation uses the live Route with cache, one committed write per token, verbatim replies journaled with hashes.
+
+## Preregistered targets (measurements, never blockers)
+
+Free-generation exact on taught test members, immediate: original at least 0.80, alternate at least 0.70, paraphrase at least 0.70. Delayed after the 640-update replay challenge: at least 0.80 of the immediate rate in each form. Teacher-forced interaction margin per form: mean at least ln 9 with 95 percent CI lower bound above 0. Taught versus control paired exact: one-sided p below 0.01 per form. A miss triggers corrective education. It never blocks growth, promotion or wake authorization, and no target here earns live routing by itself.
+
+## Defaults and dispatch
+
+Seed 4617, train 16 pairs, dev 8 pairs, test 16 pairs, acquire 24 epochs, consolidate 256 updates, exposure 24 doses, challenge 640 updates. Manual dispatch workflow `zeref-loop46-generalize.yml` downloads and hash-verifies the pinned checkpoint release, runs `scripts.zeref_generalize46`, then `scripts.zeref_generalize46_audit`, and uploads plan, journal, summary and audit as artifacts. No receipt is claimed until that run completes and the audit passes. Evidence is not training corpus. No scored prompt is trained.
