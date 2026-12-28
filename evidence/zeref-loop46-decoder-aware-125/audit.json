@@ -1,0 +1,223 @@
+{
+  "schema": "loop46-decoder-aware-audit/v1",
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "head": "96971e78b5afd770ce1f17b210ca360a86609f8d410f9ed69ac72e5cd7de6a7d",
+  "rows": 759,
+  "matched_schedule": true,
+  "verbatim_rows": 96,
+  "decoder_prefix_probe_rows": 48,
+  "dropped": 0,
+  "disjoint": {
+    "dev": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    },
+    "test": {
+      "pairs": 16,
+      "identities": 32,
+      "answers": 32,
+      "prompts": 224
+    },
+    "train": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    }
+  },
+  "seed": 4643,
+  "preflight_seed_attempts": [
+    {
+      "blocked": {
+        "dev": 0,
+        "test": 0,
+        "train": 1
+      },
+      "seed": 4641
+    },
+    {
+      "blocked": {
+        "dev": 0,
+        "test": 1,
+        "train": 0
+      },
+      "seed": 4642
+    },
+    {
+      "blocked": {
+        "dev": 0,
+        "test": 0,
+        "train": 0
+      },
+      "seed": 4643
+    }
+  ],
+  "results": {
+    "raw": {
+      "train_rows": 304,
+      "accepted": 304,
+      "logical_positions": 18082,
+      "counterfactual_forwards": 944,
+      "counterfactual_committed_writes": 0,
+      "greedy_rows": 256,
+      "forms": {
+        "original": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 1.5872103869915009,
+            "se": 0.6311898312883673,
+            "ci95_lower": 0.35007831766630115,
+            "ci95_upper": 2.8243424563167006,
+            "fraction_at_ln9": 0.375,
+            "acquisition_measurable": true,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            0.43701642751693726,
+            2.730613589286804
+          ],
+          "teacher_forced_nll": 3.524664384477279,
+          "mean_decoder_prefix_tokens": 1.25,
+          "premature_eos": 1,
+          "all_decoder_targets_rank_first": 0
+        },
+        "alternate": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 1.7418659925460815,
+            "se": 0.7457231938144318,
+            "ci95_lower": 0.28024853266979544,
+            "ci95_upper": 3.2034834524223674,
+            "fraction_at_ln9": 0.375,
+            "acquisition_measurable": true,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            0.4124888777732849,
+            3.1343072652816772
+          ],
+          "teacher_forced_nll": 2.560915266766268,
+          "mean_decoder_prefix_tokens": 0.75,
+          "premature_eos": 0,
+          "all_decoder_targets_rank_first": 0
+        },
+        "paraphrase": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 0.6998308897018433,
+            "se": 0.5584966572752224,
+            "ci95_lower": -0.39482255855759263,
+            "ci95_upper": 1.7944843379612792,
+            "fraction_at_ln9": 0.125,
+            "acquisition_measurable": false,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            -0.2705158591270447,
+            1.76368248462677
+          ],
+          "teacher_forced_nll": 3.0999343325110043,
+          "mean_decoder_prefix_tokens": 0.875,
+          "premature_eos": 0,
+          "all_decoder_targets_rank_first": 0
+        }
+      }
+    },
+    "decoder_aware": {
+      "train_rows": 304,
+      "accepted": 304,
+      "logical_positions": 18082,
+      "counterfactual_forwards": 944,
+      "counterfactual_committed_writes": 0,
+      "greedy_rows": 256,
+      "forms": {
+        "original": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 1.9214103817939758,
+            "se": 0.8744797870023949,
+            "ci95_lower": 0.20742999926928185,
+            "ci95_upper": 3.63539076431867,
+            "fraction_at_ln9": 0.5,
+            "acquisition_measurable": true,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            0.3514825105667114,
+            3.534168541431427
+          ],
+          "teacher_forced_nll": 2.4390776648240933,
+          "mean_decoder_prefix_tokens": 1.5,
+          "premature_eos": 2,
+          "all_decoder_targets_rank_first": 0
+        },
+        "alternate": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 1.3469758033752441,
+            "se": 0.6116199086722672,
+            "ci95_lower": 0.14820078237760037,
+            "ci95_upper": 2.545750824372888,
+            "fraction_at_ln9": 0.375,
+            "acquisition_measurable": true,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            0.28549230098724365,
+            2.4926688075065613
+          ],
+          "teacher_forced_nll": 2.466418231234831,
+          "mean_decoder_prefix_tokens": 1.625,
+          "premature_eos": 1,
+          "all_decoder_targets_rank_first": 0
+        },
+        "paraphrase": {
+          "taught": 0,
+          "control": 0,
+          "n": 8,
+          "p": 1.0,
+          "margin": {
+            "n": 8,
+            "mean": 0.9970943927764893,
+            "se": 0.3774701518538682,
+            "ci95_lower": 0.2572528951429076,
+            "ci95_upper": 1.736935890410071,
+            "fraction_at_ln9": 0.125,
+            "acquisition_measurable": true,
+            "target_met": false
+          },
+          "pair_cluster_bootstrap95": [
+            0.30344223976135254,
+            1.6835157871246338
+          ],
+          "teacher_forced_nll": 3.0427466210197,
+          "mean_decoder_prefix_tokens": 0.75,
+          "premature_eos": 0,
+          "all_decoder_targets_rank_first": 0
+        }
+      }
+    }
+  }
+}

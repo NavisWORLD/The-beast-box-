@@ -1,0 +1,799 @@
+{
+  "schema": "loop46-capacity-dev-audit/v1",
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "head": "cb37e755755a97f5bcf9afc83567e87a667565091d3077a12dfb600c64d61d6e",
+  "rows": 3483,
+  "dropped": 0,
+  "disjoint": {
+    "dev": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    },
+    "test": {
+      "pairs": 16,
+      "identities": 32,
+      "answers": 32,
+      "prompts": 224
+    },
+    "train": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    }
+  },
+  "tokenized_split_clean": true,
+  "heldout_template_trigram_intersection": {
+    "alternate": 0,
+    "paraphrase": 0
+  },
+  "verbatim_rows": 384,
+  "arms": {
+    "sidecar": {
+      "train_rows": 1536,
+      "accepted": 1536,
+      "logical_positions": 77030,
+      "counterfactual_forwards": 4064,
+      "counterfactual_committed_writes": 0,
+      "stages": {
+        "immediate": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 4.678377032279968,
+              "se": 1.7488713750589386,
+              "ci95_lower": 1.2505891371644484,
+              "ci95_upper": 8.106164927395488,
+              "fraction_at_ln9": 0.75,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              1.4439103603363037,
+              7.9598857164382935
+            ],
+            "teacher_forced_nll": 5.493668570034746,
+            "median_latency_ns": 194073669.0,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 2.8608108460903168,
+              "se": 1.19818858006315,
+              "ci95_lower": 0.5123612291665429,
+              "ci95_upper": 5.209260463014091,
+              "fraction_at_ln9": 0.5,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              0.7930795848369598,
+              5.161978840827942
+            ],
+            "teacher_forced_nll": 4.154857652774756,
+            "median_latency_ns": 523544315.0,
+            "median_loop_cache_bytes": 77128.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.4467482566833496,
+              "se": 0.8383084527041004,
+              "ci95_lower": -0.1963363106166871,
+              "ci95_upper": 3.0898328239833863,
+              "fraction_at_ln9": 0.25,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.18593287467956543,
+              3.1804261207580566
+            ],
+            "teacher_forced_nll": 6.366044030673262,
+            "median_latency_ns": 228599733.0,
+            "median_loop_cache_bytes": 99520.0
+          }
+        },
+        "delayed_64": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.5770095586776733,
+              "se": 0.6996711757649553,
+              "ci95_lower": 0.2056540541783609,
+              "ci95_upper": 2.9483650631769858,
+              "fraction_at_ln9": 0.375,
+              "acquisition_measurable": true,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.3340967893600464,
+              2.8859538435935974
+            ],
+            "teacher_forced_nll": 2.739580990611643,
+            "median_latency_ns": 520677108.5,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.0471007823944092,
+              "se": 0.5042265194240589,
+              "ci95_lower": 0.058816804323253646,
+              "ci95_upper": 2.035384760465565,
+              "fraction_at_ln9": 0.25,
+              "acquisition_measurable": true,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.1834867000579834,
+              2.012042462825775
+            ],
+            "teacher_forced_nll": 3.8519709006599756,
+            "median_latency_ns": 684005124.5,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 0.7272930145263672,
+              "se": 0.35783997876138746,
+              "ci95_lower": 0.025926656154047767,
+              "ci95_upper": 1.4286593728986867,
+              "fraction_at_ln9": 0.125,
+              "acquisition_measurable": true,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.16241395473480225,
+              1.4615707397460938
+            ],
+            "teacher_forced_nll": 3.928557437399159,
+            "median_latency_ns": 791506950.5,
+            "median_loop_cache_bytes": 149280.0
+          }
+        },
+        "delayed_320": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.6150997579097748,
+              "se": 0.7740937163631519,
+              "ci95_lower": 0.0978760738379969,
+              "ci95_upper": 3.1323234419815527,
+              "fraction_at_ln9": 0.375,
+              "acquisition_measurable": true,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.17004549503326416,
+              3.0047208666801453
+            ],
+            "teacher_forced_nll": 2.469323451968207,
+            "median_latency_ns": 567497291.0,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 0.4673665165901184,
+              "se": 0.31396113187965485,
+              "ci95_lower": -0.14799730189400506,
+              "ci95_upper": 1.0827303350742419,
+              "fraction_at_ln9": 0.0,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.039539217948913574,
+              1.0998504161834717
+            ],
+            "teacher_forced_nll": 3.000342037366784,
+            "median_latency_ns": 604729742.0,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 0.2945241332054138,
+              "se": 0.5075546631337133,
+              "ci95_lower": -0.7002830065366643,
+              "ci95_upper": 1.289331272947492,
+              "fraction_at_ln9": 0.125,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.46423107385635376,
+              1.3481470942497253
+            ],
+            "teacher_forced_nll": 3.5599145129107046,
+            "median_latency_ns": 708778772.5,
+            "median_loop_cache_bytes": 149280.0
+          }
+        },
+        "delayed_640": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.5269421935081482,
+              "se": 0.7937934381420847,
+              "ci95_lower": -0.028892945250337698,
+              "ci95_upper": 3.082777332266634,
+              "fraction_at_ln9": 0.5,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.020898044109344482,
+              2.887519419193268
+            ],
+            "teacher_forced_nll": 2.7182772954305015,
+            "median_latency_ns": 596034621.0,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 0.21230965852737427,
+              "se": 0.4361764425495046,
+              "ci95_lower": -0.6425961688696548,
+              "ci95_upper": 1.0672154859244034,
+              "fraction_at_ln9": 0.0,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.6027017831802368,
+              0.9871235489845276
+            ],
+            "teacher_forced_nll": 3.313625771066417,
+            "median_latency_ns": 688648924.5,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 0.24846643209457397,
+              "se": 0.33454535994887014,
+              "ci95_lower": -0.40724247340521147,
+              "ci95_upper": 0.9041753375943594,
+              "fraction_at_ln9": 0.125,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.24512851238250732,
+              0.9285953640937805
+            ],
+            "teacher_forced_nll": 3.517564891041189,
+            "median_latency_ns": 805038876.5,
+            "median_loop_cache_bytes": 149280.0
+          }
+        }
+      },
+      "compute": {
+        "adaptive": {
+          "hist": [
+            38,
+            197,
+            42,
+            0
+          ],
+          "macs_per_token": 326035.58844765346,
+          "margin": 1.1836299896240234,
+          "margins": [
+            2.007993698120117,
+            2.644190788269043,
+            -3.37667179107666,
+            3.4590072631835938
+          ],
+          "mean_passes": 2.0144404332129966,
+          "nll": 6.143138800094377,
+          "supervised_tokens": 67
+        },
+        "arm": "sidecar",
+        "extra_macs_saved_vs_fixed4": 0.3708354461801656,
+        "fixed2": {
+          "hist": [
+            0,
+            277,
+            0,
+            0
+          ],
+          "macs_per_token": 324638.0,
+          "margin": 1.1608511209487915,
+          "margins": [
+            2.069650650024414,
+            2.6855177879333496,
+            -3.375443458557129,
+            3.2636795043945312
+          ],
+          "mean_passes": 2.0,
+          "nll": 6.169389710497501,
+          "supervised_tokens": 67
+        },
+        "fixed4": {
+          "hist": [
+            0,
+            0,
+            0,
+            277
+          ],
+          "macs_per_token": 518204.0,
+          "margin": 1.1779667139053345,
+          "margins": [
+            2.085235595703125,
+            2.647484302520752,
+            -3.3144378662109375,
+            3.2935848236083984
+          ],
+          "mean_passes": 4.0,
+          "nll": 6.111317264499949,
+          "supervised_tokens": 67
+        },
+        "predicted": 2.0,
+        "same_weights": true,
+        "stage": "compute",
+        "tau": 0.3826576769351959
+      }
+    },
+    "last_layer": {
+      "train_rows": 1536,
+      "accepted": 1536,
+      "logical_positions": 77030,
+      "counterfactual_forwards": 4064,
+      "counterfactual_committed_writes": 0,
+      "stages": {
+        "immediate": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 7.703390270471573,
+              "se": 3.1089114280568757,
+              "ci95_lower": 1.6099238714800963,
+              "ci95_upper": 13.79685666946305,
+              "fraction_at_ln9": 0.625,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              2.869862675666809,
+              14.049148350954056
+            ],
+            "teacher_forced_nll": 3.575629172117814,
+            "median_latency_ns": 545702375.5,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 6.00591978430748,
+              "se": 1.9687919807716459,
+              "ci95_lower": 2.147087501995054,
+              "ci95_upper": 9.864752066619905,
+              "fraction_at_ln9": 0.875,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              2.8295761346817017,
+              9.976732701063156
+            ],
+            "teacher_forced_nll": 3.5960597266321597,
+            "median_latency_ns": 535327193.5,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 4.511961281299591,
+              "se": 2.1158226847017976,
+              "ci95_lower": 0.3649488192840682,
+              "ci95_upper": 8.658973743315114,
+              "fraction_at_ln9": 0.625,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              0.9171497821807861,
+              8.632028102874756
+            ],
+            "teacher_forced_nll": 4.552659960760587,
+            "median_latency_ns": 361424147.5,
+            "median_loop_cache_bytes": 149280.0
+          }
+        },
+        "delayed_64": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 3.536854237318039,
+              "se": 1.251819761572858,
+              "ci95_lower": 1.0832875046352375,
+              "ci95_upper": 5.990420970000841,
+              "fraction_at_ln9": 0.625,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              1.3105163872241974,
+              5.904788583517075
+            ],
+            "teacher_forced_nll": 2.620562674342722,
+            "median_latency_ns": 528687793.0,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 2.500710815191269,
+              "se": 0.8915724318657642,
+              "ci95_lower": 0.7532288487343712,
+              "ci95_upper": 4.248192781648166,
+              "fraction_at_ln9": 0.375,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              0.9911238551139832,
+              4.247389912605286
+            ],
+            "teacher_forced_nll": 2.72767866867176,
+            "median_latency_ns": 591313126.0,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.7528515458106995,
+              "se": 0.8613483367528382,
+              "ci95_lower": 0.06460880577513661,
+              "ci95_upper": 3.4410942858462623,
+              "fraction_at_ln9": 0.25,
+              "acquisition_measurable": true,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.4745329022407532,
+              3.554401457309723
+            ],
+            "teacher_forced_nll": 2.8375571361486465,
+            "median_latency_ns": 572038245.0,
+            "median_loop_cache_bytes": 149280.0
+          }
+        },
+        "delayed_320": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 4.641145288944244,
+              "se": 1.783359224175093,
+              "ci95_lower": 1.145761209561062,
+              "ci95_upper": 8.136529368327427,
+              "fraction_at_ln9": 0.75,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              1.2754095196723938,
+              7.798838973045349
+            ],
+            "teacher_forced_nll": 2.884737996087558,
+            "median_latency_ns": 521160847.0,
+            "median_loop_cache_bytes": 100764.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.8889830112457275,
+              "se": 1.4282844623781195,
+              "ci95_lower": -0.9104545350153868,
+              "ci95_upper": 4.688420557506841,
+              "fraction_at_ln9": 0.5,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.7306758761405945,
+              4.450142443180084
+            ],
+            "teacher_forced_nll": 3.223336558411087,
+            "median_latency_ns": 638053019.5,
+            "median_loop_cache_bytes": 108228.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 1.9950873851776123,
+              "se": 1.1293016452688545,
+              "ci95_lower": -0.21834383954934244,
+              "ci95_upper": 4.2085186099045675,
+              "fraction_at_ln9": 0.625,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -0.10839176177978516,
+              3.987587034702301
+            ],
+            "teacher_forced_nll": 3.132357500601506,
+            "median_latency_ns": 563746179.5,
+            "median_loop_cache_bytes": 149280.0
+          }
+        },
+        "delayed_640": {
+          "original": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 6.184652805328369,
+              "se": 1.9059750216973457,
+              "ci95_lower": 2.4489417628015717,
+              "ci95_upper": 9.920363847855167,
+              "fraction_at_ln9": 0.75,
+              "acquisition_measurable": true,
+              "target_met": true
+            },
+            "pair_cluster_bootstrap95": [
+              2.6161112785339355,
+              9.616280496120453
+            ],
+            "teacher_forced_nll": 2.9768641513326894,
+            "median_latency_ns": 559758107.0,
+            "median_loop_cache_bytes": 134352.0
+          },
+          "alternate": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 2.2765379548072815,
+              "se": 2.1469104687904323,
+              "ci95_lower": -1.931406564021966,
+              "ci95_upper": 6.484482473636529,
+              "fraction_at_ln9": 0.375,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              -1.5748564004898071,
+              6.249112367630005
+            ],
+            "teacher_forced_nll": 3.420392692952916,
+            "median_latency_ns": 626425530.0,
+            "median_loop_cache_bytes": 144304.0
+          },
+          "paraphrase": {
+            "taught": 0,
+            "control": 0,
+            "n": 8,
+            "p": 1.0,
+            "wins": 0,
+            "losses": 0,
+            "margin": {
+              "n": 8,
+              "mean": 2.9572691321372986,
+              "se": 1.6863042965984956,
+              "ci95_lower": -0.34788728919575274,
+              "ci95_upper": 6.26242555347035,
+              "fraction_at_ln9": 0.375,
+              "acquisition_measurable": false,
+              "target_met": false
+            },
+            "pair_cluster_bootstrap95": [
+              0.06300419569015503,
+              6.152679681777954
+            ],
+            "teacher_forced_nll": 3.4876192065252773,
+            "median_latency_ns": 661525510.0,
+            "median_loop_cache_bytes": 199040.0
+          }
+        }
+      },
+      "compute": {
+        "adaptive": {
+          "hist": [
+            76,
+            119,
+            82,
+            0
+          ],
+          "macs_per_token": 326734.3826714801,
+          "margin": 5.608647167682648,
+          "margins": [
+            6.458410263061523,
+            1.1802139282226562,
+            1.7556021213531494,
+            13.040362358093262
+          ],
+          "mean_passes": 2.0216606498194944,
+          "nll": 3.9640988164873265,
+          "supervised_tokens": 67
+        },
+        "arm": "last_layer",
+        "extra_macs_saved_vs_fixed4": 0.3694869536486015,
+        "fixed2": {
+          "hist": [
+            0,
+            277,
+            0,
+            0
+          ],
+          "macs_per_token": 324638.0,
+          "margin": 5.605529487133026,
+          "margins": [
+            6.426572799682617,
+            1.2227306365966797,
+            1.6737778186798096,
+            13.099036693572998
+          ],
+          "mean_passes": 2.0,
+          "nll": 3.980335691081944,
+          "supervised_tokens": 67
+        },
+        "fixed4": {
+          "hist": [
+            0,
+            0,
+            0,
+            277
+          ],
+          "macs_per_token": 518204.0,
+          "margin": 5.6028584241867065,
+          "margins": [
+            6.406826019287109,
+            1.0904388427734375,
+            1.8985645771026611,
+            13.015604257583618
+          ],
+          "mean_passes": 4.0,
+          "nll": 3.945725860880382,
+          "supervised_tokens": 67
+        },
+        "predicted": 2.0,
+        "same_weights": true,
+        "stage": "compute",
+        "tau": 0.4123263955116272
+      }
+    }
+  }
+}

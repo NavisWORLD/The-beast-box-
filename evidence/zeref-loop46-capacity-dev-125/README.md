@@ -1,0 +1,17 @@
+# Native capacity diagnostic after #1578, cycle 125
+
+Verified public release and exact cycle 125 pin c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00, unchanged. Release archive SHA 2726d21c8dc4425aeb614260f6947185e3b15cecdf32d97bc85a5b7505defbc0. Torch 2.6.0+cpu, two threads, source main 92d6235e3c409d4d79ae491f099a10b78a4abde4. Native final-block input captured by a request-local prehook, reconstructed frozen forward checked bit-identical at zero loop readout. No architecture replacement. Sidecar-only and disposable native block45 (layer46) plus sidecar compared with exact same plan, initialization, order, optimizer and number of updates. Last-layer trainability is diagnostic only; existing production base stays untouched. Twelve native block45 tensors differed; every other native tensor retained its initial byte hash. No production weights emitted.
+
+Seed4629 disjoint train8/dev8/reserved test16 pairs, 12 multi-form acquisition epochs, 128 consolidation updates, 64 permitted statement exposures per taught dev identity. Control never exposed. Alternate and paraphrase untrained templates, no test rows prepared or scored. Tokenized complete identity/answer/prompt sets disjoint across splits; alternate and paraphrase template trigram intersection zero. Each arm sees 640 unrelated updates and 160 additional train-only replays in the delayed challenge. No dev query or dev support replay in delayed challenge. Baseline and last-block exact same update schedule, 1,536 accepted/1,536 attempted each, 77,030 logical canonical positions, 4,064 counterfactual forwards per arm, zero persistent/counterfactual writes. Entire 3,483 hash-chain rows, 384 verbatim replies, dropped0, independently audited.
+
+| Dev form | Frozen+sidecar immediate margin | Last-block+sidecar immediate margin | Last-block pair-cluster bootstrap 95% | Last-block delayed640 margin | Last-block delayed640 bootstrap 95% |
+|---|---:|---:|---:|---:|---:|
+| Original |4.678|7.703|[2.870,14.049]|6.185|[2.616,9.616]|
+| Alternate |2.861|6.006|[2.830,9.977]|2.277|[-1.575,6.249]|
+| Paraphrase |1.447|4.512|[.917,8.632]|2.957|[.063,6.153]|
+
+Last-block dev immediate NLL by form 3.576/3.596/4.553 versus frozen sidecar 5.494/4.155/6.366. The same-weight dev compute probe half at calibration tau after support yielded J2.021661 and NLL3.964099 versus fixed2 J2 NLL3.980336 and fixed4 J4 NLL3.945726. This is a diagnostic and not independently trained adaptive superiority or production routing eligibility. The fixed2/fixed4 diagnostic has no whole-model latency claim.
+
+Free generation exact taught/control 0/8 each form, each arm, at immediate, after 64,320,640 unrelated updates. All paired p=1.0. Every verbatim response is in the journal. Example taught object2683339, final-layer original reply ` object2688333`. Relative binding gains are real and retain across interference; exact sequence acquisition and independent recollection remain unproven. No claim of a retention half-life starting from zero exact recovery. No awake/live-routing eligibility.
+
+Reproduce `python -m scripts.zeref_loop46_capacity CHECKPOINT OUT --epochs 12 --doses 64` and then `python -m scripts.zeref_loop46_capacity_audit CHECKPOINT OUT`; decompress the archived events.jsonl.gz before auditing. This confirms more of the native last layer helps absolute NLL and relative identity binding, but not enough for free generation. A first-divergence full-vocabulary token objective is the measured next corrective, without changing exact scorer or query access.

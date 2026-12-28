@@ -1,0 +1,168 @@
+{
+  "schema": "loop46-greedy-corrective-audit/v1",
+  "pin": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "head": "7804bfa21976fd2a65ca0026439644545959c0fe095abbab76af6a86672882ba",
+  "rows": 812,
+  "accepted": 736,
+  "train_rows": 736,
+  "greedy_rows": 640,
+  "training_first_failures": 697,
+  "training_premature_eos": 8,
+  "logical_positions": 41218,
+  "counterfactual_forwards": 2144,
+  "counterfactual_committed_writes": 0,
+  "verbatim_rows": 48,
+  "dev_prefix_probe_rows": 24,
+  "dropped": 0,
+  "disjoint": {
+    "dev": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    },
+    "test": {
+      "pairs": 16,
+      "identities": 32,
+      "answers": 32,
+      "prompts": 224
+    },
+    "train": {
+      "pairs": 8,
+      "identities": 16,
+      "answers": 16,
+      "prompts": 112
+    }
+  },
+  "matched_schedule": true,
+  "dev_prefix_probe": {
+    "original": {
+      "mean_prefix_tokens": 3,
+      "all_rank_first": 0,
+      "premature_eos": 5
+    },
+    "alternate": {
+      "mean_prefix_tokens": 2.375,
+      "all_rank_first": 0,
+      "premature_eos": 3
+    },
+    "paraphrase": {
+      "mean_prefix_tokens": 1.875,
+      "all_rank_first": 0,
+      "premature_eos": 4
+    }
+  },
+  "forms": {
+    "original": {
+      "corrective_taught": 0,
+      "corrective_control": 0,
+      "corrective_p": 1.0,
+      "corrective_margin": {
+        "n": 8,
+        "mean": 5.440555930137634,
+        "se": 1.4470698577895806,
+        "ci95_lower": 2.6042990088700564,
+        "ci95_upper": 8.276812851405213,
+        "fraction_at_ln9": 0.875,
+        "acquisition_measurable": true,
+        "target_met": true
+      },
+      "corrective_pair_cluster_bootstrap95": [
+        3.0509670972824097,
+        8.315260171890259
+      ],
+      "baseline_taught": 0,
+      "baseline_control": 0,
+      "baseline_p": 1.0,
+      "baseline_margin": {
+        "n": 8,
+        "mean": 7.703390270471573,
+        "se": 3.1089114280568757,
+        "ci95_lower": 1.6099238714800963,
+        "ci95_upper": 13.79685666946305,
+        "fraction_at_ln9": 0.625,
+        "acquisition_measurable": true,
+        "target_met": true
+      },
+      "baseline_pair_cluster_bootstrap95": [
+        2.869862675666809,
+        14.049148350954056
+      ],
+      "n": 8
+    },
+    "alternate": {
+      "corrective_taught": 1,
+      "corrective_control": 0,
+      "corrective_p": 0.5,
+      "corrective_margin": {
+        "n": 8,
+        "mean": 5.793087422847748,
+        "se": 1.7170845815199642,
+        "ci95_lower": 2.427601643068618,
+        "ci95_upper": 9.158573202626878,
+        "fraction_at_ln9": 0.875,
+        "acquisition_measurable": true,
+        "target_met": true
+      },
+      "corrective_pair_cluster_bootstrap95": [
+        2.9624488949775696,
+        9.240912705659866
+      ],
+      "baseline_taught": 0,
+      "baseline_control": 0,
+      "baseline_p": 1.0,
+      "baseline_margin": {
+        "n": 8,
+        "mean": 6.00591978430748,
+        "se": 1.9687919807716459,
+        "ci95_lower": 2.147087501995054,
+        "ci95_upper": 9.864752066619905,
+        "fraction_at_ln9": 0.875,
+        "acquisition_measurable": true,
+        "target_met": true
+      },
+      "baseline_pair_cluster_bootstrap95": [
+        2.8295761346817017,
+        9.976732701063156
+      ],
+      "n": 8
+    },
+    "paraphrase": {
+      "corrective_taught": 0,
+      "corrective_control": 0,
+      "corrective_p": 1.0,
+      "corrective_margin": {
+        "n": 8,
+        "mean": 2.3924390077590942,
+        "se": 1.660833263656709,
+        "ci95_lower": -0.862794189008055,
+        "ci95_upper": 5.647672204526243,
+        "fraction_at_ln9": 0.625,
+        "acquisition_measurable": false,
+        "target_met": false
+      },
+      "corrective_pair_cluster_bootstrap95": [
+        -0.8634835481643677,
+        5.188814282417297
+      ],
+      "baseline_taught": 0,
+      "baseline_control": 0,
+      "baseline_p": 1.0,
+      "baseline_margin": {
+        "n": 8,
+        "mean": 4.511961281299591,
+        "se": 2.1158226847017976,
+        "ci95_lower": 0.3649488192840682,
+        "ci95_upper": 8.658973743315114,
+        "fraction_at_ln9": 0.625,
+        "acquisition_measurable": true,
+        "target_met": true
+      },
+      "baseline_pair_cluster_bootstrap95": [
+        0.9171497821807861,
+        8.632028102874756
+      ],
+      "n": 8
+    }
+  }
+}
