@@ -161,7 +161,9 @@ CAND_SPECS = [
 # zeref-self-study-taught, so path-shaped markers alone left fresh
 # lessons at weight 1.0 in every recipe candidate.
 FRESH_SOURCE_MARKERS = ("talk-lessons", "growing-self-study", "lessons-007",
-                        "zeref-talk-teacher", "zeref-self-study-taught")
+                        "zeref-talk-teacher", "zeref-self-study-taught",
+                        "zeref-live-dialogue", "zeref-owner-talk",
+                        "zeref-autonomous-study")
 GATE_BARS = {"chat_a": 3.368182819703221, "chat_b": 3.4995815868794913,
              "retention": 4.549}
 PIN_CHAT_A = GATE_BARS["chat_a"] / 1.005
