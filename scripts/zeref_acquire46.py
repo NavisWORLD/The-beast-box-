@@ -196,6 +196,7 @@ def train_pair(
     project_guard=False,
     cross_form_rows=None,
     consistency_weight=0.0,
+    suffix_weight=0.0,
 ):
     opt.zero_grad(set_to_none=True)
     soft = [tail(e, loop, r, soft=True, fixed=fixed, tau=tau, commit=i < 2) for i, r in enumerate(rows)]
@@ -214,6 +215,20 @@ def train_pair(
     ponder = beta(step, dev_opened, maximum=0.001, warm=warm)
     expected = torch.cat([x[2].expect().flatten() for x in own]).mean()
     loss = objective(ce, margin, expected, hard_ce, alpha=alpha, temperature=temperature, ponder=ponder, gamma=gamma)
+    suffix = None
+    if suffix_weight:
+        check(math.isfinite(suffix_weight) and 0 < suffix_weight <= 4, "suffix weight")
+        terms = []
+        for result, row in zip(own, rows[:2]):
+            chosen = row.target != -100
+            logits, target = result[3][chosen], row.target[chosen]
+            check(len(target) >= 2, "answer with continuation")
+            # Bound the added cost by 20 nats; gradient is smooth and never
+            # excludes a token. First-answer token is trained by canonical CE.
+            costs = F.cross_entropy(logits[1:].float(), target[1:], reduction="none")
+            terms.append((20 * torch.tanh(costs / 20)).mean())
+        suffix = torch.stack(terms).mean()
+        loss = finite(loss + suffix_weight * suffix)
     extra = []
     js = None
     if cross_form_rows is not None:
@@ -278,6 +293,7 @@ def train_pair(
         "counterfactual_committed_writes": sum(x[4] for x in soft[2:] + hard),
         "counterfactual_local_positions": sum(r.tokens for r in rows[2:] + rows[:2])
         + sum(r.tokens for r in (cross_form_rows or [])),
+        **({"suffix_bounded_ce": float(suffix.detach()), "suffix_weight": suffix_weight} if suffix is not None else {}),
         **(
             {
                 "cross_form_js": float(js.detach()),

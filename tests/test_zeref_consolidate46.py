@@ -58,3 +58,15 @@ def test_bounded_cross_form_distribution_consistency():
     assert a.grad.abs().sum() > 0 and b.grad.abs().sum() > 0
     with pytest.raises(ValueError, match="same answer"):
         form_js(a, y, b, y.flip(1))
+
+
+def test_suffix_replay_receipt_and_no_counterfactual_commit():
+    from scripts.zeref_acquire46 import train_pair
+
+    e = mini()
+    loop = Loop46(16)
+    opt = optimizer(loop)
+    cache = Cache(e)
+    a, b = support_pairs(design(731, 8), "train")[0]
+    _, row = train_pair(e, loop, cache.pair(a, b, 0, 1), opt, 0, None, None, suffix_weight=2, project_guard=True)
+    assert row["accepted"] and 0 <= row["suffix_bounded_ce"] <= 20 and row["counterfactual_committed_writes"] == 0
