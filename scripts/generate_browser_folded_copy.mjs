@@ -161,7 +161,7 @@ function declarationFor(variant, word, i) {
 
 function foldedExtra(variant, i) {
   if (variant === 'allocation') {
-    return preferences.slice(0, 2).map((_, j) => preferences[(i + j) % preferences.length])
+    return preferences.slice(0, 4).map((_, j) => preferences[(i + j) % preferences.length])
       .flatMap((u) => [{ role: 'user', content: u },
         { role: 'assistant', content: 'That sounds peaceful.' }]);
   }
@@ -282,7 +282,7 @@ function entry(word, i, isProbe) {
   const digestChars = variant === 'allocation'
     ? foldConversation(history, { residentMessages: 6, digestChars: 560, query: text }).digestText.length
     : 0;
-  const entryBudget = systemHeader.length + 1 + 298 + Math.max(160, digestChars - 12);
+  const entryBudget = systemHeader.length + 1 + 283 + 302;
   const budget = variant === 'allocation' ? { contextCharBudget: entryBudget } : {};
   const positiveEvidence = variant === 'grounded'
     ? { derived: true, declaration: { complete: true, conflict: false, word } } : undefined;
