@@ -58,12 +58,20 @@ from typing import Any, Mapping, Sequence
 SCHEMA = "beastbox-cond62/v1"
 WIDTH = 62
 SLOTS_12_17_CONTRACT = "beastbox-cond62-slots12-17/v1"
+HER54_BODY_SUMMARY_CONTRACT = "beastbox-her54-body-summary/v1"
+HER54_BODY_SUMMARY_SOURCES = frozenset({
+    "owner:onyxx_her54_output_condition54_12_17",
+    "browser:local_her54_runtime_body_12_17",
+    "training:recorded_her54_body_12_17",
+})
 SLOTS_12_17_SEMANTICS = frozenset({
     "quantum_band_simulated", "routed_band_derived",
     "her54_body_derived", "absent"})
 _SLOTS_12_17_PAIRINGS = {
     "training": {"training:routed_quantum_band_12_17":
-                 "quantum_band_simulated"},
+                 "quantum_band_simulated",
+                 "training:recorded_her54_body_12_17":
+                 "her54_body_derived"},
     "guest": {"guest:routed_quantum_band": "quantum_band_simulated"},
     "owner": {"owner:routed_band_12_17": "routed_band_derived",
               "owner:onyxx_her54_output_condition54_12_17":
@@ -146,6 +154,31 @@ def vector_sha256(vector: Sequence[float]) -> str:
     return hashlib.sha256(
         struct.pack("<%df" % len(vector), *[float(v) for v in vector])
     ).hexdigest()
+
+
+def her54_body_summary(condition54, *, age_s, source, mask54=None):
+    """Versioned six-coordinate HER54 body readout, not a routed band.
+
+    For the oscillator, condition54 is [mean(x12), mean(x42)].
+    The browser supplies its local 54-coordinate HER54 state. Both
+    select the same coordinate indices, not the same numerical state.
+    No private owner values are accepted as a guest producer.
+    """
+    if source not in HER54_BODY_SUMMARY_SOURCES:
+        raise ValueError("HER54 body summary source not authorized")
+    values = _finite_list(condition54, 54)
+    mask = _mask_list(mask54, 54)
+    if values is None or mask is None or any(abs(v) > 1.0 for v in values):
+        values, mask = None, None
+    return {
+        "values": values[12:18] if values is not None else None,
+        "mask": mask[12:18] if mask is not None else None,
+        "age_s": age_s, "source": source,
+        "label": "DERIVED (HER54 body state)",
+        "semantics": "her54_body_derived",
+        "body_summary_contract": HER54_BODY_SUMMARY_CONTRACT,
+        "body_summary_state_sha256": vector_sha256(values) if values is not None else None,
+    }
 
 
 def _finite_list(values: Any, width: int) -> list[float] | None:
@@ -252,7 +285,6 @@ def _her54_semantics(scope, block):
     expected = _SLOTS_12_17_PAIRINGS.get(scope, {}).get(source)
     if expected != declared:
         return declared, "slots_12_17_semantics_mismatch"
-    body_semantics = "quantum_band_simulated"
     if scope == "guest":
         prov = block.get("provenance")
         producer = prov.get("producer") if isinstance(prov, Mapping) else None
@@ -313,7 +345,10 @@ def _spark_parts(block, now):
     age = None
     tick_epoch = parse_epoch(block.get("tick_at_epoch"))
     if tick_epoch is not None and now is not None:
-        age = max(0.0, float(now) - tick_epoch)
+        age = float(now) - tick_epoch
+        if age < 0:
+            return ([0.0] * 36, [False] * 36, "INVALID", age, source,
+                    None, "spark tick ahead of consumer clock", tick)
     else:
         base_age = _age(block.get("tick_age_seconds",
                                   block.get("age_seconds")))
@@ -440,7 +475,8 @@ def build_cond62(*, scope: str, now: float | None = None,
                  her54_body: Mapping[str, Any] | None = None,
                  spark: Mapping[str, Any] | None = None,
                  step: Mapping[str, Any] | None = None,
-                 runner_receipt: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                 runner_receipt: Mapping[str, Any] | None = None,
+                 body_summary_only: bool = False) -> dict[str, Any]:
     """Build the cond62 vector, present mask, and receipt.
 
     Block inputs are mappings. dyn12 and her54_body carry
@@ -466,6 +502,14 @@ def build_cond62(*, scope: str, now: float | None = None,
                         "provenance; source names do not authorize "
                         "guest data and owner signals never enter a "
                         "guest vector")
+    # Legacy pin routes remain unchanged. A future body-summary-only
+    # diagnostic/candidate may request the canonical contract; without an
+    # authorized HER54 producer (notably guest), these six slots are absent.
+    body_summary_declared = (isinstance(her54_body, Mapping)
+                             and her54_body.get("body_summary_contract") == HER54_BODY_SUMMARY_CONTRACT
+                             and her54_body.get("source") in HER54_BODY_SUMMARY_SOURCES)
+    if body_summary_only and not body_summary_declared:
+        her54_body = None
     vector = [0.0] * WIDTH
     mask62 = [False] * WIDTH
     presence62 = ["ABSENT"] * WIDTH
@@ -501,6 +545,19 @@ def build_cond62(*, scope: str, now: float | None = None,
             name, start, width, block_label or label, source, presence,
             mask, vector[start:start + width], age, bound, reason,
             semantics=semantics)
+
+    # Canonical body receipt is distinct from v1 slot semantics, which
+    # also admits legacy quantum/routed bands for existing trained pins.
+    body_block = blocks["her54_body"]
+    if body_summary_declared and body_block["presence"] != "INVALID":
+        body_summary_status = "canonical_her54_body"
+        body_block["body_summary_contract"] = HER54_BODY_SUMMARY_CONTRACT
+        body_block["body_summary_state_sha256"] = her54_body.get("body_summary_state_sha256")
+    elif slots_semantics in ("quantum_band_simulated", "routed_band_derived", "her54_body_derived"):
+        body_summary_status = "legacy_" + slots_semantics
+    else:
+        body_summary_status = "absent"
+    body_block["body_summary_status"] = body_summary_status
 
     s_values, s_mask, s_presence, s_age, s_source, _l, s_reason, s_tick = \
         _spark_parts(spark, now)
@@ -580,6 +637,8 @@ def build_cond62(*, scope: str, now: float | None = None,
         "vector_sha256": vector_sha256(vector),
         "slots_12_17_semantics": slots_semantics,
         "slots_12_17_semantics_contract": SLOTS_12_17_CONTRACT,
+        "body_summary_profile": HER54_BODY_SUMMARY_CONTRACT if body_summary_only else "legacy_compatible",
+        "body_summary_status": body_summary_status,
         "label": ("cond62: dyn12 DERIVED, "
                   + _SLOTS_12_17_LABEL.get(
                       slots_semantics, "slots 12-17 semantics unknown")
@@ -623,8 +682,6 @@ def from_onyxx_record(record, *, now, pin=None, spark_block=None,
                     .get("dyn12")) if isinstance(record.get("cns"), Mapping) else None
     her54 = record.get("her54") if isinstance(record.get("her54"), Mapping) else {}
     condition = her54.get("output_condition54")
-    body_values = condition[12:18] if isinstance(condition, (list, tuple)) \
-        and len(condition) == 54 else None
     spark = spark_block if isinstance(spark_block, Mapping) else \
         record.get("spark_signal")
     if isinstance(spark, Mapping) and not spark.get("source"):
@@ -644,10 +701,8 @@ def from_onyxx_record(record, *, now, pin=None, spark_block=None,
         dyn12={"values": dyn12_values, "age_s": age,
                "source": "owner:onyxx_cns_dyn12",
                "label": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)"},
-        her54_body={"values": body_values, "age_s": age,
-                    "source": "owner:onyxx_her54_output_condition54_12_17",
-                    "label": "DERIVED (HER54 body state)",
-                    "semantics": "her54_body_derived"},
+        her54_body=her54_body_summary(
+            condition, age_s=age, source="owner:onyxx_her54_output_condition54_12_17"),
         spark=spark, step=step)
 
 
@@ -681,7 +736,8 @@ def step_block_from_counters(record, pin, record_age):
 
 
 def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
-                dyn12_source=None, body_source=None, age_s=0.0):
+                dyn12_source=None, body_source=None, age_s=0.0,
+                body_summary_only=False):
     """cond62 from a routing.route() result plus spark/step producers.
 
     Guest and training routes name public sources; owner scope names
@@ -718,12 +774,14 @@ def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
                 semantics="quantum_band_simulated",
                 label="SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"),
             spark=_published(spark_result, "vector36"),
-            step=_published(step_result, "vector8"))
+            step=_published(step_result, "vector8"),
+            body_summary_only=body_summary_only)
     elif scope == "training":
         dyn12_source = dyn12_source or "training:routed_tick_d12"
         body_source = body_source or "training:routed_quantum_band_12_17"
         dyn12_label = "DERIVED (training tick routing, SIMULATED)"
         body_label = "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"
+        body_semantics = "quantum_band_simulated"
     else:
         dyn12_source = dyn12_source or "owner:routed_d12"
         body_source = body_source or "owner:routed_band_12_17"
@@ -738,7 +796,8 @@ def from_routed(routed, *, scope, now, spark_result=None, step_result=None,
                     "source": body_source, "label": body_label,
                     "semantics": body_semantics},
         spark=_published(spark_result, "vector36"),
-        step=_published(step_result, "vector8"))
+        step=_published(step_result, "vector8"),
+        body_summary_only=body_summary_only)
 
 
 def _published(result, vector_key):
@@ -766,7 +825,8 @@ def _published(result, vector_key):
 
 
 def from_training_row(cond54_row, *, step_vector8=None, step_mask8=None,
-                      spark_present=True, spark_mask36=None):
+                      spark_present=True, spark_mask36=None, body_summary_only=False,
+                      recorded_her54=None, recorded_her54_mask=None):
     """Canonicalize one training bank row through the shared builder.
 
     The bank row already carries routed dyn12 (slot 7 present), the
@@ -797,9 +857,11 @@ def from_training_row(cond54_row, *, step_vector8=None, step_mask8=None,
         dyn12={"values": row[0:12], "mask": dyn12_mask, "age_s": 0.0,
                "source": "training:routed_tick_d12",
                "label": "DERIVED (training tick routing, SIMULATED)"},
-        her54_body={"values": row[12:18], "mask": [True] * 6,
-                    "age_s": 0.0,
-                    "source": "training:routed_quantum_band_12_17",
-                    "semantics": "quantum_band_simulated",
-                    "label": "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"},
-        spark=spark_block, step=step_block)
+        her54_body=(her54_body_summary(
+            recorded_her54, age_s=0.0, source="training:recorded_her54_body_12_17",
+            mask54=recorded_her54_mask) if recorded_her54 is not None else
+            {"values": row[12:18], "mask": [True] * 6, "age_s": 0.0,
+             "source": "training:routed_quantum_band_12_17",
+             "semantics": "quantum_band_simulated",
+             "label": "SIMULATED (Rigetti quantum band, rigetti.sim.qvm, not a QPU)"}),
+        spark=spark_block, step=step_block, body_summary_only=body_summary_only)

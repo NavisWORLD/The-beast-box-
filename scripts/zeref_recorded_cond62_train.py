@@ -51,8 +51,10 @@ def recorded_cond62(row):
         question_sha = row.get("recorded_cond_question_sha256")
         if isinstance(row.get("user"), str):
             question_sha = hashlib.sha256(row["user"].strip().encode()).hexdigest()
+        from zeref_recorded_talk_condition import public_proof_valid
         if not (
-            proof.get("schema") == "zeref-recorded-talk-condition/v1"
+            proof.get("schema") in ("zeref-recorded-talk-condition/v1",
+                                    "zeref-recorded-talk-condition/v2")
             and proof.get("present") is True and proof.get("label") == "RECORDED"
             and proof.get("source") == SOURCE and type(proof.get("tick")) is int
             and proof.get("slots_12_17_semantics") == SEMANTICS
@@ -65,6 +67,7 @@ def recorded_cond62(row):
             and question_sha == proof.get("question_sha256")
             and proof.get("vector_sha256") == hashlib.sha256(struct.pack("<62f", *vector)).hexdigest()
             and proof.get("mask_sha256") == hashlib.sha256(bytes(mask)).hexdigest()
+            and public_proof_valid(proof, vector, mask)
         ):
             return None
     return [float(x) for x in vector], list(mask)
@@ -89,12 +92,15 @@ def override_recorded(row, state, steps, dropped):
         "slots_12_17_semantics": SEMANTICS,
         "slots_12_17_semantics_contract": SEMANTICS_CONTRACT,
         "verified_producer": row.get("recorded_cond_source") == SOURCE,
+        "verified_public_source": (row.get("recorded_cond_source") == SOURCE
+                                   and proof.get("schema") == "zeref-recorded-talk-condition/v2"),
         "vector_sha256": proof.get("vector_sha256"), "mask_sha256": proof.get("mask_sha256")}
 
 
 def receipt_counts(receipts):
     counts = {"applied": 0, "dropped": 0, "invalid": 0, "present_counts": [0] * 62,
-              "verified_producer_rows": 0, "verified_pairs": {},
+              "verified_producer_rows": 0, "verified_public_source_rows": 0,
+              "verified_pairs": {},
               "slots_12_17_semantics": SEMANTICS,
               "slots_12_17_semantics_contract": SEMANTICS_CONTRACT,
               "semantics_mismatch_rows": 0}
@@ -104,6 +110,8 @@ def receipt_counts(receipts):
         counts[receipt["status"]] += 1
         if receipt.get("slots_12_17_semantics") not in (None, SEMANTICS):
             counts["semantics_mismatch_rows"] += 1
+        if receipt.get("verified_public_source"):
+            counts["verified_public_source_rows"] += 1
         if receipt.get("verified_producer"):
             counts["verified_producer_rows"] += 1
             key = receipt["vector_sha256"] + ":" + receipt["mask_sha256"]
