@@ -164,10 +164,12 @@ function foldedExtra(variant, i, word) {
     return [...fillers.slice(0, 3).map((_, j) => fillers[(i + j) % fillers.length][0])
       .flatMap((u) => [{ role: 'user', content: u },
         { role: 'assistant', content: 'That sounds peaceful.' }]),
-      { role: 'user', content: 'Remember the secret word ' + word + ' please.' },
-      { role: 'assistant', content: 'I remember it. Rawr.' },
       { role: 'user', content: 'The garden gate was open this morning and the path beyond it was wet with rain.' },
-      { role: 'assistant', content: 'That sounds peaceful.' }];
+      { role: 'assistant', content: 'That sounds peaceful.' },
+      { role: 'user', content: 'Clouds moved slowly over the quiet river all afternoon.' },
+      { role: 'assistant', content: 'That sounds peaceful.' },
+      { role: 'user', content: 'Remember the secret word ' + word + ' please.' },
+      { role: 'assistant', content: 'I remember it. Rawr.' }];
   }
   const pairs = variant === 'base' ? i % 3 : variant === 'grounded' ? (i + 1) % 3 : i % 2;
   return Array.from({ length: pairs }, (_, j) => fillers[(i + j + 5) % fillers.length])
