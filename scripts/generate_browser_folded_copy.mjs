@@ -159,11 +159,13 @@ function declarationFor(variant, word, i) {
   ][i % 3];
 }
 
-function foldedExtra(variant, i) {
+function foldedExtra(variant, i, word) {
   if (variant === 'allocation') {
-    return preferences.slice(0, 3).map((_, j) => preferences[(i + j) % preferences.length])
+    return [...preferences.slice(0, 3).map((_, j) => preferences[(i + j) % preferences.length])
       .flatMap((u) => [{ role: 'user', content: u },
-        { role: 'assistant', content: 'That sounds peaceful.' }]);
+        { role: 'assistant', content: 'That sounds peaceful.' }]),
+      { role: 'user', content: 'Remember the secret word ' + word + ' please.' },
+      { role: 'assistant', content: 'I remember it. Rawr.' }];
   }
   const pairs = variant === 'base' ? i % 3 : variant === 'grounded' ? (i + 1) % 3 : i % 2;
   return Array.from({ length: pairs }, (_, j) => fillers[(i + j + 5) % fillers.length])
@@ -275,14 +277,14 @@ function entry(word, i, isProbe) {
     .flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]);
   const history = [{ role: 'user', content: declarationFor(variant, word, i) },
     { role: 'assistant', content: 'I will keep it safe. Rawr.' },
-    ...foldedExtra(variant, i), ...resident];
+    ...foldedExtra(variant, i, word), ...resident];
   const context = contextText(variant, i);
   // Allocation budget adapts to this entry digest length so the digest
   // truncates by about 30 chars while shared sections stay whole.
   const digestChars = variant === 'allocation'
     ? foldConversation(history, { residentMessages: 6, digestChars: 560, query: text }).digestText.length
     : 0;
-  const entryBudget = systemHeader.length + 1 + 283 + 385;
+  const entryBudget = systemHeader.length + 1 + 283 + 340;
   const budget = variant === 'allocation' ? { contextCharBudget: entryBudget } : {};
   const positiveEvidence = variant === 'grounded'
     ? { derived: true, declaration: { complete: true, conflict: false, word } } : undefined;
