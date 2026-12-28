@@ -135,3 +135,21 @@ def test_run_birth_failure_speaker_none_no_invented_reply(tmp_path):
     assert summary["speaker"] == "none"
     assert summary["creatures"][0]["talk"] == []
     assert "reply_verbatim" not in out.read_text()
+
+
+def test_default_birth_ask_forces_free_lane_and_never_probes_retired_host(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    seen = []
+    def ask(prompt, ua, environ):
+        seen.append((prompt, ua, environ))
+        assert environ["ZEREF_GROWING_LOCAL"] == "1"
+        assert environ["ZEREF_GROWING_FREE_LANE_FIRST"] == "1"
+        return {"reply": "verbatim"}
+
+    monkeypatch.setenv("ZEREF_GROWING_FREE_LANE_FIRST", "0")
+    monkeypatch.setenv("ZEREF_GROWING_LOCAL", "0")
+    monkeypatch.setitem(sys.modules, "zeref_growing_door", SimpleNamespace(ask_growing=ask))
+    assert birth._default_ask("test") == {"reply": "verbatim"}
+    assert len(seen) == 1
