@@ -28,7 +28,7 @@ def native_score(e, loop, encoded, soft, commit, tau=0.75):
     logits = r(ids, targets=y)["logits"]
     n = int((y != -100).sum())
     loss = F.cross_entropy(logits.float().flatten(0, 1), y.flatten(), ignore_index=-100, reduction="sum")
-    return loss, n, r.last.expect().mean(), r.writes, r.total_passes
+    return loss, n, r.last.expect().mean(), r.canonical_positions, r.total_passes, r.committed_writes
 
 
 def fit_native(e, loop, rows, optimizer, step, opened, mode, normalize=False):
@@ -55,25 +55,29 @@ def fit_native(e, loop, rows, optimizer, step, opened, mode, normalize=False):
     optimizer.step()
     bound = loop.guard()
     check(sum(x[3] for x in soft[2:] + hard) == 0, "no counterfactual commits")
-    return opened, {
-        "mode": mode,
-        "step": step,
-        "trainable": trainable,
-        "ce": float(ce.detach()),
-        "hard_ce": float(hard_ce.detach()),
-        "margin": float(m.detach()),
-        "loss": float(loss.detach()),
-        "base_grad": grad_base,
-        "core_grad": gn,
-        "alpha": alpha,
-        "beta": 0.0,
-        "bound": bound,
-        "committed_writes": sum(x[3] for x in soft),
-        "canonical_tokens": sum(r[0].numel() for r in rows[:2]),
-        "counterfactual_committed_writes": 0,
-        "hard_executed": sum(x[4] for x in hard),
-        "normalized_margin": normalize,
-    }
+    return (
+        opened,
+        {
+            "mode": mode,
+            "step": step,
+            "trainable": trainable,
+            "ce": float(ce.detach()),
+            "hard_ce": float(hard_ce.detach()),
+            "margin": float(m.detach()),
+            "loss": float(loss.detach()),
+            "base_grad": grad_base,
+            "core_grad": gn,
+            "alpha": alpha,
+            "beta": 0.0,
+            "bound": bound,
+            "committed_writes": sum(x[3] for x in soft),  # Legacy journal key: logical canonical positions.
+            "persistent_writes": sum(x[5] for x in soft + hard),
+            "canonical_tokens": sum(r[0].numel() for r in rows[:2]),
+            "counterfactual_committed_writes": 0,
+            "hard_executed": sum(x[4] for x in hard),
+            "normalized_margin": normalize,
+        },
+    )
 
 
 def restrict_capacity(loop, rank):

@@ -1,0 +1,82 @@
+name: zeref-loop46-binding-objective
+
+# Manual pilot only. Sidecar training on the pinned checkpoint on the
+# runner. No pin change, no promotion, no live routing default.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        type: string
+        default: "4601"
+      pairs:
+        type: string
+        default: "64"
+      doses:
+        type: string
+        default: "2"
+      wash:
+        type: string
+        default: "64"
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU runtime
+        run: |
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          pip install -e . -e ./models/rawrphos
+      - name: Download and verify the exact pinned checkpoint release
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/objective46
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          pin = json.loads(Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json").read_text())
+          tag = pin["promotion"]["release_tag"]
+          expected = pin["promotion"]["release_asset_sha256"]
+          url = f"https://github.com/NavisWORLD/The-beast-box-/releases/download/{tag}/{tag}.tar.gz"
+          print(f"release={tag}")
+          print(f"expected_sha256={expected}")
+          assert pin["training_steps"] == 58224
+          Path("build/objective46/release-url.txt").write_text(url + "\n")
+          Path("build/objective46/expected-sha256.txt").write_text(expected + "\n")
+          PY
+          URL=$(cat build/objective46/release-url.txt)
+          curl -fSL --retry 3 --max-time 1800 -o build/objective46/pinned-checkpoint.tar.gz "$URL"
+          EXPECTED=$(cat build/objective46/expected-sha256.txt)
+          ACTUAL=$(sha256sum build/objective46/pinned-checkpoint.tar.gz | cut -d' ' -f1)
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "checkpoint release SHA mismatch"; exit 1; }
+          tar -xzf build/objective46/pinned-checkpoint.tar.gz -C build/objective46
+          test -f build/objective46/accepted-checkpoint/tokenizer/tokenizer.json
+      - name: Run binding objective pilot on the pinned checkpoint
+        run: |
+          set -Eeuo pipefail
+          python -m scripts.zeref_objective46 \
+            --checkpoint build/objective46/accepted-checkpoint \
+            --out build/objective46/receipt.json \
+            --seed "${{ inputs.seed }}" \
+            --pairs "${{ inputs.pairs }}" \
+            --doses "${{ inputs.doses }}" \
+            --wash "${{ inputs.wash }}" | tee build/objective46/summary.json
+          cat build/objective46/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zeref-loop46-binding-objective-receipt
+          path: |
+            build/objective46/receipt.json
+            build/objective46/summary.json
+          if-no-files-found: error

@@ -84,7 +84,17 @@ def test_hard_active_execution_and_counterfactual_no_commit():
     r(torch.tensor([[1, 2], [1, 2]]))
     assert r.executed_histogram == [2, 0, 0, 2] and r.total_passes == 10
     assert r.last.active_counts == (4, 2, 2, 2)
-    assert r.writes == 0 and r.counterfactual_positions == 4
+    for k in (1, 2, 4):
+        fixed = loop(torch.zeros(2, 2, 16), torch.zeros(2, 2, 54), c, m, soft=True, fixed=k)
+        assert fixed.executed == 4 * k and fixed.depth.eq(k).all()
+    assert r.writes == r.committed_writes == 0 and r.counterfactual_positions == 4
+    assert r.canonical_positions == 0 and r.counterfactual_forwards == 1
+    own = Route(e.model, loop, c, m, "fit_hard")
+    own(torch.tensor([[1, 2], [1, 2]]))
+    assert own.canonical_positions == 4 and own.writes == own.committed_writes == 0
+    live = Route(e.model, loop, c, m, "live")
+    live(torch.tensor([[1, 2], [1, 2]]), use_cache=True)
+    assert live.canonical_positions == live.committed_writes == live.writes == 4
     assert macs(16, r.total_passes / 4) < macs(16, 4)
     assert r.peak_loop_cache_bytes > 0
     with pytest.raises(ValueError, match="fit without cache|counterfactual"):
