@@ -305,7 +305,7 @@ class RawrphosLM(nn.Module):
         return [p for p in self.parameters() if id(p) not in ids]
 
     def forward(self,input_ids,targets=None,attention_mask=None,past_key_values=None,use_cache=False,
-                control_vector=None,return_attention=False,condition54=None):
+                control_vector=None,return_attention=False,condition54=None,*,loop46=None):
         c=self.config
         if input_ids.ndim!=2 or input_ids.dtype!=torch.long or input_ids.shape[1]<1:
             raise ValueError('input_ids must be a nonempty rank-2 int64 tensor')
@@ -375,6 +375,14 @@ class RawrphosLM(nn.Module):
                 x,state,cache,tel=block(x,state,attention_mask,None if past_key_values is None else past_key_values[i],return_attention)
             if use_cache: caches.append(cache)
             telemetry.append(tel)
+        # Optional per-call sidecar. No module registration or pin mutation.
+        if loop46 is not None:
+            if (len(self.blocks), self.state_width, self.cond_width, c.hebbian_dim) != (46,54,62,32) or not c.hebbian:
+                raise ValueError('loop46 requires the 46/54/62/32 house')
+            if not bool(attention_mask.all()):
+                raise ValueError('loop46 requires unpadded token batches')
+            x,loop_receipt=loop46(x,state)
+            telemetry.append(loop_receipt)
         if c.hebbian:
             fast=None if past_key_values is None else past_key_values[-1].get('hebbian_fast')
             if past_key_values is not None and fast is None: raise ValueError('hebbian cache missing fast weights')

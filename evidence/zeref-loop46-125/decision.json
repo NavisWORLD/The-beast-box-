@@ -1,0 +1,106 @@
+{
+  "checkpoint": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+  "seed": 20261227,
+  "decision": {
+    "taught": 0,
+    "control": 0,
+    "n": 64,
+    "discordant_wins": 0,
+    "discordant_losses": 0,
+    "p_one_sided": 1.0,
+    "qualified": false,
+    "corrective_education": true
+  },
+  "rows": 1732,
+  "head": "50851e5ce046407fbaa248e913d2d3e6336aa11e7a2f9a728dd8381b2804c540",
+  "summary": {
+    "before": {
+      "taught_hits": [
+        0,
+        0
+      ],
+      "control_hits": [
+        0,
+        0
+      ],
+      "writes": 11738,
+      "passes": 0
+    },
+    "0": {
+      "beta": 0.0,
+      "core_grad": 0.0,
+      "epoch": 0,
+      "example": "0b2a5bb56dd92393c6704b700de815cfffea6f2ab103f379875cfb75ea6ee2a8",
+      "expected": 1.875,
+      "loss": 3.6764302253723145,
+      "opened": null,
+      "pair": 48,
+      "phase": "teach",
+      "step": 0,
+      "w_norm": 0.0
+    },
+    "1": {
+      "beta": 0.0,
+      "core_grad": 0.009250185197143223,
+      "epoch": 0,
+      "example": "e90a646477948525439baab3e11300a60a3ed779be139f43bf05291b364ea667",
+      "expected": 1.875,
+      "loss": 4.4654083251953125,
+      "opened": 1,
+      "pair": 45,
+      "phase": "teach",
+      "step": 1,
+      "w_norm": 0.0020000010984094806
+    },
+    "319": {
+      "beta": 0.001,
+      "core_grad": 0.40494410321939833,
+      "epoch": 4,
+      "example": "c06d72b8ac7f09768ce15ec7cf57348feb15549c079f448551d14aa858489a83",
+      "expected": 2.0624845027923584,
+      "loss": 2.6151082515716553,
+      "opened": 1,
+      "pair": 21,
+      "phase": "teach",
+      "step": 319,
+      "w_norm": 0.315261598298607
+    },
+    "immediate_sha256": "1d3721f38ca9830fbc57eaeb3b0b8213dba9b2a6a1cd97e724d9e05ea9e0d504",
+    "immediate": {
+      "taught_hits": [
+        0,
+        0
+      ],
+      "control_hits": [
+        0,
+        0
+      ],
+      "writes": 11295,
+      "passes": 45180
+    },
+    "959": {
+      "beta": 0.001,
+      "core_grad": 0.22736052897591935,
+      "example": "7c39f1ca695f4f19a7a1ca406429c0fab5122acf4c74622c9b7608c42907e1b6",
+      "expected": 2.355736255645752,
+      "loss": 1.1389471292495728,
+      "opened": 1,
+      "phase": "wash",
+      "step": 959,
+      "w_norm": 0.5562687249155643
+    },
+    "delayed_sha256": "c5e9508de77bd27686f99e3858bcd264b8d710163507962f37da2ee57b862ec7",
+    "delayed": {
+      "taught_hits": [
+        0,
+        0
+      ],
+      "control_hits": [
+        0,
+        0
+      ],
+      "writes": 10868,
+      "passes": 43472
+    }
+  }
+}
