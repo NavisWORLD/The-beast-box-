@@ -90,7 +90,7 @@ function pad(text, target) {
 // printed section order, and both arms must still agree byte for byte.
 function contextText(variant, i) {
   const sizes = {
-    allocation: [150, 90, 60, 45, 50, 55, 45],
+    allocation: [140, 85, 55, 45, 50, 55, 45],
     grounded: [75, 45, 55, 40, 45, 50, 40],
     base: [80, 55, 50, 45, 50, 55, 45],
     long_tail: [80, 55, 50, 45, 50, 55, 45],
@@ -130,7 +130,7 @@ if (!systemHeader.startsWith('Reference notes,')) throw Error('system header pro
 // from a longer digest), memory 140, plus 3 separators. Control arm grants
 // the same shared sections whole and leaves the rest unused, so removing
 // the digest section from the positive arm yields the control sections.
-const allocationContextCharBudget = 503 + systemHeader.length + 1;
+const allocationContextCharBudget = 543 + systemHeader.length + 1;
 
 const contains = (s, word) => new RegExp('\\b' + word + '\\b', 'i').test(s);
 const slimSections = (allocation) => allocation.kept.map((unit) => ({
