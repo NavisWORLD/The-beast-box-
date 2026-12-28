@@ -32,43 +32,112 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Refuse duplicate audit tranche
-        id: duplicate
+      - name: Reuse pending audit or check current dictionary cursor
+        id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          open=$(gh pr list --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("zeref/dictionary-ingest-"))] | length')
-          echo "open_dictionary_audit_prs=$open"
-          if [ "$open" != "0" ]; then
-            echo "duplicate=true" >> "$GITHUB_OUTPUT"
-            echo "An audited dictionary tranche is already open. Refusing to stack a duplicate from the same main."
-          else
-            echo "duplicate=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Ingest next whole-set tranche
-        if: steps.duplicate.outputs.duplicate != 'true'
+          python3 scripts/zeref_dictionary_publication.py \
+            --repo "$GITHUB_REPOSITORY" --output "$GITHUB_OUTPUT"
+      - name: Preserve owner review boundary
+        if: steps.preflight.outputs.mode == 'owner_review'
+        env:
+          BRANCH: ${{ steps.preflight.outputs.branch }}
+          CANDIDATE_HEAD: ${{ steps.preflight.outputs.head }}
         run: |
+          echo "::warning::Preserved dictionary candidate $BRANCH ($CANDIDATE_HEAD) requires owner review. No new fetch or merge."
+          echo "Pending owner dictionary review: $BRANCH ($CANDIDATE_HEAD)." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: No-op when an owner audit is already open or vetoed
+        if: steps.preflight.outputs.mode == 'wait_open' || steps.preflight.outputs.mode == 'owner_veto'
+        env:
+          MODE: ${{ steps.preflight.outputs.mode }}
+        run: |
+          echo "Dictionary ingest preserved ($MODE); no source fetch, approval, or merge." >> "$GITHUB_STEP_SUMMARY"
+      - name: Ingest next whole-set tranche
+        if: steps.preflight.outputs.mode == 'new'
+        env:
+          INGEST_CAP: ${{ inputs.ingest_cap || '500' }}
+          ATTEMPT_CAP: ${{ inputs.attempt_cap || '900' }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$INGEST_CAP" =~ ^(0|[1-9][0-9]{0,3})$ && "$ATTEMPT_CAP" =~ ^(0|[1-9][0-9]{0,3})$ ]]
+          if [ "$INGEST_CAP" -gt 500 ] || [ "$ATTEMPT_CAP" -gt 1500 ]; then
+            echo "Dictionary per-run caps must remain bounded (500 new, 1500 attempts)."
+            exit 1
+          fi
           mkdir -p evidence/zeref-dictionary-shelf/receipts
           python3 scripts/zeref_dictionary_shelf.py \
             --candidates-from-whole-set \
-            --ingest-cap "${{ inputs.ingest_cap || '500' }}" \
-            --attempt-cap "${{ inputs.attempt_cap || '900' }}" \
+            --ingest-cap "$INGEST_CAP" \
+            --attempt-cap "$ATTEMPT_CAP" \
             --out "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json"
           cat "evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json"
-      - name: Open audit PR
-        if: steps.duplicate.outputs.duplicate != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Preserve exact new audit branch
+        id: candidate
+        if: steps.preflight.outputs.mode == 'new'
         run: |
+          set -Eeuo pipefail
+          RECEIPT="evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json"
+          if python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r["ingested"]==0 and not r["no_fit"] and not r.get("continuation",{}).get("journal_events") else 1)' "$RECEIPT"; then
+            echo "Dictionary no-op: no admitted source entry or reviewed skip this run."
+            echo 'branch=' >> "$GITHUB_OUTPUT"
+            if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("failed") else 1)' "$RECEIPT"; then
+              echo "::warning::No dictionary entries landed and source fetches failed. Retry later without false skips."
+              exit 1
+            fi
+            exit 0
+          fi
           git config user.name 'zeref-dictionary-ingest[bot]'
           git config user.email 'zeref-dictionary-ingest@users.noreply.github.com'
           BRANCH="zeref/dictionary-ingest-${{ github.run_id }}"
           git checkout -b "$BRANCH"
           git add evidence/zeref-dictionary-shelf/
-          git diff --cached --quiet && { echo "no new entries"; exit 0; }
           git commit -m "zeref dictionary ingest tranche ${{ github.run_id }}"
           git push origin "$BRANCH"
-          gh pr create --head "$BRANCH" --base main \
-            --title "Zeref dictionary ingest ${{ github.run_id }}" \
-            --body "Bounded whole-set ingest. Audit every definition for everyday sense, move wrong senses to skipped-no-fit, recount manifest and test counts, then merge on green technical checks. License and source URL ride every entry."
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Open or hand off preserved audit PR
+        if: steps.preflight.outputs.mode == 'reuse' || steps.candidate.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.ZEREF_PR_TOKEN || github.token }}
+          BRANCH: ${{ steps.preflight.outputs.branch || steps.candidate.outputs.branch }}
+          CANDIDATE_HEAD: ${{ steps.preflight.outputs.head || steps.candidate.outputs.head }}
+          ORIGINAL_RUN: ${{ steps.preflight.outputs.run_id || github.run_id }}
+        run: |
+          set -Eeuo pipefail
+          HEAD_NOW=$(git ls-remote --heads origin "refs/heads/$BRANCH" | cut -f1)
+          test "$HEAD_NOW" = "$CANDIDATE_HEAD"
+          # Recheck owner veto/open state and source identity just before PR creation.
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --head "$BRANCH" --json number,state --jq 'length')
+          if [ "$existing" != '0' ]; then
+            echo "Existing PR record found for $BRANCH. No duplicate or reopen."
+            exit 0
+          fi
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json headRefName --jq '[.[] | select(.headRefName | startswith("zeref/dictionary-ingest-"))] | length')
+          test "$open" = '0'
+          git fetch --depth=2 --no-tags origin "refs/heads/$BRANCH"
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE_HEAD"
+          PARENT=$(git rev-parse "$CANDIDATE_HEAD^")
+          git fetch --depth=1 --no-tags origin refs/heads/main
+          CURRENT=$(git rev-parse FETCH_HEAD)
+          git diff --quiet "$PARENT" "$CURRENT" -- evidence/zeref-dictionary-shelf scripts/zeref_dictionary_shelf.py scripts/zeref_talk_teacher.py scripts/zeref_educational_screen.py evidence/zeref-self-study/heldout-hashes.json site/weights/tokenizer.json || {
+            echo "::warning::Dictionary input changed after preparation. Exact preserved branch requires owner review."
+            echo "Pending owner dictionary review: $BRANCH ($CANDIDATE_HEAD)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base main \
+            --title "Zeref dictionary ingest $ORIGINAL_RUN" \
+            --body "Bounded whole-set ingest. Audit every definition for everyday sense, move wrong senses to skipped-no-fit, recount manifest and test counts, then merge on green technical checks. License and source URL ride every entry."; then
+            echo "::warning::PENDING_OWNER_PR: $BRANCH ($CANDIDATE_HEAD) is pushed and preserved. The Actions token may be denied PR creation. No new fetch, approval, or merge was performed."
+            echo "Pending owner PR: $BRANCH ($CANDIDATE_HEAD), original run $ORIGINAL_RUN. Reuse exact candidate without a new fetch." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Retain ingest receipt even when owner PR is required
+        if: always() && steps.preflight.outputs.mode == 'new'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-dictionary-ingest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/zeref-dictionary-shelf/receipts/dictionary-ingest-${{ github.run_id }}.json
+          if-no-files-found: warn
