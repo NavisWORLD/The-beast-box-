@@ -289,7 +289,7 @@ function entry(word, i, isProbe) {
     ? foldConversation(history, { residentMessages: 6, digestChars: 560, query: text }).digestText.length
     : 0;
   const foldedGrant = Math.min(355, digestChars - 18);
-  const entryBudget = systemHeader.length + 1 + 293 + foldedGrant;
+  const entryBudget = systemHeader.length + 1 + 288 + foldedGrant;
   const budget = variant === 'allocation' ? { contextCharBudget: entryBudget } : {};
   const positiveEvidence = variant === 'grounded'
     ? { derived: true, declaration: { complete: true, conflict: false, word } } : undefined;
