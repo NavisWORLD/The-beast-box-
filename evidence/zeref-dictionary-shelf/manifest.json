@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
-  "tranche": 15,
-  "entries": 2372,
+  "tranche": 16,
+  "entries": 2788,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 2372
+    "CC-BY-SA-4.0": 2788
   },
   "by_source": {
-    "wiktionary": 2372
+    "wiktionary": 2788
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,10 +27,16 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 2353,
-    "coverage_percent": 6.0712,
-    "skipped_no_fit_accounted": 679,
-    "remaining_unaccounted": 35725,
+    "landed_in_whole_set": 2769,
+    "coverage_percent": 7.1445,
+    "skipped_no_fit_accounted": 780,
+    "accounted_exclusions": {
+      "heldout_prompt": 23,
+      "shape_excluded": 2774,
+      "inflection_of_headword": 2593
+    },
+    "accounted_exclusions_total": 5390,
+    "remaining_unaccounted": 29818,
     "shelf_words_outside_whole_set": 19,
     "whole_dictionary_ingested": false,
     "lifetime_ceiling": null
@@ -47,7 +53,7 @@
     "fragmentation_accepted": true,
     "note": "986 shelf words are single tokens and 1386 fragment into subword pieces. Paired tokenizer assignment is not safely landable now: grow_vocab adds masked embedding rows and assigns no tokenizer tokens by itself, and reassigning tokenizer ids would break pin embedding alignment and browser parity. Fragmentation is accepted explicitly until a paired tokenizer plus embedding growth round is proven. No claim that the whole dictionary is single-token or fully ingested."
   },
-  "note": "Tranche 15 added 500 entries on 2026-12-27 at the ingest cap. Candidates were the highest frequency whole-set words not on the shelf, not in skipped-no-fit, and not heldout prompt words; 900 candidates fetched from Wiktionary through the existing select_wiktionary_sense pipeline unchanged, every fetched definition hand audited, 500 kept with everyday senses, 251 skipped after hand audit and 49 with no valid definition rather than taught wrong, 100 audited good entries held for the next tranche because the cap is 500 per run. Ingest cap 500 per run and lesson cap 6 per cycle unchanged; screens, exact PASS, exactly-once ledger, gate bars unchanged. Whole dictionary is not ingested yet and the manifest says so.",
+  "note": "Tranche 16 ingested 500 entries from run 52182598157 and hand audit kept 418, skipped 82 wrong or niche senses to skipped-no-fit. Coverage counts recounted after audit. Whole dictionary is not ingested yet and the manifest says so.",
   "skipped_no_fit_tranche_10": 58,
   "skipped_no_fit_tranche_11": 49,
   "skipped_no_fit_tranche_12": 55,
@@ -62,5 +68,6 @@
   },
   "skipped_no_fit_tranche_13": 89,
   "skipped_no_fit_tranche_14": 51,
-  "skipped_no_fit_tranche_15": 300
+  "skipped_no_fit_tranche_15": 300,
+  "skipped_no_fit_tranche_16": 101
 }
