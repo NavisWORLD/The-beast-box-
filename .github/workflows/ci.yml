@@ -63,7 +63,7 @@ jobs:
           # This gate measures the runtime/product spine above. Optional offline
           # training/model modules have their own full-suite gates and must not
           # dilute this deliberately narrow product coverage denominator.
-          coverage report --omit="beastbox/training/*,beastbox/models/phos_reference.py,beastbox/zeref_loop46.py,beastbox/zeref_loop46_generalize.py" --fail-under=20
+          coverage report --omit="beastbox/training/*,beastbox/models/phos_reference.py,beastbox/zeref_loop46.py,beastbox/zeref_loop46_generalize.py,beastbox/zeref_loop46_intent.py,beastbox/zeref_measurement_policy.py" --fail-under=20
       - name: Verify sealed scientific evidence is unchanged
         run: git diff --exit-code c8769d0f1c9dab7a0c9adc0082d7234e7ff22f6f -- evidence/final-whole-organism-001/
       - name: Verify productization receipt guard
