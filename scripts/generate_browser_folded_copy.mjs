@@ -168,6 +168,8 @@ function foldedExtra(variant, i, word) {
       { role: 'assistant', content: 'That sounds peaceful.' },
       { role: 'user', content: 'Clouds moved slowly over the quiet river all afternoon.' },
       { role: 'assistant', content: 'That sounds peaceful.' },
+      { role: 'user', content: preferences[i % preferences.length] },
+      { role: 'assistant', content: 'That sounds peaceful.' },
       { role: 'user', content: 'Remember the secret word ' + word + ' please.' },
       { role: 'assistant', content: 'I remember it. Rawr.' }];
   }
