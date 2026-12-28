@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
-  "tranche": 17,
-  "entries": 2817,
+  "tranche": 18,
+  "entries": 3317,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 2817
+    "CC-BY-SA-4.0": 3317
   },
   "by_source": {
-    "wiktionary": 2817
+    "wiktionary": 3317
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,16 +27,16 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 2798,
-    "coverage_percent": 7.2193,
-    "skipped_no_fit_accounted": 783,
+    "landed_in_whole_set": 3298,
+    "coverage_percent": 8.5094,
+    "skipped_no_fit_accounted": 819,
     "accounted_exclusions": {
       "heldout_prompt": 23,
       "shape_excluded": 2774,
       "inflection_of_headword": 2593
     },
     "accounted_exclusions_total": 5390,
-    "remaining_unaccounted": 29786,
+    "remaining_unaccounted": 29250,
     "shelf_words_outside_whole_set": 19,
     "whole_set_accounted": false,
     "whole_dictionary_ingested": false,
@@ -48,9 +48,9 @@
     "pinned_vocab_size": 4096,
     "tokenizer_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
     "method": "word with the BPE space prefix (U+0120) is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 2817,
+    "shelf_words": 3317,
     "single_token": 988,
-    "not_single_token": 1829,
+    "not_single_token": 2329,
     "fragmentation_accepted": true,
     "note": "Derived from the exact shelf and tokenizer; no token reassignment or embedding growth."
   },
@@ -83,5 +83,6 @@
     "raw_receipt": "receipts/dictionary-ingest-52182598157.json",
     "historical_note_claim_kept": 418
   },
-  "tranche_17_receipt": "receipts/tranche-17-consume.json"
+  "tranche_17_receipt": "receipts/tranche-17-consume.json",
+  "skipped_no_fit_tranche_18": 36
 }
