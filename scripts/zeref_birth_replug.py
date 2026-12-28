@@ -25,10 +25,10 @@ The replug connects the same test births to the live free system:
    derivative SIMULATED (rigetti.sim.qvm, not QPU), respark
    RECORDED-derived.
 4. Birth replies through the one honest growing door
-   (scripts/zeref_growing_door.py). Public lane first, Actions local
-   growing lane fallback, guest isolated, never the pin, owner chain
+   (scripts/zeref_growing_door.py). Verified local growing lane only,
+   never probe dead paid hosts; guest isolated, never the pin, owner chain
    untouched. Replies are recorded verbatim with their lane receipt.
-   If every lane is down the summary says speaker none and carries no
+   If the free lane is down the summary says speaker none and carries no
    invented reply text. Fail closed, labelled unavailable.
 
 Math proves boundedness and behavior. Nothing here claims
@@ -284,7 +284,12 @@ def _fetch_with_retries(url, attempts, delay, sleep=time.sleep):
 def _default_ask(prompt):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import zeref_growing_door
-    return zeref_growing_door.ask_growing(prompt, "beastbox-birth-replug")
+    # This is an explicitly free-lane workflow. Never fall through to the
+    # retired public route even if a caller forgot the workflow flags.
+    env = dict(os.environ, ZEREF_GROWING_LOCAL="1",
+               ZEREF_GROWING_FREE_LANE_FIRST="1")
+    return zeref_growing_door.ask_growing(
+        prompt, "beastbox-birth-replug", environ=env)
 
 
 def run_birth(spec_name, out_path, ask_fn=None, fetch_fn=None,

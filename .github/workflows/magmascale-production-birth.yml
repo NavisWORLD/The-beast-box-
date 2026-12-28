@@ -39,6 +39,7 @@ jobs:
       - name: Record replugged test birth on the free lane
         env:
           ZEREF_GROWING_LOCAL: "1"
+          ZEREF_GROWING_FREE_LANE_FIRST: "1"
           ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
