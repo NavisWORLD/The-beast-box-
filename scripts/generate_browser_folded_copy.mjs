@@ -93,7 +93,7 @@ function contextText(variant, i) {
     allocation: [140, 85, 55, 45, 50, 55, 45],
     grounded: [75, 45, 55, 40, 45, 50, 40],
     base: [80, 55, 50, 45, 50, 55, 45],
-    long_tail: [80, 55, 50, 45, 50, 55, 45],
+    long_tail: [60, 45, 45, 40, 45, 50, 40],
   }[variant];
   const teacherSuggestion = pad(
     'TEACHER_NOT_BEAST_VOICE note ' + i + '.\n'
