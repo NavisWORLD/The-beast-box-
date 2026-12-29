@@ -1,7 +1,7 @@
 
 // Public RAWRPHOS pin, mirrored from lib/rawrphos-public-pin.json (a test enforces equality).
 // 14000 stays accepted as the documented rollback baseline.
-export const RAWRPHOS_PUBLIC_PIN = Object.freeze({ step: 59184, checkpoint_sha256: "9f689ab033dc47ff6f7dcbd7d2978a1b5b00f3672951ff9757cb4ee998043951" });
+export const RAWRPHOS_PUBLIC_PIN = Object.freeze({ step: 59504, checkpoint_sha256: "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37" });
 const RAWRPHOS_BASE_PIN = Object.freeze({ step: 14000, checkpoint_sha256: "4e45850bfe7b3e2be1d5b12e1956286e1f3f8cfde7b01b70212ad75fbc8610a5" });
 function pinnedGuestStep(payload) {
   for (const pin of [RAWRPHOS_PUBLIC_PIN, RAWRPHOS_BASE_PIN]) {
