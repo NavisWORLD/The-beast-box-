@@ -207,7 +207,7 @@ def verify_measurement_policy_release(root, extracted, step, model_sha, tag, ass
     patch={
         "workflow_run":f"https://github.com/{REPO}/actions/runs/{run_id}",
         "ledger_accounting":ledger,
-        "ledger_accounting_note":"S_lived retained as previous verified lower bound; TAUGHT counts read from canonical repository sources.",
+        "ledger_accounting_note":"Counts at promotion time: S_lived retained as previous verified lower bound; TAUGHT counts read from canonical repository sources. The live manifest is recounted separately.",
         "promotion_rule":MEASURE_2026_12_27,"promote":True,
         "promotion_decision":decision,"chat_eval_schema":ev["schema"],
         # Already checked by approval_matches_report. Never retain the prior
