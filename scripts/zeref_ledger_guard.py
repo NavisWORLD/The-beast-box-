@@ -73,7 +73,7 @@ try:  # Prefer #1044's counting functions once that PR merges.
     _legacy_count_taught_lessons = count_taught_lessons
 
     def count_taught_lessons(root: Path) -> int:
-        return _legacy_count_taught_lessons(root) + count_world_onboarding_lessons(root)
+        return _legacy_count_taught_lessons(root) + count_world_onboarding_lessons(root) + count_talk_repair_lessons(root)
 except Exception:  # #1044 unmerged: identical local copies of its rules.
     _USING_PROMOTE_PIN = False
     LEDGER_KEYS = ("S_lived", "S_taught_lessons", "S_taught_self_study", "R_pin")
@@ -108,7 +108,7 @@ except Exception:  # #1044 unmerged: identical local copies of its rules.
         # Screened Talk bridge lessons are durable TAUGHT training rows.
         # Counting lessons-006 alone made cycle 123 look like zero ledger
         # growth even though 102 dictionary TAUGHT rows had landed.
-        return lessons + count_taught_talk_lessons(root) + count_world_onboarding_lessons(root)
+        return lessons + count_taught_talk_lessons(root) + count_world_onboarding_lessons(root) + count_talk_repair_lessons(root)
 
     def count_taught_self_study(root: Path) -> int:
         # Self-study TAUGHT rows live in their own evidence file. Counting
@@ -150,6 +150,11 @@ def count_world_onboarding_lessons(root: Path) -> int:
     seen = set()
     return sum(_count_earth_pack(root, source, seen) for source in
                (WORLD_ONBOARDING_REL.parent.name, "zeref-world-onboarding-002"))
+
+
+def count_talk_repair_lessons(root: Path) -> int:
+    """Count the separate corrective pack, never count diagnostic samples."""
+    return _count_earth_pack(root, "zeref-talk-repair-129", set())
 
 
 def _count_earth_pack(root, source, prompts):

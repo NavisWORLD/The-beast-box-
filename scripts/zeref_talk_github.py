@@ -1315,6 +1315,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
     sys.path.insert(0, str(REPO))
     from beastbox import guest_local as gl
     from rawrphos.inference.engine import Engine
+    from scripts.zeref_talk_repair import assess as assess_turn, bounded_adjustment
 
     text = (text or "").strip()
     if not text:
@@ -1483,6 +1484,18 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
             lesson_text=" ".join(
                 ([lesson["lesson"]] if lesson else [])
                 + [item["text"] for item in teacher_connecting["retrieved"]]) or None)
+        intent_receipt = assess_turn(text, candidate, history)
+        # On owner open-chat turns only, the bounded native selection
+        # preference discourages recently identical replies. Door and
+        # study selection are unchanged. Every candidate remains verbatim.
+        # Keep the original grounded score and report the separate adjustment;
+        # neither is a semantic or promotion gate.
+        adjustment = (bounded_adjustment(intent_receipt)
+                      if decoding_profile == "chat" and not door_kind else 0.0)
+        scored["grounded_score"] = scored["score"]
+        scored["turn_intent_adjustment"] = adjustment
+        scored["score"] += adjustment
+        scored["intent_receipt"] = intent_receipt
         candidates.append({"reply": candidate, "seed": candidate_seed,
                            "temperature": cand_temp,
                            "control12": "control_vector" in kwargs,
@@ -1587,6 +1600,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         "selected_candidate": selected_index,
         "candidate_count": attempts,
         "selected_score": selected["score"],
+        "turn_intent": selected["intent_receipt"],
         "selected_control12": selected["control12"],
         "decoding": {"profile": decoding_profile, "temperature": temperature, "door_kind": door_kind, "door_kinds": window.get("door_kinds", []), "max_tokens": max_tokens, "attempts": attempts, "planned_candidate_count": len(plan), "candidate_count": attempts, "candidate_plan": plan, "door_pool_grounded": door_pool_grounded(candidates) if door_kind else None, "door_extension_draws": max(0, attempts - len(plan)) if door_kind else 0, "selected_candidate": selected_index, "selected_score": selected["score"], "selected_control12": selected["control12"], "selected_temperature": selected["temperature"], "generation_seconds": generation_seconds, "candidate_time_budget_seconds": CANDIDATE_TIME_BUDGET_SECONDS, "plan_truncated_by_time": plan_truncated_by_time, "candidate_selection": "highest grounded score among verbatim candidates, ties keep earliest, replies verbatim and unedited",
                      "seed": seed, "repetition_penalty": engine.REPETITION_PENALTY,

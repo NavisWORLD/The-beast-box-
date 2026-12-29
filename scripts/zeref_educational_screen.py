@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ORACLE_PATH = ROOT / "evidence/zeref-self-study/heldout-hashes.json"
+TALK_REPAIR_HASHES = ROOT / "evidence/zeref-talk-repair-129/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -67,6 +68,22 @@ def _gate_hashes(gate_prompts=None):
     gate = frozenset(prompt_hash(prompt) for prompt in gate_prompts)
     if not gate:
         raise ValueError("gate hash screen is empty")
+    # Diagnostic prompts are sealed separately, not appended to or relabelled
+    # as the historical private oracle. Include them in every normal mix
+    # screening, including historical rows and served-shape histories.
+    if TALK_REPAIR_HASHES.exists():
+        extra = json.loads(TALK_REPAIR_HASHES.read_text(encoding="utf-8"))
+        hashes = extra.get("hashes")
+        if (extra.get("schema") != "zeref-talk-repair-129-probe-hashes/v1"
+                or not isinstance(hashes, list) or not hashes
+                or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+                or len(set(hashes)) != len(hashes)
+                or extra.get("count") != len(hashes)
+                or extra.get("sha256") != _digest_hashes(hashes)):
+            raise ValueError("invalid Talk repair probe denylist")
+        gate = gate | frozenset(hashes)
+    elif TALK_REPAIR_HASHES.with_name("dialogue.jsonl").exists():
+        raise ValueError("Talk repair curriculum present without probe denylist")
     return gate
 
 

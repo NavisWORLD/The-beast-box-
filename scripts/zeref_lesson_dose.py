@@ -18,7 +18,7 @@ def identity(row):
 
 def link(row, entry, study_hash=None):
     src = row.get("source")
-    if row.get("label") in ("TAUGHT", "TAUGHT_CANDIDATE") and src in ("zeref-talk-teacher", "zeref-self-study-taught", "zeref-live-dialogue", "zeref-owner-talk", "zeref-autonomous-study", "zeref-world-onboarding-001","zeref-world-onboarding-002"):
+    if row.get("label") in ("TAUGHT", "TAUGHT_CANDIDATE") and src in ("zeref-talk-teacher", "zeref-self-study-taught", "zeref-live-dialogue", "zeref-owner-talk", "zeref-autonomous-study", "zeref-world-onboarding-001","zeref-world-onboarding-002","zeref-talk-repair-129"):
         entry["lesson_id"] = row.get("admission_sha256") or identity(row)
     elif row.get("talk_copy") or row.get("label") == "CORRECTIVE_COPY":
         # Copy rows are context lessons: the same final question and answer
