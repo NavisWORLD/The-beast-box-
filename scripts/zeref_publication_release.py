@@ -169,30 +169,67 @@ def candidates(repo: str, step: int, call=command):
     yield from ordered(found)
 
 
+MAX_MERGE_WALK = 8
+
+
+def _parents(commit: str, call) -> list[str]:
+    try:
+        out = call("git", "rev-parse", f"{commit}^@")
+    except subprocess.CalledProcessError:
+        return []
+    return [line.strip() for line in out.splitlines()
+            if re.fullmatch(r"[0-9a-f]{40}", line.strip())]
+
+
 def select_export(repo: str, manifest: dict, call=command) -> dict:
     for run, attempt, head, ref in candidates(repo, manifest["provenance"]["training_steps"], call):
-        call("git", "fetch", "--depth=2", "--no-tags", "origin", ref)
+        # Deep enough for a bounded merge walk plus the export commit's parent.
+        call("git", "fetch", f"--depth={MAX_MERGE_WALK + 4}", "--no-tags", "origin", ref)
         if call("git", "rev-parse", "FETCH_HEAD").strip() != head:
             raise ValueError("candidate export ref changed during verification")
         candidate = json.loads(call("git", "show", f"{head}:{MANIFEST}"))
         if not same_brain(manifest, candidate):
             continue
-        changes = set(call("git", "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines())
-        if MANIFEST not in changes or not changes <= ALLOWED_FILES:
-            continue
-        parent = call("git", "rev-parse", f"{head}^").strip()
         source = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/attempts/{attempt}"))
         if not (
             source.get("path") == EXPORT_WORKFLOW and source.get("head_branch") == "main"
-            and source.get("head_sha") == parent
             and source.get("status") == "completed" and source.get("conclusion") == "success"
         ):
+            continue
+        # The export branch head may carry merge-main-into-branch commits on
+        # top of the true export commit (fresh-check refreshes). Walk the
+        # first-parent chain through merge commits only, bounded, and require
+        # exactly one commit that is the export commit: same reviewed brain,
+        # only allowed files changed, and its parent is the export run's head.
+        # A regular commit on top stops the walk; ambiguity fails closed.
+        matches = []
+        commit = head
+        for _ in range(MAX_MERGE_WALK + 1):
+            parents = _parents(commit, call)
+            try:
+                at_commit = json.loads(call("git", "show", f"{commit}:{MANIFEST}"))
+            except (subprocess.CalledProcessError, ValueError):
+                break
+            if same_brain(manifest, at_commit):
+                changes = set(call("git", "diff-tree", "--no-commit-id",
+                                   "--name-only", "-r", commit).splitlines())
+                if (MANIFEST in changes and changes <= ALLOWED_FILES and parents
+                        and source.get("head_sha") == parents[0]):
+                    matches.append(commit)
+            if len(parents) < 2:
+                break
+            commit = parents[0]
+        else:
+            raise ValueError("export branch merge walk exceeded bound; refusing to guess")
+        if len(matches) > 1:
+            raise ValueError("multiple export commits match the reviewed pinned graph; refusing to guess")
+        if not matches:
             continue
         name = f"zeref-browser-brain-export-{run}-{attempt}"
         artifacts = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"))
         if any(a.get("name") == name and a.get("expired") is False
                and a.get("size_in_bytes", 0) > 1_000_000 for a in artifacts["artifacts"]):
-            return {"run_id": run, "artifact_name": name, "head": head}
+            return {"run_id": run, "artifact_name": name, "head": matches[0]}
     raise RuntimeError("no nonexpired successful export artifact matches the reviewed pinned graph")
 
 
