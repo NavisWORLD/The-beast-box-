@@ -1,0 +1,340 @@
+{
+  "base_parameter_sha256": "699eb236905b6e325711e8ca140b9b49dc2495e9301ee8e8e79f0a434d70ed24",
+  "form_proxy_only": true,
+  "head": "29e2ba79160ce5265fd1da34a5c0ccfa689f9cbd3f5447f3d2542d720b7c85a8",
+  "live": false,
+  "pin": "d72736d01d699b039d096a9972175c8a7381c4cdefb6d0e63238e184473c5508",
+  "results": {
+    "bypass": {
+      "by_type": {
+        "greet": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "identity": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "question": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "why": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "drift": 7,
+      "extra_macs": 0,
+      "form_hits": 2,
+      "hist": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "mean_j": 0.0,
+      "ms_per_prompt": 440.0576345,
+      "peak_loop_bytes": 0,
+      "rows": 16
+    },
+    "ce": {
+      "by_type": {
+        "greet": [
+          0,
+          187,
+          0,
+          0
+        ],
+        "identity": [
+          0,
+          59,
+          0,
+          0
+        ],
+        "question": [
+          0,
+          109,
+          0,
+          0
+        ],
+        "why": [
+          1,
+          132,
+          0,
+          0
+        ]
+      },
+      "drift": 4,
+      "extra_macs": 324439.6741803279,
+      "form_hits": 6,
+      "hist": [
+        1,
+        487,
+        0,
+        0
+      ],
+      "mean_j": 1.9979508196721312,
+      "ms_per_prompt": 551.9018681875,
+      "peak_loop_bytes": 52248,
+      "rows": 16
+    },
+    "fixed2": {
+      "by_type": {
+        "greet": [
+          0,
+          166,
+          0,
+          0
+        ],
+        "identity": [
+          0,
+          75,
+          0,
+          0
+        ],
+        "question": [
+          0,
+          110,
+          0,
+          0
+        ],
+        "why": [
+          0,
+          134,
+          0,
+          0
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 324638.0,
+      "form_hits": 6,
+      "hist": [
+        0,
+        485,
+        0,
+        0
+      ],
+      "mean_j": 2.0,
+      "ms_per_prompt": 539.7786679375,
+      "peak_loop_bytes": 52248,
+      "rows": 16
+    },
+    "full": {
+      "by_type": {
+        "greet": [
+          0,
+          166,
+          0,
+          0
+        ],
+        "identity": [
+          0,
+          63,
+          0,
+          0
+        ],
+        "question": [
+          0,
+          109,
+          0,
+          0
+        ],
+        "why": [
+          0,
+          135,
+          0,
+          0
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 324638.0,
+      "form_hits": 6,
+      "hist": [
+        0,
+        473,
+        0,
+        0
+      ],
+      "mean_j": 2.0,
+      "ms_per_prompt": 507.8217384375,
+      "peak_loop_bytes": 52248,
+      "rows": 16
+    },
+    "ordinary": {
+      "by_type": {
+        "greet": [
+          170,
+          0,
+          0,
+          0
+        ],
+        "identity": [
+          70,
+          0,
+          0,
+          0
+        ],
+        "question": [
+          107,
+          0,
+          0,
+          0
+        ],
+        "why": [
+          149,
+          0,
+          0,
+          0
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 228352,
+      "form_hits": 7,
+      "hist": [
+        496,
+        0,
+        0,
+        0
+      ],
+      "mean_j": 1.0,
+      "ms_per_prompt": 556.468017875,
+      "peak_loop_bytes": 26124,
+      "rows": 16
+    },
+    "same_weights_1": {
+      "by_type": {
+        "greet": [
+          164,
+          0,
+          0,
+          0
+        ],
+        "identity": [
+          69,
+          0,
+          0,
+          0
+        ],
+        "question": [
+          108,
+          0,
+          0,
+          0
+        ],
+        "why": [
+          142,
+          0,
+          0,
+          0
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 227855.0,
+      "form_hits": 6,
+      "hist": [
+        483,
+        0,
+        0,
+        0
+      ],
+      "mean_j": 1.0,
+      "ms_per_prompt": 538.386340875,
+      "peak_loop_bytes": 26124,
+      "rows": 16
+    },
+    "same_weights_2": {
+      "by_type": {
+        "greet": [
+          0,
+          166,
+          0,
+          0
+        ],
+        "identity": [
+          0,
+          63,
+          0,
+          0
+        ],
+        "question": [
+          0,
+          109,
+          0,
+          0
+        ],
+        "why": [
+          0,
+          135,
+          0,
+          0
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 324638.0,
+      "form_hits": 6,
+      "hist": [
+        0,
+        473,
+        0,
+        0
+      ],
+      "mean_j": 2.0,
+      "ms_per_prompt": 507.6866086875,
+      "peak_loop_bytes": 52248,
+      "rows": 16
+    },
+    "same_weights_4": {
+      "by_type": {
+        "greet": [
+          0,
+          0,
+          0,
+          172
+        ],
+        "identity": [
+          0,
+          0,
+          0,
+          63
+        ],
+        "question": [
+          0,
+          0,
+          0,
+          111
+        ],
+        "why": [
+          0,
+          0,
+          0,
+          121
+        ]
+      },
+      "drift": 0,
+      "extra_macs": 518204.0,
+      "form_hits": 6,
+      "hist": [
+        0,
+        0,
+        0,
+        467
+      ],
+      "mean_j": 4.0,
+      "ms_per_prompt": 498.58143575,
+      "peak_loop_bytes": 104496,
+      "rows": 16
+    }
+  },
+  "rows": 949,
+  "steps_per_arm": 192,
+  "trained_arms": 4
+}
