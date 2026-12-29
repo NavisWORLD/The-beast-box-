@@ -391,8 +391,8 @@ class RawrphosLM(nn.Module):
             telemetry.append(htel)
         # Opt-in local research read, no extra writes and no default routing.
         if context_memory is not None:
-            from beastbox.zeref_synaptic_consolidation import ContextMemoryRead
-            if (len(self.blocks),self.state_width,self.cond_width,c.hebbian_dim)!=(46,54,62,32) or not c.hebbian or not isinstance(context_memory,ContextMemoryRead):
+            from beastbox.zeref_synaptic_consolidation import ContextMemoryRead,PhaseMemoryRead
+            if (len(self.blocks),self.state_width,self.cond_width,c.hebbian_dim)!=(46,54,62,32) or not c.hebbian or not isinstance(context_memory,(ContextMemoryRead,PhaseMemoryRead)):
                 raise ValueError('context memory requires the native house and an explicit scoped read')
             x=context_memory.apply(x)
         logits=F.linear(self.norm(x),self.token.weight)
