@@ -174,9 +174,14 @@ jobs:
           git config --global user.name 'zeref-talk-teacher[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          if checkout_status=$(bash scripts/zeref_onyxx_checkout.sh "$remote" zeref-talk-lessons talk-data); then
+            echo "$checkout_status"
           else
+            checkout_rc=$?
+            # Only the helper's explicit absent-ref result permits a new ledger.
+            if [ "$checkout_rc" != 2 ] || [ "$checkout_status" != "Onyxx branch confirmed absent" ]; then
+              exit "$checkout_rc"
+            fi
             mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote"
             mkdir -p apps/beastbox-cloud zeref
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
