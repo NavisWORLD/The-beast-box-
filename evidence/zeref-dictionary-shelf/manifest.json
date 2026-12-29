@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
   "tranche": 18,
-  "entries": 3317,
+  "entries": 3275,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 3317
+    "CC-BY-SA-4.0": 3275
   },
   "by_source": {
-    "wiktionary": 3317
+    "wiktionary": 3275
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,9 +27,9 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 3298,
-    "coverage_percent": 8.5094,
-    "skipped_no_fit_accounted": 819,
+    "landed_in_whole_set": 3256,
+    "coverage_percent": 8.4011,
+    "skipped_no_fit_accounted": 861,
     "accounted_exclusions": {
       "heldout_prompt": 23,
       "shape_excluded": 2774,
@@ -48,9 +48,9 @@
     "pinned_vocab_size": 4096,
     "tokenizer_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
     "method": "word with the BPE space prefix (U+0120) is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 3317,
+    "shelf_words": 3275,
     "single_token": 988,
-    "not_single_token": 2329,
+    "not_single_token": 2287,
     "fragmentation_accepted": true,
     "note": "Derived from the exact shelf and tokenizer; no token reassignment or embedding growth."
   },
@@ -84,5 +84,16 @@
     "historical_note_claim_kept": 418
   },
   "tranche_17_receipt": "receipts/tranche-17-consume.json",
-  "skipped_no_fit_tranche_18": 36
+  "skipped_no_fit_tranche_18": 78,
+  "tranche_18_audit": {
+    "candidate": 500,
+    "kept_unchanged": 455,
+    "corrected": 3,
+    "deferred": 42,
+    "source_no_fit": 36,
+    "retained": 458,
+    "prior_entries": 2817,
+    "final_entries": 3275,
+    "receipt": "receipts/tranche-18-semantic-audit.json"
+  }
 }

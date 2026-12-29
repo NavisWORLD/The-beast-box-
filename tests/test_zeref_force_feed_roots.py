@@ -215,16 +215,10 @@ def test_stale_counters_recounted_and_ledger_derives():
     manifest = json.loads((ROOT / "evidence/zeref-browser-brain-001"
                            / "manifest.json").read_text())
     ledger = manifest["ledger_accounting"]
-    # The export stamps the LIVE ledger into the manifest, so the taught
-    # count derives from the lessons manifest (train_rows) and only grows;
-    # hardcoding it breaks every export after lessons land. 4401 is the
-    # force-feed floor this test was written to prove was reached.
-    lessons_now = json.loads((ROOT / "evidence/zeref-lessons-006"
-                              / "manifest.json").read_text())
-    talk_lessons_now = sum(
-        1 for line in (ROOT / "evidence/zeref-talk-lessons/dialogue.jsonl")
-        .read_text().splitlines() if line.strip())
-    assert ledger["S_taught_lessons"] <= lessons_now["train_rows"] + talk_lessons_now
+    # The live export recounts all canonical durable TAUGHT sources.
+    # A prior manifest may lag, but it must never exceed the verified sources.
+    from scripts.zeref_ledger_guard import count_taught_lessons
+    assert ledger["S_taught_lessons"] <= count_taught_lessons(ROOT)
     assert ledger["S_taught_lessons"] >= 4401
     assert ledger["S_taught_self_study"] >= 1
     pin = json.loads((ROOT / "apps/beastbox-cloud/lib"

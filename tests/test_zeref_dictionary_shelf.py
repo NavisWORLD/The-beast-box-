@@ -551,3 +551,58 @@ def test_tranche17_audit_conservation_and_historical_recount():
         for a in audit["entries"] if a["word"] == r["word"]) for r in kept)
     assert all(r["definition_sha256"] == hashlib.sha256(r["definition"].encode()).hexdigest()
                for r in kept)
+
+
+def test_tranche18_scientific_markup_and_complete_sense_fail_closed():
+    from zeref_dictionary_shelf import _source_plain_text
+    assert _source_plain_text("10<sup>−10</sup> meters") == "10^-10 meters"
+    assert _source_plain_text("a formula <style>.mw-parser-output {display:block}</style>C<sub>16</sub>H<sub>19</sub>") == "a formula C16H19"
+    def result(word, *definitions):
+        return select_wiktionary_sense(word, {"en": [{"partOfSpeech": "Noun",
+            "definitions": [{"definition": d} for d in definitions]}]})
+    # The raw REST source itself lost the exponent; its parenthetical
+    # contradicts the baseline numeral. A clipping step must not teach it.
+    broken = "A unit of length equal to 10 meters (that is, one ten-billionth of a meter), approximately the size of an atom."
+    assert result("angstrom", broken)["entry"] is None
+    fixed = result("angstrom", "A unit of length equal to 10<sup>−10</sup> meters.")["entry"]
+    assert fixed and "10^-10 meters" in fixed["definition"]
+    assert result("airbag", "A protective system in automobiles in which when a crash occurs.",
+                  "A similar inflated bag used in performing stunts.")["entry"] is None
+    assert result("airbag", "A bag in a car that inflates during a crash.")["entry"]
+    assert result("amoxicillin", "A beta-lactam antibiotic with the formula.")["entry"] is None
+    assert result("amoxicillin", "A beta-lactam antibiotic with formula <style>.mw-parser-output{display:block}</style>C<sub>16</sub>H<sub>19</sub>.")["entry"]
+
+
+def test_tranche18_audit_preserves_prefix_counts_and_source_hashes():
+    path = ENTRIES.parent
+    audit = json.loads((path / "receipts/tranche-18-semantic-audit.json").read_text())
+    original = json.loads((path / "receipts/dictionary-ingest-52404174917.json").read_text())
+    manifest = json.loads((path / "manifest.json").read_text())
+    entries = load_entries(ENTRIES)
+    assert original["ingested"] == 500
+    assert len(audit["decisions"]) == 500 == sum(audit["counts"].values())
+    assert len({r["word"] for r in audit["decisions"]}) == 500
+    prefix = b"".join(ENTRIES.read_bytes().splitlines(keepends=True)[:audit["prior_entries"]])
+    assert hashlib.sha256(prefix).hexdigest() == audit["prior_entries_sha256"]
+    retained_prefix = b"".join(ENTRIES.read_bytes().splitlines(keepends=True)[:audit["final_entries"]])
+    assert hashlib.sha256(retained_prefix).hexdigest() == audit["retained_entries_sha256"]
+    by_word = {e["word"]: e for e in entries[:audit["final_entries"]]}
+    skipped = {r["word"] for r in load_entries(path / "skipped-no-fit.jsonl") if r.get("tranche") == 18}
+    for row in audit["decisions"]:
+        word = row["word"]
+        if row["decision"] == "defer":
+            assert word not in by_word and word in skipped
+        else:
+            entry = by_word[word]
+            assert entry["definition_sha256"] == row.get("corrected_definition_sha256",row["original_definition_sha256"])
+            assert entry["definition_sha256"] == hashlib.sha256(entry["definition"].encode()).hexdigest()
+            assert entry["source_url"] == row["source_url"] and entry["license"] == row["license"]
+            if row["decision"] == "corrected":
+                assert entry["source_payload_sha256"] == row["source_payload_sha256"]
+                payload = (path / "receipts" / row["source_payload_file"]).read_bytes()
+                assert hashlib.sha256(payload).hexdigest() == row["source_payload_sha256"]
+    assert manifest["tranche_18_audit"]["retained"] == audit["retained"]
+    assert manifest["tranche_18_audit"]["deferred"] == audit["counts"]["defer"]
+    assert "ten-billionth" in by_word["angstrom"]["definition"]
+    assert "inflates" in by_word["airbag"]["definition"]
+    assert by_word["amoxicillin"]["definition"].endswith("antibiotic.")

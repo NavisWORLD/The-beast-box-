@@ -273,6 +273,19 @@ class Tape:
         return self.p @ self.p.new_tensor([1, 2, 3, 4])
 
 
+def paired_budget(lam, tau):
+    """Shadow batch only. Two stops at 1 finance one 4, with everyone else at 2."""
+    check(lam.ndim == 1 and 0 < tau <= 1 and ((lam >= 0) & (lam <= 1)).all(), "hazard")
+    order = torch.argsort(lam, stable=True)
+    groups = min(len(order) // 3, int((lam >= tau).sum()) // 2, int((lam < tau).sum()))
+    depth = torch.full_like(order, 2)
+    if groups:
+        depth[order[:groups]] = 4
+        depth[order[-2 * groups :]] = 1
+    check(int(depth.sum()) == 2 * len(order), "budget")
+    return depth
+
+
 class Loop46(nn.Module):
     def __init__(self, d=256, o=1):
         super().__init__()
@@ -330,9 +343,30 @@ class Loop46(nn.Module):
             )
         )
 
-    def forward(self, h0, s0, c, mask, *, soft=False, fixed=None, tau=0.99, prior=None):
+    def forward(
+        self,
+        h0,
+        s0,
+        c,
+        mask,
+        *,
+        soft=False,
+        fixed=None,
+        tau=0.99,
+        prior=None,
+        matched=False,
+    ):
         """Unpadded B,T,d. Pass snapshots are local mirrors, never base attention inputs."""
         batch, t, d = h0.shape
+        if matched:
+            check(
+                t == 1
+                and not soft
+                and fixed is None
+                and prior is None
+                and not torch.is_grad_enabled(),
+                "matched comparison requires concurrent single positions under no_grad",
+            )
         check(
             d == self.d
             and s0.shape == (batch, t, 54)
@@ -386,7 +420,12 @@ class Loop46(nn.Module):
                 z = finite(feat @ self.halt_w + self.halt_b)
                 full_z = full_z.index_copy(0, i, z)
                 lam = z.sigmoid() if prior is None else torch.full_like(z, prior)
-                if fixed:
+                if matched:
+                    if k == 1:
+                        allocation = paired_budget(lam, tau)
+                    stop = allocation[i] == k
+                    take = stop.to(z.dtype)
+                elif fixed:
                     stop = torch.full_like(z, k == fixed, dtype=torch.bool)
                     take = stop.to(z.dtype)
                 else:

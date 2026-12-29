@@ -834,6 +834,8 @@ def step_signal_block(pin=None, injector=None, now=None) -> dict:
                     "Hebbian outer delta into cond_in columns 18-53 "
                     "and 54-61 during training"),
             }
+            from scripts.zeref_archive_synapse import promoted_archive_receipt
+            tick_synapse["archive_synapse"] = promoted_archive_receipt(carried, pin)
     except Exception:
         pass
     return {"vector8": result["vector8"],
