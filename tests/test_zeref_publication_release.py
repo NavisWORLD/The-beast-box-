@@ -134,6 +134,8 @@ def test_select_exact_graph_not_latest_different_brain(monkeypatch):
             return ""
         if args[:2] == ("git", "rev-parse"):
             return (fetched[-1] if args[-1] == "FETCH_HEAD" else parent) + "\n"
+        if args[:2] == ("git", "rev-list"):
+            return args[-1] + "\n"
         if args[:2] == ("git", "show"):
             return json.dumps(wrong if args[-1].startswith(newer) else manifest)
         if args[:2] == ("git", "diff-tree"):
@@ -148,6 +150,46 @@ def test_select_exact_graph_not_latest_different_brain(monkeypatch):
     result = R.select_export("owner/repo", manifest, call)
     assert result["run_id"] == 123 and result["head"] == older
     assert fetched == [newer, older]
+
+
+def test_select_walks_past_merge_main_head_to_export_commit(monkeypatch):
+    # Pin 58864 regression: the export branch head was a merge-main commit
+    # on top of the true export commit, so head-only diff/parent checks
+    # rejected the valid artifact and the release never published.
+    _, manifest, _, _ = fixture()
+    merge_head = "6" * 40
+    export_commit = "7" * 40
+    parent = "8" * 40
+    monkeypatch.setattr(R, "candidates", lambda *_: [(123, 1, merge_head, merge_head)])
+    def call(*args):
+        if args[:2] == ("git", "fetch"):
+            return ""
+        if args[:2] == ("git", "rev-parse"):
+            if args[-1] == "FETCH_HEAD":
+                return merge_head + "\n"
+            return (export_commit if args[-1].startswith(merge_head) else parent) + "\n"
+        if args[:2] == ("git", "rev-list"):
+            return merge_head + "\n" + export_commit + "\n" + parent + "\n"
+        if args[:2] == ("git", "show"):
+            if args[-1].startswith(parent):
+                raise subprocess.CalledProcessError(1, "git")
+            return json.dumps(manifest)
+        if args[:2] == ("git", "diff-tree"):
+            # Merge commits produce no diff-tree file list; only the export
+            # commit itself carries the allowed manifest change.
+            return "" if args[-1] == merge_head else R.MANIFEST + "\n"
+        if args[:2] == ("gh", "api") and args[-1].endswith("/attempts/1"):
+            return json.dumps({"path": R.EXPORT_WORKFLOW, "head_branch": "main",
+                               "head_sha": parent, "status": "completed",
+                               "conclusion": "success"})
+        if args[:2] == ("gh", "api"):
+            return json.dumps({"artifacts": [{"name": "zeref-browser-brain-export-123-1",
+                                             "expired": False, "size_in_bytes": 1_000_001}]})
+        raise AssertionError(args)
+    result = R.select_export("owner/repo", manifest, call)
+    assert result["run_id"] == 123
+    assert result["head"] == merge_head
+    assert result["export_commit"] == export_commit
 
 
 def test_deleted_export_branch_recovered_from_exact_manifest_pr():

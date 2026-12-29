@@ -171,28 +171,48 @@ def candidates(repo: str, step: int, call=command):
 
 def select_export(repo: str, manifest: dict, call=command) -> dict:
     for run, attempt, head, ref in candidates(repo, manifest["provenance"]["training_steps"], call):
-        call("git", "fetch", "--depth=2", "--no-tags", "origin", ref)
+        # The export branch head may carry merge-main-into-branch commits on
+        # top of the true export commit (merged for fresh CI checks). Walk a
+        # bounded first-parent history so the export commit itself is judged:
+        # exact same brain, allowed-files diff, and parent == the export
+        # run's head_sha must all hold at that commit, so no older or
+        # unrelated commit can qualify.
+        call("git", "fetch", "--depth=16", "--no-tags", "origin", ref)
         if call("git", "rev-parse", "FETCH_HEAD").strip() != head:
             raise ValueError("candidate export ref changed during verification")
-        candidate = json.loads(call("git", "show", f"{head}:{MANIFEST}"))
-        if not same_brain(manifest, candidate):
-            continue
-        changes = set(call("git", "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines())
-        if MANIFEST not in changes or not changes <= ALLOWED_FILES:
-            continue
-        parent = call("git", "rev-parse", f"{head}^").strip()
-        source = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/attempts/{attempt}"))
-        if not (
-            source.get("path") == EXPORT_WORKFLOW and source.get("head_branch") == "main"
-            and source.get("head_sha") == parent
-            and source.get("status") == "completed" and source.get("conclusion") == "success"
-        ):
-            continue
-        name = f"zeref-browser-brain-export-{run}-{attempt}"
-        artifacts = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"))
-        if any(a.get("name") == name and a.get("expired") is False
-               and a.get("size_in_bytes", 0) > 1_000_000 for a in artifacts["artifacts"]):
-            return {"run_id": run, "artifact_name": name, "head": head}
+        ancestry = call("git", "rev-list", "--first-parent",
+                        "--max-count=9", head).splitlines()
+        for commit in ancestry:
+            commit = commit.strip()
+            if not re.fullmatch(r"[0-9a-f]{40}", commit):
+                continue
+            try:
+                candidate = json.loads(call("git", "show", f"{commit}:{MANIFEST}"))
+            except (subprocess.CalledProcessError, ValueError):
+                continue
+            if not same_brain(manifest, candidate):
+                continue
+            changes = set(call("git", "diff-tree", "--no-commit-id",
+                               "--name-only", "-r", commit).splitlines())
+            if MANIFEST not in changes or not changes <= ALLOWED_FILES:
+                continue
+            try:
+                parent = call("git", "rev-parse", f"{commit}^").strip()
+            except subprocess.CalledProcessError:
+                continue
+            source = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/attempts/{attempt}"))
+            if not (
+                source.get("path") == EXPORT_WORKFLOW and source.get("head_branch") == "main"
+                and source.get("head_sha") == parent
+                and source.get("status") == "completed" and source.get("conclusion") == "success"
+            ):
+                continue
+            name = f"zeref-browser-brain-export-{run}-{attempt}"
+            artifacts = json.loads(call("gh", "api", f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"))
+            if any(a.get("name") == name and a.get("expired") is False
+                   and a.get("size_in_bytes", 0) > 1_000_000 for a in artifacts["artifacts"]):
+                return {"run_id": run, "artifact_name": name, "head": head,
+                        "export_commit": commit}
     raise RuntimeError("no nonexpired successful export artifact matches the reviewed pinned graph")
 
 
