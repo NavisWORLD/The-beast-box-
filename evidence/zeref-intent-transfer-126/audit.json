@@ -1,0 +1,125 @@
+{
+  "cycle": {
+    "copy_rows": 96,
+    "door_turns": 12,
+    "folded_rows": 64,
+    "recall_rows": 30
+  },
+  "distill": {
+    "arms": {
+      "adaptive": {
+        "hist": [
+          410,
+          593,
+          161,
+          46
+        ],
+        "max_cache_bytes": 323440,
+        "mean_j": 1.8702479338842974,
+        "ms_per_prompt": 494.8483238
+      },
+      "fixed1": {
+        "hist": [
+          1184,
+          0,
+          0,
+          0
+        ],
+        "max_cache_bytes": 80860,
+        "mean_j": 1.0,
+        "ms_per_prompt": 428.52743395
+      },
+      "fixed2": {
+        "hist": [
+          0,
+          1218,
+          0,
+          0
+        ],
+        "max_cache_bytes": 161720,
+        "mean_j": 2.0,
+        "ms_per_prompt": 519.58525455
+      },
+      "fixed4": {
+        "hist": [
+          0,
+          0,
+          0,
+          1227
+        ],
+        "max_cache_bytes": 323440,
+        "mean_j": 4.0,
+        "ms_per_prompt": 524.24399515
+      }
+    },
+    "head": "3ba5c5d73ff5ace1a3ceed2f8b2510ef6b9a777f8264f8feef7771cd28711eea",
+    "replies": 92,
+    "updates": 352
+  },
+  "intent": {
+    "arms": {},
+    "head": "29e2ba79160ce5265fd1da34a5c0ccfa689f9cbd3f5447f3d2542d720b7c85a8",
+    "replies": 176,
+    "updates": 768
+  },
+  "mix": {
+    "arms": {
+      "adaptive": {
+        "hist": [
+          116,
+          814,
+          120,
+          0
+        ],
+        "max_cache_bytes": 242580,
+        "mean_j": 2.0038095238095237,
+        "ms_per_prompt": 177.8502382
+      },
+      "fixed1": {
+        "hist": [
+          1086,
+          0,
+          0,
+          0
+        ],
+        "max_cache_bytes": 80860,
+        "mean_j": 1.0,
+        "ms_per_prompt": 246.9188577
+      },
+      "fixed2": {
+        "hist": [
+          0,
+          1050,
+          0,
+          0
+        ],
+        "max_cache_bytes": 161720,
+        "mean_j": 2.0,
+        "ms_per_prompt": 185.7671899
+      },
+      "fixed4": {
+        "hist": [
+          0,
+          0,
+          0,
+          1051
+        ],
+        "max_cache_bytes": 323440,
+        "mean_j": 4.0,
+        "ms_per_prompt": 185.13561375
+      }
+    },
+    "block_deltas": [
+      -0.5457830429077148,
+      -0.38556480407714844,
+      0.0038313865661621094,
+      0.11105918884277344,
+      -0.10918140411376953
+    ],
+    "head": "64deeb3b94834c0d71938ef410972b3e86bde77d3e2a5e47874f0954ba25e68d",
+    "matched_minus_fixed": -0.011867162508842273,
+    "replies": 96,
+    "sign_flip_fraction": 0.375,
+    "updates": 368
+  }
+}
