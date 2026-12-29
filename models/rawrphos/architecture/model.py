@@ -305,7 +305,7 @@ class RawrphosLM(nn.Module):
         return [p for p in self.parameters() if id(p) not in ids]
 
     def forward(self,input_ids,targets=None,attention_mask=None,past_key_values=None,use_cache=False,
-                control_vector=None,return_attention=False,condition54=None,*,loop46=None):
+                control_vector=None,return_attention=False,condition54=None,*,loop46=None,context_memory=None):
         c=self.config
         if input_ids.ndim!=2 or input_ids.dtype!=torch.long or input_ids.shape[1]<1:
             raise ValueError('input_ids must be a nonempty rank-2 int64 tensor')
@@ -389,6 +389,12 @@ class RawrphosLM(nn.Module):
             x,fast,htel=self.hebbian(x,fast)
             if use_cache: caches[-1]=dict(caches[-1],hebbian_fast=fast)
             telemetry.append(htel)
+        # Opt-in local research read, no extra writes and no default routing.
+        if context_memory is not None:
+            from beastbox.zeref_synaptic_consolidation import ContextMemoryRead
+            if (len(self.blocks),self.state_width,self.cond_width,c.hebbian_dim)!=(46,54,62,32) or not c.hebbian or not isinstance(context_memory,ContextMemoryRead):
+                raise ValueError('context memory requires the native house and an explicit scoped read')
+            x=context_memory.apply(x)
         logits=F.linear(self.norm(x),self.token.weight)
         loss=None
         if targets is not None:
