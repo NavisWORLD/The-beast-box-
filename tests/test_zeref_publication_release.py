@@ -150,6 +150,65 @@ def test_select_exact_graph_not_latest_different_brain(monkeypatch):
     assert fetched == [newer, older]
 
 
+def _select_call(manifest, parents, changes, source_parent, fetched=None):
+    def call(*args):
+        if args[:2] == ("git", "fetch"):
+            if fetched is not None:
+                fetched.append(args)
+            return ""
+        if args[:2] == ("git", "rev-parse"):
+            if args[-1] == "FETCH_HEAD":
+                return next(iter(parents)) + "\n"
+            return "\n".join(parents[args[-1].removesuffix("^@")]) + "\n"
+        if args[:2] == ("git", "show"):
+            return json.dumps(manifest)
+        if args[:2] == ("git", "diff-tree"):
+            return changes[args[-1]]
+        if args[:2] == ("gh", "api") and "/attempts/" in args[-1]:
+            return json.dumps({"path": R.EXPORT_WORKFLOW, "head_branch": "main",
+                               "head_sha": source_parent, "status": "completed",
+                               "conclusion": "success"})
+        if args[:2] == ("gh", "api"):
+            return json.dumps({"artifacts": [{"name": "zeref-browser-brain-export-123-2",
+                                             "expired": False, "size_in_bytes": 1_000_001}]})
+        raise AssertionError(args)
+    return call
+
+
+def test_select_export_walks_through_merge_commit_on_top(monkeypatch):
+    # Cycle 127 shape: merge-main-into-branch head on top of the true export
+    # commit, whose parent is the export run's head.
+    _, manifest, _, _ = fixture()
+    merge_head, export, main_side, source_parent = "a" * 40, "b" * 40, "c" * 40, "d" * 40
+    monkeypatch.setattr(R, "candidates", lambda *_: [(123, 2, merge_head, merge_head)])
+    fetched = []
+    call = _select_call(
+        manifest,
+        {merge_head: [export, main_side], export: [source_parent]},
+        {merge_head: "", export: R.MANIFEST + "\n"},
+        source_parent, fetched)
+    result = R.select_export("owner/repo", manifest, call)
+    assert result == {"run_id": 123,
+                      "artifact_name": "zeref-browser-brain-export-123-2",
+                      "head": export}
+    assert f"--depth={R.MAX_MERGE_WALK + 4}" in fetched[0]
+
+
+def test_select_export_refuses_to_walk_past_regular_commit(monkeypatch):
+    # A non-merge commit on top of a qualifying export commit is not a
+    # fresh-check refresh; fail closed instead of selecting the ancestor.
+    _, manifest, _, _ = fixture()
+    head, export, source_parent = "a" * 40, "b" * 40, "d" * 40
+    monkeypatch.setattr(R, "candidates", lambda *_: [(123, 2, head, head)])
+    call = _select_call(
+        manifest,
+        {head: [export], export: [source_parent]},
+        {head: "scripts/evil.py\n", export: R.MANIFEST + "\n"},
+        source_parent)
+    with pytest.raises(RuntimeError, match="no nonexpired"):
+        R.select_export("owner/repo", manifest, call)
+
+
 def test_deleted_export_branch_recovered_from_exact_manifest_pr():
     head = "4" * 40
     branch = "zeref/browser-brain-export-42-123-2"
