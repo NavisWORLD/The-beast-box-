@@ -1,5 +1,5 @@
 {
- "disk_free_mb": 79850,
+ "disk_free_mb": 79578,
  "last_batch": {
   "grad_norm": 9.785014152526855,
   "sources": {
@@ -14,14 +14,14 @@
   "step": 320
  },
  "last_lines": [
-  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 128, \"best_in_cycle_min_selection_score\": 3.4386138027906417, \"best_in_cycle_selection_score\": 3.43953105032444, \"best_in_cycle_skipped_before_kept\": 0, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step",
-  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.43953105032444, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}",
-  "ZEREF_COND54_BANK={\"bank_rows\": 675, \"bank_sha256\": \"faf9e85c64800bb5c545375d80eb7d0bfdbaa8e3a8a12ad4ee17573531e7bffc\", \"drop\": 0.5, \"first_tick\": 92324, \"label\": \"Rigetti SIMULATED spark ticks (bb-deada969) + RECORDED-derived/SIMULATED-respark IBM vectors every 8 ticks; slots 18-53 carry spark sign"
+  "ZEREF_006_STEP_ACCOUNTING={\"applied_this_round\": 320, \"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 192, \"kept_counting_since_cycle\": 71, \"kept_dose\": {\"applied_this_round\": 320, \"attempted_this_round\": 320, \"attempts_discarded_after_snapshot\": 192, \"kept_applied_step_this_round\"",
+  "ZEREF_IDENTITY_PROBE={\"parent\": {\"identity_hits\": 1, \"control_hits\": 0, \"hebbian\": true}, \"candidate\": {\"identity_hits\": 1, \"control_hits\": 0, \"hebbian\": true}}",
+  "ZEREF_006_CHARACTER={\"warmth_delta\": 0.0, \"no_rude_or_unsafe_regression\": true, \"parent_warmth\": 0.25, \"candidate_warmth\": 0.25}"
  ],
- "log_bytes": 2249679,
- "mem_available_mb": 13946,
+ "log_bytes": 2250956,
+ "mem_available_mb": 13883,
  "run_id": "52603492395",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": 1255,
- "ts": 1798579691.0241008
+ "trainer_rss_mb": 1337,
+ "ts": 1798579752.5550125
 }
