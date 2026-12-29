@@ -85,6 +85,7 @@ jobs:
         with:
           ref: main
           sparse-checkout: |
+            scripts/zeref_onyxx_checkout.sh
             apps/beastbox-cloud/lib/zeref/live-tick.mjs
             apps/beastbox-cloud/lib/zeref/live-tick-run.mjs
             apps/beastbox-cloud/public/spark/sha.mjs
@@ -104,10 +105,15 @@ jobs:
           git config --global user.name 'beast-live-tick[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           remote="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          git clone --quiet --depth 1 --branch zeref-diary "$remote" diary
-          if git ls-remote --exit-code --heads "$remote" zeref-live-tick >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch zeref-live-tick "$remote" live
+          bash scripts/zeref_onyxx_checkout.sh "$remote" zeref-diary diary || exit 1
+          if checkout_status=$(bash scripts/zeref_onyxx_checkout.sh "$remote" zeref-live-tick live); then
+            echo "$checkout_status"
           else
+            checkout_rc=$?
+            # Only the helper's explicit absent-ref result permits a new ledger.
+            if [ "$checkout_rc" != 2 ] || [ "$checkout_status" != "Onyxx branch confirmed absent" ]; then
+              exit "$checkout_rc"
+            fi
             mkdir live && cd live && git init -q -b zeref-live-tick && git remote add origin "$remote"
             printf '{"git":{"deploymentEnabled":false}}\n' > vercel.json
             printf '# Beast live tick (data only)\n\nPer-second SIMULATED state, committed in batches by .github/workflows/zeref-live-tick-loop.yml on main.\nRecorded diary ticks and the IBM birth spark are unchanged.\n' > README.md

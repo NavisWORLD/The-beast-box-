@@ -165,9 +165,14 @@ jobs:
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git config --global user.name 'zeref-instruct-loop[bot]'
           git config --global user.email 'zeref-instruct-loop@users.noreply.github.com'
-          if git ls-remote --exit-code --heads "$remote" zeref-talk-lessons >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch zeref-talk-lessons "$remote" talk-data
+          if checkout_status=$(bash scripts/zeref_onyxx_checkout.sh "$remote" zeref-talk-lessons talk-data); then
+            echo "$checkout_status"
           else
+            checkout_rc=$?
+            # Only the helper's explicit absent-ref result permits a new ledger.
+            if [ "$checkout_rc" != 2 ] || [ "$checkout_status" != "Onyxx branch confirmed absent" ]; then
+              exit "$checkout_rc"
+            fi
             mkdir talk-data && cd talk-data && git init -q -b zeref-talk-lessons && git remote add origin "$remote" && cd ..
           fi
           python3 scripts/zeref_instruct_loop.py \
