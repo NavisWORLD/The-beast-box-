@@ -286,6 +286,8 @@ def row_fresh_weight(row, fresh_weight):
     if isinstance(row, dict) and row.get("copy_kind") and (
             is_talk_copy_row(row) or row.get("copy_kind") == "dictionary_unit"):
         return talk_copy_weight(row)
+    if isinstance(row, dict) and row.get("source") == "zeref-world-onboarding-001":
+        return 3.0  # bounded foundation dose, reserved taught exposures still share existing budget
     if is_dictionary_row(row):
         return DICTIONARY_WEIGHT
     if is_talk_copy_row(row):
