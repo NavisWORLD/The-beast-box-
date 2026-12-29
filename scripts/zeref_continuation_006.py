@@ -997,6 +997,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  recorded_steps={}
  tick_round_start=model.cond_in.weight.detach().clone() if TICK_SYNAPSE and step_counters is not None else None
  kept_tick_receipt=None
+ archive_synapse=None
+ if os.environ.get("ZEREF_ARCHIVE_SYNAPSE","0")=="1" and tick_round_start is not None and model.cond_width==62:
+  from scripts.zeref_archive_synapse import ArchiveSynapse
+  archive_synapse=ArchiveSynapse(ROOT/"recorded-archive.bin",int(step_counters["parent_step"]))
+  STEP_INFO["tick_synapse"]["archive_synapse"]={}
  if tick_round_start is not None:
   from rawrphos.architecture.model import tick_synapse_checkpoint_receipt
   STEP_INFO["tick_synapse"]["round_start_weights"]=tick_synapse_checkpoint_receipt(model)
@@ -1162,7 +1167,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    if _study_draws:
     study_applied[n+1]=dict(_study_draws)
     print("ZEREF_006_STUDY_APPLIED="+json.dumps({"step":n+1,"source_row_draws":dict(_study_draws)},sort_keys=True),flush=True)
-  if TICK_SYNAPSE and step_counters is not None and cond is not None:
+  if TICK_SYNAPSE and step_counters is not None and (cond is not None or archive_synapse is not None):
    # Tick synapse injection: per-row covariance delta into cond_in
    # columns 18-53 and 54-61, kappa from runner phase slots 57-58
    # against round phase slots 59-60, eligibility trace armed by
@@ -1173,10 +1178,20 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    # historical training rows, runner draws are virtual fresh.
    from rawrphos.architecture.model import tick_synapse_update
    with torch.no_grad():_post_rows=model.token(x).detach().mean(1)
-   _syn=tick_synapse_update(model,cond[:,18:54],
-    cond[:,model.state_width:model.state_width+8],_post_rows,
-    trace_state=tick_trace_state,tick_id=f"applied-{applied}",
-    runner_age_s=0.0,learning_event=True,dropped=dropped)
+   if archive_synapse is not None:
+    from scripts.zeref_archive_synapse import accumulate
+    _tick_cond=cond if cond is not None else torch.zeros((len(batch),62),dtype=_post_rows.dtype,device=_post_rows.device)
+    _syn,_archive=archive_synapse.apply(model,_tick_cond[:,18:54],
+     _tick_cond[:,model.state_width:model.state_width+8],_post_rows,
+     accepted_step=applied,trace_state=tick_trace_state,dropped=dropped,
+     protected_rows=[has_recorded(row) for row in batch])
+    accumulate(STEP_INFO["tick_synapse"]["archive_synapse"],_archive)
+    print("ZEREF_ARCHIVE_SYNAPSE="+json.dumps(_archive,sort_keys=True,allow_nan=False),flush=True)
+   else:
+    _syn=tick_synapse_update(model,cond[:,18:54],
+     cond[:,model.state_width:model.state_width+8],_post_rows,
+     trace_state=tick_trace_state,tick_id=f"applied-{applied}",
+     runner_age_s=0.0,learning_event=True,dropped=dropped)
    _acc=STEP_INFO["tick_synapse"];_acc["attempted_updates"]+=1
    if _syn["applied"]:
     _acc["updates"]+=1;_acc["applied_updates"]+=1
