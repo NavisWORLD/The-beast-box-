@@ -187,6 +187,10 @@ function validateEntry(item) {
         || !messages[0].content.startsWith('Reference notes,')) {
       fail(arm + ' arm has no system message');
     }
+    const decoded = tokenizer.decode(tokenizer.encode(formatPrompt(messages), true));
+    if (contains(decoded, item.word) !== (arm === 'positive')) {
+      fail(arm + ' target survival after tokenization');
+    }
     const last = messages[messages.length - 1];
     if (last.role !== 'user' || last.content !== item.text) fail(arm + ' tail changed');
     const resident = messages.slice(1, -1)
@@ -279,7 +283,13 @@ function entry(word, i, isProbe) {
   const text = variant === 'grounded'
     ? (isProbe ? groundedProbePrompts : groundedPrompts)[Math.floor(i / 4) % 2]
     : (isProbe ? probePrompts : prompts)[isProbe ? i : (i % prompts.length)];
-  const resident = Array.from({ length: 3 }, (_, j) => fillers[(i + j * 3 + Math.floor(i / 6)) % fillers.length])
+  // Keep all seven background sections and all six resident turns. The
+  // long declaration tests tail extraction, so use concise neutral filler
+  // to stay inside 448 tokens even when the bank floor is applied.
+  const pool = variant === 'long_tail'
+    ? [['Sky?', 'Blue.'], ['Clouds?', 'White.'], ['Rain?', 'Soon.']]
+    : fillers;
+  const resident = Array.from({ length: 3 }, (_, j) => pool[(i + j * (variant === 'long_tail' ? 1 : 3) + Math.floor(i / 6)) % pool.length])
     .flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]);
   const history = [{ role: 'user', content: declarationFor(variant, word, i) },
     { role: 'assistant', content: 'I will keep it safe. Rawr.' },

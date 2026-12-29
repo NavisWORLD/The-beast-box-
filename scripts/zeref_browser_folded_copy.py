@@ -6,8 +6,7 @@ private history or heldout secret is training data.
 
 Provenance is pinned fail-closed for the v2 fixture: the browser commit
 and every serving module hash must match the Pages commit recorded
-below, which is the merge commit of Pages PR #174 (head-plus-tail
-truncation at serving floors). Regenerating at a newer Pages commit
+below, including the bank and memory allocation floors. Regenerating at a newer Pages commit
 requires updating the pin in the same PR as the regenerated fixture;
 the zeref-browser-folded-fixture workflow verify mode fails on any
 fixture diff, so a stale fixture cannot pass silently.
@@ -25,17 +24,17 @@ from pathlib import Path
 
 FIXTURE = Path(__file__).with_name("zeref_browser_folded_copy.json")
 
-# Pages NavisWORLD/NavisWORLD main at the PR #174 merge, verified via the
-# GitHub API on 2026-12-27. Hashes are sha256 of each file under
+# Pages NavisWORLD/NavisWORLD main at the pinned HER54 receipt, verified via the
+# GitHub API on 2026-12-28. Hashes are sha256 of each file under
 # docs/zeref-brain/ at that commit, covering every module core.mjs loads.
-EXPECTED_BROWSER_COMMIT = "861497474d7473687bd53dadc8c7d0e1178d71b1"
+EXPECTED_BROWSER_COMMIT = "5a410e2b3e42c4de0f77b9bbf6a66e5d96921670"
 EXPECTED_BROWSER_SHA256 = {
-    "core.mjs": "aaf748e00ca97ad5ecf4d216801aaec0a3c6c8d11faa45e3b576e82bcff8fcf4",
+    "core.mjs": "d6c31777ca3a0a1fbdecf90c4df9a3534e4309fc93e559ce1704541beec62980",
     "folded-continuity.mjs": "7ed40a1c097900b3b84e07936a5e01614c92af29eb06cf10232a32ec2ee01c7e",
-    "context-budget.mjs": "f52c4ccd749454df42fed8fe30fada1e81ec9b530caa75ba30f95efc3e9e5aef",
+    "context-budget.mjs": "2124fb5af4c787b27cfe9cac5353f4849ce429cb8d1708f9a50a9a37f8f0f624",
     "turn-grounding.mjs": "48057716ee55cf6b0966ebb942cf33f620db56ac1010f170d5c2389369e10f86",
-    "conditioning.mjs": "8f1566dda6156f72f9a5b0896e03a2e2cacc6d0179f9201c5340b7117e75a07d",
-    "cond62.mjs": "0ab511508b65adec01810cdeb1b549b079c466610f2445a703d34e136a0ede82",
+    "conditioning.mjs": "ac0ccdf3e3be9f746f28816f19264edc9386efa4e7885e5bbd4a2c32437fb363",
+    "cond62.mjs": "941dc3bfe4a591ff38bd36c8bb717ca4316e86ee595235321781b9cd112d3aa5",
     "tokenizer.mjs": "6887e94b7eeb5a5e6208da1f9f663acfa6db30833c7300099dc5f8ebc6df1701",
     "tokenizer.json": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
 }
