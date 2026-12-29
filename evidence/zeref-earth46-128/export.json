@@ -1,0 +1,162 @@
+{
+  "base": "9f689ab033dc47ff6f7dcbd7d2978a1b5b00f3672951ff9757cb4ee998043951",
+  "sidecar": "15b748e5ea342450aaf5c49bb62538e6476387e44e7a249c7785b28f1ad04da2",
+  "tau": 0.35661765933036804,
+  "onnx": "a1203d66c047a840325df1c0934174071b29ec6abb85eee2704dd8c91114688c",
+  "size": 102190018,
+  "cases": [
+    {
+      "prompt": "A",
+      "step": 0,
+      "depth": [
+        [
+          1,
+          2,
+          2,
+          2,
+          1,
+          2,
+          2,
+          2,
+          3,
+          2
+        ]
+      ],
+      "logit_error": 1.239776611328125e-05,
+      "fast_error": 2.5494955480098724e-07,
+      "greedy": 386
+    },
+    {
+      "prompt": "A",
+      "step": 1,
+      "depth": [
+        [
+          2
+        ]
+      ],
+      "logit_error": 7.62939453125e-06,
+      "fast_error": 1.601874828338623e-07,
+      "greedy": 425
+    },
+    {
+      "prompt": "A",
+      "step": 2,
+      "depth": [
+        [
+          2
+        ]
+      ],
+      "logit_error": 9.059906005859375e-06,
+      "fast_error": 8.940696716308594e-08,
+      "greedy": 3679
+    },
+    {
+      "prompt": "How do shadows form?",
+      "step": 0,
+      "depth": [
+        [
+          1,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          2
+        ]
+      ],
+      "logit_error": 2.47955322265625e-05,
+      "fast_error": 1.9744038581848145e-07,
+      "greedy": 519
+    },
+    {
+      "prompt": "How do shadows form?",
+      "step": 1,
+      "depth": [
+        [
+          2
+        ]
+      ],
+      "logit_error": 7.152557373046875e-06,
+      "fast_error": 2.3096799850463867e-07,
+      "greedy": 617
+    },
+    {
+      "prompt": "How do shadows form?",
+      "step": 2,
+      "depth": [
+        [
+          2
+        ]
+      ],
+      "logit_error": 7.3909759521484375e-06,
+      "fast_error": 1.9371509552001953e-07,
+      "greedy": 87
+    },
+    {
+      "prompt": "Is this a story or an observation?",
+      "step": 0,
+      "depth": [
+        [
+          1,
+          2,
+          2,
+          2,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3
+        ]
+      ],
+      "logit_error": 2.09808349609375e-05,
+      "fast_error": 1.7695128917694092e-07,
+      "greedy": 224
+    },
+    {
+      "prompt": "Is this a story or an observation?",
+      "step": 1,
+      "depth": [
+        [
+          1
+        ]
+      ],
+      "logit_error": 6.9141387939453125e-06,
+      "fast_error": 2.0919833332300186e-07,
+      "greedy": 957
+    },
+    {
+      "prompt": "Is this a story or an observation?",
+      "step": 2,
+      "depth": [
+        [
+          2
+        ]
+      ],
+      "logit_error": 1.0013580322265625e-05,
+      "fast_error": 1.1920928955078125e-07,
+      "greedy": 2
+    }
+  ],
+  "runtime": "onnx.reference",
+  "release": false,
+  "condition": "absent"
+}

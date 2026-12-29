@@ -147,7 +147,13 @@ def count_world_onboarding_lessons(root: Path) -> int:
     Older checkouts lack both files. A partially present or altered source
     is an integrity failure, never an invented ledger increment.
     """
-    path = root / WORLD_ONBOARDING_REL
+    seen = set()
+    return sum(_count_earth_pack(root, source, seen) for source in
+               (WORLD_ONBOARDING_REL.parent.name, "zeref-world-onboarding-002"))
+
+
+def _count_earth_pack(root, source, prompts):
+    path = root / "evidence" / source / "dialogue.jsonl"
     manifest_path = path.with_name("manifest.json")
     if not path.exists() and not manifest_path.exists():
         return 0
@@ -164,9 +170,8 @@ def count_world_onboarding_lessons(root: Path) -> int:
                 or manifest["train_rows"] != len(rows)
                 or manifest.get("sha256") != hashlib.sha256(raw).hexdigest()):
             raise ValueError("manifest mismatch")
-        prompts = set()
         for row in rows:
-            if (row.get("source") != "zeref-world-onboarding-001"
+            if (row.get("source") != source
                     or row.get("label") != "TAUGHT" or row.get("split") != "train"
                     or row.get("license") != "original"
                     or not isinstance(row.get("user"), str)
@@ -179,7 +184,7 @@ def count_world_onboarding_lessons(root: Path) -> int:
             prompts.add(prompt)
     except (ValueError, TypeError, AttributeError, OSError) as exc:
         raise PromotePinError("invalid world onboarding ledger source") from exc
-    return len(prompts)
+    return len(rows)
 
 
 def count_lived_turns(thread_file: Path) -> int:
