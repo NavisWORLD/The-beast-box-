@@ -624,6 +624,12 @@ PREFERRED_SENSE_MARKERS = {
     "aggression": (("hostile",), ("behavior", "behaviour", "actions")),
     "agonize": (("struggle", "strive"), ("mentally",)),
     "agoraphobic": (("pertaining",), ("agoraphobia",)),
+    # Tranche 18: require the defining feature. A clipped fragment,
+    # an unrelated airbag sense, or a lost exponent must not pass.
+    "airbag": (("automobiles", "automobile", "car", "cars", "vehicle"),
+               ("bag",), ("inflates", "inflate", "inflated", "inflatable")),
+    "angstrom": (("ten-billionth", "10^-10", "10⁻¹⁰"), ("meter", "metre", "meters", "metres")),
+    "amoxicillin": (("antibiotic",),),
 }
 # Niche, technical, or secondary senses that are never the everyday
 # meaning she needs first. Deferred with this reason, never chosen
@@ -722,6 +728,22 @@ def _marker_in(text: str, marker: str) -> bool:
     return re.search(pattern, text.lower()) is not None
 
 
+def _source_plain_text(markup: str) -> str:
+    """Remove non-definition markup before flattening visible text.
+
+    A TemplateStyles stylesheet must not truncate the formula and the rest
+    of its sentence. Keep simple numeric superscripts visibly distinct
+    from baseline digits, so a power of ten never becomes ten meters.
+    More complex scientific notation requires source audit.
+    """
+    text = re.sub(r"<style\b[^>]*>.*?</style\s*>", "", str(markup or ""),
+                  flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<sup\b[^>]*>\s*([+−-]?\d+)\s*</sup\s*>",
+                  lambda match: "^" + match.group(1).replace("−", "-"),
+                  text, flags=re.IGNORECASE)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", text)).split())
+
+
 def select_wiktionary_sense(word: str, payload: dict) -> dict:
     """Choose the everyday sense, deferring wrong senses with reasons.
 
@@ -746,9 +768,7 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
             continue
         for item in sense.get("definitions") or []:
             sense_index += 1
-            raw = re.sub(r"<[^>]+>", "", item.get("definition") or "")
-            raw = html.unescape(raw)
-            raw = " ".join(raw.split()).strip()
+            raw = _source_plain_text(item.get("definition") or "")
             raw = raw.split(".mw-parser-output")[0].strip()
             if not raw:
                 continue
@@ -766,6 +786,11 @@ def select_wiktionary_sense(word: str, payload: dict) -> dict:
                                  "reason": "unbalanced_parentheses"})
                 continue
             text = _clip_definition(raw)
+            if re.search(r"\bwith the formula\.$", text, re.IGNORECASE) or (
+                    " in which when " in text.lower() and text != raw):
+                deferred.append({"definition": raw[:220],
+                                 "reason": "incomplete_clipped_definition"})
+                continue
             entry = {"word": word,
                      "part_of_speech": sense.get("partOfSpeech") or "",
                      "definition": text,
