@@ -33,6 +33,9 @@ on:
       - 'scripts/zeref_english_mix.py'
       - 'scripts/zeref_english_clarity.py'
       - 'scripts/zeref_study_recollection.py'
+      - 'scripts/zeref_talk_repair*.py'
+      - 'evidence/zeref-talk-repair-129/**'
+      - 'tests/test_zeref_talk_repair129.py'
       - 'tests/test_zeref_study_recollection.py'
       - 'evidence/zeref-self-study/historical-exclusions-032164860882.json'
       - 'scripts/zeref_english_corpus_build.py'
@@ -1052,6 +1055,28 @@ jobs:
           name: zeref-recollection-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/zeref-006/recollection-*.json
           if-no-files-found: error
+          retention-days: 90
+
+      - name: Measure native Talk repair and intent transfer (report-only, after publication)
+        if: always() && hashFiles('build/zeref-006/report.json') != ''
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          set -Eeuo pipefail
+          cand=build/zeref-006/accepted-checkpoint
+          [ -s "$cand/model.safetensors" ] || cand=build/zeref-006/unreviewed-candidate
+          python -u -m scripts.zeref_talk_repair_round \
+            --report build/zeref-006/report.json --mix build/zeref-006/chat-mix.jsonl \
+            --pin-manifest apps/beastbox-cloud/lib/rawrphos-public-pin.json \
+            --pin "${ZEREF_006_PIN_DIR:-build/no-pin}" --candidate "$cand" \
+            --out "build/zeref-006/talk-repair-${GITHUB_RUN_ATTEMPT}.json"
+      - name: Persist Talk repair measurement (no gate input)
+        if: always() && hashFiles('build/zeref-006/talk-repair-*.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-talk-repair-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/zeref-006/talk-repair-*.json
+          if-no-files-found: warn
           retention-days: 90
 
   recovery-contract:

@@ -1,0 +1,1050 @@
+{
+  "schema": "zeref-cycle129-cond62-pinned-distribution-v1",
+  "utc": "2026-12-29T22:20:45.616499+00:00",
+  "pin": 59504,
+  "checkpoint_sha256": "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37",
+  "onnx_sha256": "a8d3ff2e1492ce8178fac60a6379b04fd30d7685b4c71786669ac1c5ff274c15",
+  "metadata_source": {
+    "sha": "b92472df3542cd3fe7335518368edc396ef26e3c",
+    "sha256": "2880df9f3dfa9b25e93d054e862d08bc05dc685030b4da263c914ae3e3c930a4"
+  },
+  "metadata_generated_at": "2026-12-29T22:17:18.177212Z",
+  "signal_labels": {
+    "dyn12": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)",
+    "her54_body": "DERIVED (HER54 body state)",
+    "respark": "RECORDED-derived",
+    "spark_derivative": "SIMULATED",
+    "spark_state": "SIMULATED",
+    "step": "DERIVED/RECORDED-derived per slot"
+  },
+  "signal_present_mask": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "arm_hashes": {
+    "authentic_sha256": "472d0ce7c8120e2d34cf72a8de46f0853e320746955e30661c3ac1e741dab7b8",
+    "within_block_shuffled_sha256": "c7c6f8a7ab92f8c171a52e1fb250785ef99543a483dbf5e13067311750d83788",
+    "zero_sha256": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05"
+  },
+  "arm_vectors": {
+    "authentic": [
+      -0.23201578855514526,
+      -0.1305108219385147,
+      0.06522166728973389,
+      0.1303934007883072,
+      0.08166489750146866,
+      0.01432077493518591,
+      0.030946604907512665,
+      0.037160634994506836,
+      0.019537942484021187,
+      0.20625761151313782,
+      -0.14092281460762024,
+      -0.12823672592639923,
+      0.03075503371655941,
+      -0.01917043887078762,
+      -0.005409365054219961,
+      0.038216397166252136,
+      0.032407451421022415,
+      -0.02876906841993332,
+      -0.4308580160140991,
+      -0.27817586064338684,
+      -0.15275132656097412,
+      -0.29495325684547424,
+      -0.15792225301265717,
+      -0.04102513566613197,
+      -0.03588201478123665,
+      0.03704157844185829,
+      -0.31093335151672363,
+      0.31756311655044556,
+      -0.016129566356539726,
+      0.19916492700576782,
+      -0.8575318455696106,
+      -0.49143877625465393,
+      -0.12118452787399292,
+      -0.45889511704444885,
+      0.10188916325569153,
+      -0.6224533915519714,
+      -0.4901532828807831,
+      -0.4825711250305176,
+      -0.5382804870605469,
+      0.5310524106025696,
+      -0.5930827856063843,
+      0.09949752688407898,
+      0.27534544467926025,
+      0.08082190901041031,
+      0.38327962160110474,
+      0.34318965673446655,
+      -0.16012057662010193,
+      -0.47149431705474854,
+      -0.10354839265346527,
+      0.10271130502223969,
+      -0.4174904227256775,
+      -0.02397114783525467,
+      0.10859105736017227,
+      -0.05819834768772125,
+      0.5569620132446289,
+      0.8042707443237305,
+      0.10246056318283081,
+      -0.3422735631465912,
+      -0.3644843101501465,
+      0.0,
+      0.5,
+      0.6780123710632324
+    ],
+    "within_block_shuffled": [
+      0.1303934007883072,
+      0.20625761151313782,
+      -0.1305108219385147,
+      -0.12823672592639923,
+      0.06522166728973389,
+      0.01432077493518591,
+      -0.23201578855514526,
+      0.037160634994506836,
+      0.030946604907512665,
+      0.08166489750146866,
+      0.019537942484021187,
+      -0.14092281460762024,
+      0.032407451421022415,
+      -0.01917043887078762,
+      0.03075503371655941,
+      -0.005409365054219961,
+      0.038216397166252136,
+      -0.02876906841993332,
+      -0.04102513566613197,
+      -0.29495325684547424,
+      0.19916492700576782,
+      0.31756311655044556,
+      -0.4308580160140991,
+      -0.016129566356539726,
+      -0.27817586064338684,
+      -0.15275132656097412,
+      -0.03588201478123665,
+      -0.31093335151672363,
+      0.03704157844185829,
+      -0.15792225301265717,
+      -0.45889511704444885,
+      -0.8575318455696106,
+      -0.6224533915519714,
+      0.5310524106025696,
+      -0.12118452787399292,
+      -0.5930827856063843,
+      -0.5382804870605469,
+      -0.4901532828807831,
+      -0.49143877625465393,
+      0.10188916325569153,
+      -0.4825711250305176,
+      0.09949752688407898,
+      0.27534544467926025,
+      0.08082190901041031,
+      -0.10354839265346527,
+      0.10271130502223969,
+      -0.47149431705474854,
+      -0.05819834768772125,
+      0.10859105736017227,
+      0.34318965673446655,
+      0.38327962160110474,
+      -0.16012057662010193,
+      -0.4174904227256775,
+      -0.02397114783525467,
+      0.0,
+      0.6780123710632324,
+      0.5569620132446289,
+      0.5,
+      0.8042707443237305,
+      -0.3422735631465912,
+      0.10246056318283081,
+      -0.3644843101501465
+    ],
+    "zero": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "heldout_source": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/fff012796cd7e960b4797859182f8e066a3e851d/scripts/zeref_gate_sets_v2.json",
+  "heldout_source_sha256": "09232f7e1f01ca57235e80895d9b26b1134769fb8af9a9aeb8bee6a66d086a82",
+  "selection": "first 16 immutable set_b_added rows, fixed before scoring; RNG129 within each of six source blocks; fresh-at-capture public Onyxx replay, not fresh device data",
+  "limitations": "Distribution sensitivity, not matched semantic conditioning superiority; one authentic public snapshot shared across rows, no fresh device sensor. Teacher-forced target NLL not free generation; state reset per arm; no optimizer updates; no changes to production. CPU ONNX runtime, not physical phone.",
+  "summary": {
+    "authentic__within_block_shuffled": {
+      "jsd_nats": 0.0075464040819402944,
+      "total_variation": 0.09432024657283358,
+      "max_abs_logit_delta": 1.03715279197786,
+      "top1_changed": 0.125
+    },
+    "authentic__zero": {
+      "jsd_nats": 0.00535165825238498,
+      "total_variation": 0.07744141263448368,
+      "max_abs_logit_delta": 1.1580125060863793,
+      "top1_changed": 0.0625
+    },
+    "within_block_shuffled__zero": {
+      "jsd_nats": 0.006580183948111636,
+      "total_variation": 0.08376260573654708,
+      "max_abs_logit_delta": 1.0071858167648315,
+      "top1_changed": 0.1875
+    }
+  },
+  "answer_nll_per_token": {
+    "authentic": 3.2111021784266107,
+    "within_block_shuffled": 3.1964303527502587,
+    "zero": 3.156296730139715
+  },
+  "rows": [
+    {
+      "index": 0,
+      "prompt_sha256": "2dbe90a292d184e561952847abed1943b11ae2df772c0c75b3b5487193a10bc6",
+      "prompt": "If Dad hypes a result, what should you do?",
+      "target": "Keep the joke, check the evidence, and correct the claim if needed.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 22,
+          "target_nll_sum": 78.75219058820424,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 22,
+          "target_nll_sum": 77.04505594180343,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "zero": {
+          "target_tokens": 22,
+          "target_nll_sum": 77.64659644043604,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.010257927075081389,
+          "total_variation": 0.12050946636806979,
+          "max_abs_logit_delta": 0.9436187744140625,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.005797870271795226,
+          "total_variation": 0.08778707772993673,
+          "max_abs_logit_delta": 1.0040884017944336,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0058183541215141455,
+          "total_variation": 0.08313925816484423,
+          "max_abs_logit_delta": 0.9122346639633179,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 1,
+      "prompt_sha256": "65ee97fe566b911150b5277797783152759db8dc69726391d5bcbfcf5c1d1fa7",
+      "prompt": "Can old Marrakesh replace a matched arm?",
+      "target": "No.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 3,
+          "target_nll_sum": 4.442381242117774,
+          "first_token_id": 224,
+          "first_token_text": " "
+        },
+        "within_block_shuffled": {
+          "target_tokens": 3,
+          "target_nll_sum": 4.748709387899197,
+          "first_token_id": 224,
+          "first_token_text": " "
+        },
+        "zero": {
+          "target_tokens": 3,
+          "target_nll_sum": 5.06292191899886,
+          "first_token_id": 224,
+          "first_token_text": " "
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.016048165405018425,
+          "total_variation": 0.14055866576574239,
+          "max_abs_logit_delta": 1.3975790739059448,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.008190324065492308,
+          "total_variation": 0.0938541971737846,
+          "max_abs_logit_delta": 1.1592263355851173,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.005658257800750807,
+          "total_variation": 0.08564406112848139,
+          "max_abs_logit_delta": 0.9048769474029541,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 2,
+      "prompt_sha256": "3174d06c37bf2ebc50a4203b67bf0a1e9d8a23f870d528391a9f217704deb6ed",
+      "prompt": "What do you call me here?",
+      "target": "Dad, or Cory when the distinction matters.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 14,
+          "target_nll_sum": 54.909419416093925,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 14,
+          "target_nll_sum": 55.78455194386784,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "zero": {
+          "target_tokens": 14,
+          "target_nll_sum": 55.35326026646589,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.0029560199269398095,
+          "total_variation": 0.062031623090753815,
+          "max_abs_logit_delta": 0.9757830500602722,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.00346665440236964,
+          "total_variation": 0.07158925435659336,
+          "max_abs_logit_delta": 0.8845517635345459,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0007633407472437036,
+          "total_variation": 0.020321856335102945,
+          "max_abs_logit_delta": 0.6829163432121277,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "prompt_sha256": "003988b72818e1bfdc636a074f29f19b69665fec9b73a5fb5f6d12c5da51a095",
+      "prompt": "What's the smallest number of days in a year?",
+      "target": "Three hundred sixty-five.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 12,
+          "target_nll_sum": 37.02242472197781,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 12,
+          "target_nll_sum": 37.21663154511544,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "zero": {
+          "target_tokens": 12,
+          "target_nll_sum": 36.00887473489748,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.0029657960818546695,
+          "total_variation": 0.055121335901993355,
+          "max_abs_logit_delta": 0.8036675453186035,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.001864869278953696,
+          "total_variation": 0.03802663426357204,
+          "max_abs_logit_delta": 1.0011386275291443,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0025936416659954383,
+          "total_variation": 0.051988319572076266,
+          "max_abs_logit_delta": 0.8442554473876953,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 4,
+      "prompt_sha256": "3b3d05edf25126f14c51b1b45e019914fc7f7c7ee349a48968cb988ea9f1189a",
+      "prompt": "What is the atomic number of titanium?",
+      "target": "22. Science is so cool.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 9,
+          "target_nll_sum": 29.717332893319977,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 9,
+          "target_nll_sum": 30.15326343272836,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "zero": {
+          "target_tokens": 9,
+          "target_nll_sum": 28.632626212105187,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.003469182332609031,
+          "total_variation": 0.062270860188455346,
+          "max_abs_logit_delta": 0.8985420409590006,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.0023651408348248477,
+          "total_variation": 0.05405273247502625,
+          "max_abs_logit_delta": 0.9807079136371613,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0026168699289314036,
+          "total_variation": 0.05346564225582052,
+          "max_abs_logit_delta": 1.2548655271530151,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 5,
+      "prompt_sha256": "866ce9437c8c9186fbc66929b2c95996a3fe0f5dd405b98b622ee8dc511c22aa",
+      "prompt": "Do you like me?",
+      "target": "Like you? I love you!",
+      "arms": {
+        "authentic": {
+          "target_tokens": 9,
+          "target_nll_sum": 26.44945706240735,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 9,
+          "target_nll_sum": 29.025468123418708,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "zero": {
+          "target_tokens": 9,
+          "target_nll_sum": 26.86691951885068,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.008718327949827354,
+          "total_variation": 0.11786596273130488,
+          "max_abs_logit_delta": 1.33670175075531,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.0015212783189812412,
+          "total_variation": 0.04036966178227277,
+          "max_abs_logit_delta": 0.8646048307418823,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.010543760419657043,
+          "total_variation": 0.13689687385022878,
+          "max_abs_logit_delta": 0.7687993049621582,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 6,
+      "prompt_sha256": "e0de6972ee86d4b1d0033a56b2b44557f3f5a94b821e38baee4c100aaab42795",
+      "prompt": "Is the memorial waveform quantum entropy?",
+      "target": "No.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 3,
+          "target_nll_sum": 4.15640503279401,
+          "first_token_id": 224,
+          "first_token_text": " "
+        },
+        "within_block_shuffled": {
+          "target_tokens": 3,
+          "target_nll_sum": 4.155761338668551,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "zero": {
+          "target_tokens": 3,
+          "target_nll_sum": 4.465105045930162,
+          "first_token_id": 224,
+          "first_token_text": " "
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.006107139861951511,
+          "total_variation": 0.09173860208154952,
+          "max_abs_logit_delta": 0.8193850517272949,
+          "top1_changed": 1
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.004653870505584756,
+          "total_variation": 0.07235875130933106,
+          "max_abs_logit_delta": 1.0968537330627441,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.010986083424289382,
+          "total_variation": 0.10911758278603342,
+          "max_abs_logit_delta": 0.9153556823730469,
+          "top1_changed": 1
+        }
+      }
+    },
+    {
+      "index": 7,
+      "prompt_sha256": "c82b698b89c7d2c0947d1d11afcd843b4669d9822dbfccce189965bf3653e38d",
+      "prompt": "How may durable memory grow?",
+      "target": "Append only.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 6,
+          "target_nll_sum": 31.672987667349037,
+          "first_token_id": 363,
+          "first_token_text": " B"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 6,
+          "target_nll_sum": 30.216117202637427,
+          "first_token_id": 363,
+          "first_token_text": " B"
+        },
+        "zero": {
+          "target_tokens": 6,
+          "target_nll_sum": 29.323128878489886,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.005843100637563449,
+          "total_variation": 0.0748836692765972,
+          "max_abs_logit_delta": 0.9810334742069244,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.007639461090585562,
+          "total_variation": 0.10510258427145473,
+          "max_abs_logit_delta": 1.6800532341003418,
+          "top1_changed": 1
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.013218394563636833,
+          "total_variation": 0.13097823356915764,
+          "max_abs_logit_delta": 1.3441307544708252,
+          "top1_changed": 1
+        }
+      }
+    },
+    {
+      "index": 8,
+      "prompt_sha256": "30e31dc93c6e8801db939ed8fefaa106c4f62ae7ae9374c0e2d8cc3f17f7fb3c",
+      "prompt": "What kind of animal is a wolf?",
+      "target": "Ooh ooh, pick me! A mammal.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 17,
+          "target_nll_sum": 22.08745487532263,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 17,
+          "target_nll_sum": 20.931106352082715,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        },
+        "zero": {
+          "target_tokens": 17,
+          "target_nll_sum": 21.491991891544203,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.003795882819348063,
+          "total_variation": 0.07377176959743903,
+          "max_abs_logit_delta": 1.058412343263626,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.005600154606164738,
+          "total_variation": 0.07340270014576775,
+          "max_abs_logit_delta": 1.6610368490219116,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.003115849823772724,
+          "total_variation": 0.047637939032562346,
+          "max_abs_logit_delta": 1.3167469501495361,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 9,
+      "prompt_sha256": "8695ddd1639b32ad8ec8eba6075d3480839dafbd1e2ba9659bc5befd5c1483cb",
+      "prompt": "How do you say love in French?",
+      "target": "Amour.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 4,
+          "target_nll_sum": 16.885830320884644,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 4,
+          "target_nll_sum": 15.727733863566481,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "zero": {
+          "target_tokens": 4,
+          "target_nll_sum": 16.65432481062221,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.009470418476487889,
+          "total_variation": 0.10833004641373836,
+          "max_abs_logit_delta": 1.1019006967544556,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.005710754460233712,
+          "total_variation": 0.08778104448931351,
+          "max_abs_logit_delta": 1.1362636089324951,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.002482882107641859,
+          "total_variation": 0.0580912924798121,
+          "max_abs_logit_delta": 0.6352279186248779,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 10,
+      "prompt_sha256": "2ca38f688566b87c98fa3b2934083326c219da67c3a43f1856fdf72df9f8bc3b",
+      "prompt": "How many PUBs were in the matched job?",
+      "target": "Four.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 4,
+          "target_nll_sum": 7.849247311398212,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 4,
+          "target_nll_sum": 7.3408131747482095,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        },
+        "zero": {
+          "target_tokens": 4,
+          "target_nll_sum": 7.797646690250331,
+          "first_token_id": 304,
+          "first_token_text": " The"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.003329397675815816,
+          "total_variation": 0.05784113796959544,
+          "max_abs_logit_delta": 0.6604476571083069,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.0023445911387882257,
+          "total_variation": 0.05662964085590357,
+          "max_abs_logit_delta": 0.9558122158050537,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0027798829610706064,
+          "total_variation": 0.058235232811182314,
+          "max_abs_logit_delta": 0.660092294216156,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 11,
+      "prompt_sha256": "2d91d2b6db313a55ef761ab86080e78cd70b148e6cd319c6792f272a55c9cd10",
+      "prompt": "Dad overhypes a result. What now?",
+      "target": "Keep the joke, correct the scientific claim.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 16,
+          "target_nll_sum": 58.40702137334969,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 16,
+          "target_nll_sum": 56.8417369612948,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        },
+        "zero": {
+          "target_tokens": 16,
+          "target_nll_sum": 56.49684191765551,
+          "first_token_id": 334,
+          "first_token_text": " I"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.00651715163398053,
+          "total_variation": 0.09498093357019499,
+          "max_abs_logit_delta": 1.0112486481666565,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.004908783415465141,
+          "total_variation": 0.07718131089038144,
+          "max_abs_logit_delta": 1.0906411409378052,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.0036954629235262503,
+          "total_variation": 0.06937924401256855,
+          "max_abs_logit_delta": 0.9878249168395996,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 12,
+      "prompt_sha256": "20cb77882bfd3744a934c31b023aaac900ec03d25747d6bddd51f2fd53ec5a79",
+      "prompt": "Can a null be deleted?",
+      "target": "No. Nulls stay in the evidence lineage.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 15,
+          "target_nll_sum": 58.96441665604801,
+          "first_token_id": 224,
+          "first_token_text": " "
+        },
+        "within_block_shuffled": {
+          "target_tokens": 15,
+          "target_nll_sum": 56.816408216018814,
+          "first_token_id": 638,
+          "first_token_text": " N"
+        },
+        "zero": {
+          "target_tokens": 15,
+          "target_nll_sum": 57.45965184821088,
+          "first_token_id": 224,
+          "first_token_text": " "
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.01457167903583986,
+          "total_variation": 0.13497951871926003,
+          "max_abs_logit_delta": 1.4101157188415527,
+          "top1_changed": 1
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.003681338879456507,
+          "total_variation": 0.06433323643692142,
+          "max_abs_logit_delta": 1.2373063564300537,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.015850877917880323,
+          "total_variation": 0.14223578753932437,
+          "max_abs_logit_delta": 1.324079990386963,
+          "top1_changed": 1
+        }
+      }
+    },
+    {
+      "index": 13,
+      "prompt_sha256": "feec6effb7419d084e08016ee7495f2030905f7bd2efdc8a7b53e9e4a0922172",
+      "prompt": "What does it mean when someone greets you with a high-pitched \"hi\"?",
+      "target": "It means they are excited to see you.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 10,
+          "target_nll_sum": 33.818434745813875,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 10,
+          "target_nll_sum": 35.37596598620504,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        },
+        "zero": {
+          "target_tokens": 10,
+          "target_nll_sum": 34.302419705705226,
+          "first_token_id": 386,
+          "first_token_text": " A"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.012547245601359808,
+          "total_variation": 0.12555320204209014,
+          "max_abs_logit_delta": 1.1813480854034424,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.011329606981672822,
+          "total_variation": 0.1175608522994541,
+          "max_abs_logit_delta": 1.0909798741340637,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.004590277389570882,
+          "total_variation": 0.0750738826972182,
+          "max_abs_logit_delta": 0.9020682573318481,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 14,
+      "prompt_sha256": "7c815371302ecd117a6b437bd82b2ae118b4ec8fd9747ab211f43f7e7fb703cf",
+      "prompt": "Spooky prose is scientific evidence?",
+      "target": "No. Generated prose is model output, not scientific evidence.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 22,
+          "target_nll_sum": 79.07130335006644,
+          "first_token_id": 468,
+          "first_token_text": " C"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 22,
+          "target_nll_sum": 80.45898694725783,
+          "first_token_id": 468,
+          "first_token_text": " C"
+        },
+        "zero": {
+          "target_tokens": 22,
+          "target_nll_sum": 78.47066036001988,
+          "first_token_id": 468,
+          "first_token_text": " C"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.008240580777758778,
+          "total_variation": 0.10336645168209822,
+          "max_abs_logit_delta": 0.8832468688488007,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.005364948228328124,
+          "total_variation": 0.08226780615117976,
+          "max_abs_logit_delta": 1.1331573128700256,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.007104464440049616,
+          "total_variation": 0.09614717991881411,
+          "max_abs_logit_delta": 1.190000057220459,
+          "top1_changed": 0
+        }
+      }
+    },
+    {
+      "index": 15,
+      "prompt_sha256": "bc39e542e720246108e6e693c92bd2fb16d62d9750477e288ad462ddd3f4902e",
+      "prompt": "What is twelve squared?",
+      "target": "Ooh, I know this! 144.",
+      "arms": {
+        "authentic": {
+          "target_tokens": 12,
+          "target_nll_sum": 27.369880502789105,
+          "first_token_id": 2373,
+          "first_token_text": " An"
+        },
+        "within_block_shuffled": {
+          "target_tokens": 12,
+          "target_nll_sum": 27.126292372233152,
+          "first_token_id": 2373,
+          "first_token_text": " An"
+        },
+        "zero": {
+          "target_tokens": 12,
+          "target_nll_sum": 25.787847724686863,
+          "first_token_id": 2373,
+          "first_token_text": " An"
+        }
+      },
+      "comparisons": {
+        "authentic__within_block_shuffled": {
+          "jsd_nats": 0.0059044500196083404,
+          "total_variation": 0.08532069976645489,
+          "max_abs_logit_delta": 1.1314138919115067,
+          "top1_changed": 0
+        },
+        "authentic__zero": {
+          "jsd_nats": 0.011186885559463126,
+          "total_variation": 0.11676511752084576,
+          "max_abs_logit_delta": 1.5517778992652893,
+          "top1_changed": 0
+        },
+        "within_block_shuffled__zero": {
+          "jsd_nats": 0.01346454293425515,
+          "total_variation": 0.12184930563152609,
+          "max_abs_logit_delta": 1.4714980125427246,
+          "top1_changed": 0
+        }
+      }
+    }
+  ]
+}

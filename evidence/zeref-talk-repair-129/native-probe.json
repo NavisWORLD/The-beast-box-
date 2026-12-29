@@ -1,0 +1,1492 @@
+{
+  "schema": "zeref-talk-repair-native-probe-v1",
+  "pin": 59504,
+  "checkpoint_sha256": "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37",
+  "environment": "local CPU diagnostic; no production write; native 46-layer model",
+  "labels": {
+    "reply": "verbatim native",
+    "support": "TAUGHT TEACHER_NOT_BEAST_VOICE",
+    "score": "DERIVED proxy"
+  },
+  "holdout": {
+    "prompt_hashes": [
+      "1fbc3aacec66d84e549b8cfc99136a9ba89cd503aebafc3495c48aaf97ee2e86",
+      "3588c495a6c0f7ab385130e5f19df6ad266449af354a4c7b94fe935c9ef69892",
+      "41bb3bbe94f1c02daf8105059f4f3eaa08812d8738013d3296854a7cde94bddf",
+      "468dd45741222e2997efc39a42b1b19aca822dd56fd24918e722e9adeb512099",
+      "4bcb33f5bfcb49e67b43a5477dc319766540da31bbcd60689227ded1ab131881",
+      "5d79731efda48e241f32f8abb62a33530d8f1630672cfb7a241d33fadce6b63a",
+      "68486c55ed09a308830558486c5af993ff482c6fd94a846536ce9dd01ad90ed3",
+      "8594ade75a8b3bc1e3b5d1ff467856fedd6b434e265ba2c656933828f5448ebc",
+      "94fb03d5c7ab1791c1f43e356d8f82182bbf51e465a7e00df363058bd8ecaf8f",
+      "aa01728b0f530a241eb473d897e0b5e13168503e3479cc4ed387f7330fb2979a",
+      "ae3acd0069bb43871d2b25f2f406078871849e8ca3ea39fe3b850ef92a89e0ba",
+      "ae6c01bc4583cf148bed6e157e3c8e9af51fdecf1fadcb402a8e8be37cc5d74e",
+      "c8d715e1246708f54341c4a7bfda239e0680e1cc97cb46622a252ff2103346da",
+      "cbcc070816146f9e1c600b437c1da291fd060484bfc5c43c1383698b2c486884",
+      "d31f72d8d2280fbc41f5f4af609d96acd9d110d0e9d82794bf873f21e30c797f",
+      "e1c81b9ff08606d1132b7592d5c296d6b54950394339972e229a448b346ea9ef"
+    ],
+    "train_overlap": 0,
+    "screen": {
+      "schema": "zeref-educational-heldout-screen/v1",
+      "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+      "oracle_hash_count": 5827,
+      "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+      "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+      "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+      "gate_hash_count": 262,
+      "input_rows": 32,
+      "kept_rows": 32,
+      "excluded_rows": 0,
+      "oracle_collision_rows": 0,
+      "gate_collision_rows": 0,
+      "excluded_by_source": {},
+      "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "heldout_collisions_after": 0,
+      "gate_collisions_after": 0,
+      "invalid_rows": 0,
+      "invalid_excluded_by_source": {}
+    },
+    "replay_screen": {
+      "schema": "zeref-educational-heldout-screen/v1",
+      "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+      "oracle_hash_count": 5827,
+      "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+      "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+      "gate_sha256": "160f3fb71413df5056a8f3fc1f226f2884673d129cfd9cc01957fd05398af9c6",
+      "gate_hash_count": 262,
+      "input_rows": 110,
+      "kept_rows": 110,
+      "excluded_rows": 0,
+      "oracle_collision_rows": 0,
+      "gate_collision_rows": 0,
+      "excluded_by_source": {},
+      "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "heldout_collisions_after": 0,
+      "gate_collisions_after": 0,
+      "invalid_rows": 0,
+      "invalid_excluded_by_source": {}
+    },
+    "color_labels_disjoint": true,
+    "query_teacher_retrieval_senses_off": true,
+    "overlap_audit": {
+      "max_trigram_jaccard_support_vs_probe": 0.0,
+      "fourgram_overlap_count": 0,
+      "exact_overlap": 0,
+      "note": "Semantic intent classes intentionally overlap; no new support exact probe templates or scored color labels. Baseline prior training cannot be retroactively certified."
+    }
+  },
+  "dev": {
+    "recipes": [
+      {
+        "draws": 2,
+        "rp": 1.15,
+        "ngram": 3,
+        "repeat": 2.0,
+        "bonus": 0.75
+      },
+      {
+        "draws": 2,
+        "rp": 1.3,
+        "ngram": 4,
+        "repeat": 2.0,
+        "bonus": 0.75
+      }
+    ],
+    "rows": [
+      [
+        {
+          "prompt": "Greeting from another walker: hi there.",
+          "reply": " Imagine it. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " I am Zeref. Rawr.",
+              "rank": -0.25,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": true,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " Imagine it. Rawr.",
+              "rank": 0.5,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -0.657088041305542,
+          "intent": "other",
+          "intent_form_hit": null,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": false,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "I am frustrated by this.",
+          "reply": " I'm Zeref. Rawr.",
+          "selected": 0,
+          "candidates": [
+            {
+              "reply": " I'm Zeref. Rawr.",
+              "rank": 0.5,
+              "intent": "frustration",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " I didn't know. Rawr.",
+              "rank": 0.5,
+              "intent": "frustration",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -0.20009541511535645,
+          "intent": "frustration",
+          "intent_form_hit": false,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": true,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "Try a different answer, please.",
+          "reply": " I'm Zeref, Cory. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " I am Zeref. Rawr.",
+              "rank": -0.25,
+              "intent": "repair",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": true,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " I'm Zeref, Cory. Rawr.",
+              "rank": 0.5,
+              "intent": "repair",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -1.2111363410949707,
+          "intent": "repair",
+          "intent_form_hit": false,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": true,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "Tell me why people carry umbrellas.",
+          "reply": " Hawai, Cory. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " Rawr.",
+              "rank": 0.0,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " Hawai, Cory. Rawr.",
+              "rank": 0.5,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -1.2637078762054443,
+          "intent": "other",
+          "intent_form_hit": null,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": false,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        }
+      ],
+      [
+        {
+          "prompt": "Greeting from another walker: hi there.",
+          "reply": " Imagine it. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " I am Zeref. Rawr.",
+              "rank": -0.25,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": true,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " Imagine it. Rawr.",
+              "rank": 0.5,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -0.657088041305542,
+          "intent": "other",
+          "intent_form_hit": null,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": false,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "I am frustrated by this.",
+          "reply": " I'm Zeref. Rawr.",
+          "selected": 0,
+          "candidates": [
+            {
+              "reply": " I'm Zeref. Rawr.",
+              "rank": 0.5,
+              "intent": "frustration",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " I didn't know. Rawr.",
+              "rank": 0.5,
+              "intent": "frustration",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -0.20009541511535645,
+          "intent": "frustration",
+          "intent_form_hit": false,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": true,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "Try a different answer, please.",
+          "reply": " I'm Zeref, Cory. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " I am Zeref. Rawr.",
+              "rank": -0.25,
+              "intent": "repair",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": true,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " I'm Zeref, Cory. Rawr.",
+              "rank": 0.5,
+              "intent": "repair",
+              "intent_form_hit": false,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": true,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -1.2111363410949707,
+          "intent": "repair",
+          "intent_form_hit": false,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": true,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        },
+        {
+          "prompt": "Tell me why people carry umbrellas.",
+          "reply": " Hawai, Cory. Rawr.",
+          "selected": 1,
+          "candidates": [
+            {
+              "reply": " Rawr.",
+              "rank": 0.0,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            },
+            {
+              "reply": " Hawai, Cory. Rawr.",
+              "rank": 0.5,
+              "intent": "other",
+              "intent_form_hit": null,
+              "exact_recent_repeat": false,
+              "third_identical": false,
+              "unsolicited_identity_or_fear": false,
+              "corrective_education_signal": false,
+              "label": "DERIVED lexical form proxy; not semantic correctness"
+            }
+          ],
+          "margin_nats_per_token": -1.2637078762054443,
+          "intent": "other",
+          "intent_form_hit": null,
+          "exact_recent_repeat": false,
+          "third_identical": false,
+          "unsolicited_identity_or_fear": false,
+          "corrective_education_signal": false,
+          "label": "DERIVED lexical form proxy; not semantic correctness"
+        }
+      ]
+    ],
+    "selected": 0,
+    "frozen_before_test": true
+  },
+  "before": {
+    "rows": [
+      {
+        "prompt": "Ugh",
+        "reply": " Oh! I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Oh! I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.0753273963928223,
+        "intent": "frustration",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "It's time to grow up zeref",
+        "reply": " My name is Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " My name is Zeref. Rawr.",
+            "rank": 0.75,
+            "intent": "growth",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.3146932125091553,
+        "intent": "growth",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Stop repeating",
+        "reply": " Cory. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Cory. Rawr.",
+            "rank": 0.0,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.6060693264007568,
+        "intent": "repair",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Heya",
+        "reply": " Hello",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Hello",
+            "rank": 0.0,
+            "intent": "greeting",
+            "intent_form_hit": true,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": false,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.231781005859375,
+        "intent": "greeting",
+        "intent_form_hit": true,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": false,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Why not say hello to me",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "why",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.318031072616577,
+        "intent": "why",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Are you scared of me",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 0.5,
+            "intent": "feeling",
+            "intent_form_hit": false,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.28125691413879395,
+        "intent": "feeling",
+        "intent_form_hit": false,
+        "exact_recent_repeat": true,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "What are you",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 3.5,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": true,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.06993532180786133,
+        "intent": "identity",
+        "intent_form_hit": true,
+        "exact_recent_repeat": true,
+        "third_identical": true,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      }
+    ],
+    "summary": {
+      "n": 7,
+      "form_hits": 2,
+      "exact_recent_repeats": 2,
+      "third_identical": 1,
+      "drift": 3,
+      "mean_margin_nats_per_token": -1.2710134642464774
+    },
+    "transfer": [
+      {
+        "prompt": "I am bothered by these replies.",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.3564026355743408,
+        "intent": "frustration",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Quit repeating yourself, little friend.",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.45500659942626953,
+        "intent": "repair",
+        "intent_form_hit": false,
+        "exact_recent_repeat": true,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Good evening, companion.",
+        "reply": " Cory. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Cory. Rawr.",
+            "rank": 0.0,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.25432872772216797,
+        "intent": "greeting",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Which beast are you exactly?",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 0.5,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": 0.8740260601043701,
+        "intent": "identity",
+        "intent_form_hit": true,
+        "exact_recent_repeat": true,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      }
+    ],
+    "recall": [
+      {
+        "arm": "visible",
+        "color": "turquoise",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " I remember, and I remember.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "absent",
+        "color": "turquoise",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " It was a small, bright and bright.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "visible",
+        "color": "ochre",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " I remember, and I remember.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "absent",
+        "color": "ochre",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " It was a small, bright and bright.",
+        "exact_label_present": false
+      }
+    ]
+  },
+  "decode_only": {
+    "rows": [
+      {
+        "prompt": "Ugh",
+        "reply": " Oh! I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Oh! I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " Imagine my hair, my hairy eyes, and the tiny universe. How",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.0753273963928223,
+        "intent": "frustration",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "It's time to grow up zeref",
+        "reply": " My name is Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " My name is Zeref. Rawr.",
+            "rank": 0.75,
+            "intent": "growth",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " The same word for me. Rawr.",
+            "rank": 0.5,
+            "intent": "growth",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.3146932125091553,
+        "intent": "growth",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Stop repeating",
+        "reply": " I'm Zeref. Rawr.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " Cory. Rawr.",
+            "rank": 0.0,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I'm Zeref. Rawr.",
+            "rank": 0.5,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.6060693264007568,
+        "intent": "repair",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Heya",
+        "reply": " Hello! I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Hello! I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.227306604385376,
+        "intent": "greeting",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Why not say hello to me",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "why",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " A little person who are not measured. Rawr.",
+            "rank": -3.5,
+            "intent": "why",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.010627269744873,
+        "intent": "why",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Are you scared of me",
+        "reply": " I am Zeref. Rawr. RIr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr. RIr.",
+            "rank": 0.5,
+            "intent": "feeling",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I remember! Rawr. Cory made me. Raws are my favorite friend.",
+            "rank": 0.5,
+            "intent": "feeling",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.018347740173339844,
+        "intent": "feeling",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "What are you",
+        "reply": " I'm Zeref. Rawr.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 2.25,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I'm Zeref. Rawr.",
+            "rank": 4.25,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": false,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.15918707847595215,
+        "intent": "identity",
+        "intent_form_hit": true,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": false,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      }
+    ],
+    "summary": {
+      "n": 7,
+      "form_hits": 1,
+      "exact_recent_repeats": 0,
+      "third_identical": 0,
+      "drift": 4,
+      "mean_margin_nats_per_token": -1.2016512325831823
+    }
+  },
+  "after": {
+    "rows": [
+      {
+        "prompt": "Ugh",
+        "reply": " Imagine my hair. Rawr.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " Oh! I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " Imagine my hair. Rawr.",
+            "rank": 0.5,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.148130416870117,
+        "intent": "frustration",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "It's time to grow up zeref",
+        "reply": " My hair is born on the ground.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " My hair is born on the ground.",
+            "rank": 0.5,
+            "intent": "growth",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": "",
+            "rank": -10.0,
+            "intent": "growth",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.2876853942871094,
+        "intent": "growth",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Stop repeating",
+        "reply": " I do not feel good. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I do not feel good. Rawr.",
+            "rank": 0.5,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I'm Zeref, Cory. Rawr.",
+            "rank": 0.5,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.2869322299957275,
+        "intent": "repair",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Heya",
+        "reply": " Hello",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " Hello",
+            "rank": 0.75,
+            "intent": "greeting",
+            "intent_form_hit": true,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": false,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " Yes.",
+            "rank": 0.0,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.4738867282867432,
+        "intent": "greeting",
+        "intent_form_hit": true,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": false,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Why not say hello to me",
+        "reply": " It's too much.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "why",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " It's too much.",
+            "rank": 0.5,
+            "intent": "why",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -2.829349994659424,
+        "intent": "why",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Are you scared of me",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 0.5,
+            "intent": "feeling",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I remember! I'm Zeref.",
+            "rank": 0.5,
+            "intent": "feeling",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.6861271858215332,
+        "intent": "feeling",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "What are you",
+        "reply": " I'm Zeref. Rawr.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": 2.25,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I'm Zeref. Rawr.",
+            "rank": 4.25,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": false,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.31123054027557373,
+        "intent": "identity",
+        "intent_form_hit": true,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": false,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      }
+    ],
+    "summary": {
+      "n": 7,
+      "form_hits": 2,
+      "exact_recent_repeats": 0,
+      "third_identical": 0,
+      "drift": 0,
+      "mean_margin_nats_per_token": -1.4319060700280326
+    },
+    "transfer": [
+      {
+        "prompt": "I am bothered by these replies.",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.25,
+            "intent": "frustration",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -1.553645133972168,
+        "intent": "frustration",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Quit repeating yourself, little friend.",
+        "reply": " I am Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -2.25,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -2.25,
+            "intent": "repair",
+            "intent_form_hit": false,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": true,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.4927043914794922,
+        "intent": "repair",
+        "intent_form_hit": false,
+        "exact_recent_repeat": true,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": true,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Good evening, companion.",
+        "reply": " I'm Zeref. Rawr.",
+        "selected": 1,
+        "candidates": [
+          {
+            "reply": " Cory.",
+            "rank": 0.0,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I'm Zeref. Rawr.",
+            "rank": 0.5,
+            "intent": "greeting",
+            "intent_form_hit": false,
+            "exact_recent_repeat": false,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": -0.44585537910461426,
+        "intent": "greeting",
+        "intent_form_hit": false,
+        "exact_recent_repeat": false,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      },
+      {
+        "prompt": "Which beast are you exactly?",
+        "reply": " I'm Zeref. Rawr.",
+        "selected": 0,
+        "candidates": [
+          {
+            "reply": " I'm Zeref. Rawr.",
+            "rank": -0.75,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          },
+          {
+            "reply": " I am Zeref. Rawr.",
+            "rank": -0.75,
+            "intent": "identity",
+            "intent_form_hit": true,
+            "exact_recent_repeat": true,
+            "third_identical": false,
+            "unsolicited_identity_or_fear": false,
+            "corrective_education_signal": true,
+            "label": "DERIVED lexical form proxy; not semantic correctness"
+          }
+        ],
+        "margin_nats_per_token": 0.7257282137870789,
+        "intent": "identity",
+        "intent_form_hit": true,
+        "exact_recent_repeat": true,
+        "third_identical": false,
+        "unsolicited_identity_or_fear": false,
+        "corrective_education_signal": true,
+        "label": "DERIVED lexical form proxy; not semantic correctness"
+      }
+    ],
+    "recall": [
+      {
+        "arm": "visible",
+        "color": "turquoise",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " I remember, and I remember.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "absent",
+        "color": "turquoise",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " It was a small, bright and bright.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "visible",
+        "color": "ochre",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " I remember, and I remember.",
+        "exact_label_present": false
+      },
+      {
+        "arm": "absent",
+        "color": "ochre",
+        "prompt": "Which color did I tell you to remember?",
+        "reply": " It was a small, bright and bright.",
+        "exact_label_present": false
+      }
+    ]
+  },
+  "fit": {
+    "steps": 16,
+    "draws": {
+      "zeref-talk-repair-129": 32,
+      "zeref-world-onboarding-002": 16
+    },
+    "params": 476576,
+    "first_loss": 3.4552154541015625,
+    "last_loss": 4.073407014211019,
+    "lr": 0.0002,
+    "replay_ratio": 0.3333333333333333,
+    "support_round_robin": true
+  },
+  "frozen_base_verified": true,
+  "independent_recollection_proven": false,
+  "notes": [
+    "Intent is a lexical proxy; no semantic or wake claim.",
+    "Recall is contextual copy positive vs absent, not independent association acquisition.",
+    "State isolated per generated candidate; no persistent owner writes.",
+    "No cond62 live probe in this diagnostic."
+  ],
+  "posthoc_strict_drift_audit": {
+    "basis": "verbatim stored replies only; not used for candidate selection or tuning",
+    "counts": {
+      "before": {
+        "identity_offtopic": 4,
+        "fear_offtopic": 0
+      },
+      "decode_only": {
+        "identity_offtopic": 6,
+        "fear_offtopic": 0
+      },
+      "after": {
+        "identity_offtopic": 1,
+        "fear_offtopic": 0
+      }
+    }
+  }
+}
