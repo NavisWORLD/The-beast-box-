@@ -37,6 +37,7 @@ MANIFEST_PATH = REPO / "evidence" / "zeref-browser-brain-001" / "manifest.json"
 DIALOGUE_REL = Path("evidence/zeref-lessons-006/dialogue.jsonl")
 SELF_STUDY_REL = Path("evidence/zeref-growing-self-study/dialogue.jsonl")
 TALK_LESSONS_REL = Path("evidence/zeref-talk-lessons/dialogue.jsonl")
+WORLD_ONBOARDING_REL = Path("evidence/zeref-world-onboarding-001/dialogue.jsonl")
 CLASSIFICATION = "chainborn continuant"
 
 # Exact release-workflow wiring for guard-pin, to apply once PR #1044 merges
@@ -69,6 +70,10 @@ try:  # Prefer #1044's counting functions once that PR merges.
         previous_ledger,
     )
     _USING_PROMOTE_PIN = True
+    _legacy_count_taught_lessons = count_taught_lessons
+
+    def count_taught_lessons(root: Path) -> int:
+        return _legacy_count_taught_lessons(root) + count_world_onboarding_lessons(root)
 except Exception:  # #1044 unmerged: identical local copies of its rules.
     _USING_PROMOTE_PIN = False
     LEDGER_KEYS = ("S_lived", "S_taught_lessons", "S_taught_self_study", "R_pin")
@@ -103,7 +108,7 @@ except Exception:  # #1044 unmerged: identical local copies of its rules.
         # Screened Talk bridge lessons are durable TAUGHT training rows.
         # Counting lessons-006 alone made cycle 123 look like zero ledger
         # growth even though 102 dictionary TAUGHT rows had landed.
-        return lessons + count_taught_talk_lessons(root)
+        return lessons + count_taught_talk_lessons(root) + count_world_onboarding_lessons(root)
 
     def count_taught_self_study(root: Path) -> int:
         # Self-study TAUGHT rows live in their own evidence file. Counting
@@ -134,6 +139,47 @@ except Exception:  # #1044 unmerged: identical local copies of its rules.
                 f"dS_taught_lessons={current['S_taught_lessons'] - previous['S_taught_lessons']}, "
                 f"dS_taught_self_study={current['S_taught_self_study'] - previous['S_taught_self_study']})"
             )
+
+
+def count_world_onboarding_lessons(root: Path) -> int:
+    """Count unique durable TAUGHT curriculum rows, not optimizer draws.
+
+    Older checkouts lack both files. A partially present or altered source
+    is an integrity failure, never an invented ledger increment.
+    """
+    path = root / WORLD_ONBOARDING_REL
+    manifest_path = path.with_name("manifest.json")
+    if not path.exists() and not manifest_path.exists():
+        return 0
+    if not path.is_file() or not manifest_path.is_file():
+        raise PromotePinError("incomplete world onboarding ledger source")
+    try:
+        raw = path.read_bytes()
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        rows = [json.loads(line) for line in raw.decode("utf-8").splitlines()
+                if line.strip()]
+        if (manifest.get("schema") != "zeref-world-onboarding/v1"
+                or manifest.get("heldout_loaded_for_training") is not False
+                or type(manifest.get("train_rows")) is not int
+                or manifest["train_rows"] != len(rows)
+                or manifest.get("sha256") != hashlib.sha256(raw).hexdigest()):
+            raise ValueError("manifest mismatch")
+        prompts = set()
+        for row in rows:
+            if (row.get("source") != "zeref-world-onboarding-001"
+                    or row.get("label") != "TAUGHT" or row.get("split") != "train"
+                    or row.get("license") != "original"
+                    or not isinstance(row.get("user"), str)
+                    or not isinstance(row.get("assistant"), str)
+                    or not row["user"].strip() or not row["assistant"].strip()):
+                raise ValueError("invalid curriculum row")
+            prompt = " ".join(row["user"].casefold().split())
+            if prompt in prompts:
+                raise ValueError("duplicate curriculum prompt")
+            prompts.add(prompt)
+    except (ValueError, TypeError, AttributeError, OSError) as exc:
+        raise PromotePinError("invalid world onboarding ledger source") from exc
+    return len(prompts)
 
 
 def count_lived_turns(thread_file: Path) -> int:
