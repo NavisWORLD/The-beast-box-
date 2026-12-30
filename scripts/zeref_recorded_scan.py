@@ -8,6 +8,8 @@ import json
 import math
 import random
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 
 from scripts.zeref_onyxx_publish import digest
@@ -96,7 +98,42 @@ def shadow_ab(chunk, shuffles=32):
     }
 
 
-def scan(table, tick, prior=None):
+def _elapsed_ns(start, end):
+    """Monotonic process wall duration; do not manufacture rates at zero time."""
+    if type(start) is not int or type(end) is not int or end <= start:
+        return None
+    return end - start
+
+
+def _rate(count, elapsed_ns):
+    return None if elapsed_ns is None else count * 1_000_000_000 / elapsed_ns
+
+
+def _cycle_interval(previous_time, current_time, previous_tick, current_tick, chunk_bits):
+    """Counts committed between source-cycle UTC stamps, not CPU throughput."""
+    try:
+        if not isinstance(previous_time, str) or not isinstance(current_time, str):
+            return None
+        before = datetime.fromisoformat(previous_time.replace("Z", "+00:00"))
+        after = datetime.fromisoformat(current_time.replace("Z", "+00:00"))
+        if before.tzinfo is None or after.tzinfo is None:
+            return None
+        elapsed_s = (after - before).total_seconds()
+        if elapsed_s <= 0 or previous_tick >= current_tick:
+            return None
+        return {"previous_tick": previous_tick, "current_tick": current_tick,
+                "previous_generated_at_utc": previous_time,
+                "current_generated_at_utc": current_time,
+                "elapsed_s": elapsed_s, "committed_chunk_bits": chunk_bits,
+                "counts_per_second": chunk_bits / elapsed_s,
+                "semantics": "one newly committed scan chunk per source-cycle UTC interval"}
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def scan(table, tick, prior=None, *, previous_generated_at_utc=None,
+         generated_at_utc=None):
+    started = time.perf_counter_ns()
     meta = verify_origin(PROOF.read_bytes())
     if type(tick) is not int or tick < 0:
         raise ValueError("invalid cycle")
@@ -128,6 +165,7 @@ def scan(table, tick, prior=None):
         raise ValueError("recorded table length")
     h = hashlib.sha256()
     chunk = None
+    table_started = time.perf_counter_ns()
     with table.open("rb") as stream:
         while True:
             at = stream.tell()
@@ -139,8 +177,30 @@ def scan(table, tick, prior=None):
                 chunk = data
     if h.hexdigest() != dice.TABLE_SHA256 or chunk is None or len(chunk) != size:
         raise ValueError("recorded table verification failed")
+    table_finished = time.perf_counter_ns()
     end = start + size
     ones = sum(x.bit_count() for x in chunk)
+    shadow_started = time.perf_counter_ns()
+    effect = shadow_ab(chunk)
+    finished = time.perf_counter_ns()
+    scan_elapsed = _elapsed_ns(started, finished)
+    table_elapsed = _elapsed_ns(table_started, table_finished)
+    shadow_elapsed = _elapsed_ns(shadow_started, finished)
+    throughput = {
+        "schema": "qc67-scan-timing/v1",
+        "clock": "time.perf_counter_ns",
+        "scope": "local scanner wall time, excludes ledger publish and workflow queue",
+        "scan_elapsed_ns": scan_elapsed,
+        "chunk_counts_per_second": _rate(size * 8, scan_elapsed),
+        "table_verify_elapsed_ns": table_elapsed,
+        "table_verified_bytes": dice.TABLE_BYTES,
+        "table_verify_bytes_per_second": _rate(dice.TABLE_BYTES, table_elapsed),
+        "shadow_ab_elapsed_ns": shadow_elapsed,
+        "shadow_ab_chunk_counts_per_second": _rate(size * 8, shadow_elapsed),
+        "cycle_interval": (_cycle_interval(previous_generated_at_utc, generated_at_utc,
+                                           prior["tick"], tick, size * 8)
+                           if prior is not None else None),
+    }
     row = dict(schema=SCHEMA, tick=tick, previous=parent, label=dice.DICE_LABEL,
                proof_sha256=PROOF_SHA, table_sha256=dice.TABLE_SHA256,
                archive_file_sha256=dice.ARCHIVE_FILE_SHA256, archive_revision=dice.ARCHIVE_REV,
@@ -153,7 +213,8 @@ def scan(table, tick, prior=None):
                remaining_this_pass=(dice.TABLE_BYTES - end) * 8,
                replayed=max(0, (cursor + size - dice.TABLE_BYTES) * 8),
                lifetime_bytes=cursor + size, dropped=0, mode="shadow",
-               hebbian_effect=shadow_ab(chunk), raw_shot_order="UNVERIFIED")
+               hebbian_effect=effect, raw_shot_order="UNVERIFIED",
+               throughput=throughput)
     return dict(row, seal=digest(row))
 
 
@@ -173,7 +234,10 @@ def attach(record, directory, table):
     prior = latest.get("recorded_scan")
     if "recorded_scan" in latest and (not prior or prior["tick"] != latest["tick"]):
         raise ValueError("lost cursor")
-    return dict(record, recorded_scan=scan(table, tick, prior))
+    return dict(record, recorded_scan=scan(
+        table, tick, prior,
+        previous_generated_at_utc=latest.get("generated_at_utc"),
+        generated_at_utc=record.get("generated_at_utc")))
 
 
 if __name__ == "__main__":
