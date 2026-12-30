@@ -1,0 +1,921 @@
+{
+  "audited_results": [
+    {
+      "folder": "scale50-pilot",
+      "journal_count": 2,
+      "no_discarded_rows": true,
+      "paired_draws_match": true,
+      "results": [
+        {
+          "journal": "73031-base.jsonl",
+          "last_entry_sha256": "8fe222bdce1c94ed2f4c0da94a32bc67acd1312a8b3786651fba64e5eea5381a",
+          "rows": 301,
+          "summaries": [
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051570134157941,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.00421595573425293,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.10809844732284546,
+                0.10233181715011597
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "243b0372f753b276b9e9e62754faa58238ea22d0aeb5640d2d72db1198ed2c25",
+              "seed": 73031,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.191578304358253,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.07066893080870311,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.004322389761606852,
+                0.18144490818182626
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "42bbbff14e430a441676e4263f50f2b1539d7cd4c4b204d7722b0821dc18eff1",
+              "retention_relative_to_immediate": [
+                1.0,
+                null,
+                1.0
+              ],
+              "seed": 73031,
+              "stage": "immediate",
+              "taught": [
+                1,
+                0,
+                1
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.213929048313931,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.09036808460950851,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.01080457369486491,
+                0.21284641573826474
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "aab730034990d6d76d20f5c10190ff479e9b405d2d5d581128875ad0c053caae",
+              "retention_relative_to_immediate": [
+                1.0,
+                null,
+                1.0
+              ],
+              "seed": 73031,
+              "stage": "after_64",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            }
+          ],
+          "support_replay_updates": 72,
+          "updates": 128
+        },
+        {
+          "journal": "73031-grown.jsonl",
+          "last_entry_sha256": "13dfa9e0e670728c91ef79682fdc84e45d48a2fbf5a804329dc3d72a2cb515b5",
+          "rows": 301,
+          "summaries": [
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051570134157941,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.00421595573425293,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.10809844732284546,
+                0.10233181715011597
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "31d08e250e38adb29552758a5acddf176655ce3cc8ce89fbabe07fae9b2ea779",
+              "seed": 73031,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.269988346794517,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.07893080512682597,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.011895219484965006,
+                0.1757675384481748
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "03f1cf45516043bd07d98ce1991a9abecec731b95e24d65db52c62e46a96e55e",
+              "retention_relative_to_immediate": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "seed": 73031,
+              "stage": "immediate",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.3997335920224705,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.09597698599100113,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.022374520699183147,
+                0.20325220127900442
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "e82700bae775a4c1847e52162f57ad071717d3457489060ae988c34a1a4b3c3b",
+              "retention_relative_to_immediate": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "seed": 73031,
+              "stage": "after_64",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            }
+          ],
+          "support_replay_updates": 72,
+          "updates": 128
+        }
+      ],
+      "verified": true
+    },
+    {
+      "folder": "hosted-18268611413",
+      "journal_count": 2,
+      "no_discarded_rows": true,
+      "paired_draws_match": true,
+      "results": [
+        {
+          "journal": "73019-base.jsonl",
+          "last_entry_sha256": "3f9ec22a0e8e24c731fa8c13575c998a95701711a0b12d7a42f2384cc1936100",
+          "rows": 614,
+          "summaries": [
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051569880109424,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": -0.009743332862854004,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.06446923812230428,
+                0.03214023510615031
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "9f8d2fd52c414c8c53b37c7c9af02f100dc33d9d729e3012090e62b10610c85f",
+              "seed": 73019,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.18054288135731,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.04113471508026123,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.0010738248626391087,
+                0.09007445722818375
+              ],
+              "paired_exact_p_per_form": [
+                0.25,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "660e9fd5e590d3f1f7134761e2f0dce5f2058a2361f52e6793a3687f39076587",
+              "retention_relative_to_immediate": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "seed": 73019,
+              "stage": "immediate",
+              "taught": [
+                3,
+                1,
+                1
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.251629975286161,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.05650105079015096,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.01282414048910141,
+                0.10570062448581061
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "c275653d6f0611b909118aad2582ba7c2d5f4ac4de635b0111f6f6d8814738fe",
+              "retention_relative_to_immediate": [
+                0.3333333333333333,
+                1.0,
+                1.0
+              ],
+              "seed": 73019,
+              "stage": "after_64",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.603419531148381,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.08214262127876282,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.007994274298350017,
+                0.17548522849877674
+              ],
+              "paired_exact_p_per_form": [
+                0.25,
+                0.5,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "4830421dde4d275f4662104a1715e44cb6e5a31334d669caff63352015c1a576",
+              "retention_relative_to_immediate": [
+                1.0,
+                2.0,
+                1.0
+              ],
+              "seed": 73019,
+              "stage": "after_320",
+              "taught": [
+                3,
+                2,
+                1
+              ]
+            }
+          ],
+          "support_replay_updates": 104,
+          "updates": 384
+        },
+        {
+          "journal": "73019-grown.jsonl",
+          "last_entry_sha256": "23eaae9febc8f5c714a9e9f12d383d4692fa8f698b26f0dbdadf8d44622fb126",
+          "rows": 614,
+          "summaries": [
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051569880109424,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": -0.009743332862854004,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.06446923812230428,
+                0.03214023510615031
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "dd5a33965310b1cf4c315ffa1cf1c47700b6d738a95f8293456daf7252b28acf",
+              "seed": 73019,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.321430504011934,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.060908706237872444,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.016323136786619823,
+                0.1079588991900285
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "4aa379366e78f75c277d68cf623f8cf0b97caa0b536165cd9c47670160856ef9",
+              "retention_relative_to_immediate": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "seed": 73019,
+              "stage": "immediate",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.496905943109391,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.07651668166120847,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.026396743953227997,
+                0.12663661936918896
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                0.5,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "3cfdbe65a7c960a168392a182d6cba11389d20743428f8531633d176afebcc20",
+              "retention_relative_to_immediate": [
+                1.0,
+                2.0,
+                1.0
+              ],
+              "seed": 73019,
+              "stage": "after_64",
+              "taught": [
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.8994717315133975,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.13370286921660104,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.05796550710995992,
+                0.21305175870656967
+              ],
+              "paired_exact_p_per_form": [
+                0.25,
+                0.5,
+                0.25
+              ],
+              "params": 49994832,
+              "previous_sha256": "e58dd855286e7081c83b29eeb5f3be58fe27bf89699f09cb2c4b6f900dcb1b38",
+              "retention_relative_to_immediate": [
+                3.0,
+                2.0,
+                3.0
+              ],
+              "seed": 73019,
+              "stage": "after_320",
+              "taught": [
+                3,
+                2,
+                3
+              ]
+            }
+          ],
+          "support_replay_updates": 104,
+          "updates": 384
+        }
+      ],
+      "verified": true
+    },
+    {
+      "folder": "hosted-18268405889",
+      "journal_count": 2,
+      "no_discarded_rows": true,
+      "paired_draws_match": true,
+      "results": [
+        {
+          "journal": "73013-base.jsonl",
+          "last_entry_sha256": "11c7266eeeaca7409919b53b52e27e5c2694932312ade6f781a827bd7c351224",
+          "rows": 614,
+          "summaries": [
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051570007133682,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": -0.049020071824391685,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.0865622361501058,
+                -0.011477907498677572
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "5be661c0132b021a4812836d866346a43fd1a67e17898a5df9a33cc53f16113a",
+              "seed": 73013,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                1,
+                1,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.1557170062109785,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.04650600254535675,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.0252800981203715,
+                0.07384406526883444
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                0.5
+              ],
+              "params": 23635866,
+              "previous_sha256": "91b4dcbfc6c7e6e02e178919423d185c82631e48812289815e0ca0ce377dcdfa",
+              "retention_relative_to_immediate": [
+                null,
+                null,
+                1.0
+              ],
+              "seed": 73013,
+              "stage": "immediate",
+              "taught": [
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                1,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.278367057427159,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.05954825629790624,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.03891364733378093,
+                0.08066210647424062
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 23635866,
+              "previous_sha256": "53c811461c0529f08b201370d548bf330a174354f3480ba5cc71eb18a05826a4",
+              "retention_relative_to_immediate": [
+                null,
+                null,
+                0.5
+              ],
+              "seed": 73013,
+              "stage": "after_64",
+              "taught": [
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "arm": "base",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.567456804130626,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.09879208977023761,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.05505737165609996,
+                0.14266805723309517
+              ],
+              "paired_exact_p_per_form": [
+                0.25,
+                0.5,
+                0.5
+              ],
+              "params": 23635866,
+              "previous_sha256": "a0d07edf2daa98d81e3ad316594170ad0510b3dd9139f956c9bb1b3a480c7c85",
+              "retention_relative_to_immediate": [
+                null,
+                null,
+                1.0
+              ],
+              "seed": 73013,
+              "stage": "after_320",
+              "taught": [
+                3,
+                2,
+                2
+              ]
+            }
+          ],
+          "support_replay_updates": 104,
+          "updates": 384
+        },
+        {
+          "journal": "73013-grown.jsonl",
+          "last_entry_sha256": "970d420e6d67d0bb249dd13a33e481d5378704e4d1bda3ae6c4c77bbf4a1ddcd",
+          "rows": 614,
+          "summaries": [
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.051569880109424,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": -0.04901977380116781,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                -0.08656203746795654,
+                -0.011477510134379068
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "9c2e2c394263b3e77125e01b2f381936cf9f11331cf151bc7be4897115445a57",
+              "seed": 73013,
+              "stage": "baseline",
+              "taught": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                1,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.245628714189321,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.03966029981772105,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.030070031682650246,
+                0.054703451693058014
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "32536f5cdb1709e9c46aa1889ae2267876481d27abd248d68f49cf0fd177c7d9",
+              "retention_relative_to_immediate": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "seed": 73013,
+              "stage": "immediate",
+              "taught": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.522638961998407,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.06877082834641139,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.041310037175814315,
+                0.11525342613458633
+              ],
+              "paired_exact_p_per_form": [
+                1.0,
+                0.5,
+                1.0
+              ],
+              "params": 49994832,
+              "previous_sha256": "0b24e0f092f04d48fd0596a05317b8e2ad3523d92fae75d53b46f92234b82250",
+              "retention_relative_to_immediate": [
+                1.0,
+                2.0,
+                1.0
+              ],
+              "seed": 73013,
+              "stage": "after_64",
+              "taught": [
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "arm": "grown",
+              "controls": [
+                0,
+                0,
+                0
+              ],
+              "denom_per_form": 8,
+              "heldout_english_nll": 5.85038219058923,
+              "heldout_english_tokens": 961,
+              "instr_exact": 0,
+              "instr_n": 8,
+              "kind": "summary",
+              "mean_margin": 0.11619197577238083,
+              "n_pair_clusters": 4,
+              "pair_clustered_bootstrap_95_CI": [
+                0.09527681519587834,
+                0.1453519066174825
+              ],
+              "paired_exact_p_per_form": [
+                0.5,
+                1.0,
+                0.5
+              ],
+              "params": 49994832,
+              "previous_sha256": "94efb6ef5d929b497acb98c97bcda22c7d0fa6e9dc1668c1cbd3fe6bd3020b63",
+              "retention_relative_to_immediate": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "seed": 73013,
+              "stage": "after_320",
+              "taught": [
+                2,
+                1,
+                2
+              ]
+            }
+          ],
+          "support_replay_updates": 104,
+          "updates": 384
+        }
+      ],
+      "verified": true
+    }
+  ],
+  "hosted_artifact_digests": {
+    "18268405889": "1dd726bdae962418b36122e57e26d1c53889e46865a1babd2025332c591d3366",
+    "18268611413": "4a374efc0ed8d22400915707b0e9c606e4eacc054a872d4088f2b53535cbb1d9"
+  },
+  "hosted_run": 52814861063,
+  "journal_bundle_bytes": 262902,
+  "journal_bundle_sha256": "25e62f55c13e1abe928fbb24dcbb2f60afff6164949a24bb0e2bff204888560a",
+  "schema": "zeref-native-scale50-audited-receipts/v1"
+}
