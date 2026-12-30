@@ -20,6 +20,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q -e . -e ./models/rawrphos
-      - run: python -m unittest discover -s tests -p test_outer_choice.py -v
-      - run: python -m unittest discover -s tests -p test_zeref_world_tick.py -v
+      - run: pip install -q -e . -e ./models/rawrphos pytest
+      - run: python -m pytest -q tests/test_outer_choice.py tests/test_zeref_world_tick.py
