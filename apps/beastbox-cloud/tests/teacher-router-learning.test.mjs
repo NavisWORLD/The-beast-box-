@@ -75,7 +75,7 @@ test('attempt order dedupes and stays bounded per lesson',()=>{
  assert.deepEqual(teacherAttemptOrder(null,{}),[]);
 });
 
-test('only a rejected key stops the whole teacher run',()=>{
+test('a rejected key stops the whole teacher run; a generic model status does not',()=>{
  assert.equal(teacherFailureScope(401),'account');
  for(const status of [402,403,404,429,500,503])assert.equal(teacherFailureScope(status),'model',String(status));
 });
@@ -118,3 +118,10 @@ test('paid or unknown local model overrides resolve back to free SmolLM2',()=>{
   assert.equal(r.free,true,bad);
  }
 });
+
+// Observed 2026-12-30 cloud route errors: System One model mismatch and
+// explicit account payment block. No paid retry is needed for that account.
+assert.deepEqual(teacherAttemptOrder(['clef-2:35b-a3b','clef:27b','nimble','gemma4:31b','gpt-oss:20b']),['gemma4:31b','gpt-oss:20b']);
+assert.equal(teacherFailureScope(402,'Add usage credits or subscribe and save up to 66%'),'account');
+assert.equal(teacherFailureScope(402,''),'model');
+assert.equal(teacherFailureScope(402,'model requires a higher plan'),'model');
