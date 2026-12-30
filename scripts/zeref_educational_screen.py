@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORACLE_PATH = ROOT / "evidence/zeref-self-study/heldout-hashes.json"
 TALK_REPAIR_HASHES = ROOT / "evidence/zeref-talk-repair-129/heldout-hashes.json"
+SENSORY_EDUCATION_HASHES = ROOT / "evidence/zeref-sensory-education-001/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -84,6 +85,19 @@ def _gate_hashes(gate_prompts=None):
         gate = gate | frozenset(hashes)
     elif TALK_REPAIR_HASHES.with_name("dialogue.jsonl").exists():
         raise ValueError("Talk repair curriculum present without probe denylist")
+    if SENSORY_EDUCATION_HASHES.exists():
+        extra = json.loads(SENSORY_EDUCATION_HASHES.read_text(encoding="utf-8"))
+        hashes = extra.get("hashes")
+        if (extra.get("schema") != "zeref-sensory-education-heldout-hashes/v1"
+                or not isinstance(hashes, list) or not hashes
+                or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+                or len(set(hashes)) != len(hashes)
+                or extra.get("count") != len(hashes)
+                or extra.get("sha256") != _digest_hashes(hashes)):
+            raise ValueError("invalid sensory education probe denylist")
+        gate = gate | frozenset(hashes)
+    elif SENSORY_EDUCATION_HASHES.with_name("dialogue.jsonl").exists():
+        raise ValueError("sensory education curriculum present without probe denylist")
     return gate
 
 

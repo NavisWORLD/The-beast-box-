@@ -522,6 +522,10 @@ def apply_served_shape(rows, forbidden, recorded, encode, seed=SELECTION_SEED, f
     guest_rows = 0
     states_used, priors_kept = set(), []
     for index, row in enumerate(rows):
+        # Hypothetical sensory lessons are conceptual text; attaching a
+        # random archived state would fabricate a source/answer pairing.
+        if row.get("source") == "zeref-sensory-education-001":
+            continue
         user = row.get("user") or ""
         assistant = row.get("assistant") or ""
         if row.get("mode") not in (None, "chat"):

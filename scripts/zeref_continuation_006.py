@@ -265,6 +265,7 @@ def cond54_cluster_key(row):
  return str(c) if c else None
 from zeref_recorded_cond62_train import (recorded_cond62, has_recorded,
  override_recorded, receipt_counts as recorded_receipt_counts, SOURCE as RECORDED_COND_SOURCE)
+from zeref_sensory_education import mask_concept_conditions
 def cond54_recorded(row):
  """Compatibility slice for existing bank callers. Full training uses cond62."""
  rec=recorded_cond62(row)
@@ -1123,6 +1124,10 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    if step_counters is not None:
     step_vecs=[step_row_vector(float(torch.rand(1,generator=gs)),float(torch.rand(1,generator=gs)),applied,step_counters)[0] for _ in range(len(batch))]
    cond=torch.tensor(assemble_cond_rows(model,M12.condition_rows(batch,lambda j:[0.]*54),step_vecs),dtype=torch.float32)
+  # All legacy virtual RNG draws and recorded-row overrides already ran.
+  # Original hypothetical sensory lessons train as text only, never with
+  # unrelated synthetic/archived signals dressed as their source.
+  cond,dropped,sensory_concept_rows=mask_concept_conditions(batch,cond,dropped)
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]
@@ -1159,6 +1164,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   gnorms.append(gn)
   opt.step();applied+=1
   exposure.commit(n+1,batch)
+  if sensory_concept_rows:
+   print("ZEREF_006_SENSORY_EDUCATION_ABSENT="+json.dumps({"step":n+1,"rows":sensory_concept_rows,"source":"zeref-sensory-education-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if recorded_batch:
    recorded_steps[n+1]=recorded_receipt_counts(recorded_batch)
    print("ZEREF_006_RECORDED_COND62_APPLIED="+json.dumps({"step":n+1,**recorded_steps[n+1]},sort_keys=True),flush=True)

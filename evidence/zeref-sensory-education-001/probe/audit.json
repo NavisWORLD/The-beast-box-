@@ -1,0 +1,194 @@
+{
+  "schema": "zeref-sensory-education-audit/v1",
+  "pin": 59504,
+  "checkpoint_sha": "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37",
+  "head": "e047ca46721cf058a6896362bb52d2e3a688a861ddb2612ed9e66ce07d1891fd",
+  "rows": 186,
+  "verbatim_rows": 56,
+  "dropped": 0,
+  "normal_admitted_rows": 48,
+  "normal_encoded_rows": 48,
+  "normal_sampling_weight": 3.0,
+  "normal_draws_claimed": false,
+  "max_encoded_input_tokens": 77,
+  "training_updates": 96,
+  "logical_canonical_positions": 5016,
+  "counterfactual_committed_writes": 0,
+  "persistent_hebbian_writes": 0,
+  "canonical_decoder_path_blocked_probe_ids": [],
+  "results": {
+    "baseline": {
+      "text": {
+        "heldout": {
+          "rows": 16,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 4.03864885090354
+        },
+        "correct": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 2.938127234296979
+        },
+        "shuffled": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 3.654292445433767
+        },
+        "zero": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 4.982848286628723
+        }
+      },
+      "source_pair_margins": {
+        "light": 2.918901562690735,
+        "sound": 3.8502378463745117,
+        "body": 3.439940333366394,
+        "archive": 0.4679749011993408
+      },
+      "archive_nll": {
+        "authentic": 4.031818963810355,
+        "within_block_shuffled": 4.087328342620484,
+        "zero": 4.03864885090354
+      },
+      "mean_authentic_zero_tv": 0.10782491904683411,
+      "mean_authentic_shuffled_tv": 0.11729067796841264
+    },
+    "educated_copy": {
+      "text": {
+        "heldout": {
+          "rows": 16,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 3.8391490196753404
+        },
+        "correct": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 2.8393655633026698
+        },
+        "shuffled": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 3.572087200064408
+        },
+        "zero": {
+          "rows": 4,
+          "strict_exact": 0,
+          "normalized_exact": 0,
+          "label_proxy_hits": 0,
+          "mean_own_nll": 5.00989294052124
+        }
+      },
+      "source_pair_margins": {
+        "light": 2.514243721961975,
+        "sound": 3.258402109146118,
+        "body": 3.2053515911102295,
+        "archive": 0.38243329524993896
+      },
+      "archive_nll": {
+        "authentic": 3.8423543347569997,
+        "within_block_shuffled": 3.883061823016869,
+        "zero": 3.8391490196753404
+      },
+      "mean_authentic_zero_tv": 0.10575428162701428,
+      "mean_authentic_shuffled_tv": 0.11602146050427109
+    }
+  },
+  "source": {
+    "artifact_sha256": "fa8ca6060d06e936b815ff4eb4704f9bec465c94b37529c4b52f93fe97ba721a",
+    "arm_hashes": {
+      "authentic_sha256": "472d0ce7c8120e2d34cf72a8de46f0853e320746955e30661c3ac1e741dab7b8",
+      "within_block_shuffled_sha256": "c7c6f8a7ab92f8c171a52e1fb250785ef99543a483dbf5e13067311750d83788",
+      "zero_sha256": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05"
+    },
+    "source_labels": {
+      "dyn12": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)",
+      "her54_body": "DERIVED (HER54 body state)",
+      "respark": "RECORDED-derived",
+      "spark_derivative": "SIMULATED",
+      "spark_state": "SIMULATED",
+      "step": "DERIVED/RECORDED-derived per slot"
+    },
+    "present_at_capture": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "fresh_device_measurement": false,
+    "correct_semantic_pairing": false
+  },
+  "production_changed": false
+}
