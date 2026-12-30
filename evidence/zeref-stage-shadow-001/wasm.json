@@ -1,0 +1,935 @@
+{
+  "schema": "cst-stage-wasm-comparison/v1",
+  "exact_tensors": 40,
+  "total_tensors": 40,
+  "exact_tokens": 8,
+  "total_tokens": 8,
+  "baseline": {
+    "schema": "cst-stage-wasm-shadow/v1",
+    "mode": "baseline",
+    "loadMs": 3154.6711619999996,
+    "peakRSSKiB": 988532,
+    "rows": [
+      {
+        "arm": 0,
+        "step": 0,
+        "token": 334,
+        "ms": 184.61979100000008,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "7fdec50a1b2a9b057669baedbf9e996c512970897cfe8b0df9913b66ab1533b1"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "1f00e452a42ad6c5c58f0c4fcc6be3610dd45635c87e468a2266ad3afa785907"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "8e3af9ad44788fa403e82eee4b886f0c1fa7d5be4d11ca76d2f929211ca66202"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              17,
+              54
+            ],
+            "type": "float32",
+            "sha": "a0c48297b0f50af8366872876e00dc458ba97362b7d8b0bfccf40bce10f9a8a4"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "8a61176cd1950c8b1382959996462a0f13844311f32cc67addb3a2f1ea162782"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 1,
+        "token": 1087,
+        "ms": 35.467367000000195,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "250979c90216e4530b11351137488622ee45fadedd8bb064070c75ebf21662b3"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "cea7aba6cd8b2e4f39f8a9f5700153591d5359c45d6584139896208cff60b5b4"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "7b91218ed20284e54194846e7c917c2f35644f3b34123617c9be983a41bee75a"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              18,
+              54
+            ],
+            "type": "float32",
+            "sha": "69547bf42cdccd1be587939bdf7bb211bdc4ddc531cf36bbd0f0c4df04d5eb71"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "480627f0995b3d98bacd21b895f2c710b40ce485b61940cd2fb9611114ffc1f0"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 2,
+        "token": 1962,
+        "ms": 36.28248900000017,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "b498d9c63c961c67c4c8ab34f77b07137eee2cd4fd5c7c9d8707b666a6f3e582"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "51a334f80c58abbdef42fffcc6806eb8dd3bea94eceec6503882c1ab22d44160"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "d56e36e8dbd7aaaf3a8ec7f377f5398c8d52341bb2705a4078a9e3c55383aabe"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              19,
+              54
+            ],
+            "type": "float32",
+            "sha": "c7c557cad21389ceeb98e8fd17895736294a8f31468e724b5a895708cbbbc4b7"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "93b0d44b275e360acb64f7640072e174e0b4a262e43919e52e8d1b1c0e9b7cc8"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 3,
+        "token": 1433,
+        "ms": 45.309589999999844,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f69fe75bb4d951350972d5b29b56be6a62f46ea9320259ce4db5f2ec733ba9e7"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "a98b3234c2121c5c3014fd5ea501c1c23e75144cb5d677f625c6e16e0002765f"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "5689041f7ba0019989fa29f6e1d1099c274904a8aeebb53a5af904f6a90a3a67"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              20,
+              54
+            ],
+            "type": "float32",
+            "sha": "c6eebc7c6ee631b7d9237885ddafabfa0066abc4ca2ff48a6f6a5a0cb41e92a0"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "56fea78f3f9d570785c3cf87052d9f2a49a451038169156502b733e333a6f5be"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 0,
+        "token": 468,
+        "ms": 152.42417799999976,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f11193ed045fda534f6bd2debb65c1954f9a6be7b447614803e9482ffe5eb1a9"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "926e2a7e1a97b314c2eb5ba665de21acc864c53a33e4ea8cc68aa3708c39c22e"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "50c23e0e6ef6dc0f6671ca14f4d0ece1c6c72e8cf3ee8c93b583f2241da09054"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              23,
+              54
+            ],
+            "type": "float32",
+            "sha": "98e01ea622693f5bf2f6c92201b30eb9872a7168d34712a5c06528b452806190"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "5f0cf85a60da9d75b5305df090ac50a18a2ce94ab0ab8ed002d0465917320966"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 1,
+        "token": 907,
+        "ms": 31.636723000000075,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "12942de151008f3edc0fdccde104a4f49d923ccc4394f03ad2878b7d0d927644"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "d010cac4b35eae24f0b75f04b74a77fb3d92ff582710ffd836973823bea2b9bd"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "3687114ca6a010e1fc5417559ece2a80032c9d7287e6c7643830f6a4c3f70284"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              24,
+              54
+            ],
+            "type": "float32",
+            "sha": "5ef9d91823c03f3f456c3ae672fb80a3f5b3c01d6c3e9d9038d714631951a106"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "478aa8a77bdbb30c0cddfea7dfe2c86e6f9702ba9eed99c33862f352555c27fe"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 2,
+        "token": 390,
+        "ms": 33.70360500000015,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "3e5592be381fd7a3f59ac1b3fd78591d77d4e8d48fa43dac37b311ef06e6598d"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "73cf4ef5a7aaae06e778b5ae95e22759cfc9c893b62eaa36d44fb02c6d7d2ee2"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "2e52ba9b09c24d30a132961763f8af42fecaad98340238e0b9c706bf08c2ec98"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              25,
+              54
+            ],
+            "type": "float32",
+            "sha": "765fc8e722886be95a3b080297da42530bec57a2ce8d7f6868e62a329870639e"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "322090340ab8c76a2e74c0ec61e976dac7618ab02ecdca8331e6e21e9ede4ab1"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 3,
+        "token": 713,
+        "ms": 31.40833900000007,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "65676514765e0d404c16bdcb3c776f96a306f057ecb3d5f9da44904179f64d16"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "6abfd7158aed33c6a432ebff2fc556d667491dd8fbcc2c0350a618e3c4bef53c"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "923a5cd688bcdd7d11de6a0813afd4d21fda56fe75edafb73dbf968036a0046b"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              26,
+              54
+            ],
+            "type": "float32",
+            "sha": "3158a029ba8fe7c320100e3141c8bd0794e31729f6241395f4e570140f4480cd"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "c7b614613e54ef5a5837aac16e6478ee88162a94c346d805fb83397b8b5f4e62"
+          }
+        }
+      }
+    ]
+  },
+  "paged": {
+    "schema": "cst-stage-wasm-shadow/v1",
+    "mode": "paged",
+    "loadMs": 0,
+    "peakRSSKiB": 568448,
+    "rows": [
+      {
+        "arm": 0,
+        "step": 0,
+        "token": 334,
+        "ms": 7765.490786,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "7fdec50a1b2a9b057669baedbf9e996c512970897cfe8b0df9913b66ab1533b1"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "1f00e452a42ad6c5c58f0c4fcc6be3610dd45635c87e468a2266ad3afa785907"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "8e3af9ad44788fa403e82eee4b886f0c1fa7d5be4d11ca76d2f929211ca66202"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              17,
+              54
+            ],
+            "type": "float32",
+            "sha": "a0c48297b0f50af8366872876e00dc458ba97362b7d8b0bfccf40bce10f9a8a4"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "8a61176cd1950c8b1382959996462a0f13844311f32cc67addb3a2f1ea162782"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 1,
+        "token": 1087,
+        "ms": 6511.167918,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "250979c90216e4530b11351137488622ee45fadedd8bb064070c75ebf21662b3"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "cea7aba6cd8b2e4f39f8a9f5700153591d5359c45d6584139896208cff60b5b4"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "7b91218ed20284e54194846e7c917c2f35644f3b34123617c9be983a41bee75a"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              18,
+              54
+            ],
+            "type": "float32",
+            "sha": "69547bf42cdccd1be587939bdf7bb211bdc4ddc531cf36bbd0f0c4df04d5eb71"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "480627f0995b3d98bacd21b895f2c710b40ce485b61940cd2fb9611114ffc1f0"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 2,
+        "token": 1962,
+        "ms": 6734.900934000001,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "b498d9c63c961c67c4c8ab34f77b07137eee2cd4fd5c7c9d8707b666a6f3e582"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "51a334f80c58abbdef42fffcc6806eb8dd3bea94eceec6503882c1ab22d44160"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "d56e36e8dbd7aaaf3a8ec7f377f5398c8d52341bb2705a4078a9e3c55383aabe"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              19,
+              54
+            ],
+            "type": "float32",
+            "sha": "c7c557cad21389ceeb98e8fd17895736294a8f31468e724b5a895708cbbbc4b7"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "93b0d44b275e360acb64f7640072e174e0b4a262e43919e52e8d1b1c0e9b7cc8"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 3,
+        "token": 1433,
+        "ms": 6427.759416000001,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f69fe75bb4d951350972d5b29b56be6a62f46ea9320259ce4db5f2ec733ba9e7"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "a98b3234c2121c5c3014fd5ea501c1c23e75144cb5d677f625c6e16e0002765f"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "5689041f7ba0019989fa29f6e1d1099c274904a8aeebb53a5af904f6a90a3a67"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              20,
+              54
+            ],
+            "type": "float32",
+            "sha": "c6eebc7c6ee631b7d9237885ddafabfa0066abc4ca2ff48a6f6a5a0cb41e92a0"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "56fea78f3f9d570785c3cf87052d9f2a49a451038169156502b733e333a6f5be"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 0,
+        "token": 468,
+        "ms": 6146.385296999997,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f11193ed045fda534f6bd2debb65c1954f9a6be7b447614803e9482ffe5eb1a9"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "926e2a7e1a97b314c2eb5ba665de21acc864c53a33e4ea8cc68aa3708c39c22e"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "50c23e0e6ef6dc0f6671ca14f4d0ece1c6c72e8cf3ee8c93b583f2241da09054"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              23,
+              54
+            ],
+            "type": "float32",
+            "sha": "98e01ea622693f5bf2f6c92201b30eb9872a7168d34712a5c06528b452806190"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "5f0cf85a60da9d75b5305df090ac50a18a2ce94ab0ab8ed002d0465917320966"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 1,
+        "token": 907,
+        "ms": 6350.354706999999,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "12942de151008f3edc0fdccde104a4f49d923ccc4394f03ad2878b7d0d927644"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "d010cac4b35eae24f0b75f04b74a77fb3d92ff582710ffd836973823bea2b9bd"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "3687114ca6a010e1fc5417559ece2a80032c9d7287e6c7643830f6a4c3f70284"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              24,
+              54
+            ],
+            "type": "float32",
+            "sha": "5ef9d91823c03f3f456c3ae672fb80a3f5b3c01d6c3e9d9038d714631951a106"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "478aa8a77bdbb30c0cddfea7dfe2c86e6f9702ba9eed99c33862f352555c27fe"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 2,
+        "token": 390,
+        "ms": 6528.506603000002,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "3e5592be381fd7a3f59ac1b3fd78591d77d4e8d48fa43dac37b311ef06e6598d"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "73cf4ef5a7aaae06e778b5ae95e22759cfc9c893b62eaa36d44fb02c6d7d2ee2"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "2e52ba9b09c24d30a132961763f8af42fecaad98340238e0b9c706bf08c2ec98"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              25,
+              54
+            ],
+            "type": "float32",
+            "sha": "765fc8e722886be95a3b080297da42530bec57a2ce8d7f6868e62a329870639e"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "322090340ab8c76a2e74c0ec61e976dac7618ab02ecdca8331e6e21e9ede4ab1"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 3,
+        "token": 713,
+        "ms": 6204.362530999999,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "65676514765e0d404c16bdcb3c776f96a306f057ecb3d5f9da44904179f64d16"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "6abfd7158aed33c6a432ebff2fc556d667491dd8fbcc2c0350a618e3c4bef53c"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "923a5cd688bcdd7d11de6a0813afd4d21fda56fe75edafb73dbf968036a0046b"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              26,
+              54
+            ],
+            "type": "float32",
+            "sha": "3158a029ba8fe7c320100e3141c8bd0794e31729f6241395f4e570140f4480cd"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "c7b614613e54ef5a5837aac16e6478ee88162a94c346d805fb83397b8b5f4e62"
+          }
+        }
+      }
+    ]
+  }
+}
