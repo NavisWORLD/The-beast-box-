@@ -7,6 +7,9 @@ on:
       - 'scripts/zeref_storage_browser_shadow.py'
       - 'scripts/zeref_storage_wasm_shadow.mjs'
       - 'evidence/zeref-storage-shadow-001/**'
+      - 'scripts/zeref_folded_weights_shadow.py'
+      - 'tests/test_zeref_folded_weights_shadow.py'
+      - 'evidence/zeref-cst-weight-fold-001/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +24,7 @@ jobs:
           python-version: '3.12'
       - name: Install numeric and actual browser test runtimes
         run: |
-          python -m pip install onnx==1.24.0 onnxruntime==1.32.0 numpy==2.6.0 playwright
+          python -m pip install onnx==1.24.0 onnxruntime==1.32.0 numpy==2.6.0 playwright pytest
           python -m playwright install --with-deps chromium
       - name: Fetch immutable public source and Pages runtime, verify every digest
         run: |
@@ -49,10 +52,21 @@ jobs:
           import json
           r=json.load(open('build/zeref-storage/report-half-late.json'));assert r['storage_sha256']=='191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252';assert r['storage_exact']==r['fp32_exact']==9
           PY
+      - name: Reconstruct immutable native models through Cory's Token Infinity DAG
+        run: |
+          python -m pytest -q tests/test_zeref_folded_weights_shadow.py
+          python scripts/zeref_folded_weights_shadow.py --graph build/zeref-storage/source.onnx --sha256 b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57 --out build/zeref-storage/fold-fp32 --materialize build/zeref-storage/fold-fp32/restored.onnx
+          python scripts/zeref_folded_weights_shadow.py --graph build/zeref-storage/large-weight-fp16-latecast.onnx --sha256 191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252 --out build/zeref-storage/fold-fp16 --materialize build/zeref-storage/fold-fp16/restored.onnx
+          python - <<'PYFOLD'
+          import json
+          for mode, expected in [('fp32',206285266),('fp16',105876450)]:
+              r=json.load(open(f'build/zeref-storage/fold-{mode}/fold-receipt.json'))
+              assert all(x['source_bytes']==expected and x['exact_reconstruction'] and x['exact_ranges']==32 for x in r['rows'])
+          PYFOLD
       - name: Actual Chromium Wasm baseline and storage candidate parity
         run: |
-          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/source.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp32.json
-          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/large-weight-fp16-latecast.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp16.json
+          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/fold-fp32/restored.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp32.json
+          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/fold-fp16/restored.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp16.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,4 +74,5 @@ jobs:
           path: |
             build/zeref-storage/report-half-late.json
             build/zeref-storage/browser-*.json
+            build/zeref-storage/fold-*/fold-receipt.json
           if-no-files-found: warn

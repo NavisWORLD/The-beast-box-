@@ -1,0 +1,61 @@
+{
+  "schema": "cst-tensor-aligned-model-fold-probe/v1",
+  "label": "DERIVED",
+  "checkpoint": "78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554",
+  "source_bytes": 206285266,
+  "source_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+  "results": [
+    {
+      "page_bytes": 4096,
+      "tensor_raw_data_ranges": 1095,
+      "tensor_payload_bytes": 204174573,
+      "leaves": 52165,
+      "unique_leaves": 52159,
+      "nodes": 104323,
+      "duplicate_bytes": 48,
+      "raw_unique_bytes": 206285218,
+      "estimated_binary_dag_bytes": 213692377,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 199098743,
+      "root": "a281c2b0d662f5558bb59e89b0e6a3f2f0395ed2daab1203cde18ce06654081b",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 6.841001513999913
+    },
+    {
+      "page_bytes": 65536,
+      "tensor_raw_data_ranges": 1095,
+      "tensor_payload_bytes": 204174573,
+      "leaves": 5108,
+      "unique_leaves": 5102,
+      "nodes": 10209,
+      "duplicate_bytes": 48,
+      "raw_unique_bytes": 206285218,
+      "estimated_binary_dag_bytes": 207010283,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 190358193,
+      "root": "706196db81fc49f91794a35a71b2cc11b79e239423a7f7a91525c0062c58e379",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 7.546841554999901
+    },
+    {
+      "page_bytes": 1048576,
+      "tensor_raw_data_ranges": 1095,
+      "tensor_payload_bytes": 204174573,
+      "leaves": 2290,
+      "unique_leaves": 2284,
+      "nodes": 4573,
+      "duplicate_bytes": 48,
+      "raw_unique_bytes": 206285218,
+      "estimated_binary_dag_bytes": 206610127,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 189928385,
+      "root": "5e1f6c5ff53ae200a7aefb7b43cea97901cd554bf8fed45cb195da793c7a4d0c",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 8.892567387999975
+    }
+  ],
+  "note": "Tensor raw-data boundaries parsed from ONNX protobuf; gap bytes preserved. Exact reconstruction measured; serialized size is estimate, not a browser residency measure."
+}
