@@ -33,6 +33,9 @@ on:
       - 'scripts/zeref_english_mix.py'
       - 'scripts/zeref_english_clarity.py'
       - 'scripts/zeref_study_recollection.py'
+      - 'scripts/zeref_public_recollection.py'
+      - 'tests/test_zeref_public_recollection.py'
+      - 'evidence/zeref-recollection-pins/**'
       - 'scripts/zeref_talk_repair*.py'
       - 'evidence/zeref-talk-repair-129/**'
       - 'tests/test_zeref_talk_repair129.py'
@@ -60,7 +63,7 @@ on:
         required: false
         default: '0'
 permissions:
-  contents: write   # only to publish approved Zeref checkpoints as durable release assets
+  contents: write   # publish approved checkpoints and exact report-only receipt data
   actions: read
 # 2026-12-24 parallel round (Cory: "You decide :)"; decision: training
 # compute speed). The round used to be one 340-minute job: setup, then
@@ -1049,6 +1052,7 @@ jobs:
             --pin "${ZEREF_006_PIN_DIR:-build/no-pin}" --candidate "$cand" \
             --out "build/zeref-006/recollection-${GITHUB_RUN_ATTEMPT}.json"
       - name: Persist append-only recollection measurement (no gate input)
+        id: recollection-artifact
         if: always() && hashFiles('build/zeref-006/recollection-*.json') != ''
         uses: actions/upload-artifact@v4
         with:
@@ -1056,6 +1060,68 @@ jobs:
           path: build/zeref-006/recollection-*.json
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish exact measured recollection by approved checkpoint (report-only)
+        if: always() && github.event_name != 'pull_request' && steps.recollection-artifact.outcome == 'success' && hashFiles('build/zeref-006/approval.json') != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          ARTIFACT_ID: ${{ steps.recollection-artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.recollection-artifact.outputs.artifact-digest }}
+        run: |
+          set -Eeuo pipefail
+          src="build/zeref-006/recollection-${GITHUB_RUN_ATTEMPT}.json"
+          if [ "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["status"])' "$src")" != measured ]; then
+            echo "No complete paired recollection measurement; artifact retains exact reason."
+            exit 0
+          fi
+          python scripts/zeref_public_recollection.py \
+            --receipt "$src" --approval build/zeref-006/approval.json \
+            --metadata build/zeref-006/accepted-checkpoint/metadata.json \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --artifact "$ARTIFACT_ID" --artifact-sha "$ARTIFACT_DIGEST" \
+            --out build/recollection-public
+          branch=zeref-recollection-data
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if bash scripts/zeref_onyxx_checkout.sh "$remote" "$branch" recollection-data; then
+            :
+          else
+            checkout_rc=$?
+            # Transport failures must never authorize empty history.
+            if [ "$checkout_rc" != 2 ]; then exit "$checkout_rc"; fi
+            git init -q -b "$branch" recollection-data
+            git -C recollection-data remote add origin "$remote"
+            mkdir -p recollection-data/apps/beastbox-cloud
+            printf '{"git":{"deploymentEnabled":false}}\n' > recollection-data/vercel.json
+            printf '{"git":{"deploymentEnabled":false}}\n' > recollection-data/apps/beastbox-cloud/vercel.json
+            printf '# Zeref recollection receipt data only\n\nAppend-only exact native lesson proxy measurements, keyed by approved checkpoint. Not a gate input or independent recollection proof.\n' > recollection-data/README.md
+          fi
+          git -C recollection-data config user.name 'zeref-recollection[bot]'
+          git -C recollection-data config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mkdir -p recollection-data/evidence/zeref-recollection-pins
+          receipt="$(find build/recollection-public -maxdepth 1 -name '*.json' -type f)"
+          test -s "$receipt"
+          dest="evidence/zeref-recollection-pins/$(basename "$receipt")"
+          if [ -e "recollection-data/$dest" ]; then
+            # Preserve the first measurement, never replace it.
+            python - "$receipt" "recollection-data/$dest" <<'PYTHON'
+          import json, sys, hashlib
+          a, b = [json.load(open(p)) for p in sys.argv[1:]]
+          assert a["checkpoint_sha256"] == b["checkpoint_sha256"]
+          assert a["pin_step"] == b["pin_step"]
+          assert b["schema"] == "zeref-public-recollection/v1"
+          assert hashlib.sha256(b["raw_receipt_json"].encode()).hexdigest() == b["raw_receipt_sha256"]
+          print("Existing immutable measured receipt preserved.")
+          PYTHON
+            exit 0
+          fi
+          cp "$receipt" "recollection-data/$dest"
+          git -C recollection-data add -A
+          git -C recollection-data commit -q -m "Publish checkpoint-scoped recollection measurement [skip ci]"
+          git -C recollection-data push -q origin "HEAD:$branch"
+          git -C recollection-data fetch --quiet origin "$branch"
+          git -C recollection-data show "FETCH_HEAD:$dest" > build/recollection-public-readback.json
+          cmp "$receipt" build/recollection-public-readback.json
 
       - name: Measure native Talk repair and intent transfer (report-only, after publication)
         if: always() && hashFiles('build/zeref-006/report.json') != ''
@@ -1110,6 +1176,7 @@ jobs:
           python -m pytest tests/test_zeref_growth_torch.py -q
           python -m pytest tests/test_recorded_cond62_training.py tests/test_cond_cluster_pairing.py tests/test_zeref_archive_synapse.py -q
       - run: python -m unittest discover -s tests -p test_zeref_study_recollection.py
+      - run: python -m unittest discover -s tests -p test_zeref_public_recollection.py
   score-interrupted:
     # Independent runner/timeout: job cancellation cannot consume the scoring reserve.
     # Never publishes weights or approval; the pin and every numeric gate stay untouched.
