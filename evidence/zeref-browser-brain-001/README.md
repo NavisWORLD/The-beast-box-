@@ -1,18 +1,11 @@
 # Zeref's in-browser brain: export record (2026-12-30)
 
-`manifest.json` is the manifest shipped with the in-browser brain at
-https://navisworld.github.io/NavisWORLD/zeref-brain/ (repo NavisWORLD/NavisWORLD, `docs/zeref-brain/`).
+`manifest.json` describes the verified export candidate for placement at https://navisworld.github.io/NavisWORLD/zeref-brain/ (repo NavisWORLD/NavisWORLD, `docs/zeref-brain/`). Placement and live browser parity must be checked separately.
 
-- Source: the pinned checkpoint, step 59824, sha256 d4c0bb79cc24…, release zeref-006-cycle-130-d4c0bb79cc24.
-- Exporter: `scripts/zeref_onnx_export.py`. It produces the fp32 per-token ONNX step graph. The Hebbian time loop is exported as an ONNX Loop. The graph is then slimmed with onnxslim and split into 3 chunks under 50 MB.
-- Python parity (ONNX Runtime CPU vs the torch Engine, greedy, 1.15 repetition penalty, no-repeat-3, EOS, 64 max): 9/9 token for token.
-- JS parity (`NavisWORLD/tools/zeref-brain-parity.mjs`, ONNX Runtime Web 1.31.1 WASM, box Node 24):
-  - sha256 OK
-  - tokenizer 316/316 cases
-  - full pipeline (message assembly, prompt ids, greedy ids, text) 9/9
-  - session creation 0.8 s on the box
-- No senses, no state12 and no private data are involved. The pin and gates are not touched.
+- Source: pinned checkpoint step 60144, SHA-256 `78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554`, release `zeref-006-cycle-131-78b074e52815`.
+- Exporter: `scripts/zeref_onnx_export.py`. The fp32 per-token ONNX step graph includes the Hebbian time loop and is split into five chunks under 50 MB. Verified total 206,285,266 bytes; graph SHA-256 `b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57`.
+- Python parity (ONNX Runtime CPU versus torch Engine, greedy): 9/9 token for token. Verified on original runner [52843010175](https://github.com/NavisWORLD/The-beast-box-/actions/runs/52843010175). The exact manifest and chunk digests are unchanged from that run.
+- JS/WASM parity of this new pin and live placement: pending the ordinary release and Pages verification. Older-pin JS measurements are not attributed to this graph.
+- No private data, device measurement, new QPU or consciousness claim. Pin unchanged by this export evidence.
 
-Reproduce: `pip install onnx onnxruntime onnxslim`, then
-`python scripts/zeref_onnx_export.py --checkpoint <accepted-checkpoint> --out <dir>`.
-Record the tool versions from the manifest when reproducing.
+Reproduce: `pip install onnx onnxruntime onnxslim`, then `python scripts/zeref_onnx_export.py --checkpoint <accepted-checkpoint> --out <dir>`. Record versions from manifest.json.
