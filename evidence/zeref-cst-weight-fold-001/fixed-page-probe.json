@@ -1,0 +1,55 @@
+{
+  "schema": "cst-real-model-fold-probe/v1",
+  "label": "DERIVED",
+  "checkpoint": "78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554",
+  "source_bytes": 206285266,
+  "source_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+  "results": [
+    {
+      "page_bytes": 4096,
+      "leaves": 50363,
+      "unique_leaves": 50363,
+      "nodes": 100725,
+      "duplicate_bytes": 0,
+      "raw_unique_bytes": 206285266,
+      "estimated_binary_dag_bytes": 213436763,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 198845647,
+      "root": "b0d41c5fd623c1bf0aa64b64f977e4a239415a895df038cee9aad57ba7ca12cd",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 6.1889776320000465
+    },
+    {
+      "page_bytes": 65536,
+      "leaves": 3148,
+      "unique_leaves": 3148,
+      "nodes": 6295,
+      "duplicate_bytes": 0,
+      "raw_unique_bytes": 206285266,
+      "estimated_binary_dag_bytes": 206732233,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 190140298,
+      "root": "5da91dff2f7de232726442b46cde942cf180df8e701a3cfbaddc65afb64be805",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 7.725022420999949
+    },
+    {
+      "page_bytes": 1048576,
+      "leaves": 197,
+      "unique_leaves": 197,
+      "nodes": 393,
+      "duplicate_bytes": 0,
+      "raw_unique_bytes": 206285266,
+      "estimated_binary_dag_bytes": 206313191,
+      "estimated_dag_with_optional_deflate_leaf_bytes": 189666234,
+      "root": "c0a3debf6864b23895b36ed165329693dc0b3870a929d8c41de0ea6b432192bd",
+      "canonical_sha256": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+      "verified_ranges": 32,
+      "max_materialized_read_bytes": 1048576,
+      "elapsed_s": 9.113943125999981
+    }
+  ],
+  "note": "DAG byte reconstruction measured; estimated binary serialization accounting only; optional DEFLATE is conventional codec, not CST; no resident inference speed or physical phone claim."
+}
