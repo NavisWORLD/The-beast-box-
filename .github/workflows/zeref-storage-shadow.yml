@@ -1,0 +1,63 @@
+name: Zeref immutable C131 storage shadow (no deploy)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/zeref-storage-shadow.yml'
+      - 'scripts/zeref_storage_shadow.py'
+      - 'scripts/zeref_storage_browser_shadow.py'
+      - 'scripts/zeref_storage_wasm_shadow.mjs'
+      - 'evidence/zeref-storage-shadow-001/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numeric and actual browser test runtimes
+        run: |
+          python -m pip install onnx==1.24.0 onnxruntime==1.32.0 numpy==2.6.0 playwright
+          python -m playwright install --with-deps chromium
+      - name: Fetch immutable public source and Pages runtime, verify every digest
+        run: |
+          mkdir -p build/zeref-storage/ort
+          python - <<'PY'
+          import hashlib,json,pathlib,urllib.request
+          d=pathlib.Path('build/zeref-storage');b='https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-browser-brain-60144/'
+          def fetch(url,dest,expected):
+              data=urllib.request.urlopen(url,timeout=90).read();assert hashlib.sha256(data).hexdigest()==expected,(dest,'sha');dest.write_bytes(data)
+          fetch(b+'manifest.json',d/'manifest.json','cd1e142200c66a7bb7053e53be13e9a34332f1bd24309d5a4cc5d90a8daf8f53')
+          fetch(b+'parity-reference.json',d/'parity-reference.json','fe7039effb6c6f5c714ccc31e0bfa749768d88412d639ecb9609cb83a60da4f2')
+          m=json.loads((d/'manifest.json').read_text());assert m['provenance']['training_steps']==60144
+          h=hashlib.sha256()
+          with (d/'source.onnx').open('wb') as out:
+              for c in m['onnx']['chunks']:
+                  data=urllib.request.urlopen(b+c['file'],timeout=90).read();assert len(data)==c['bytes'] and hashlib.sha256(data).hexdigest()==c['sha256'];h.update(data);out.write(data)
+          assert h.hexdigest()==m['onnx']['sha256']=='b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57'
+          root='https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/7fb7e61acf711b538df802a713c29346c6b8fd6f/docs/zeref-brain/ort/'
+          for n,s in {'ort.wasm.min.mjs':'c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234','ort-wasm-simd-threaded.mjs':'30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3','ort-wasm-simd-threaded.wasm':'4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d'}.items():fetch(root+n,d/'ort'/n,s)
+          PY
+      - name: Reproduce half-storage CPU and exact graph hash
+        run: |
+          python scripts/zeref_storage_shadow.py --graph build/zeref-storage/source.onnx --manifest build/zeref-storage/manifest.json --reference build/zeref-storage/parity-reference.json --out build/zeref-storage
+          python - <<'PY'
+          import json
+          r=json.load(open('build/zeref-storage/report-half-late.json'));assert r['storage_sha256']=='191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252';assert r['storage_exact']==r['fp32_exact']==9
+          PY
+      - name: Actual Chromium Wasm baseline and storage candidate parity
+        run: |
+          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/source.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp32.json
+          python scripts/zeref_storage_browser_shadow.py --graph build/zeref-storage/large-weight-fp16-latecast.onnx --reference build/zeref-storage/parity-reference.json --ort-dir build/zeref-storage/ort --out build/zeref-storage/browser-fp16.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-shadow-receipts
+          path: |
+            build/zeref-storage/report-half-late.json
+            build/zeref-storage/browser-*.json
+          if-no-files-found: warn
