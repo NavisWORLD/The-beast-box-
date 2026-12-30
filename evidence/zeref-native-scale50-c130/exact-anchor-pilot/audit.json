@@ -1,0 +1,85 @@
+{
+  "verified": true,
+  "same_english_draws": true,
+  "data": "matched ordinary rows except explicit replacement with exact practice",
+  "results": {
+    "exact_english": {
+      "rows": 156,
+      "updates": 128,
+      "new_exact_draws": 64,
+      "chat_positions": 10259,
+      "terminal_sha256": "b70559095c1c7166f82fa914d484e31762f3cf294c762c5ccf55a06439de93e9",
+      "summaries": [
+        {
+          "arm": "exact_english",
+          "denom": 8,
+          "english_nll": 5.051570134157941,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "effc0048a0ffba881c1c7e9f1e67e4a073b6c0bb3e800f05ee1c76d5c3e3c308",
+          "stage": "baseline"
+        },
+        {
+          "arm": "exact_english",
+          "denom": 8,
+          "english_nll": 5.125103461258617,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "5e0be431827e65676a1e1ba86ecbc21360ba8ba6d09786f8ddc61949d60ed8ae",
+          "stage": "after_64"
+        },
+        {
+          "arm": "exact_english",
+          "denom": 8,
+          "english_nll": 5.157839073474896,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "a1b60e3219b2a79bbca1dbc9a9019aa6fd45b0ea552d095d02232d8f4b3d5573",
+          "stage": "after_128"
+        }
+      ]
+    },
+    "ordinary_english": {
+      "rows": 156,
+      "updates": 128,
+      "new_exact_draws": 0,
+      "chat_positions": 10887,
+      "terminal_sha256": "40d9d34ccf1daaa588b5b0d172c0b646203a41f577243a9b6ffb8fd72a8ab7e6",
+      "summaries": [
+        {
+          "arm": "ordinary_english",
+          "denom": 8,
+          "english_nll": 5.051570134157941,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "13c73b8db49d028e1ecf5e97fac607a1193d9fd290aefde86b2b5aac8fded148",
+          "stage": "baseline"
+        },
+        {
+          "arm": "ordinary_english",
+          "denom": 8,
+          "english_nll": 5.137066987004911,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "b60926b3acc58c061b0663fe77bb3d99c46e755a697ed4e90a704d43e6936cc9",
+          "stage": "after_64"
+        },
+        {
+          "arm": "ordinary_english",
+          "denom": 8,
+          "english_nll": 5.154909767047672,
+          "english_tokens": 961,
+          "instruction_exact": 0,
+          "kind": "summary",
+          "previous_sha256": "998b67c6446223dab9d2a5dd8c20739617e36ec7a643797b5248a83a03a83d34",
+          "stage": "after_128"
+        }
+      ]
+    }
+  }
+}
