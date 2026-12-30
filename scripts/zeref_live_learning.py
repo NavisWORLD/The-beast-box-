@@ -21,6 +21,11 @@ import re
 from collections import Counter
 from pathlib import Path
 
+if __package__:
+    from .zeref_memory_bundle_integrity import HEX, verify_owner_bundle
+else:
+    from zeref_memory_bundle_integrity import HEX, verify_owner_bundle
+
 LIVE_DIALOGUE_PATH = "evidence/zeref-live-dialogue/dialogue.jsonl"
 LIVE_LEARNING_PATH = "evidence/zeref-live-learning/dialogue.jsonl"
 LIVE_SOURCES = ("zeref-live-dialogue", "zeref-owner-talk", "zeref-autonomous-study")
@@ -46,7 +51,14 @@ def validate_live_row(row, *, curriculum=False):
     source = str(row.get("source") or "")
     if source not in LIVE_SOURCES:
         return False
-    if not user or len(assistant.split()) < 2:
+    verified_owner = (source == "zeref-owner-talk" and row.get("label") == "TAUGHT"
+                      and isinstance(row.get("approved_memory_head"), str)
+                      and HEX.fullmatch(row["approved_memory_head"])
+                      and isinstance(row.get("memory_hash"), str)
+                      and HEX.fullmatch(row["memory_hash"])
+                      and type(row.get("source_checkpoint_step")) is int
+                      and row["source_checkpoint_step"] > 0)
+    if not user or not assistant or (len(assistant.split()) < 2 and not verified_owner):
         return False
     if row.get("label") not in ("TAUGHT", "TAUGHT_CANDIDATE"):
         return False
@@ -110,25 +122,23 @@ def _study_qa(candidate):
     return user, assistant
 
 
-def rows_from_bundle_text(text, heldout_prompts=()):
-    """Extract landed training rows from a Git memory bundle JSONL export."""
+def rows_from_bundle_text(text, heldout_prompts=(), *, approved_head):
+    """Only an independently approved exact device export can land lessons."""
     held = {_norm(p) for p in heldout_prompts if _norm(p)}
     rows = []
     skipped = Counter()
-    for line in str(text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            skipped["invalid_json"] += 1
-            continue
-        if event.get("schema") == "zeref-git-memory-bundle-v1":
-            continue
+    for event in verify_owner_bundle(text, approved_head=approved_head):
         data = _event_content(event)
         row = None
         if event.get("type") == "correction_lesson":
+            metadata = event["metadata"]
+            if (data.get("schema") != "zeref-live-learning/v1" or data.get("label") != "TAUGHT" or data.get("source") != "zeref-owner-talk"
+                    or data.get("trainingStatus") != "queued_training_pool"
+                    or metadata.get("source") != "zeref-owner-talk"
+                    or metadata.get("trainingStatus") != "queued_training_pool"
+                    or type(metadata.get("checkpointStep")) is not int or metadata["checkpointStep"] <= 0):
+                skipped["untrusted_correction"] += 1
+                continue
             row = {
                 "topic": "owner_correction",
                 "user": str(data.get("user") or data.get("trigger") or "").strip(),
@@ -141,8 +151,15 @@ def rows_from_bundle_text(text, heldout_prompts=()):
                 "training_status": "landed_training_pool",
                 "memory_sequence": event.get("sequence"),
                 "memory_hash": event.get("hash"),
+                "approved_memory_head": approved_head,
+                "source_checkpoint_step": metadata["checkpointStep"],
             }
         elif event.get("type") == "self_study_event":
+            if (data.get("schema") != "zeref-live-learning/v1" or data.get("label") != "TAUGHT_CANDIDATE"
+                    or data.get("source") != "zeref-autonomous-study"
+                    or event["metadata"].get("source") != "zeref-autonomous-study"):
+                skipped["untrusted_study"] += 1
+                continue
             if data.get("accepted") is not True:
                 skipped["study_screened_out"] += 1
                 continue
@@ -211,6 +228,8 @@ def main(argv=None):
     check.add_argument("--path", default=LIVE_DIALOGUE_PATH)
     land = sub.add_parser("land-bundle")
     land.add_argument("--bundle", required=True)
+    land.add_argument("--approved-head", required=True,
+                      help="Exact head independently confirmed by the owner for this export; not copied from an untrusted bundle")
     land.add_argument("--out", default=LIVE_LEARNING_PATH)
     land.add_argument("--heldout", default="")
     args = parser.parse_args(argv)
@@ -230,7 +249,9 @@ def main(argv=None):
                 heldout.append(parsed.get("user") or parsed.get("prompt") or "")
             except json.JSONDecodeError:
                 heldout.append(line)
-    rows, skipped = rows_from_bundle_text(Path(args.bundle).read_text(), heldout)
+    rows, skipped = rows_from_bundle_text(
+        Path(args.bundle).read_text(encoding="utf-8"), heldout,
+        approved_head=args.approved_head)
     receipt = append_rows(args.out, rows)
     receipt["extracted"] = len(rows)
     receipt["skipped"] = skipped
