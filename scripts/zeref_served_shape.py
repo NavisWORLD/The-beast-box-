@@ -524,7 +524,7 @@ def apply_served_shape(rows, forbidden, recorded, encode, seed=SELECTION_SEED, f
     for index, row in enumerate(rows):
         # Hypothetical sensory lessons are conceptual text; attaching a
         # random archived state would fabricate a source/answer pairing.
-        if row.get("source") == "zeref-sensory-education-001":
+        if row.get("source") in ("zeref-sensory-education-001", "zeref-native-instruct-001"):
             continue
         user = row.get("user") or ""
         assistant = row.get("assistant") or ""

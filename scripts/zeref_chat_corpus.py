@@ -113,6 +113,7 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-world-onboarding-002/dialogue.jsonl",0.04,1),
  ("evidence/zeref-talk-repair-129/dialogue.jsonl",0.02,1),  # bounded train-only corrective forms
  ("evidence/zeref-sensory-education-001/dialogue.jsonl",0.02,1),  # original source-labelled sensory education
+ ("evidence/zeref-native-instruct-001/dialogue.jsonl",0.02,1),  # verified exact-output practice, bounded independent source
  ("evidence/zeref-knowledge-003/dialogue.jsonl",0.05,2)]  # 2026-12-21 knowledge wiring audit: talk lessons and self-study rows enter once each. Fresh weight in the recipe is the upweight; repeat 3 copies at cap 0.02 truncated 37 unique talk lessons to 56 copies covering only 30 unique lessons at seed 0, so the cap starved admitted knowledge. Talk cap 0.03 (86 rows at base 2788) and self-study cap 0.02 (56 rows) admit every unique row now on main. Knowledge-003, the corpus-format export of the Oct 26 knowledge bank english and math rules (31 rows, source and license per row), joins at 0.05 repeat 2 so all 31 unique rows enter the pool; Cory feed-the-brain order 2026-12-21 is the go-ahead the bank manifest waited for. Validated rows only, see extra_slice  # 2026-12-16 beginner prime-number lesson pairs, reviewed and separate from held-out evaluation.  # 2026-10-27 world curriculum lessons authored by Emeth for Cory (landed PR #653; deduped vs Gate v2 sets A and B and all heldout files). 2026-11-16: cap 0.18 -> 0.60 so the whole landed conversational pack trains every round; at 0.18 the seeded shuffle truncated it below the exam-style sources and growth past the cap rotated instead of adding exposure, while the mouth speaks at the dominant mix register (median 3-5 word answers).
 #  # 008: short simple Q&A (local free teacher, behind the scenes; gate/held disjoint)  # 007: canon-only identity/home rows; held prompts excluded
 # Force feed roots 2026-12-22 (Cory order): lessons cap 0.60 truncated the
@@ -271,6 +272,10 @@ def funny_share():
  if not 0<=v<=0.10:raise ValueError("ZEREF_FUNNY_SHARE must be between 0 and 0.10")
  return v
 def extra_slice(path,frac,repeat,base_rows,held):
+ native_exact=path=="evidence/zeref-native-instruct-001/dialogue.jsonl"
+ if native_exact:
+  from zeref_native_instruct_pack import validate
+  validate(Path.cwd())
  if path=="evidence/zeref-world-onboarding-002/dialogue.jsonl":
   from zeref_ledger_guard import count_world_onboarding_lessons
   count_world_onboarding_lessons(Path.cwd())
@@ -322,9 +327,10 @@ def extra_slice(path,frac,repeat,base_rows,held):
       "evidence/zeref-world-onboarding-002/dialogue.jsonl",
       "evidence/zeref-talk-repair-129/dialogue.jsonl",
       "evidence/zeref-sensory-education-001/dialogue.jsonl",
+      "evidence/zeref-native-instruct-001/dialogue.jsonl",
       LESSONS_006_PATH)
      else persona_style(r["assistant"].strip()))
-  if not a or len(a.split())<2 or q.lower() in held or SECRET.search(q+" "+a):continue
+  if not a or (len(a.split())<2 and not native_exact) or q.lower() in held or SECRET.search(q+" "+a):continue
   row={"mode":"chat","source":r["source"],"user":q,"assistant":a}
   for k in("lyrics_source","song","numbers","label","license","origin","author","attribution","source_url","revision_id","bank_id","license_url","narrator","speaker_label","narration_provenance","topic","form","curriculum","training_status","study_topic","memory_sequence","memory_hash","measurement_claim"):
    if k in r:row[k]=r[k]
@@ -339,7 +345,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
   # It contains hashes/labels/tick only, never owner text or device data.
   if "recorded_cond_proof" in (r.get("provenance") or {}):
    row["recorded_cond_proof"]=(r["provenance"])["recorded_cond_proof"]
-  if r.get("label") in ("TAUGHT","TAUGHT_CANDIDATE") and r.get("source") in ("zeref-talk-teacher","zeref-self-study-taught","zeref-live-dialogue","zeref-owner-talk","zeref-autonomous-study","zeref-world-onboarding-001","zeref-world-onboarding-002","zeref-talk-repair-129","zeref-sensory-education-001"):
+  if r.get("label") in ("TAUGHT","TAUGHT_CANDIDATE") and r.get("source") in ("zeref-talk-teacher","zeref-self-study-taught","zeref-live-dialogue","zeref-owner-talk","zeref-autonomous-study","zeref-world-onboarding-001","zeref-world-onboarding-002","zeref-talk-repair-129","zeref-sensory-education-001","zeref-native-instruct-001"):
    # The original line remains in the append-only corpus. Bind the sampler
    # receipt to those bytes, not to the transient served-shape context.
    row["admission_sha256"]=hashlib.sha256(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
