@@ -1,0 +1,25 @@
+name: Zeref outer-choice regression
+on:
+  pull_request:
+    paths:
+      - 'beastbox/outer_choice.py'
+      - 'scripts/zeref_world_tick.py'
+      - 'tests/test_outer_choice.py'
+      - 'tests/test_zeref_world_tick.py'
+      - 'tests/fixtures/outer-choice-cross-runtime.json'
+      - '.github/workflows/zeref-outer-choice-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -e . -e ./models/rawrphos
+      - run: python -m unittest discover -s tests -p test_outer_choice.py -v
+      - run: python -m unittest discover -s tests -p test_zeref_world_tick.py -v
