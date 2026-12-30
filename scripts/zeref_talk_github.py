@@ -619,7 +619,8 @@ def assemble_talk_messages(history: list[dict], text: str,
                            senses_block: str | None = None,
                            lesson_block: str | None = None,
                            teacher_block: str | None = None,
-                           max_prompt_bytes: int | None = None) -> tuple[list[dict], dict]:
+                           max_prompt_bytes: int | None = None,
+                           skill_block: str | None = None) -> tuple[list[dict], dict]:
     """Digest of older turns + labelled senses + resident window + current text.
 
     Returns (messages, window_stats). window_stats receipts resident,
@@ -662,6 +663,8 @@ def assemble_talk_messages(history: list[dict], text: str,
             senses_label=label_match.group(label_match.lastindex) if label_match else None)
         if scaffold:
             msgs.append({"role": "system", "content": scaffold})
+        if skill_block:
+            msgs.append({"role": "system", "content": skill_block})
         msgs.append({"role": "user", "content": text})
         return msgs
 
@@ -695,7 +698,9 @@ def assemble_talk_messages(history: list[dict], text: str,
     msgs = build(digest)
     ceiling = MAX_PROMPT_BYTES if max_prompt_bytes is None else max_prompt_bytes
     while _prompt_bytes(msgs) > ceiling:
-        if budget > 200 and folded:
+        if skill_block:
+            skill_block = None  # Never evict native facts or continuity for a procedure.
+        elif budget > 200 and folded:
             budget -= 100  # compress the digest harder; never drop a turn
         elif len(resident) > 2:
             # Long resident turns fold into the digest, oldest pair first;
@@ -725,6 +730,7 @@ def assemble_talk_messages(history: list[dict], text: str,
         digest, truncated = fold_digest(folded, budget)
         msgs = build(digest)
     stats = {
+        "planetary_skill_present": bool(skill_block),
         "history_total": len(history),
         "resident": len(resident),
         "folded": len(folded),
@@ -1351,9 +1357,12 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                   "block": "Senses CARRIED (talk Hebbian state12, no fresh "
                            "record): state12 mean "
                            f"{sum(carried['state12']) / 12:.3f}."}
+    from scripts.zeref_local_skills import select_skill, consumed_receipt
+    planetary_skill = select_skill(text, evaluation=decoding_profile != "chat")
+    skill_block = planetary_skill.get("guidance")
     msgs, window = assemble_talk_messages(
         history, text, senses["block"] if senses else None,
-        lesson_block=lesson_block, teacher_block=teacher_block)
+        lesson_block=lesson_block, teacher_block=teacher_block, skill_block=skill_block)
     spark_block = None
     if senses and spark_ticks_path:
         # Fresh transport: compute the block from the producer tick
@@ -1403,7 +1412,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
         msgs, window = assemble_talk_messages(
             history, text, senses["block"] if senses else None,
             lesson_block=lesson_block, teacher_block=teacher_block,
-            max_prompt_bytes=ceiling)
+            max_prompt_bytes=ceiling, skill_block=skill_block)
         prompt = format_prompt(msgs)
     if len(engine.tokenizer.encode(prompt, add_bos=True)) + CHAT_MAX_TOKENS > engine.model.config.max_seq_len:
         raise ValueError("context limit exceeded")
@@ -1593,6 +1602,7 @@ def talk(checkpoint: str, pin: dict, history: list[dict], text: str, identity: s
                             if carried else None),
         "teacher_lesson_context": lesson,
         "teacher_connecting": teacher_connecting,
+        "planetary_skill": consumed_receipt(planetary_skill, present=window.get("planetary_skill_present") is True),
         "window": window,
         "tokenizer_fold": fold_receipt,
         "novelty": window.get("novelty"),
