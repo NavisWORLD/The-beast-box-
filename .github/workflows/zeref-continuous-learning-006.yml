@@ -1,11 +1,21 @@
 name: Zeref 006 - resumable real native RAWRPHOS learning heartbeat
 on:
+  # One explicit, reviewed checkpoint-bound growth request. A merge on main
+  # starts this same serialized production lane, not a second trainer.
+  push:
+    branches: [main]
+    paths: ['evidence/zeref-native-scale50-c130/growth-request.json']
   pull_request:
     types: [opened, reopened, synchronize]
     paths:
       - 'apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'
       - 'scripts/zeref_continuation_006.py'
       - 'scripts/zeref_chat_corpus.py'
+      - 'scripts/zeref_growth_request.py'
+      - 'scripts/zeref_native_instruct_pack.py'
+      - 'tests/test_zeref_exact_instruct_growth.py'
+      - 'evidence/zeref-native-instruct-001/**'
+      - 'evidence/zeref-native-scale50-c130/growth-request.json'
       - 'scripts/zeref_pin_preflight.py'
       - 'scripts/zeref_training_recipe.py'
       - 'scripts/zeref_self_study_join.py'
@@ -281,6 +291,12 @@ jobs:
           if [ "$pin_ok" = 1 ]; then echo "ZEREF_006_PIN_DIR=$PIN" >> "$GITHUB_ENV"; fi
           echo "parent_path=$PARENT" >> "$GITHUB_OUTPUT"
           if [ "$pin_ok" = 1 ]; then echo "pin_dir=$PIN" >> "$GITHUB_OUTPUT"; else echo "pin_dir=" >> "$GITHUB_OUTPUT"; fi
+      - name: Verify the one-shot width request against the selected approved parent
+        id: one_shot_width
+        if: github.event_name == 'push'
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_growth_request.py --request evidence/zeref-native-scale50-c130/growth-request.json --parent "$BEAST_006_PARENT_PATH" --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --github-output "$GITHUB_OUTPUT"
       - name: Build EXISTING Beast Box without changing original native cartridge
         working-directory: apps/beastbox-cloud
         run: |
@@ -523,10 +539,10 @@ jobs:
           ZEREF_STEP_SIGNAL: '1'
           ZEREF_TICK_SYNAPSE: '1'  # bounded Hebbian tick delta into cond_in columns 18-53 and 54-61 as she learns
           ZEREF_ARCHIVE_SYNAPSE: '1'  # verified historical table, additive 42-53 at native accepted tick only
-          ZEREF_GROW_LAYERS: ${{ steps.growth.outputs.add_layers || '0' }}
-          # Width/vocab growth (2026-12-20): dispatch inputs only, schedule runs stay 0 (off).
+          ZEREF_GROW_LAYERS: ${{ github.event_name == 'push' && '0' || steps.growth.outputs.add_layers || '0' }}
+          # Width/vocab growth: explicit checkpoint-bound request or existing dispatch inputs. Schedules stay 0 (off).
           # Function preserving zero-init expansion in the trainer; same gate bars decide.
-          ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}
+          ZEREF_GROW_WIDTH: ${{ steps.one_shot_width.outputs.add_hidden || inputs.grow_width || '0' }}
           ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}
           ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}
           ZEREF_GROWTH_WIP_IN: ${{ steps.growth.outputs.wip || '' }}
@@ -1170,6 +1186,7 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_parallel_aggregate.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
+          python -m unittest discover -s tests -p test_zeref_exact_instruct_growth.py
           python -m unittest discover -s tests -p test_zeref_self_study_join.py
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
