@@ -26,6 +26,14 @@ MAX_BYTES = 512 * 1024 * 1024
 MAX_NODES = 300_000
 
 
+def stream_sha256(f):
+    """Python 3.10-compatible bounded content hashing."""
+    digest = hashlib.sha256()
+    while block := f.read(PAGE):
+        digest.update(block)
+    return digest.hexdigest()
+
+
 def exact(f, n):
     value = f.read(n)
     if len(value) != n:
@@ -148,7 +156,7 @@ def run(graph, expected_digest, out):
     if not 0 < size <= MAX_BYTES:
         raise ValueError("graph exceeds shadow quota")
     with graph.open("rb") as src:
-        got = hashlib.file_digest(src, "sha256").hexdigest()
+        got = stream_sha256(src)
     if got != expected_digest:
         raise ValueError("immutable graph digest mismatch")
     out.mkdir(parents=True, exist_ok=True)
@@ -171,7 +179,7 @@ def run(graph, expected_digest, out):
                 src.seek(lo)
                 assert store.read_range(root, lo, lo + n, max_output_bytes=8192) == src.read(n)
         with pack.open("rb") as f:
-            pack_sha = hashlib.file_digest(f, "sha256").hexdigest()
+            pack_sha = stream_sha256(f)
         result = dict(leaf_codec="DEFLATE_IF_SMALLER" if compress else "NONE",
                       source_bytes=size, archive_bytes=pack.stat().st_size,
                       archive_sha256=pack_sha, root=root, leaf_references=leaves,
