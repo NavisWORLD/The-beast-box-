@@ -1240,7 +1240,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     if applied<=0:return
     if min_score is None or score<min_score:min_score=score
     if snapshot_replaces_kept(score,applied,best[0] if best else None,best[4] if best else 0,min_score,dose_tolerance,selection_chat_a_bar):
-     best=(score,n+1,clone(),kind,applied)
+     from zeref_kept_optimizer import capture
+     best=(score,n+1,clone(),kind,applied,capture(opt,g,rng_state(),attempted=n+1,applied=applied,kind=kind))
      if tick_round_start is not None:
       kept_tick_receipt=json.loads(json.dumps(STEP_INFO["tick_synapse"]))
       kept_tick_receipt["kept_checkpoint"]=tick_synapse_checkpoint_receipt(model,tick_round_start)
@@ -1263,6 +1264,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    except Exception as exc:print("ZEREF_ROUND_SNAPSHOT_FAILED="+json.dumps({"error":type(exc).__name__,"at_step":attempted,"final":True}),flush=True)  # 2026-11-18: bookkeeping save, never fatal
  logs.append({"attempted_updates":attempted,"applied_optimizer_steps":applied,"optimizer_group_lrs":group_lrs,"optimizer_group_params":[len(g["params"]) for g in opt.param_groups],"elapsed_s":round(time.perf_counter()-t0,3)})
  if best is not None:
+  from zeref_kept_optimizer import restore
+  _resume=restore(opt,g,best[5],attempted=best[1],applied=best[4],kind=best[3])
+  if not _resume["data_rng_equal"]:raise ValueError("kept data RNG restore failed")
+  print("ZEREF_006_KEPT_OPTIMIZER="+json.dumps(_resume,sort_keys=True),flush=True)
+  logs.append({"kept_optimizer":_resume})
   model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_applied_steps":best[4],"best_in_cycle_skipped_before_kept":best[1]-best[4],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[4]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[4],decay,best[3])})
  if tick_round_start is not None:
   _terminal=STEP_INFO["tick_synapse"]
@@ -1437,7 +1443,7 @@ def split_candidate_step(ci,parent,tokenizer,pool,chat_pool,chat_t,ce,order_seed
   tmp=CYCLE_DIR/"best-state.pt.tmp"
   torch.save({"config":asdict(m_c.config),"model":{k:v.detach().clone() for k,v in m_c.state_dict().items()},
    "optimizer":o_c.state_dict(),"optimizer_group_param_names":[[names[id(q)] for q in g["params"]] for g in o_c.param_groups],
-   "data_rng":g_c.get_state(),"logs":l_c,"skipped":list(SKIPPED),"opt_resume":OPT_RESUME[-1] if OPT_RESUME else None,
+   "data_rng":g_c.get_state(),"kept_rng":getattr(o_c,"zeref_kept_rng",rng_state()),"logs":l_c,"skipped":list(SKIPPED),"opt_resume":OPT_RESUME[-1] if OPT_RESUME else None,
    "parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"],"index":ci},tmp)
   tmp.replace(CYCLE_DIR/"best-state.pt")  # atomic: a killed step never leaves a half-written best
   best={"index":ci,"chat_a_nll":a_c,"retention_nll":ret_c,"selection_score":score_c,"selection_bars":selection_bars_actual,"effective_dose":rec["effective_dose"],"kept_step":rec["kept_step"],"ema_decay":ema_d,"best_in_cycle":rec["best_in_cycle"],"recipe":rec["recipe"],"parent_checkpoint_sha256":parent["metadata"]["checkpoint_sha256"]}
@@ -1469,6 +1475,7 @@ def split_final_state(parent,selection_bars_actual=None):
  named=dict(model.named_parameters())
  opt=torch.optim.AdamW([{"params":[named[k] for k in g]} for g in st["optimizer_group_param_names"]],lr=LR,weight_decay=.01)
  opt.load_state_dict(st["optimizer"])
+ if "kept_rng" in st:opt.zeref_kept_rng=st["kept_rng"]
  gen=torch.Generator();gen.set_state(st["data_rng"])
  MOUTH12_INFO.clear();MOUTH12_INFO.update(_merge_mouth12(infos))
  # Restore the selected candidate leg STEP_INFO so checkpoint metadata,
@@ -1660,6 +1667,7 @@ def main(recovery=False):
    opt=torch.optim.AdamW([{"params":[named[k] for k in group]} for group in group_names],lr=LR)
   else:opt=torch.optim.AdamW(model.parameters(),lr=LR)
   opt.load_state_dict(recovered["state"]["optimizer"])
+  opt.zeref_kept_rng=recovered["state"]["rng"]
   torch_generator=torch.Generator();torch_generator.set_state(recovered["state"]["data_rng"])
   logs=[recovery_progress];sel_i=recovery_progress["candidate"] or 0
   mult,floor,amult=CAND_SPECS[sel_i][:3];SEL_LR=LR*mult;SEL={"lr_min_fraction":floor,"anchor_mult":amult,"recipe":recipe_receipt(CAND_SPECS[sel_i])}
@@ -1811,7 +1819,7 @@ def main(recovery=False):
    {k:list(v.shape) for k,v in model.state_dict().items()},model.config.to_dict(),
    parent_sha256=parent["metadata"]["checkpoint_sha256"])}
  saved=save_checkpoint(temp,model,tokenizer,meta,
-  {"optimizer":opt.state_dict(),"rng":rng_state(),"data_rng":torch_generator.get_state()})
+  {"optimizer":opt.state_dict(),"rng":getattr(opt,"zeref_kept_rng",rng_state()),"data_rng":torch_generator.get_state()})
  _verified_candidate=load_checkpoint(temp,expected_checkpoint_sha256=saved["checkpoint_sha256"],load_training_state=True)
  _verified_candidate_sha=_verified_candidate["metadata"].get("checkpoint_sha256")
  def _all_finite_state(obj):
