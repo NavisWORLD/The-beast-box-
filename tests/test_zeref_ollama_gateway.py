@@ -63,3 +63,33 @@ def test_real_http_gateway():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_explicit_byok_mode_uses_only_current_request_key():
+    calls=[]
+    keys=["caller-key-first-12345","caller-key-second-67890"]
+    def fixture(path,key,payload=None):
+        calls.append((path,key))
+        if path=="/api/tags":return 200,{"models":[{"name":"gemma4:31b"}]}
+        return (402,{}) if key==keys[1] else (200,{"message":{"content":"The Sun is a star."}})
+    server=ThreadingHTTPServer(("127.0.0.1",0),handler_factory("","",{"gemma4:31b"},fixture,byok=True))
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}"
+    payload=json.dumps({"model":"gemma4:31b","messages":[{"role":"user","content":"What is the Sun?"}]}).encode()
+    def call(path,key,data=None,origin=ORIGIN):
+        req=urllib.request.Request(url+path,data=data,headers={"Origin":origin,"Authorization":"Bearer "+key})
+        try:
+            with urllib.request.urlopen(req) as r:return r.status,r.read()
+        except urllib.error.HTTPError as e:return e.code,e.read()
+    try:
+        assert call("/api/tags",keys[0])[0]==200
+        code,body=call("/api/chat",keys[0],payload)
+        assert code==200 and b"TEACHER_NOT_BEAST_VOICE" in body
+        assert all(k.encode() not in body for k in keys)
+        assert call("/api/chat",keys[1],payload)[0]==402
+        assert call("/api/chat","short",payload)[0]==401
+        assert call("/api/chat",keys[0],payload,origin="https://wrong.test")[0]==403
+        assert calls==[("/api/tags",keys[0]),("/api/chat",keys[0]),("/api/chat",keys[1])]
+    finally:
+        server.shutdown()
+        server.server_close()
