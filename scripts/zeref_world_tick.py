@@ -390,6 +390,23 @@ def run_ticks(world_dir: Path, *, ticks: int, max_tokens: int, seed_path: Path,
             "mouth_reply": reply,
             "sandbox_counters": dict(new_state["counters"]),
         }
+        # Independent outer-system shadow receipt. It may observe a native world
+        # action but cannot alter its applied action, chain history or training.
+        try:
+            from beastbox.outer_choice import choose_outer_action
+            choice_seed = sha256_hex(canonical_json({"chain": prev_hash, "tick": tick, "state": world_hash_after}))
+            receipt["outer_choice"] = choose_outer_action(
+                mode="idle",
+                values={"novelty": game_events["novelty"], "interferenceRisk": float(dice_intervened)},
+                capabilities={"native": bool(getattr(mouth, "is_live", False)),
+                              "study": pending_study_path is not None and bool(getattr(mouth, "is_live", False))},
+                seed=choice_seed, source={"chainHash": prev_hash, "tick": tick, "checkpointStep": pin_step})
+            receipt["outer_choice"]["observation_provenance"] = {
+                "novelty": "DERIVED visited-node receipt", "interferenceRisk": "DERIVED anti-oscillation event proxy",
+                "world_scope": "RECORDED-seed world tick" if dice_is_real and bool(getattr(mouth, "is_live", False)) else "SIMULATED fixture"}
+        except (ValueError, TypeError, ArithmeticError):
+            receipt["outer_choice"] = {"schema": "zeref-outer-choice/v1", "policy": "shadow", "executed": False,
+                                       "status": "unavailable"}
         receipt["entry_hash"] = sha256_hex(canonical_json(receipt))
         with open(chain_path, "a", encoding="utf-8") as f:
             f.write(canonical_json(receipt) + "\n")

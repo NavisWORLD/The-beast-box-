@@ -76,6 +76,8 @@ def test_hash_chain_integrity_and_deterministic_replay(tmp_path):
                   dice_table=table, dice_is_real=True, pin_step=PIN_STEP)
     assert [r["entry_hash"] for r in ra] == [r["entry_hash"] for r in rb]
     assert len(ra) == 5 == len(rb)
+    assert all(r["outer_choice"]["executed"] is False and r["outer_choice"]["policy"] == "shadow"
+               and r["outer_choice"]["observation_provenance"]["world_scope"] == "SIMULATED fixture" for r in ra)
     chain = [json.loads(ln) for ln in (dir_a / "world_chain.jsonl").read_text().splitlines() if ln.strip()]
     prev = None
     for e in chain:
