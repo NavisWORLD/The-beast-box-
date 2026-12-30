@@ -12,12 +12,12 @@ from pathlib import Path
 
 try:
     from .zeref_study_quality import (
-        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt, usable_recovery_definition
     )
     from .zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 except ImportError:
     from zeref_study_quality import (
-        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt
+        is_valid_narration, is_valid_zeref_narration, topic_from_answer, topic_from_prompt, usable_recovery_definition
     )
     from zeref_license_registry import STUDY_LICENSES, is_approved_study_origin
 
@@ -90,7 +90,7 @@ def validate_self_study_row(row: dict) -> bool:
                 or recovery.get("candidate_sha256") != candidate_sha
                 or recovery.get("speaker_label") != "TEACHER_NOT_BEAST_VOICE"):
             return False
-        return bool(topic and (
+        return bool(topic and usable_recovery_definition(topic, answer, provenance["source_excerpt"], prompt) and (
             is_valid_narration(topic, answer)
             or is_valid_zeref_narration(
                 topic, answer, provenance["source_excerpt"])))

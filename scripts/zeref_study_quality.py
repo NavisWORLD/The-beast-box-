@@ -111,3 +111,52 @@ def is_valid_zeref_narration(topic: str, answer: str, source: str = "") -> bool:
     if len(words) >= 6 and len(set(words)) / len(words) < 0.4:
         return False
     return True
+
+# The recorded recovery lane can revisit old source excerpts admitted before
+# the current fetch filters. Re-check their sense at each new writer and
+# consumer; a teacher PASS cannot rescue an unrelated sense or fragment.
+# This is a narrow observed-defect screen, not a universal semantic judge.
+_CODE_SENSE = re.compile(r"\b(?:ISO\s*639(?:-\d)?|language code)\b", re.I)
+_WORK_SENSE = re.compile(
+    r"\b(?:is|are|was|were)\s+(?:a|an|the)\s+(?:[\w/+-]+\s+){0,7}"
+    r"(album|film|movie|song|single|novel|band|television series|video game)\b", re.I
+)
+_DANGLING = re.compile(
+    r"\b(?:as if|used|such as|in order to|in|of|at|with|by|for|from|to)\s*[.!?]$", re.I
+)
+
+
+def usable_recovery_source(topic: str, source: str, question: str = "") -> bool:
+    """Revalidate known source-sense failure classes, including archived rows."""
+    topic = _topic_words(topic)
+    context = _topic_words(question or topic)
+    source = str(source or "").strip()
+    if not topic or not source or is_ambiguous_topic(topic):
+        return False
+    if _CODE_SENSE.search(source) and not _CODE_SENSE.search(context):
+        return False
+    work = _WORK_SENSE.search(source[:400])
+    if work and not re.search(r"\b" + re.escape(work.group(1)) + r"\b", context):
+        return False
+    # Actual unqualified dictionary collision: petal selected a specialist
+    # anatomical synonym, not the plant sense. Anatomy is still taught when
+    # explicitly asked; never select it for this bare botanical term.
+    if topic == "petal" and not re.search(r"\b(?:anatomy|anatomical|vulva|labia)\b", context):
+        if not re.search(r"\b(?:flower|flowers|blossom|corolla|floral)\b", source, re.I):
+            return False
+    return True
+
+
+def usable_recovery_definition(topic: str, answer: str, source: str, question: str = "") -> bool:
+    if not usable_recovery_source(topic, source, question):
+        return False
+    if _DANGLING.search(str(answer or "").strip()):
+        return False
+    if re.search(r"\b(?:the|a)\s+(?:commonly|widely)\s+cultivated\s+species\s*[.!?]$", answer, re.I):
+        return False
+    # A verb gloss is not a noun definition. Keep the full source and
+    # prompt, but wait for a grammatically usable teacher candidate.
+    if re.match(r"^The word .+? means\s+to\b", source, re.I):
+        if re.match(r"^The\s+" + re.escape(topic) + r"\s+is\s+to\b", answer, re.I):
+            return False
+    return True
