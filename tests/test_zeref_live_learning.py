@@ -1,4 +1,8 @@
 import json
+import hashlib
+import shutil
+import subprocess
+import pytest
 import sys
 from pathlib import Path
 
@@ -29,31 +33,104 @@ def test_live_dialogue_curriculum_valid():
     assert not any("i am zeref" in r["assistant"].lower() for r in nonidentity)
 
 
+def _bundle(events):
+    def stable(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    previous = "0" * 64
+    rows = []
+    for sequence, (kind, content, metadata) in enumerate(events, 1):
+        payload = {"schema": "zeref-memory-event-v1", "identity": "bb-deada969",
+                   "sequence": sequence, "previousHash": previous,
+                   "timestamp": "2026-12-29T21:00:00.000Z", "type": kind,
+                   "content": stable(content), "metadata": metadata}
+        previous = hashlib.sha256(stable(payload).encode()).hexdigest()
+        rows.append(stable({**payload, "hash": previous}))
+    header = stable({"schema": "zeref-git-memory-bundle-v1", "identity": "bb-deada969",
+                     "eventCount": len(rows), "head": previous})
+    return "\n".join([header, *rows]) + "\n", previous
+
+
+def _correction():
+    data = {"schema": "zeref-live-learning/v1", "trigger": "Heya", "user": "Heya", "assistant": "Hello Cory. Rawr.",
+            "label": "TAUGHT", "source": "zeref-owner-talk",
+            "trainingStatus": "queued_training_pool"}
+    meta = {"source": "zeref-owner-talk", "trainingStatus": "queued_training_pool",
+            "checkpointStep": 59504}
+    return ("correction_lesson", data, meta)
+
+
 def test_bundle_landing_extracts_correction_and_screened_study():
-    bundle = "\n".join([
-        json.dumps({"schema": "zeref-git-memory-bundle-v1", "identity": "bb-deada969",
-                    "eventCount": 3, "head": "x"}),
-        json.dumps({"type": "correction_lesson", "sequence": 1, "hash": "a",
-                    "content": json.dumps({
-                        "trigger": "Heya", "user": "Heya",
-                        "assistant": "Hello Cory. Rawr.", "label": "TAUGHT"})}),
-        json.dumps({"type": "self_study_event", "sequence": 2, "hash": "b",
-                    "content": json.dumps({
-                        "accepted": True, "topic": "greeting repair",
-                        "candidate": "User: Heya friend. Zeref: Hello Cory. Rawr."})}),
-        json.dumps({"type": "self_study_event", "sequence": 3, "hash": "c",
-                    "content": json.dumps({
-                        "accepted": False, "topic": "greeting repair",
-                        "candidate": "User: Heya. Zeref: I am Zeref. Rawr."})}),
-    ])
-    rows, skipped = rows_from_bundle_text(bundle, heldout_prompts=["held secret prompt"])
+    study = {"schema": "zeref-live-learning/v1", "accepted": True, "topic": "greeting repair",
+             "candidate": "User: Heya friend. Zeref: Hello Cory. Rawr.",
+             "source": "zeref-autonomous-study", "label": "TAUGHT_CANDIDATE"}
+    meta = {"source": "zeref-autonomous-study"}
+    bundle, head = _bundle([_correction(), ("self_study_event", study, meta),
+                            ("self_study_event", {**study, "accepted": False}, meta)])
+    rows, skipped = rows_from_bundle_text(bundle, heldout_prompts=["held secret prompt"],
+                                          approved_head=head)
     assert len(rows) == 2
     assert rows[0]["source"] == "zeref-owner-talk"
     assert rows[0]["label"] == "TAUGHT"
+    assert rows[0]["approved_memory_head"] == head
+    assert rows[0]["source_checkpoint_step"] == 59504
     assert rows[1]["source"] == "zeref-autonomous-study"
     assert rows[1]["label"] == "TAUGHT_CANDIDATE"
     assert skipped["study_screened_out"] == 1
     assert all(validate_live_row(r) for r in rows)
+
+
+def test_bundle_fails_closed_before_any_landing():
+    bundle, head = _bundle([_correction(), _correction()])
+    for bad in (bundle.replace("Hello Cory", "Forged reply"), bundle.replace('"sequence":1', '"sequence":2'),
+                bundle.replace('"eventCount":2', '"eventCount":1'), bundle + "{}\n",
+                bundle.replace('"identity":"bb-deada969"', '"identity":"guest"'),
+                bundle.replace('"sequence":1', '"sequence":1,"sequence":1')):
+        with pytest.raises(ValueError):
+            rows_from_bundle_text(bad, approved_head=head)
+    with pytest.raises(ValueError):
+        rows_from_bundle_text(bundle, approved_head="a" * 64)
+    with pytest.raises(ValueError):
+        rows_from_bundle_text(bundle, approved_head=None)
+    kind, data, meta = _correction()
+    bad_label, bad_head = _bundle([(kind, {**data, "label": "TAUGHT_CANDIDATE"}, meta)])
+    assert rows_from_bundle_text(bad_label, approved_head=bad_head) == ([], {"untrusted_correction": 1})
+    held, held_head = _bundle([_correction()])
+    assert rows_from_bundle_text(held, ["heya"], approved_head=held_head) == ([], {"heldout": 1})
+
+
+def test_explicit_single_word_owner_correction_survives():
+    kind, data, meta = _correction()
+    bundle, head = _bundle([(kind, {**data, "user": "Favorite color", "assistant": "Blue"}, meta)])
+    rows, skipped = rows_from_bundle_text(bundle, approved_head=head)
+    assert len(rows) == 1 and rows[0]["assistant"] == "Blue" and skipped == {}
+    assert not validate_live_row({**rows[0], "approved_memory_head": None})
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node browser canonical JSON parity")
+def test_exact_javascript_canonical_metadata_numbers_and_unicode():
+    # Same canonicalization implementation as Pages git-memory.mjs, including
+    # exponents, negative zero, line separator and non-ASCII Unicode.
+    source = r"""
+const crypto = require('node:crypto');
+function stableJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+}
+const event={schema:'zeref-memory-event-v1',identity:'bb-deada969',sequence:1,
+  previousHash:'0'.repeat(64),timestamp:'2026-12-29T21:00:00.000Z',type:'correction_lesson',
+  content:stableJson({schema:'zeref-live-learning/v1',trigger:'heya',user:'heya',assistant:'Hello \u2028 Zeref 🐈',label:'TAUGHT',
+    source:'zeref-owner-talk',trainingStatus:'queued_training_pool'}),
+  metadata:{source:'zeref-owner-talk',trainingStatus:'queued_training_pool',
+    checkpointStep:59504, tiny:1e-7, huge:1e21, zero:-0, decimal:0.000001}};
+const head=crypto.createHash('sha256').update(stableJson(event)).digest('hex');
+process.stdout.write(stableJson({schema:'zeref-git-memory-bundle-v1',identity:'bb-deada969',
+  eventCount:1, head})+'\n'+stableJson({...event,hash:head})+'\n');
+"""
+    bundle=subprocess.check_output(["node", "-e", source], text=True, encoding="utf-8")
+    head=json.loads(bundle.split("\n")[0])["head"]
+    rows, skipped=rows_from_bundle_text(bundle, approved_head=head)
+    assert len(rows)==1 and skipped=={} and "🐈" in rows[0]["assistant"]
 
 
 def test_append_rows_dedupes(tmp_path):
