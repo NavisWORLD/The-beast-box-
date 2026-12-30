@@ -39,9 +39,9 @@ def plan(seed,rows):
  assert all(n not in q and n not in a for n,_ in pairs for q,a,_ in rows)
  assert not set(a for n,a in taught)&set(a for n,a in controls)
  return {'seed':seed,'taught':taught,'controls':controls,'support':support,'scored':scored,'train_sources':dict(collections.Counter(r[2] for r in rows)),
- 'alpha':.04,'temperature':.5,'lr':3e-5,'targets':'literal free generation, exact case-insensitive stripped output','evidence':'synthetic labels exposed only through support; query templates unseen; no durable Hebbian writes'}
+ 'alpha':.04,'temperature':.5,'lr':3e-5,'targets':'literal free generation, exact case-insensitive stripped output','prompt_format':'user: ...\nassistant:','evidence':'synthetic labels exposed only through support; query templates unseen; no durable Hebbian writes'}
 def encode(tok,q,a):
- pre=tok.encode("Dad: "+q+"\nZeref:",add_bos=True);ans=tok.encode(" "+a,add_eos=True); ids=pre+ans
+ pre=tok.encode("user: "+q+"\nassistant:",add_bos=True);ans=tok.encode(" "+a,add_eos=True); ids=pre+ans
  return ids[:-1],[-100]*(len(pre)-1)+ans
 def losses(m,tok,rows):
  seq=[encode(tok,q,a) for q,a in rows];length=max(len(x) for x,y in seq)
@@ -56,15 +56,15 @@ def evaluate(m,tok,p,lang,stage,arm,emit):
   swap=(p['taught']+p['controls'])[i^1][1]
   for k,f in enumerate(QUERY):
    q=f.format(n);ls=losses(m,tok,[(q,a),(q,swap)])
-   ids=torch.tensor([tok.encode("Dad: "+q+"\nZeref:",add_bos=True)])
-   generated=[x for x,_ in generate(m,ids,max_new_tokens=8,temperature=0,eos_token_id=tok.eos_id,use_cache=True,repetition_penalty=1,no_repeat_ngram=0,vocab_limit=tok.vocab_size)]
+   ids=torch.tensor([tok.encode("user: "+q+"\nassistant:",add_bos=True)])
+   generated=[x for x,_ in generate(m,ids,max_new_tokens=8,temperature=0,eos_token_id=tok.eos_id,use_cache=True,repetition_penalty=1.15,no_repeat_ngram=3,vocab_limit=tok.vocab_size)]
    reply=tok.decode(generated);exact=reply.strip().casefold()==a.casefold()
    row={'kind':'binding','stage':stage,'arm':arm,'seed':p['seed'],'taught':i<8,'form':k,'identity':n,'query':q,'target':a,'wrong':swap,'reply':reply,'token_ids':generated,'exact':exact,'margin':float(ls[1]-ls[0]),'durable_writes':0}
    emit(row);flags.append(row)
  instr=[]
  for q,a in INSTRUCT:
-  ids=torch.tensor([tok.encode("Dad: "+q+"\nZeref:",add_bos=True)])
-  reply=tok.decode([x for x,_ in generate(m,ids,max_new_tokens=10,temperature=0,eos_token_id=tok.eos_id,use_cache=True,repetition_penalty=1,no_repeat_ngram=0,vocab_limit=tok.vocab_size)])
+  ids=torch.tensor([tok.encode("user: "+q+"\nassistant:",add_bos=True)])
+  reply=tok.decode([x for x,_ in generate(m,ids,max_new_tokens=10,temperature=0,eos_token_id=tok.eos_id,use_cache=True,repetition_penalty=1.15,no_repeat_ngram=3,vocab_limit=tok.vocab_size)])
   r={'kind':'instruction','seed':p['seed'],'stage':stage,'arm':arm,'query':q,'target':a,'reply':reply,'exact':reply.strip().casefold()==a.casefold()};instr.append(r);emit(r)
  # Read-only official heldout English snippets, first 128 tokens per row, never training.
  total=nt=0
@@ -103,9 +103,10 @@ def run(root,out,seeds,acq,stages):
       q1,q2=f1.format(a),f2.format(b)
       ownswap=losses(m,tok,[(q1,x),(q2,y),(q1,y),(q2,x)])
       margin=(ownswap[2:].sum()-ownswap[:2].sum())/2
-      l=l+.5*ownswap[:2].mean()+p['alpha']*p['temperature']*F.softplus((math.log(9)-margin)/p['temperature'])
+      alpha=p['alpha']*min(1.,max(0.,(i-2)/16)) if phase=='acquire' else p['alpha']
+      l=l+.5*ownswap[:2].mean()+alpha*p['temperature']*F.softplus((math.log(9)-margin)/p['temperature'])
      l.backward();gn=float(torch.nn.utils.clip_grad_norm_(m.parameters(),1,error_if_nonfinite=True));opt.step()
-     emit({'kind':'update','phase':phase,'i':i,'arm':arm,'seed':seed,'curriculum_indices':ii,'support_replay':margin is not None,'loss':float(l.detach()),'margin':float(margin.detach()) if margin is not None else None,'gradient_norm':gn,'durable_writes':0})
+     emit({'kind':'update','phase':phase,'i':i,'arm':arm,'seed':seed,'curriculum_indices':ii,'support_replay':margin is not None,'alpha':alpha if margin is not None else 0.,'loss':float(l.detach()),'margin':float(margin.detach()) if margin is not None else None,'gradient_norm':gn,'durable_writes':0})
     for i in range(acq):update(i,'acquire')
     evaluate(m,tok,p,lang,'immediate',arm,emit)
     for i in range(1,max(stages)+1):
