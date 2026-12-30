@@ -41,10 +41,13 @@ export function pickTeachers(text,available,{preferred="",fallback="gpt-oss:20b"
  * known dead this run, bounded per lesson so one prompt cannot burn the
  * whole catalog.
  */
+// The observed cloud catalog includes System One decision models. They
+// cannot answer /api/chat; avoid spending calls on the wrong API.
+export function isChatTeacher(model){return !/^(?:clef(?:-2)?|nimble)(?::|$)/i.test(String(model||''));}
 export function teacherAttemptOrder(order,{dead=new Set(),max=8}={}){
  const seen=new Set();const out=[];
  for(const m of order||[]){
-  if(!m||seen.has(m)||dead.has(m))continue;
+  if(!m||!isChatTeacher(m)||seen.has(m)||dead.has(m))continue;
   seen.add(m);out.push(m);
   if(out.length>=Math.max(1,max))break;
  }
@@ -58,8 +61,11 @@ export function teacherAttemptOrder(order,{dead=new Set(),max=8}={}){
  * can be specific to one model or plan tier, so the walk continues to the
  * next ranked teacher and the receipt records the status per model.
  */
-export function teacherFailureScope(status){
- return Number(status)===401?'account':'model';
+export function teacherFailureScope(status,detail=''){
+ // A generic 402 can be model-specific. An explicit account-credit message
+ // is different: stop the cloud walk and use the already allowed free path.
+ const accountCredit=Number(status)===402&&/add usage credits|subscribe and save|insufficient (?:usage )?credits|credits exhausted/i.test(String(detail));
+ return Number(status)===401||accountCredit?'account':'model';
 }
 
 /**
