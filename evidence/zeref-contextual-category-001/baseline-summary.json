@@ -1,0 +1,55 @@
+{
+  "schema": "zeref-contextual-category-baseline/v1",
+  "checkpoint": "78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554",
+  "pin": 60144,
+  "mode": "native ONNX greedy 16 new tokens; zero cond62; no teacher/retrieval/history/durable writes",
+  "rows": 96,
+  "by_form": {
+    "alternate": {
+      "n": 24,
+      "exact": 0,
+      "category_proxy": 0,
+      "margin_mean": 1.2306830649000933,
+      "margin_cluster95": [
+        -0.3535848215331887,
+        2.836260521684219
+      ]
+    },
+    "cold": {
+      "n": 24,
+      "exact": 0,
+      "category_proxy": 0,
+      "margin_mean": 1.0528460728025955,
+      "margin_cluster95": [
+        -0.7386103842949926,
+        2.947255616789229
+      ]
+    },
+    "correction": {
+      "n": 24,
+      "exact": 0,
+      "category_proxy": 1,
+      "margin_mean": 1.3274368152148155,
+      "margin_cluster95": [
+        -0.432825094132269,
+        3.0684603012230287
+      ]
+    },
+    "supported": {
+      "n": 24,
+      "exact": 0,
+      "category_proxy": 2,
+      "margin_mean": 1.7028876852998716,
+      "margin_cluster95": [
+        -0.023795187523297123,
+        3.389604406951058
+      ]
+    }
+  },
+  "paired_support_vs_cold": {
+    "support_only": 2,
+    "cold_only": 0,
+    "p_exact": 0.5
+  },
+  "note": "Category mention without foil is a lexical proxy, not semantic mastery. Cold is existing knowledge control, not independent learned retention."
+}

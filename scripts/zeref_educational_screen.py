@@ -16,6 +16,7 @@ ORACLE_PATH = ROOT / "evidence/zeref-self-study/heldout-hashes.json"
 TALK_REPAIR_HASHES = ROOT / "evidence/zeref-talk-repair-129/heldout-hashes.json"
 SENSORY_EDUCATION_HASHES = ROOT / "evidence/zeref-sensory-education-001/heldout-hashes.json"
 SCALE50_HASHES = ROOT / "evidence/zeref-native-instruct-001/heldout-hashes.json"
+CATEGORY_HASHES = ROOT / "evidence/zeref-contextual-category-001/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -110,6 +111,18 @@ def _gate_hashes(gate_prompts=None):
         gate = gate | frozenset(hashes)
     elif SCALE50_HASHES.with_name("dialogue.jsonl").exists():
         raise ValueError("exact instruction curriculum present without scale50 probe denylist")
+    if CATEGORY_HASHES.exists():
+        d = json.loads(CATEGORY_HASHES.read_text(encoding="utf-8"))
+        hashes = d.get("hashes")
+        if (d.get("schema") != "zeref-contextual-category-heldout-hashes/v1"
+                or not isinstance(hashes, list) or not hashes
+                or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+                or len(set(hashes)) != len(hashes) or d.get("count") != len(hashes)
+                or d.get("sha256") != _digest_hashes(hashes)):
+            raise ValueError("invalid contextual category probe denylist")
+        gate = gate | frozenset(hashes)
+    elif CATEGORY_HASHES.with_name("dialogue.jsonl").exists():
+        raise ValueError("contextual category curriculum present without probe denylist")
     return gate
 
 
