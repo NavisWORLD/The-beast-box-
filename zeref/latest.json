@@ -10,48 +10,48 @@
   "source_path": "/spark/ibm-moonwraith-cassette-kit-20261010.json",
   "source_class": "RECORDED_IBM_HARDWARE"
  },
- "tick": 2513,
- "xp": 31125,
+ "tick": 2514,
+ "xp": 31138,
  "stage": 5,
  "stage_name": "Crescent Sovereign",
  "signals": {
-  "energy": 79,
+  "energy": 76,
   "signal": 51,
   "memory": 100,
-  "resonance": 96
+  "resonance": 97
  },
  "bond": 100,
  "care_total": 0,
  "places": {
-  "Rift Gate": 2381,
+  "Rift Gate": 2383,
   "Lattice Arch": 1108,
-  "Echo Prism": 2601,
+  "Echo Prism": 2602,
   "Tidewell": 1179,
-  "Quartz Choir": 815,
-  "Violet Shard": 1877,
+  "Quartz Choir": 816,
+  "Violet Shard": 1879,
   "Selene Pool": 271
  },
- "last_tick_at": "2026-12-30T15:23:06.201Z",
- "last_entry_hash": "b4d1c19778c4f346023eb3bb6e66e86b0f66cf198b1a2565f3bc5ac53b3ba8d0",
- "universe_growth": 1388,
+ "last_tick_at": "2026-12-30T16:03:12.847Z",
+ "last_entry_hash": "a61b1aebb17a2d311a68983d077b82d0ce18f438729db36f762e8509c0ab9994",
+ "universe_growth": 1389,
  "combos_total": 489,
  "next_stage": null,
  "learning": {
   "cells_visited": 37,
   "cells_total": 40,
   "known_rifts": 3,
-  "moves_succeeded": 35368,
-  "moves_blocked": 1868,
+  "moves_succeeded": 35382,
+  "moves_blocked": 1869,
   "blocked_rate": 0.05,
   "favorite_spot": "Echo Prism",
-  "favorite_value": 0.702,
+  "favorite_value": 0.71,
   "prefs": {
    "explore": 0.05,
    "visit": 1,
    "rest": 0.05,
-   "play": 1
+   "play": 0.937
   },
-  "decisions": 21155,
+  "decisions": 21164,
   "label": "learned behaviour from its own experience, not consciousness"
  },
  "labels": {
@@ -67,6 +67,96 @@
   "source": "recorded hardware counts (birth seed, never re-run)"
  },
  "recent": [
+  {
+   "schema": "zeref-diary/v1",
+   "beast_id": "bb-7f9c2a03",
+   "tick": 2514,
+   "at": "2026-12-30T16:03:12.847Z",
+   "hour_local": 10,
+   "timezone": "America/Chicago",
+   "signals": {
+    "energy": 76,
+    "signal": 51,
+    "memory": 100,
+    "resonance": 97
+   },
+   "bond": 100,
+   "mood": "content",
+   "place": "Rift Gate",
+   "places_visited": [
+    "Echo Prism",
+    "Quartz Choir",
+    "Rift Gate",
+    "Violet Shard"
+   ],
+   "discovered_combos": [],
+   "new_combo_count": 0,
+   "combos_total": 489,
+   "xp_gain": 13,
+   "xp": 31138,
+   "stage": 5,
+   "stage_name": "Crescent Sovereign",
+   "grew": false,
+   "care": 0,
+   "birth_spark": {
+    "provider": "IBM Quantum",
+    "backend": "ibm_marrakesh",
+    "job_id": "db4te7slf4us73c3888g",
+    "source": "recorded hardware counts (birth seed, never re-run)"
+   },
+   "growth_source": {
+    "kind": "rigetti-qvm-simulated",
+    "simulated": true,
+    "provider": "azure-quantum/rigetti",
+    "target": "rigetti.sim.qvm",
+    "job_id": "a9e04220-0459-11f2-8000-e4fade18bd2c",
+    "job_name": "zeref-diary-tick-2514-bb-7f9c2a03",
+    "shots": 256,
+    "counts": {
+     "101": 126,
+     "110": 104,
+     "111": 1,
+     "001": 13,
+     "010": 12
+    },
+    "counts_sha256": "a1f97a2193bdc2c407dac86180eb77abee56f1ffb16d426624c6541e42cefc26",
+    "circuit_params": {
+     "energy": 2.481858,
+     "signal": 1.602212,
+     "resonance": 3.015929
+    },
+    "quil_sha256": "844a0d18f01ad56c338ff1a24bbfe9aab85a66d4741e9dcd24a6402bf0154d56"
+   },
+   "learning": {
+    "new_cells": 0,
+    "moves_succeeded": 14,
+    "moves_blocked": 1,
+    "goals": {
+     "play": 2,
+     "rest": 1,
+     "visit": 6
+    },
+    "cells_visited": 37,
+    "cells_total": 40,
+    "known_rifts": 3,
+    "blocked_rate": 0.05,
+    "favorite_spot": "Echo Prism",
+    "prefs": {
+     "explore": 0.05,
+     "visit": 1,
+     "rest": 0.05,
+     "play": 0.937
+    },
+    "label": "learned behaviour from its own experience, not consciousness"
+   },
+   "universe_growth": 1389,
+   "thought": {
+    "text": "A story means a person who shows us where the number is a computer that moves. Rawr.",
+    "by": "rawrphos-native:step-59824 (local pinned checkpoint, raw model output)"
+   },
+   "prev_hash": "b4d1c19778c4f346023eb3bb6e66e86b0f66cf198b1a2565f3bc5ac53b3ba8d0",
+   "hash": "a61b1aebb17a2d311a68983d077b82d0ce18f438729db36f762e8509c0ab9994"
+  },
   {
    "schema": "zeref-diary/v1",
    "beast_id": "bb-7f9c2a03",
@@ -1022,104 +1112,15 @@
    },
    "prev_hash": "bfaf6e42def8f938ced07f3c2bdba7409eb55dca51577fa0b18992e8980c1635",
    "hash": "689d9c3945b45591ad1933805cff6f86050e8ac6846cc7f9523a5e3ac3190f1c"
-  },
-  {
-   "schema": "zeref-diary/v1",
-   "beast_id": "bb-7f9c2a03",
-   "tick": 2502,
-   "at": "2026-12-30T08:18:33.630Z",
-   "hour_local": 2,
-   "timezone": "America/Chicago",
-   "signals": {
-    "energy": 100,
-    "signal": 50,
-    "memory": 100,
-    "resonance": 88
-   },
-   "bond": 100,
-   "mood": "content",
-   "place": "Echo Prism",
-   "places_visited": [
-    "Echo Prism",
-    "Rift Gate",
-    "Tidewell"
-   ],
-   "discovered_combos": [],
-   "new_combo_count": 0,
-   "combos_total": 489,
-   "xp_gain": 13,
-   "xp": 30991,
-   "stage": 5,
-   "stage_name": "Crescent Sovereign",
-   "grew": false,
-   "care": 0,
-   "birth_spark": {
-    "provider": "IBM Quantum",
-    "backend": "ibm_marrakesh",
-    "job_id": "db4te7slf4us73c3888g",
-    "source": "recorded hardware counts (birth seed, never re-run)"
-   },
-   "growth_source": {
-    "kind": "rigetti-qvm-simulated",
-    "simulated": true,
-    "provider": "azure-quantum/rigetti",
-    "target": "rigetti.sim.qvm",
-    "job_id": "bf83d8bc-0418-11f2-8000-0022484a9150",
-    "job_name": "zeref-diary-tick-2502-bb-7f9c2a03",
-    "shots": 256,
-    "counts": {
-     "100": 3,
-     "101": 127,
-     "110": 112,
-     "111": 7,
-     "001": 3,
-     "010": 4
-    },
-    "counts_sha256": "3050bed47a66c1a63ed530909cd6ecc06047b7600177345cb2ade81900e04fc8",
-    "circuit_params": {
-     "energy": 2.827433,
-     "signal": 1.570796,
-     "resonance": 2.733186
-    },
-    "quil_sha256": "620d09c7c2832c0a54c38acf81300dd5aa9e593eb3da6a69656e78a5c74c99c4"
-   },
-   "learning": {
-    "new_cells": 0,
-    "moves_succeeded": 15,
-    "moves_blocked": 0,
-    "goals": {
-     "play": 8,
-     "visit": 3
-    },
-    "cells_visited": 37,
-    "cells_total": 40,
-    "known_rifts": 3,
-    "blocked_rate": 0.05,
-    "favorite_spot": "Echo Prism",
-    "prefs": {
-     "explore": 0.05,
-     "visit": 1,
-     "rest": 0.059,
-     "play": 1
-    },
-    "label": "learned behaviour from its own experience, not consciousness"
-   },
-   "universe_growth": 1378,
-   "thought": {
-    "text": "The answer is a real word for a person, a person. Rawr.",
-    "by": "rawrphos-native:step-59504 (local pinned checkpoint, raw model output)"
-   },
-   "prev_hash": "88402fa757ad8d6dead34701175156a9c671e644eb9e981b33fb5f8a531bfad1",
-   "hash": "bfaf6e42def8f938ced07f3c2bdba7409eb55dca51577fa0b18992e8980c1635"
   }
  ],
- "generated_at": "2026-12-30T15:23:06.201Z",
+ "generated_at": "2026-12-30T16:03:12.847Z",
  "thought_source_note": "rawrphos-local",
  "cadence": {
   "expected_interval_s": 1800,
   "stale_after_s": 3600,
-  "previous_tick_at": "2026-12-30T14:42:39.645Z",
-  "interval_s": 2427,
+  "previous_tick_at": "2026-12-30T15:23:06.201Z",
+  "interval_s": 2407,
   "late": false,
   "label": "DERIVED",
   "note": "Cron declares 30 min; the keep-alive dispatches after 40 min without a run. A latest.json older than stale_after_s must be labeled STALE with its age."
