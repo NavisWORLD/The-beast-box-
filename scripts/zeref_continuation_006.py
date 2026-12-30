@@ -1129,6 +1129,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # unrelated synthetic/archived signals dressed as their source.
   cond,dropped,sensory_concept_rows=mask_concept_conditions(batch,cond,dropped)
   cond,dropped,native_exact_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-native-instruct-001")
+  cond,dropped,category_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-contextual-category-001")
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]
@@ -1169,6 +1170,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    print("ZEREF_006_SENSORY_EDUCATION_ABSENT="+json.dumps({"step":n+1,"rows":sensory_concept_rows,"source":"zeref-sensory-education-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if native_exact_rows:
    print("ZEREF_006_EXACT_INSTRUCT_ABSENT="+json.dumps({"step":n+1,"rows":native_exact_rows,"source":"zeref-native-instruct-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
+  if category_rows:
+   print("ZEREF_006_CONTEXTUAL_CATEGORY_ABSENT="+json.dumps({"step":n+1,"rows":category_rows,"source":"zeref-contextual-category-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if recorded_batch:
    recorded_steps[n+1]=recorded_receipt_counts(recorded_batch)
    print("ZEREF_006_RECORDED_COND62_APPLIED="+json.dumps({"step":n+1,**recorded_steps[n+1]},sort_keys=True),flush=True)
