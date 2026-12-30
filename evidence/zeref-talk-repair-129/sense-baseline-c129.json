@@ -1,0 +1,49 @@
+{
+  "pin": 59504,
+  "onnx": "a8d3ff2e1492ce8178fac60a6379b04fd30d7685b4c71786669ac1c5ff274c15",
+  "fixture": "numeric simulated test input, no live camera signal",
+  "rows": [
+    {
+      "arm": "no-camera",
+      "question": "Do you see anything",
+      "reply": " Cory is a person, and I am Zeref. Rawr.",
+      "grounding": [
+        "DERIVED"
+      ],
+      "promptTokens": 84,
+      "stop": "eos"
+    },
+    {
+      "arm": "numeric-camera-fixture",
+      "question": "Do you see anything",
+      "reply": " Rawr. Raws are so big!",
+      "grounding": [
+        "MEASURED light",
+        "DERIVED"
+      ],
+      "promptTokens": 127,
+      "stop": "eos"
+    },
+    {
+      "arm": "no-camera",
+      "question": "No do you see me in the camera",
+      "reply": " No, I am not sure. Rawr.",
+      "grounding": [
+        "DERIVED"
+      ],
+      "promptTokens": 88,
+      "stop": "eos"
+    },
+    {
+      "arm": "numeric-camera-fixture",
+      "question": "No do you see me in the camera",
+      "reply": " No. The answer is the same word for me.",
+      "grounding": [
+        "MEASURED light",
+        "DERIVED"
+      ],
+      "promptTokens": 131,
+      "stop": "eos"
+    }
+  ]
+}

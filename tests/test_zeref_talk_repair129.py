@@ -29,17 +29,17 @@ def test_repeat_receipt_and_no_reply_rewrite():
 def test_corrective_pack_admission(monkeypatch):
     monkeypatch.chdir(ROOT)
     rows=list(map(json.loads,Path(PATH).read_text().splitlines()))
-    assert count_talk_repair_lessons(ROOT)==32
+    assert count_talk_repair_lessons(ROOT)==48
     assert (PATH,.02,1) in EXTRA
-    assert len({prompt_hash(r["user"]) for r in rows})==32
+    assert len({prompt_hash(r["user"]) for r in rows})==48
     assert Counter(r["form"] for r in rows)==dict.fromkeys(
-        ["original","alternate","paraphrase","contrast"],8)
+        ["original","alternate","paraphrase","contrast"],12)
     assert verify_mix_rows(rows,gate_prompts=held)["excluded_rows"]==0
     assert not any(prompt_hash(q)==prompt_hash(r["user"]) for r in rows for q in
                    ["Ugh","It's time to grow up zeref","Stop repeating","Heya",
                     "Why not say hello to me","Are you scared of me","What are you"])
     mix=extra_slice(PATH,.02,1,2788,held)
-    assert len(mix)==32
+    assert len(mix)==48
     assert [x["assistant"] for x in mix]==[x["assistant"] for x in rows]
     for row in mix:
         entry={"source":row["source"]}
@@ -81,3 +81,13 @@ def test_next_round_probe_plan_is_never_admitted():
     workflow=(ROOT/".github/workflows/zeref-continuous-learning-006.yml").read_text()
     assert workflow.index("Measure native Talk repair and intent transfer")>workflow.index("Measure paired study recollection after the round")
     assert "continue-on-error: true\n        timeout-minutes: 8" in workflow
+
+
+def test_sense_corrective_examples_are_train_only():
+    rows=list(map(json.loads,(ROOT/PATH).read_text().splitlines()))
+    senses=[r for r in rows if r["topic"].startswith("senses-")]
+    assert len(senses)==16 and all(r["label"]=="TAUGHT" and r["split"]=="train" for r in senses)
+    from scripts.zeref_educational_screen import screen_mix_rows
+    reported=[{"user":q,"assistant":"fixture","source":"fixture"} for q in ("Do you see anything","No do you see me in the camera")]
+    kept,receipt=screen_mix_rows(reported,gate_prompts=["Independent fixture prompt"])
+    assert kept==[] and receipt["gate_collision_rows"]==2
