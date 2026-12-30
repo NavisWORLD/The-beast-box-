@@ -604,3 +604,9 @@ are separate quantum-bridge clients, not evidence that every Beast feature runs 
 all phones. Persistent memory survives supported restarts and provider changes;
 uninstalling, clearing data, disk failure or exhausted storage can destroy it.
 Keep independently verified backups. There is no unconditional forever guarantee.
+
+### C129 retention gate · owner shadow only
+
+[Derivation and limits](docs/ZEREF_RETENTION_GATE_129.md) · [raw receipts and aggregate](evidence/zeref-retention-gate-v1/) · audit with `python scripts/zeref_gate129_audit.py`.
+
+The competitor-aware native read completed 182/192 original one-token bindings with EOS after 5,120 constrained output-projection steps on the frozen trunk. The read uses 8 MiB of additional compiled associative weights and intact two-token cues. Shuffled and absent conditioning also performed strongly. This is a narrow owner exposure test. The external index and explicit support phase results remain support-only. General chat remains above the requested NLL bar. No change to public pin, guest path, training, promotion or deployment.

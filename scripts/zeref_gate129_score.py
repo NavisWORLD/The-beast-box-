@@ -189,7 +189,7 @@ def run(e, folder, prefix="v2-"):
                         settings.append((arm, k, supp, digest))
                     for arm in ARMS:
                         net = nets[arm, k]
-                        settings.append((arm, k, net.read(x), net.sha))
+                        settings.append((arm, k, net.read(x, scope="owner"), net.sha))
                 targets = [(rows[i]["token"], rows[i ^ 1]["token"]) for i in indices]
                 results = decode(e, ids, settings, delta, targets, budget)
                 for j, (arm, k, b, d) in enumerate(settings):

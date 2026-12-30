@@ -105,9 +105,14 @@ class Native:
     def forward(self, weight, ids, *, scope):
         require(scope == "owner", "owner only")
         x = features(weight, ids)
-        return self.read(x)
+        return self.read(x, scope=scope)
 
-    def read(self, x):
+    def read(self, x, *, scope):
+        require(scope == "owner", "owner only")
+        require(
+            x.ndim == 3 and x.shape[1] > 0 and torch.isfinite(x).all(),
+            "missing or invalid span",
+        )
         # Projected energy is the fraction explained by the taught subspace.
         power = ((x @ self.projector) * x).sum(-1)
         valid = power > 0.5
