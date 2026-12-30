@@ -182,3 +182,28 @@ def test_accepts_labelled_teacher_recovery_and_rejects_unlabelled():
     missing_literal = deepcopy(row)
     missing_literal["narration_provenance"]["teacher_review"] = "PASS: maybe"
     assert not validate_self_study_row(missing_literal)
+
+
+def test_teacher_pass_does_not_force_wrong_archived_sense_into_optimizer():
+    import hashlib
+    def row(topic, answer, excerpt):
+        return dict(user=f"What does {topic} mean?", assistant=answer, label="TAUGHT",
+                    license="CC-BY-SA-4.0", origin=f"https://en.wiktionary.org/wiki/{topic}",
+                    source="zeref-self-study-taught", narrator="teacher-recovery",
+                    speaker_label="TEACHER_NOT_BEAST_VOICE", narration_provenance={
+                        "narrator":"teacher-recovery", "speaker_label":"TEACHER_NOT_BEAST_VOICE",
+                        "teacher_model":"smollm2:360m", "teacher_reply":answer,
+                        "teacher_review":"PASS\nSupported.", "teacher_review_passed":True,
+                        "source_excerpt":excerpt, "narration_attempts":[],
+                        "recovery":{"speaker_label":"TEACHER_NOT_BEAST_VOICE","candidate":answer,
+                                    "candidate_sha256":hashlib.sha256(answer.encode()).hexdigest(),
+                                    "candidate_admitted":True}})
+    assert not validate_self_study_row(row(
+        "petal", "The word petal refers to the labia majora.",
+        "The word petal means The labia ( majora )."))
+    assert not validate_self_study_row(row(
+        "let", "The let is ISO 639-3 language code.",
+        "The word let means ISO 639-3 language code for Lesing-Gelimi."))
+    assert validate_self_study_row(row(
+        "petal", "A petal is a leaf-like part of a flower.",
+        "The word petal means a leaf-like part of a flower."))

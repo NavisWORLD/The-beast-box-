@@ -72,3 +72,40 @@ def test_native_zeref_narration_rejects_source_copy_and_unsafe_text():
     assert not is_valid_zeref_narration("moon", copied, source)
     assert not is_valid_zeref_narration("moon", "The moon is here https://example.com.")
     assert not is_valid_zeref_narration("moon", "The moon is a natural satellite")
+
+def test_recovered_archived_sense_and_fragment_regressions():
+    from zeref_study_quality import usable_recovery_definition, usable_recovery_source
+    fixtures = [
+        ("let", "The word let means ISO 639-3 language code for Lesing-Gelimi.", "The let is iso 639-3 language code."),
+        ("crys", "Crys are a Welsh heavy rock/metal band from Resolven.", "The crys is a welsh heavy rock/metal band."),
+        ("petal", "The word petal means The labia ( majora ).", "The word petal refers to the labia majora."),
+        ("kneaded", "The word kneaded means To treat or form as if by kneading; to beat.", "The kneaded is to treat or form as if."),
+        ("sense", "A sense is a biological system used by an organism for sensation.", "The sense is a biological system used."),
+        ("sunflowers", "The word sunflowers means The commonly cultivated species, Helianthus annuus.", "The sunflowers is the commonly cultivated species."),
+        ("remember", "The word remember means To recall from one's memory.", "The remember is to recall from one's memory."),
+    ]
+    for topic, source, answer in fixtures:
+        assert not usable_recovery_definition(topic, answer, source)
+    assert usable_recovery_source("petal", "The word petal means a leaf-like part of a flower.")
+    assert usable_recovery_source("labia", "The labia are parts of the vulva.", "What does labia mean?")
+    assert usable_recovery_definition("caterpillar", "The caterpillar is the larva of a butterfly or moth.",
+                                      "The word caterpillar means The larva of a butterfly or moth.")
+    assert usable_recovery_definition("remember", "To remember means to recall a memory.", "The word remember means To recall from one's memory.")
+
+
+def test_dictionary_recovers_common_sense_after_specialist_collision():
+    import io
+    import json
+    from zeref_self_study import fetch_abstract
+    def opener(req, timeout=None):
+        if "duckduckgo" in req.full_url:
+            return io.BytesIO(b"{}")
+        if "wiktionary" in req.full_url:
+            return io.BytesIO(json.dumps({"en":[{"partOfSpeech":"Noun","definitions":[
+                {"definition":"The labia (majora)."},
+                {"definition":"A leaf-like part of a flower."}
+            ]}]}).encode())
+        raise OSError("Unexpected lookup")
+    result=fetch_abstract("What does petal mean?", opener=opener)
+    assert result["source"]=="Wiktionary" and "flower" in result["abstract"]
+    assert "labia" not in result["abstract"]

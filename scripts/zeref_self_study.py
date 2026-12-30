@@ -95,7 +95,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from zeref_study_quality import is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration
+from zeref_study_quality import (is_ambiguous_topic, is_valid_narration, is_valid_zeref_narration,
+                                 usable_recovery_source, usable_recovery_definition, topic_from_prompt)
 from zeref_license_registry import is_approved_study_source
 
 try:
@@ -823,6 +824,7 @@ def fetch_abstract(query: str, opener=None) -> dict:
     still passes. Disambiguation pages and missing extracts fail closed.
     """
     open_fn = opener or urllib.request.urlopen
+    requested_topic = topic_from_prompt(query)
     headers = {"User-Agent": "zeref-self-study/1.1 (open-source educational agent)"}
     url = "https://api.duckduckgo.com/?" + urllib.parse.urlencode(
         {"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"}
@@ -838,7 +840,8 @@ def fetch_abstract(query: str, opener=None) -> dict:
             if (abstract and "wikipedia" in source.lower()
                     and link.startswith("https://en.wikipedia.org/wiki/")
                     and _definition_title_matches(query, link)
-                    and not _is_name_description(abstract, query)):
+                    and not _is_name_description(abstract, query)
+                    and (not requested_topic or usable_recovery_source(requested_topic, abstract, query))):
                 return {"abstract": abstract, "url": link, "source": source,
                         "license": "CC-BY-SA-4.0"}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError,
@@ -872,7 +875,8 @@ def fetch_abstract(query: str, opener=None) -> dict:
         if (not abstract or page_type != "standard"
                 or not link.startswith("https://" + host + "/wiki/")
                 or not _definition_title_matches(query, link)
-                or _is_name_description(abstract, query)):
+                or _is_name_description(abstract, query)
+                or (requested_topic and not usable_recovery_source(requested_topic, abstract, query))):
             return None
         return {"abstract": abstract, "url": link, "source": source_name,
                 "license": "CC-BY-SA-4.0"}
@@ -946,8 +950,11 @@ def fetch_abstract(query: str, opener=None) -> dict:
                     if re.search(r"\b(?:surname|family name|given name)\b",
                                  definition, re.IGNORECASE) and not _EXPLICIT_NAME_QUERY.search(str(query)):
                         continue
+                    abstract = "The word %s means %s." % (topic, definition.rstrip("."))
+                    if not usable_recovery_source(topic, abstract, query):
+                        continue
                     return {
-                        "abstract": "The word %s means %s." % (topic, definition.rstrip(".")),
+                        "abstract": abstract,
                         "url": "https://en.wiktionary.org/wiki/" + urllib.parse.quote(variant, safe=""),
                         "source": "Wiktionary",
                         "license": "CC-BY-SA-4.0",
@@ -1517,6 +1524,8 @@ def teacher_recovery_candidate(topic: str, abstract: str,
     pass the same structural narration screens. Held-out and duplicate
     screens still run in run() before any row is written.
     """
+    if not usable_recovery_source(topic, abstract):
+        return None
     candidates = [
         ("deterministic-source-template", narrate(topic, abstract)),
         ("teacher-definition-normalized",
@@ -1528,7 +1537,7 @@ def teacher_recovery_candidate(topic: str, abstract: str,
     topic_words = set(content_words(topic))
     seen = set()
     for method, candidate in candidates:
-        if not candidate or candidate in seen:
+        if not candidate or candidate in seen or not usable_recovery_definition(topic, candidate, abstract):
             continue
         seen.add(candidate)
         if _SECRET.search(candidate) or _RUDE_RECOVERY.search(candidate):
@@ -1952,7 +1961,8 @@ def recover_historical_study(entries: list[dict], rows: list[dict], lesson_rows:
                 or not previous["narration_attempts"]
                 or not is_approved_study_source(source_name, url, license_name)
                 or not _definition_title_matches("What does " + topic + " mean?", url)
-                or _is_name_description(abstract, question)):
+                or _is_name_description(abstract, question)
+                or not usable_recovery_source(topic, abstract, question)):
             continue
         # Historical mismatched source or a lesson already learned must not
         # be revived. The original attempt stays available in the ledger.
@@ -2241,6 +2251,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
                 and teacher_recovery_review_verified(narration_provenance)
                 and recovery.get("candidate_admitted") is True
                 and recovery.get("candidate") == answer
+                and usable_recovery_definition(picked["topic"], answer, source["abstract"], picked["question"])
                 and recovery.get("candidate_sha256") == hashlib.sha256(
                     answer.encode("utf-8")).hexdigest()
                 and (is_valid_narration(picked["topic"], answer)
