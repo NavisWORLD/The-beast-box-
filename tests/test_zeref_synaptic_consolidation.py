@@ -1,6 +1,6 @@
 import torch
 import pytest
-from beastbox.zeref_synaptic_consolidation import SynapticPolicy,step,retrieve,importance_penalty,ContextMemoryRead
+from beastbox.zeref_synaptic_consolidation import SynapticPolicy,step,retrieve,importance_penalty,ContextMemoryRead,PhaseMemoryRead
 
 def test_bounded_stable_and_no_counterfactual_write():
     rng=torch.Generator().manual_seed(45); f=torch.zeros(2,32,32); s=f.clone()
@@ -34,3 +34,11 @@ def test_context_read_bounded_scope_and_last_token_only():
     delta=ContextMemoryRead(100*h[:,-1],'owner','TAUGHT','b'*64);out=delta.apply(h);assert torch.equal(out[:,:-1],h[:,:-1]);assert torch.allclose((out[:,-1]-h[:,-1]).norm(dim=-1),h[:,-1].norm(dim=-1)*.5)
     with pytest.raises(ValueError):ContextMemoryRead(z,'guest','TAUGHT','a'*64).apply(h)
     with pytest.raises(ValueError):ContextMemoryRead(z,'owner','MEASURED','a'*64).apply(h)
+
+
+def test_phase_uses_hidden_not_decode_index_and_fails_closed():
+    h=torch.eye(2).reshape(1,2,2);keys=torch.eye(2).reshape(1,2,2);v=keys.clone();gate=torch.ones(1,1);
+    x=PhaseMemoryRead(keys,v,gate,'owner','TAUGHT','a'*64);out=x.apply(h);assert torch.equal(out[:,:-1],h[:,:-1]);assert out[0,-1,1]>1 and out[0,-1,0]<1e-4
+    z=PhaseMemoryRead(keys,v,torch.zeros_like(gate),'owner','TAUGHT','a'*64);assert torch.equal(z.apply(h),h)
+    with pytest.raises(ValueError):PhaseMemoryRead(keys,v,gate,'guest','TAUGHT','a'*64).apply(h)
+    with pytest.raises(ValueError):PhaseMemoryRead(keys,v,gate*2,'owner','TAUGHT','a'*64).apply(h)

@@ -104,3 +104,29 @@ class ContextMemoryRead:
         last=hidden[:,-1,:];r=self.residual.to(last);radius=last.norm(dim=-1,keepdim=True)*self.max_relative_norm
         r=r*(radius/r.norm(dim=-1,keepdim=True).clamp_min(1e-9)).clamp(max=1.)
         return torch.cat((hidden[:,:-1,:],(last+r)[:,None,:]),dim=1)
+
+@dataclass(frozen=True)
+class PhaseMemoryRead:
+    """Two learned support-state values, selected by actual native hidden state.
+
+    The caller supplies explicitly taught and relevance-screened state keys and
+    values; no target token IDs, step index or forced stop enters this operation.
+    Normal guest/browser paths never construct this owner-only research input.
+    """
+    keys: torch.Tensor
+    values: torch.Tensor
+    relevance_gate: torch.Tensor
+    scope: str
+    source_label: str
+    support_sha256: str
+    temperature: float = .05
+
+    def apply(self, hidden):
+        if hidden.ndim!=3 or self.keys.shape!=self.values.shape or self.keys.ndim!=3 or self.keys.shape!=(hidden.shape[0],2,hidden.shape[-1]) or self.relevance_gate.shape!=(hidden.shape[0],1):
+            raise ValueError('phase memory shape mismatch')
+        if not .05<=self.temperature<=1 or any(not bool(torch.isfinite(x).all()) for x in (self.keys,self.values,self.relevance_gate)) or bool(((self.relevance_gate<0)|(self.relevance_gate>1)).any()):
+            raise ValueError('phase memory invalid gate or value')
+        last=hidden[:,-1];k=self.keys.to(last);v=self.values.to(last);gate=self.relevance_gate.to(last)
+        s=torch.bmm(F.normalize(k,dim=-1),F.normalize(last,dim=-1).unsqueeze(-1)).squeeze(-1)
+        a=(s/self.temperature).softmax(-1);r=gate*torch.bmm(a.unsqueeze(1),v).squeeze(1)
+        return ContextMemoryRead(r,self.scope,self.source_label,self.support_sha256).apply(hidden)
