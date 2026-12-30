@@ -1,0 +1,54 @@
+name: Zeref native 50M instruction capacity experiment
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - 'scripts/zeref_scale50_*.py'
+      - '.github/workflows/zeref-scale50-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeref-scale50-research-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  paired-native-seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [73013, 73019]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the normal native CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install 'tokenizers==0.22.2' safetensors numpy
+      - name: Recover the exact public cycle 130 parent
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 -o /tmp/parent.tar.gz https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-130-d4c0bb79cc24/zeref-006-cycle-130-d4c0bb79cc24.tar.gz
+          printf '%s  %s\n' '845e5e055ed89ec549a3229ac96b6b4584538322194a961b971f87e325c147db' '/tmp/parent.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+      - name: Execute matched data and update comparison
+        env:
+          PYTHONPATH: models
+          OMP_NUM_THREADS: '4'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python -u scripts/zeref_scale50_experiment.py --out build/scale50 --seeds ${{ matrix.seed }} --acq 64 --stages 64 320
+          python scripts/zeref_scale50_audit.py build/scale50 > build/scale50/audit.json
+      - name: Upload complete and failed raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-scale50-seed-${{ matrix.seed }}-${{ github.run_id }}
+          path: build/scale50/
+          if-no-files-found: error
