@@ -130,7 +130,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
-          python -m pip install -e . -e ./models/rawrphos
+          python -m pip install -e ".[secure]" -e ./models/rawrphos
       - name: Collect the issue thread
         if: github.event_name == 'issue_comment'
         env:
