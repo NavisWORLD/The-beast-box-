@@ -122,12 +122,92 @@ def _study_qa(candidate):
     return user, assistant
 
 
+# Browser cleanPhrase normalizes the ECMAScript whitespace set and slices
+# UTF-16 code units. Re-derive the explicit lesson from its actual source
+# prompt rather than trusting a local payload's asserted TAUGHT label.
+_JS_SPACE = re.compile(r"[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+")
+
+
+def _clean_browser_phrase(value, cap):
+    if not isinstance(value, str):
+        return ""
+    normalized = _JS_SPACE.sub(" ", value).strip(" ")
+    return normalized.encode("utf-16-le", errors="surrogatepass")[:cap * 2].decode(
+        "utf-16-le", errors="surrogatepass")
+
+
+def _explicit_browser_correction(prompt):
+    text = _clean_browser_phrase(prompt, 1200)
+    flags = re.I | re.ASCII
+    match = re.search(r"\bwhen i say\s+([^,.!?]+?)\s*,?\s*(?:please\s+)?say\s+([^.!?]+[.!?]?)", text, flags)
+    if match:
+        trigger, answer, kind = _clean_browser_phrase(match[1], 80), _clean_browser_phrase(match[2], 160), "when_i_say"
+    else:
+        match = re.search(r"\b([a-z][a-z0-9' -]{0,40}?)\s+means\s+([^.!?]+[.!?]?)", text, flags)
+        if match and not re.match(r"^(what|why|how|who|where|when)\b", match[1].strip(), re.ASCII):
+            trigger, answer, kind = _clean_browser_phrase(match[1], 80), _clean_browser_phrase(match[2], 160), "means"
+        else:
+            match = re.search(r"\bplease say\s+([^.!?]+[.!?]?)", text, flags)
+            if not match:
+                return None
+            trigger, answer, kind = "the last request", _clean_browser_phrase(match[1], 160), "please_say"
+    if not answer:
+        return None
+    return {"trigger": trigger, "user": trigger, "assistant": answer, "kind": kind, "ownerText": text}
+
+
+def _verified_correction_source(event, data, verified_by_hash):
+    """Require an earlier native turn in the independently verified chain.
+
+    New browser exports carry explicit source hash and sequence in both
+    content and metadata. Legacy direct-parent records remain recoverable
+    only when that exact parent is the matching native turn; nothing is
+    deleted or retroactively relabelled.
+    """
+    meta = event["metadata"]
+    link_fields = ("sourceTurnHash", "sourceTurnSequence")
+    explicit = any(field in meta or field in data for field in link_fields)
+    source_hash = meta.get("sourceTurnHash") if explicit else event["previousHash"]
+    if not isinstance(source_hash, str) or not HEX.fullmatch(source_hash):
+        return None
+    source = verified_by_hash.get(source_hash)
+    if not source or source.get("type") != "zeref_turn" or source["sequence"] >= event["sequence"]:
+        return None
+    if explicit and (data.get("sourceTurnHash") != source_hash
+                     or type(meta.get("sourceTurnSequence")) is not int
+                     or meta["sourceTurnSequence"] != source["sequence"]
+                     or type(data.get("sourceTurnSequence")) is not int
+                     or data["sourceTurnSequence"] != source["sequence"]):
+        return None
+    original_meta = source["metadata"]
+    if (original_meta.get("source") != "zeref_pinned_brain"
+            or original_meta.get("trainingStatus") != "experience_record"
+            or original_meta.get("checkpointStep") != meta["checkpointStep"]):
+        return None
+    checkpoint_sha = original_meta.get("checkpointSha256")
+    if explicit and (not isinstance(checkpoint_sha, str) or not HEX.fullmatch(checkpoint_sha)
+                     or meta.get("checkpointSha256") != checkpoint_sha
+                     or data.get("sourceCheckpointSha256") != checkpoint_sha):
+        return None
+    if not isinstance(checkpoint_sha, str) or not HEX.fullmatch(checkpoint_sha):
+        checkpoint_sha = None
+    original = _event_content(source)
+    expected = _explicit_browser_correction(original.get("prompt"))
+    if not expected or any(data.get(key) != value for key, value in expected.items()):
+        return None
+    return {"source_turn_hash": source_hash, "source_turn_sequence": source["sequence"],
+            "source_turn_link": "explicit" if explicit else "verified_legacy_direct_parent",
+            "source_checkpoint_sha256": checkpoint_sha}
+
+
 def rows_from_bundle_text(text, heldout_prompts=(), *, approved_head):
     """Only an independently approved exact device export can land lessons."""
     held = {_norm(p) for p in heldout_prompts if _norm(p)}
     rows = []
     skipped = Counter()
+    verified_by_hash = {}
     for event in verify_owner_bundle(text, approved_head=approved_head):
+        verified_by_hash[event["hash"]] = event
         data = _event_content(event)
         row = None
         if event.get("type") == "correction_lesson":
@@ -138,6 +218,10 @@ def rows_from_bundle_text(text, heldout_prompts=(), *, approved_head):
                     or metadata.get("trainingStatus") != "queued_training_pool"
                     or type(metadata.get("checkpointStep")) is not int or metadata["checkpointStep"] <= 0):
                 skipped["untrusted_correction"] += 1
+                continue
+            source_link = _verified_correction_source(event, data, verified_by_hash)
+            if source_link is None:
+                skipped["unverified_source_turn"] += 1
                 continue
             row = {
                 "topic": "owner_correction",
@@ -153,6 +237,7 @@ def rows_from_bundle_text(text, heldout_prompts=(), *, approved_head):
                 "memory_hash": event.get("hash"),
                 "approved_memory_head": approved_head,
                 "source_checkpoint_step": metadata["checkpointStep"],
+                **source_link,
             }
         elif event.get("type") == "self_study_event":
             if (data.get("schema") != "zeref-live-learning/v1" or data.get("label") != "TAUGHT_CANDIDATE"

@@ -24,3 +24,13 @@ Owner corrections must also carry the explicit TAUGHT source, queue status,
 and source checkpoint step. Private exports remain local unless the owner
 explicitly authorizes sharing. A verified chain does not itself confer
 permission to publish or prove learned weights. Study rows remain candidates.
+
+Each new correction also links the earlier native `zeref_turn` hash and
+sequence and its exact source checkpoint SHA. The importer independently
+reparses the explicit teaching instruction from the original turn before
+accepting the trigger and answer. Legacy direct-parent records can still
+land when the original native turn and taught text agree exactly; their
+missing checkpoint SHA stays unknown rather than being inferred. Unlinked
+or mismatched events remain in the archive and are counted as unverified,
+not admitted as new training examples. This data linkage is not identity
+authentication or permission to publish a private export.
