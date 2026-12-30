@@ -66,6 +66,7 @@ const safeDetail=value=>{const t=clean(typeof value==='string'?value:'',160);ret
 const noteError=(stage,model,status,detail)=>{bump(errors,stage+':'+status);if(model)modelErrors[model]=status;lastError={stage,model:model||null,http_status:typeof status==='number'?status:null,detail:safeDetail(detail)||null};console.log('idle teacher failure',JSON.stringify(lastError));};
 let names=[];let tagsStatus=null;
 if(key)try{const r=await fetch('https://ollama.com/api/tags',{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});tagsStatus=r.status;const j=await r.json().catch(()=>null);names=(j?.models||[]).map(m=>clean(m?.name||m?.model,80)).filter(Boolean);if(!r.ok)noteError('tags',null,r.status,typeof j?.error==='string'?j.error:'');}catch(e){noteError('tags',null,'network',e?.name||'fetch failed');}
+if(tagsStatus===401){accountBlock={model:null,http_status:401};cloudUsable=false;localFallbackReason='cloud_account_blocked_401';}
 console.log('teacher models available:',names.length||'(fallback only)');
 const day=new Date().toISOString().slice(0,10);const used={};
 for(let i=0;i<cap;i++){
@@ -76,7 +77,7 @@ for(let i=0;i<cap;i++){
  for(const m of cloudUsable?teacherAttemptOrder(plan.order,{dead,max:8}):[]){tried.push(m);bump(modelsTried,m);counts.model_calls++;
   try{const r=await fetch('https://ollama.com/api/chat',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:m,stream:false,messages:[{role:'system',content:SYSTEM},{role:'user',content:prompt}],options:{num_predict:200,temperature:0.6}}),signal:AbortSignal.timeout(45000)});
    const j=await r.json().catch(()=>null);
-   if(!r.ok){noteError('model',m,r.status,typeof j?.error==='string'?j.error:'');cloudStatuses.push(r.status);dead.add(m);if(teacherFailureScope(r.status)==='account'){accountBlock={model:m,http_status:r.status};break;}continue;}
+   if(!r.ok){noteError('model',m,r.status,typeof j?.error==='string'?j.error:'');cloudStatuses.push(r.status);dead.add(m);if(teacherFailureScope(r.status,typeof j?.error==='string'?j.error:'')==='account'){accountBlock={model:m,http_status:r.status};cloudUsable=false;localFallbackReason='cloud_account_blocked_'+r.status;break;}continue;}
    const t=clean(j?.message?.content,MAX_REPLY);
    if(t){reply=t;taught=m;counts.model_ok++;break;}
    counts.empty_reply++;noteError('model',m,'empty_reply','');dead.add(m);
@@ -107,7 +108,7 @@ for(let i=0;i<cap;i++){
  const ok=await putBlob(cfg,`teacher-distill/approved/${day}/${id}.json`,JSON.stringify(record),{ifNoneMatch:'*'}).then(()=>true).catch(e=>{counts.put_failed++;noteError('storage_put',taught,typeof e?.status==='number'?e.status:'error',e?.code||e?.message||'');return false;});
  if(ok){counts.stored++;used[taught]=(used[taught]||0)+1;providersUsed[provider]=(providersUsed[provider]||0)+1;const lessonOk=await storeLesson(cfg,record).then(()=>true).catch(e=>{noteError('lesson_store',taught,typeof e?.status==='number'?e.status:'error',e?.code||e?.message||'');return false;});if(!lessonOk)counts.lesson_store_failed++;}
 }
-const hint=counts.stored>0?null:counts.put_attempted&&counts.put_failed===counts.put_attempted?'Teachers answered but every Azure storage PUT failed. Check the storage credential write permission for the receipt storage_target; see errors for the HTTP status.':accountBlock?'Ollama rejected the ZEREFS_TEACHERS key itself (HTTP 401). Rotate the secret; no model can answer until then.'
+const hint=counts.stored>0?null:counts.put_attempted&&counts.put_failed===counts.put_attempted?'Teachers answered but every Azure storage PUT failed. Check the storage credential write permission for the receipt storage_target; see errors for the HTTP status.':accountBlock?(accountBlock.http_status===401?'Ollama rejected the existing key (HTTP 401). Check the configured secret securely.':'Ollama reported account credits unavailable (HTTP 402). No purchase made; free local teacher fallback was attempted.')
  :errors['model:402']?'Ollama returned 402 payment required for tried models and the local SmolLM2 fallback did not store a lesson. See local_model errors in the receipt; cloud teaching resumes when credits or plan models are available.'
  :errors['model:429']&&!counts.model_ok?'Ollama rate or usage limit (HTTP 429) on every tried model. Wait for the limit window or add usage credits.'
  :counts.put_attempted&&counts.put_failed===counts.put_attempted?'Teachers answered but every Azure storage PUT failed. Check the storage credential write permission for the receipt storage_target; see errors for the HTTP status.'
