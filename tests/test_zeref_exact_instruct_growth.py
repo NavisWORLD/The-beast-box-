@@ -23,6 +23,14 @@ class ExactInstructGrowth(unittest.TestCase):
         with self.assertRaises(ValueError):plan(r,m,c,{"checkpoint_sha256":"f"*64},sha)
         with self.assertRaises(ValueError):plan(r,{**m,"parameter_count":49994832},c,pin,sha)
         with self.assertRaises(ValueError):plan(r,m,c,pin,"0"*64)
+    def test_workflow_growth_event_is_bounded(self):
+        w=(ROOT/".github/workflows/zeref-continuous-learning-006.yml").read_text()
+        self.assertIn("paths: ['evidence/zeref-native-scale50-c130/growth-request.json']",w)
+        self.assertIn("if: github.event_name == 'push'",w)
+        self.assertIn('test -n "$ZEREF_VERIFIED_REQUEST_WIDTH"',w)
+        self.assertIn('export ZEREF_GROW_WIDTH="$ZEREF_VERIFIED_REQUEST_WIDTH"',w)
+        self.assertIn('export ZEREF_GROW_LAYERS=0',w)
+        self.assertIn("ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}",w)
     def test_exact_rows_survive_existing_admission(self):
         from zeref_chat_corpus import extra_slice,held
         actual=validate(ROOT);self.assertEqual(len(actual),48)
