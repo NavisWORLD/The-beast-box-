@@ -200,7 +200,7 @@ def is_sensory_education_row(row):
     return isinstance(row, dict) and row.get("source") == SOURCE
 
 
-def mask_concept_conditions(batch, condition, dropped):
+def mask_concept_conditions(batch, condition, dropped, *, source=SOURCE):
     """Do not pair hypothetical sensory lessons with unrelated virtual signals.
 
     Called only after the legacy RNG draws, so other rows retain the same
@@ -208,7 +208,7 @@ def mask_concept_conditions(batch, condition, dropped):
     manufactured for these conceptual rows. Dropped rows are also excluded
     from the archive/tick synapse path. No changes to other rows.
     """
-    indices = [i for i, row in enumerate(batch) if is_sensory_education_row(row)]
+    indices = [i for i, row in enumerate(batch) if isinstance(row, dict) and row.get("source") == source]
     if not indices:
         return condition, dropped, 0
     if len(dropped) != len(batch):
