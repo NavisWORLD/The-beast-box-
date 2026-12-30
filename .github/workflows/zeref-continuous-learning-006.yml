@@ -539,10 +539,11 @@ jobs:
           ZEREF_STEP_SIGNAL: '1'
           ZEREF_TICK_SYNAPSE: '1'  # bounded Hebbian tick delta into cond_in columns 18-53 and 54-61 as she learns
           ZEREF_ARCHIVE_SYNAPSE: '1'  # verified historical table, additive 42-53 at native accepted tick only
-          ZEREF_GROW_LAYERS: ${{ github.event_name == 'push' && '0' || steps.growth.outputs.add_layers || '0' }}
+          ZEREF_GROW_LAYERS: ${{ steps.growth.outputs.add_layers || '0' }}
           # Width/vocab growth: explicit checkpoint-bound request or existing dispatch inputs. Schedules stay 0 (off).
           # Function preserving zero-init expansion in the trainer; same gate bars decide.
-          ZEREF_GROW_WIDTH: ${{ steps.one_shot_width.outputs.add_hidden || inputs.grow_width || '0' }}
+          ZEREF_GROW_WIDTH: ${{ inputs.grow_width || '0' }}
+          ZEREF_VERIFIED_REQUEST_WIDTH: ${{ steps.one_shot_width.outputs.add_hidden }}
           ZEREF_GROW_VOCAB: ${{ inputs.grow_vocab || '0' }}
           ZEREF_GROW_BODY: ${{ inputs.grow_body || '0' }}
           ZEREF_GROWTH_WIP_IN: ${{ steps.growth.outputs.wip || '' }}
@@ -583,6 +584,12 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/zeref-006
           : > build/zeref-006/trainer.log
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # Only the already verified one-shot parent/request can override manual defaults.
+            test -n "$ZEREF_VERIFIED_REQUEST_WIDTH"
+            export ZEREF_GROW_WIDTH="$ZEREF_VERIFIED_REQUEST_WIDTH"
+            export ZEREF_GROW_LAYERS=0
+          fi
           {
             printf 'export ZEREF_006_JOB_T0_UNIX=%q\n' "${ZEREF_006_JOB_T0_UNIX:-0}"
             for k in ZEREF_COND54 ZEREF_COND54_PAIR ZEREF_SPARK_TICKS ZEREF_006_PUBLIC_REF_DIR ZEREF_HEBBIAN ZEREF_TRINITY ZEREF_006_LR ZEREF_GEAR_LR_MULT \
