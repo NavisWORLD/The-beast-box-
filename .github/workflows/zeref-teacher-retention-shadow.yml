@@ -1,0 +1,50 @@
+name: Native teacher retention shadow C131
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_teacher_retention_*.py'
+      - 'scripts/test_zeref_teacher_retention_plan.py'
+      - '.github/workflows/zeref-teacher-retention-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  matched-retention:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [73141, 73149]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/test_zeref_teacher_retention_plan.py
+      - name: Install native CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install 'tokenizers==0.22.2' safetensors numpy
+      - name: Recover immutable C131 checkpoint
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 -o /tmp/parent.tar.gz https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-131-78b074e52815/zeref-006-cycle-131-78b074e52815.tar.gz
+          printf '%s  %s\n' 'c0ee8cc62b2e500f038778becc98b9d404c09a59df89d33a26eb10827609f84c' '/tmp/parent.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+      - name: Matched teacher retention and new acquisition
+        env:
+          PYTHONPATH: models
+          OMP_NUM_THREADS: '2'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python -u scripts/zeref_teacher_retention_shadow.py --checkpoint accepted-checkpoint --out build/teacher-retention --seed ${{ matrix.seed }}
+          python scripts/zeref_teacher_retention_audit.py build/teacher-retention
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-teacher-retention-${{ matrix.seed }}-${{ github.run_id }}
+          path: build/teacher-retention/
+          if-no-files-found: warn
