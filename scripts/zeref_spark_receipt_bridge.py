@@ -264,13 +264,17 @@ def read_spark_receipt(path, now=None) -> dict | None:
     return spark_receipt_from_her54(data, now=now)
 
 
-def fetch_public_receipt(*, now=None, opener=None, token=None, raw_receipt=False):
+def fetch_public_receipt(*, now=None, opener=None, token=None, raw_receipt=False,
+                         diagnostic_only=False):
     """Read the immutable current Pages receipt, avoiding a stale raw CDN tip.
 
     The Git ref and content blob are checked against the actual retrieved
     bytes. Fallback raw branch is explicitly unpinned; its original
     timestamp still governs age. No writes, no new credentials.
+    diagnostic_only is for watchdog raw carrier diagnostics, never serving.
     """
+    if diagnostic_only and not raw_receipt:
+        raise ValueError("diagnostic carrier requires raw_receipt")
     open_fn = opener or urllib.request.urlopen
     def get(url, limit, api=False):
         headers = {"Accept": "application/vnd.github+json" if api else "*/*",
@@ -318,7 +322,13 @@ def fetch_public_receipt(*, now=None, opener=None, token=None, raw_receipt=False
     except (ValueError, TypeError):
         return None
     if normalized is None:
-        return None
+        # The watchdog must distinguish a retrieved HER54 carrier with a
+        # missing runner observation from a missing transport. This is never
+        # a valid Spark receipt and must never reach a serving consumer.
+        if (not diagnostic_only or not isinstance(document, dict)
+                or document.get("schema") != "onyxx-her54-receipt/v1"):
+            return None
+        document["diagnostic_only"] = True
     result = document if raw_receipt else normalized
     result["transport"] = transport
     return result

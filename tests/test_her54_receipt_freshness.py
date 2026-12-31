@@ -143,3 +143,49 @@ def test_same_runner_step_keeps_verified_clock_even_when_carrier_is_newer():
         assert result["runner_serving_age_s"] == age
         assert result["runner_serving_fresh"] is (age <= 480)
         assert result["age_s"] == 30
+
+
+def test_incomplete_verified_carrier_is_diagnostic_only_not_serving():
+    import base64
+    import hashlib
+    import json
+    from io import BytesIO
+    from scripts import zeref_spark_receipt_bridge as bridge
+
+    original = receipt(age_s=10000)
+    original.update(schema="onyxx-her54-receipt/v1")
+    del original["spark_live_step"]
+    del original["spark_prev_step"]
+    raw = json.dumps(original).encode()
+    commit = "a" * 40
+    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+
+    def opener(request, timeout):
+        if request.full_url.endswith("/git/ref/heads/main"):
+            payload = {"object": {"type": "commit", "sha": commit}}
+        else:
+            assert request.full_url.endswith("?ref=" + commit)
+            payload = {"encoding": "base64", "type": "file", "size": len(raw),
+                       "sha": blob, "content": base64.b64encode(raw).decode()}
+        return BytesIO(json.dumps(payload).encode())
+
+    # Incomplete carriers are still rejected by both regular serving paths.
+    assert bridge.fetch_public_receipt(now=NOW, opener=opener) is None
+    assert bridge.fetch_public_receipt(now=NOW, opener=opener, raw_receipt=True) is None
+    diagnostic = bridge.fetch_public_receipt(now=NOW, opener=opener,
+                                              raw_receipt=True, diagnostic_only=True)
+    assert diagnostic["diagnostic_only"] is True
+    assert diagnostic["transport"]["source_blob_sha"] == blob
+    assert bridge.spark_receipt_from_her54(diagnostic, now=NOW) is None
+    result = check_receipt(diagnostic, NOW)
+    assert result["age_s"] == 10000 and result["phase2_status"] == "PASS"
+    assert result["label"] == "STALE" and result["ok"] is False
+    assert result["runner_serving_fresh"] is False
+    assert result["runner_serving_status"] == "ABSENT"
+
+
+def test_malformed_step_and_phase_never_pass_diagnostic():
+    for step in (True, -1, 1.5, 2**53):
+        result = check_receipt(receipt(step=step), NOW)
+        assert not result["ok"] and not result["runner_serving_fresh"]
+    assert not check_receipt({**receipt(), "phase2": "PASS"}, NOW)["ok"]
