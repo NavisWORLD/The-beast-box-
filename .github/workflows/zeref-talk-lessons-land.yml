@@ -46,6 +46,7 @@ jobs:
           MAIN_SHA=$(git rev-parse origin/main)
           git show "$MAIN_SHA:scripts/zeref_talk_teacher.py" > /tmp/zeref_talk_teacher.py
           git show "$MAIN_SHA:scripts/zeref_recorded_talk_condition.py" > /tmp/zeref_recorded_talk_condition.py
+          git show "$MAIN_SHA:scripts/zeref_instruction_practice.py" > /tmp/zeref_instruction_practice.py
           PYTHONPATH=/tmp python3 -c 'from zeref_talk_teacher import validate_talk_lesson_row'
           wc -l /tmp/dialogue-main.jsonl
 

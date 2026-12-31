@@ -490,6 +490,9 @@ def main(dolly,out):
   fgate=world_gate_prompts()
   funny=[r for r in extra_slice(str(FUNNY),fshare,FUNNY_REPEAT,base,held) if not world_overlaps(r["user"],fgate)];rows+=funny
  world=world_slice(len(rows));rows+=world
+ from zeref_public_training import slice_rows
+ public_training,public_training_receipt=slice_rows(Path.cwd(),base,rows,held,seed=rot)
+ rows+=public_training
  from zeref_educational_screen import screen_mix_rows,verify_mix_rows
  rows,pre_shape_screen=screen_mix_rows(rows,gate_prompts=held,exclude_unhashable_candidates=True)
  # Served-shape share (Cory, fix 3). Same authored rows, about 15%, chosen by a
@@ -524,6 +527,7 @@ def main(dolly,out):
   "warm_rows":len(warm),"warm_max_fraction":WARM_MAX_FRACTION,"warm_source":"evidence/zeref-warm-001/dialogue.jsonl (authored, no private transcripts)",
   "play_rows":len(play),"play_max_fraction":PLAY_MAX_FRACTION,"play_source":"evidence/zeref-ibm-play-001/dialogue.jsonl (authored, seeded by IBM heart seed v5)",
   "knowledge_rows":len(knowledge),"knowledge_max_fraction":KNOW_MAX_FRACTION,"knowledge_source":str(KNOW)+" (authored, fact-checked, held-prompt near-duplicates removed)",
+  "public_training":public_training_receipt,
   "extra_sources":{"rows_by_source":extra_counts,"caps":{p:f for p,f,_ in EXTRA},
    "educational_heldout_screen":{"source_screens":EDUCATIONAL_SCREEN_BY_SOURCE,"pre_shape":pre_shape_screen,"post_shape":post_shape_screen,"final":final_screen},
    "lyrics_label":"Rainbows On My Face = Emeth clean text; other songs = whisper machine transcript (may contain errors); Fa Ra Me Sleepy skipped",
