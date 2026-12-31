@@ -334,8 +334,10 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
     """Served row when it still fits; otherwise the original single-turn row."""
     answer = row.get("assistant") or ""
     messages = row.get("messages") if row.get("served_shape") is True else None
+    vision_practice=row.get("source")=="zeref-vision-grounding-001"
     if isinstance(messages, list) and messages:
         fitted = shrink_messages(messages, answer, encode, limit)
+        if vision_practice and fitted!=messages:return None
         if fitted is not None:
             example = answer_example(encode, fitted, answer, limit)
             if example is not None:
@@ -356,7 +358,7 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
                 if "recorded_cond_proof" in row:
                     example["recorded_cond_question_sha256"] = hashlib.sha256(str(fitted[-1].get("content") or "").strip().encode()).hexdigest()
                 return example
-    if row.get("talk_copy"):
+    if row.get("talk_copy") or vision_practice:
         # A copy answer without its labelled system context teaches
         # inventing the word or label. Drop the row whole instead.
         return None
@@ -524,7 +526,7 @@ def apply_served_shape(rows, forbidden, recorded, encode, seed=SELECTION_SEED, f
     for index, row in enumerate(rows):
         # Hypothetical sensory lessons are conceptual text; attaching a
         # random archived state would fabricate a source/answer pairing.
-        if row.get("source") in ("zeref-sensory-education-001", "zeref-native-instruct-001", "zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-public-training-001"):
+        if row.get("source") in ("zeref-sensory-education-001", "zeref-native-instruct-001", "zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-public-training-001","zeref-vision-grounding-001"):
             continue
         user = row.get("user") or ""
         assistant = row.get("assistant") or ""

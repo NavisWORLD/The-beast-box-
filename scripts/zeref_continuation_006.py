@@ -1131,6 +1131,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   cond,dropped,native_exact_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-native-instruct-001")
   cond,dropped,category_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-contextual-category-001")
   cond,dropped,creative_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-instruct-loop-creative")
+  cond,dropped,vision_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-vision-grounding-001")
   cond,dropped,public_training_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-public-training-001")
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
@@ -1174,6 +1175,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    print("ZEREF_006_EXACT_INSTRUCT_ABSENT="+json.dumps({"step":n+1,"rows":native_exact_rows,"source":"zeref-native-instruct-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if public_training_rows:
    print("ZEREF_006_PUBLIC_TRAINING_ABSENT="+json.dumps({"step":n+1,"rows":public_training_rows,"source":"zeref-public-training-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
+  if vision_rows:
+   print("ZEREF_006_VISION_GROUNDING_ABSENT="+json.dumps({"step":n+1,"rows":vision_rows,"source":"zeref-vision-grounding-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if creative_rows:
    print("ZEREF_006_CREATIVE_INSTRUCT_ABSENT="+json.dumps({"step":n+1,"rows":creative_rows,"source":"zeref-instruct-loop-creative","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if category_rows:
