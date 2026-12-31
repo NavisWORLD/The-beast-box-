@@ -1,0 +1,206 @@
+{
+  "schema": "zeref-hf-loop46-pass-shadow/v1",
+  "source_sha256": "09736aaa6daeb5f4d775dc888f6ace70b356935860ac08a473da3dfbeb76cd35",
+  "source_revision": "3347ba877d70f90deb4921e9f8858462ba6eb79f",
+  "onnx_sha256": "370b512559f9b84f25e74a3b5009281568bf16c76bdc70bb77814bebeda2481e",
+  "bytes": 2532300,
+  "opset": 17,
+  "cases": [
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 0,
+      "pass_id": 0,
+      "max_abs": {
+        "h_new": 2.384185791015625e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 0.0,
+        "lambda": 5.960464477539063e-08,
+        "output_delta": 2.384185791015625e-07,
+        "present_key": 4.76837158203125e-07,
+        "present_value": 4.76837158203125e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 0,
+      "pass_id": 1,
+      "max_abs": {
+        "h_new": 2.384185791015625e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 0.0,
+        "lambda": 0.0,
+        "output_delta": 2.384185791015625e-07,
+        "present_key": 5.960464477539062e-07,
+        "present_value": 6.556510925292969e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 0,
+      "pass_id": 3,
+      "max_abs": {
+        "h_new": 2.384185791015625e-07,
+        "s_new": 5.960464477539063e-08,
+        "omega": 0.0,
+        "lambda": 5.960464477539063e-08,
+        "output_delta": 2.682209014892578e-07,
+        "present_key": 5.960464477539062e-07,
+        "present_value": 4.172325134277344e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 3,
+      "pass_id": 0,
+      "max_abs": {
+        "h_new": 4.76837158203125e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 0.0,
+        "lambda": 0.0,
+        "output_delta": 3.2782554626464844e-07,
+        "present_key": 4.76837158203125e-07,
+        "present_value": 3.5762786865234375e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 3,
+      "pass_id": 1,
+      "max_abs": {
+        "h_new": 2.384185791015625e-07,
+        "s_new": 8.940696716308594e-08,
+        "omega": 5.960464477539063e-08,
+        "lambda": 5.960464477539063e-08,
+        "output_delta": 2.980232238769531e-07,
+        "present_key": 5.364418029785156e-07,
+        "present_value": 4.76837158203125e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 1,
+      "past": 3,
+      "pass_id": 3,
+      "max_abs": {
+        "h_new": 2.980232238769531e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 0.0,
+        "lambda": 0.0,
+        "output_delta": 2.682209014892578e-07,
+        "present_key": 7.152557373046875e-07,
+        "present_value": 5.364418029785156e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 4,
+      "past": 0,
+      "pass_id": 0,
+      "max_abs": {
+        "h_new": 2.384185791015625e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 0.0,
+        "lambda": 2.9802322387695312e-08,
+        "output_delta": 3.2782554626464844e-07,
+        "present_key": 4.76837158203125e-07,
+        "present_value": 5.364418029785156e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 4,
+      "past": 0,
+      "pass_id": 1,
+      "max_abs": {
+        "h_new": 4.76837158203125e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 5.960464477539063e-08,
+        "lambda": 2.9802322387695312e-08,
+        "output_delta": 4.76837158203125e-07,
+        "present_key": 7.152557373046875e-07,
+        "present_value": 8.940696716308594e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 1,
+      "query": 4,
+      "past": 0,
+      "pass_id": 3,
+      "max_abs": {
+        "h_new": 7.152557373046875e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 1.1920928955078125e-07,
+        "lambda": 8.940696716308594e-08,
+        "output_delta": 3.8743019104003906e-07,
+        "present_key": 4.76837158203125e-07,
+        "present_value": 4.76837158203125e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 2,
+      "query": 3,
+      "past": 5,
+      "pass_id": 0,
+      "max_abs": {
+        "h_new": 4.76837158203125e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 1.1920928955078125e-07,
+        "lambda": 1.1920928955078125e-07,
+        "output_delta": 5.364418029785156e-07,
+        "present_key": 6.556510925292969e-07,
+        "present_value": 5.960464477539062e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 2,
+      "query": 3,
+      "past": 5,
+      "pass_id": 1,
+      "max_abs": {
+        "h_new": 2.980232238769531e-07,
+        "s_new": 1.7881393432617188e-07,
+        "omega": 1.1920928955078125e-07,
+        "lambda": 1.1920928955078125e-07,
+        "output_delta": 6.556510925292969e-07,
+        "present_key": 7.152557373046875e-07,
+        "present_value": 4.76837158203125e-07,
+        "present_state": 0.0
+      }
+    },
+    {
+      "batch": 2,
+      "query": 3,
+      "past": 5,
+      "pass_id": 3,
+      "max_abs": {
+        "h_new": 4.76837158203125e-07,
+        "s_new": 1.1920928955078125e-07,
+        "omega": 1.1920928955078125e-07,
+        "lambda": 5.960464477539063e-08,
+        "output_delta": 4.76837158203125e-07,
+        "present_key": 7.152557373046875e-07,
+        "present_value": 5.960464477539062e-07,
+        "present_state": 0.0
+      }
+    }
+  ],
+  "max_absolute": 8.940696716308594e-07,
+  "production_routed": false,
+  "durable_writes": 0,
+  "scope": "single shared pass kernel only; browser controller and integrated native export not implemented"
+}
