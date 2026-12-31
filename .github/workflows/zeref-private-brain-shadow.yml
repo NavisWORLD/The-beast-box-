@@ -2,6 +2,9 @@ name: Private Pages Azure bridge shadow
 on:
   pull_request:
     paths: ['scripts/cloudflare/zeref-private-brain-*.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs', '.github/workflows/zeref-private-brain-shadow.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zeref-private-brain-shadow.yml']
   workflow_dispatch:
     inputs:
       disposable_azure_proof:
@@ -23,9 +26,39 @@ jobs:
       - run: |
           node --check scripts/cloudflare/zeref-private-brain-worker.mjs
           node --test scripts/cloudflare/test_zeref_private_brain.mjs
+  proof-gate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      run_proof: ${{ steps.first-install.outputs.run_proof }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Allow exactly the first main installation or an explicit manual proof
+        id: first-install
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          MANUAL: ${{ inputs.disposable_azure_proof }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flag=false
+          if [[ "$EVENT" == workflow_dispatch && "$MANUAL" == true ]]; then
+            flag=true
+          elif [[ "$EVENT" == push && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            [[ "$BEFORE" =~ ^[a-f0-9]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then git fetch --depth=1 origin "$BEFORE"; fi
+            git cat-file -e "$BEFORE^{commit}"
+            prior=$(git ls-tree "$BEFORE" -- .github/workflows/zeref-private-brain-shadow.yml)
+            if [[ -z "$prior" ]]; then flag=true; fi
+          fi
+          printf 'run_proof=%s\n' "$flag" >> "$GITHUB_OUTPUT"
   disposable-proof:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.disposable_azure_proof == true
-    needs: fixture
+    if: github.ref == 'refs/heads/main' && needs.proof-gate.outputs.run_proof == 'true'
+    needs: [fixture, proof-gate]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
