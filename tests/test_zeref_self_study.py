@@ -966,7 +966,7 @@ def test_picker_uses_novelty_not_alphabetical_order():
     assert picked is not None
     assert picked["topic"] == "zebra"
     assert picked["novelty"] == 1.0
-    assert picked["novelty_receipt"]["schema"] == "zeref-novelty/v1"
+    assert picked["novelty_receipt"]["schema"] == "zeref-novelty/v2"
 
 
 def test_curiosity_picker_ranks_by_novelty_before_recency(tmp_path):
@@ -993,7 +993,7 @@ def test_run_receipts_novelty_in_receipt_and_hash_chained_ledger(tmp_path):
     assert receipt["coverage_gap"] == 1.0
     assert receipt["familiarity"] == 0.0
     entry = S._load_jsonl(ledger)[0]
-    assert entry["novelty"]["schema"] == "zeref-novelty/v1"
+    assert entry["novelty"]["schema"] == "zeref-novelty/v2"
     assert entry["novelty"]["novelty"] == 1.0
     assert S.verify_ledger([entry]) == (True, 1)
 
@@ -1737,3 +1737,29 @@ def test_deterministic_source_entailment_reviews_extractive_candidate():
     assert not S.deterministic_source_entailment(
         "caterpillar", "The caterpillar is the larva of a butterfly or moth.",
         "The word caterpillar means not the larva of a butterfly or moth ; leafworm.")
+
+
+def test_definition_topic_is_not_its_instruction_word():
+    assert S.candidate_topics("What does ask mean?") == ["ask"]
+    assert S.candidate_topics("What is a cat?") == ["cat"]
+    assert S.candidate_topics("What is a 54d state?") == ["54d state"]
+    assert S.candidate_topics("What does name@example.org mean?") == []
+
+
+def test_incidental_mentions_are_not_topic_education():
+    rows = [{"user": f"Can you make call number {i}?", "assistant": "I can call someone later."} for i in range(126)]
+    assert S.coverage_receipt("call", rows) == {"gap": 1.0, "direct_definition": False, "targeted_distinct": 0}
+    picked = S.pick_question([{"user":"What does call mean?","assistant":"I don't know"}], rows)
+    assert picked["topic"] == "call" and picked["novelty"] == 1.0
+    assert picked["novelty_receipt"]["coverage_method"] == "focused-distinct-v2"
+    assert S.coverage_gap("call", rows+[{"user":"What does call mean?","assistant":"Call means to summon or contact someone."}]) == 0.0
+
+
+def test_coverage_separates_topic_subject_duplicates_and_false_reply():
+    rows = [{"user":"The moon is a satellite.", "assistant":"The moon is a satellite of Earth."}]*20
+    coverage = S.coverage_receipt("moon", rows)
+    assert coverage["targeted_distinct"] == 1 and not coverage["direct_definition"]
+    assert abs(coverage["gap"] - 2/3) < 1e-8
+    assert S.coverage_gap("moon", [{"user":"What is the moon?", "assistant":"I don't know what moon is."}]) == 1.0
+    assert S.coverage_gap("cat", [{"user":"What is a cat?", "assistant":"A cat is a domestic mammal."}]) == 0.0
+    assert S.coverage_gap("cat", [{"user":"What is a cat?", "assistant":"A category is a class of things."}]) == 1.0

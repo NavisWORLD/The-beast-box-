@@ -116,7 +116,7 @@ TEACHER_SPEAKER_LABEL = "TEACHER_NOT_BEAST_VOICE"
 DAILY_MAX = int(os.environ.get("ZEREF_SELF_STUDY_DAILY_MAX", "12"))
 COOLDOWN_S = int(os.environ.get("ZEREF_SELF_STUDY_COOLDOWN_S", "3600"))
 MAX_EVENTS_PER_RUN = 1
-COVERAGE_ROWS_FOR_FULL = 3  # >= this many lesson rows mentioning a topic: gap 0
+COVERAGE_ROWS_FOR_FULL = 3  # distinct topic-focused rows, not incidental mentions
 TOPIC_FAILURE_BLACKLIST_THRESHOLD = 0.75
 # A pinned-mouth narration failure is developmental evidence, so the first
 # few attempts on a topic are free retries with a fresh seed. The allowance
@@ -131,7 +131,7 @@ NARRATION_ATTEMPTS = 12  # bounded fresh-seed resamples of her own mouth per run
 # verbatim words warmer is not screen loosening: the same narration
 # screen and exact first-line teacher PASS still decide admission.
 NARRATION_TEMPERATURES = (0.1, 0.35, 0.6, 0.35, 0.6, 0.8)
-NOVELTY_SCHEMA = "zeref-novelty/v1"
+NOVELTY_SCHEMA = "zeref-novelty/v2"
 # Familiarity is not a lifetime ban. A studied topic is strongly familiar at
 # first, then the discount halves every 30 days so a later revisit can become
 # novel again. Failed attempts teach less, so they carry a smaller weight and
@@ -259,10 +259,19 @@ def is_studyable_topic(topic: str) -> bool:
 def candidate_topics(user: str) -> list[str]:
     """Extract definable topic candidates, rejecting identifiers before ranking."""
     raw = str(user or "").strip().lower()
+    if _SECRET.search(raw):
+        return []
     if re.search(r"(?:^|[ \t])(?:[.]{1,2}/|[a-z0-9_.-]+/[a-z0-9_./-]+)", raw):
         return []
     if re.search(r"(?:^|[^a-z0-9_.-])[a-z0-9_.-]+[.](?:py|js|json|md|yml|yaml|ts|tsx)(?:$|[^a-z0-9])", raw):
         return []
+    # Stable definition prompts already identify the topic. Token mining
+    # "What does ask mean?" used to also propose "mean", an unrelated
+    # high-frequency token that could bypass the covered-topic guard.
+    direct = norm(topic_from_prompt(user))
+    direct = re.sub(r"^(?:a|an|the) ", "", direct)
+    if direct and (len(direct.split()) == 1 or re.fullmatch(r"[0-9]+(?:st|nd|rd|th|d) [a-z]+", direct)):
+        return [direct] if is_studyable_topic(direct) else []
     words = content_words(user)
     topics = []
     for index, word in enumerate(words):
@@ -326,18 +335,46 @@ def topic_failure_penalty(entries: list[dict], topic: str, now: datetime | None 
     return round(penalty, 6)
 
 
-def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
-    """1.0 when no lesson row mentions the topic, 0.0 when at least
-    COVERAGE_ROWS_FOR_FULL rows do. A gap is a coverage fact, not a feeling."""
-    need = set(phrase.split())
-    count = 0
+def coverage_receipt(phrase: str, lesson_rows: list[dict]) -> dict:
+    """Coverage of targeted teaching material, not acquisition or recall.
+
+    Incidental token mentions, even hundreds, do not establish that the
+    topic was taught. An existing direct definition question with a
+    topic-grounded answer avoids repeating the same source fetch; otherwise
+    count distinct, topic-focused statement pairs up to the existing cap.
+    No claim is made about optimizer draws or knowledge in the weights.
+    """
+    topic = norm(phrase)
+    forms = {f"what does {topic} mean", f"what is {topic}",
+             f"what is the {topic}", f"what is a {topic}", f"what is an {topic}",
+             f"define {topic}", f"explain {topic}", f"describe {topic}"}
+    if not topic:
+        return {"gap": 1.0, "direct_definition": False, "targeted_distinct": 0}
+    subject = re.compile(r"^(?:the |a |an )?" + re.escape(topic)
+                         + r" (?:is|are|means|mean|has|have|refers to|can) ")
+    anchor = re.compile(r"(?:^| )" + re.escape(topic) + r"(?: |$)")
+    pairs = set()
+    direct = False
     for row in lesson_rows:
-        tokens = word_set((row.get("user") or "") + " " + (row.get("assistant") or ""))
-        if need <= tokens:
-            count += 1
-            if count >= COVERAGE_ROWS_FOR_FULL:
-                return 0.0
-    return 1.0 - (count / COVERAGE_ROWS_FOR_FULL)
+        user = norm(row.get("user") or "")
+        answer = norm(row.get("assistant") or "")
+        if not answer or not anchor.search(answer):
+            continue
+        # Refuse degenerate answer echoes and uncertainty fragments as
+        # coverage. These rows may still be valid developmental evidence.
+        if len(answer.split()) < 4 or _DONT_KNOW.search((row.get("assistant") or "").lower()):
+            continue
+        if user in forms:
+            direct = True
+            pairs.add((user, answer))
+        elif subject.match(user) and subject.match(answer):
+            pairs.add((user, answer))
+    gap = 0.0 if direct else 1.0 - min(len(pairs), COVERAGE_ROWS_FOR_FULL) / COVERAGE_ROWS_FOR_FULL
+    return {"gap": gap, "direct_definition": direct, "targeted_distinct": len(pairs)}
+
+
+def coverage_gap(phrase: str, lesson_rows: list[dict]) -> float:
+    return coverage_receipt(phrase, lesson_rows)["gap"]
 
 
 def _topic_similarity(left: str, right: str) -> float:
@@ -381,7 +418,8 @@ def topic_novelty(topic: str, lesson_rows: list[dict],
     novel. The receipt is written into the hash-chained ledger and the run
     receipt, so the reason a topic won is recomputable later.
     """
-    gap = coverage_gap(topic, lesson_rows)
+    coverage = coverage_receipt(topic, lesson_rows)
+    gap = coverage["gap"]
     reference = now or datetime.now(timezone.utc)
     if reference.tzinfo is None:
         reference = reference.replace(tzinfo=timezone.utc)
@@ -431,6 +469,9 @@ def topic_novelty(topic: str, lesson_rows: list[dict],
         "schema": NOVELTY_SCHEMA,
         "novelty": round(novelty, 6),
         "coverage_gap": round(gap, 6),
+        "coverage_method": "focused-distinct-v2",
+        "targeted_distinct_rows": coverage["targeted_distinct"],
+        "direct_definition_exists": coverage["direct_definition"],
         "familiarity": round(familiarity, 6),
         "prior_studied_matches": studied_matches,
         "prior_attempt_matches": attempt_matches,
@@ -2167,7 +2208,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     if not candidates:
         receipt["status"] = ("no_studyable_topic" if receipt["confusion_before"] > 0 else "no_confusion")
         return receipt
-    # A fully covered topic (coverage gap 0, novelty 0) is not a study
+    # A topic with existing focused source coverage (gap 0) is not a new source study
     # event. Ask burned three slots narration_failed on 2026-12-20
     # after its definition lesson was already admitted clean. Skip
     # with a receipt, no ledger write, no cooldown burn, and let the
@@ -2178,6 +2219,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
         receipt["question"] = candidates[0]["question"]
         receipt["novelty"] = candidates[0].get("novelty")
         receipt["coverage_gap"] = candidates[0].get("coverage_gap")
+        receipt["coverage_receipt"] = candidates[0].get("novelty_receipt")
         return receipt
     candidates = [c for c in candidates
                   if float(c.get("novelty") or 0.0) > 0.0] or candidates
@@ -2232,6 +2274,7 @@ def run(ledger_path: Path, rows_path: Path, talk_logs: list[Path], lessons_path:
     receipt["score"] = picked["score"]
     receipt["novelty"] = picked.get("novelty")
     receipt["coverage_gap"] = picked.get("coverage_gap")
+    receipt["coverage_receipt"] = picked.get("novelty_receipt")
     receipt["familiarity"] = picked.get("familiarity")
     receipt["failure_penalty"] = picked.get("failure_penalty")
     narration_provenance = {}

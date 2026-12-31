@@ -19,8 +19,7 @@ running the mouth, from readable confusion signs (says he does not know,
 answers in a fragment, leaks quiz scaffolding, degenerates into repetition,
 answers off topic). Confusion C(t) is the windowed mean of those signs. The
 question is scored by expected information gain, approximated as confusion
-times novelty. Novelty is coverage gap (how thinly the topic is covered in
-the lessons he already trains on) divided by one plus decaying familiarity
+times novelty. Novelty is focused source-coverage gap divided by one plus decaying familiarity
 from prior ledger exposures to the same or a closely related topic. Studied
 familiarity halves every 30 days; failed-attempt familiarity is smaller and
 halves every 7 days. The novelty receipt is stored in the hash-chained ledger
@@ -56,3 +55,8 @@ fraction of his own questions he can answer from his own chain).
 `confusion_after` is recorded as "unmeasured" at write time: it can only be
 measured on a later talk turn, and the ledger is never backfilled. A later
 analysis joins entries by question and topic.
+
+
+## Focused source coverage v2 (2026-12-31)
+
+A token mention is not a targeted lesson, and a targeted lesson is not learned knowledge. The previous three-mention cap incorrectly marked many concepts covered. V2 counts distinct topic-subject statement pairs and treats an existing direct definition with a topic-grounded answer as adequate *source availability* to avoid redundant definition fetches. It keeps separate the coverage gap and decayed ledger familiarity. It does not assert optimizer draws, comprehension, recall or semantic correctness. Existing direct definition coverage does not disable corrective learning or replay. Stable single-topic definition prompts select their topic rather than their instruction word (such as "mean"). Sensitive identifiers are excluded before topic selection. Original source/license, teacher review, held-out, duplicate, cooldown, append-only and normal training gates are unchanged. New receipts use zeref-novelty/v2; prior ledger entries remain unchanged and readable. See the pinned public-corpus audit in evidence/zeref-study-coverage-v2/receipt.json.

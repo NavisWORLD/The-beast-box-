@@ -1,0 +1,132 @@
+{
+  "schema": "zeref-study-coverage-audit/v1",
+  "label": "DERIVED",
+  "repo_sha": "a139bb098d1ebfed02d21596a8b41d5ec2d3a599",
+  "based_on_run": 52878712361,
+  "actual_run_status": "skipped:covered_topic",
+  "actual_run_topic": "call",
+  "source_files": [
+    {
+      "path": "evidence/zeref-lessons-006/dialogue.jsonl",
+      "sha256": "db0ebb5baf1f5d2f4f3c955f10d0528eb87bd21d1ce0b40422ce6300e318de3e",
+      "rows": 6485
+    },
+    {
+      "path": "evidence/zeref-talk-lessons/dialogue.jsonl",
+      "sha256": "61a2faef5260f9aeed2cf29cc3b22a23be624f417711e0ff1c445faedbce7be6",
+      "rows": 205
+    }
+  ],
+  "topic_results": [
+    {
+      "topic": "call",
+      "mentions": 126,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "ask",
+      "mentions": 331,
+      "prior_gap": 0,
+      "targeted_distinct": 1,
+      "direct_definition": true,
+      "focused_gap": 0
+    },
+    {
+      "topic": "cat",
+      "mentions": 77,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "bird",
+      "mentions": 92,
+      "prior_gap": 0,
+      "targeted_distinct": 1,
+      "direct_definition": true,
+      "focused_gap": 0
+    },
+    {
+      "topic": "apple",
+      "mentions": 26,
+      "prior_gap": 0,
+      "targeted_distinct": 1,
+      "direct_definition": true,
+      "focused_gap": 0
+    },
+    {
+      "topic": "moon",
+      "mentions": 127,
+      "prior_gap": 0,
+      "targeted_distinct": 1,
+      "direct_definition": true,
+      "focused_gap": 0
+    },
+    {
+      "topic": "caterpillar",
+      "mentions": 2,
+      "prior_gap": 0.33333333333333337,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "light",
+      "mentions": 582,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "science",
+      "mentions": 24,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "animal",
+      "mentions": 49,
+      "prior_gap": 0,
+      "targeted_distinct": 1,
+      "direct_definition": true,
+      "focused_gap": 0
+    },
+    {
+      "topic": "math",
+      "mentions": 37,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    },
+    {
+      "topic": "recollection",
+      "mentions": 3,
+      "prior_gap": 0,
+      "targeted_distinct": 0,
+      "direct_definition": false,
+      "focused_gap": 1
+    }
+  ],
+  "reproduction": {
+    "label": "SIMULATED",
+    "prompt": "What does call mean?",
+    "reply": "I don't know",
+    "prior_gap": 0,
+    "focused_gap": 1,
+    "selected_topic": "call",
+    "new_score": 1.5
+  },
+  "limitations": [
+    "Audit covers exactly the two lesson inputs to self-study; dictionary shelf is separate (call has an existing dictionary source) and weights are not examined.",
+    "The reproduced prompt and reply are a fixture, not Cory's live conversation or a fresh language-model reply.",
+    "Source availability does not prove mastery, actual learning or new TAUGHT admission."
+  ]
+}
