@@ -48,13 +48,14 @@ def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE
             problems.append(f"generated_at_utc is {-age_s:.0f}s in the future")
         elif age_s is not None and age_s > max_age_s:
             problems.append(f"receipt stale: age {age_s:.0f}s over limit {max_age_s}s")
-    phase2 = (receipt.get("phase2") or {}).get("status")
+    phase2_body = receipt.get("phase2")
+    phase2 = phase2_body.get("status") if isinstance(phase2_body, dict) else None
     if phase2 != "PASS":
         problems.append(f"phase2 status is {phase2!r}, not PASS")
     step = receipt.get("spark_live_step")
     prev = receipt.get("spark_prev_step")
-    if not isinstance(step, (int, float)):
-        problems.append("missing spark_live_step")
+    if type(step) is not int or not 0 < step < 2**53:
+        problems.append("missing or invalid spark_live_step")
     elif isinstance(prev, (int, float)) and step <= prev:
         problems.append(f"spark step not advancing: prev {prev} live {step}")
     # HER54 verification cadence is separate from the trained cond62
@@ -92,6 +93,7 @@ def check_receipt(receipt: dict, now: datetime, max_age_s: int = DEFAULT_MAX_AGE
         "schema": "her54-receipt-freshness/v1",
         "runner_checkpoint_step": (verified or {}).get("live_step"),
         "runner_checkpoint_transport": verified is not None,
+        "runner_checkpoint_age_s": None if verified is None else round(verified["age_s"], 1),
         "runner_serving_source": (selected or {}).get("source"),
         "runner_serving_step": (selected or {}).get("live_step"),
         "runner_serving_step_at": (selected or {}).get("step_at"),
@@ -127,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
             fetch_public_receipt, fetch_checkpoint, newer_checkpoint, spark_receipt_from_her54)
     token = os.environ.get("GH_TOKEN")
     if args.url == RECEIPT_URL:
-        receipt = fetch_public_receipt(token=token, raw_receipt=True)
+        receipt = fetch_public_receipt(token=token, raw_receipt=True, diagnostic_only=True)
     else:
         request = urllib.request.Request(args.url, headers={"Cache-Control": "no-cache"})
         with urllib.request.urlopen(request, timeout=30) as response:
