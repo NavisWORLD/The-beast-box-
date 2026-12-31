@@ -1,0 +1,74 @@
+name: Private Pages Azure disposable ephemeral signer proof
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zeref-private-brain-ephemeral-proof.yml']
+permissions:
+  contents: read
+concurrency:
+  group: private-pages-azure-disposable-ephemeral-proof
+  cancel-in-progress: false
+jobs:
+  first-install:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      run_proof: ${{ steps.gate.outputs.run_proof }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: gate
+        name: Require first installation on main and first attempt only
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          flag=false
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            [[ "$BEFORE" =~ ^[a-f0-9]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then git fetch --depth=1 origin "$BEFORE"; fi
+            git cat-file -e "$BEFORE^{commit}"
+            prior=$(git ls-tree "$BEFORE" -- .github/workflows/zeref-private-brain-ephemeral-proof.yml)
+            if [[ -z "$prior" ]]; then flag=true; fi
+          fi
+          printf 'run_proof=%s\n' "$flag" >> "$GITHUB_OUTPUT"
+  fixture:
+    needs: first-install
+    if: needs.first-install.outputs.run_proof == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --check scripts/cloudflare/zeref-private-brain-proof.mjs
+          node --test scripts/cloudflare/test_zeref_private_brain.mjs
+  disposable-proof:
+    needs: [first-install, fixture]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.first-install.outputs.run_proof == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify disposable synthetic Azure ledger, ephemeral signer only
+        env:
+          PRIVATE_BRAIN_DISPOSABLE_PROOF: 'true'
+          PRIVATE_BRAIN_EPHEMERAL_SIGNER_PROOF: 'true'
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_CONTAINER: beastbox
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+        run: node scripts/cloudflare/zeref-private-brain-proof.mjs
