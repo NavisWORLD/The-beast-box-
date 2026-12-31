@@ -404,7 +404,17 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
     # Proof run 50539558115: teacher echoed Cory message as the lesson and
     # review still passed. A lesson is a statement she learns to say,
     # never a question and never an echo of the turn.
-    if "?" in text or text.lower().startswith("cory said"):
+    if "?" in text:
+        # Only the exact original reviewed instruction practice pairs may
+        # contain a setup question. The arbitrary teacher question/echo
+        # filter stays closed for all other output.
+        try:
+            from zeref_instruction_practice import approved_question_shaped_lesson
+        except ImportError:
+            from scripts.zeref_instruction_practice import approved_question_shaped_lesson
+        if not approved_question_shaped_lesson(topic, question, text):
+            return False, "question_or_echo"
+    if text.lower().startswith("cory said"):
         return False, "question_or_echo"
     if cory_message:
         norm = lambda s: " ".join(_WORD.findall(str(s).lower()))
@@ -559,6 +569,12 @@ def heldout_prompt_hashes(path=None) -> set:
     hashes = set(json.loads(target.read_text(encoding="utf-8")).get("hashes") or [])
     if not hashes:
         raise ValueError("heldout hash screen is empty: " + str(target))
+    if path is None:
+        try:
+            from zeref_educational_screen import creative_probe_hashes
+        except ImportError:
+            from scripts.zeref_educational_screen import creative_probe_hashes
+        hashes.update(creative_probe_hashes())
     return hashes
 
 
