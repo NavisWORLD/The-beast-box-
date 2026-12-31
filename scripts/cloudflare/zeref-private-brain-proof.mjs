@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 const run=process.env.GITHUB_RUN_ID;
 if(process.env.PRIVATE_BRAIN_DISPOSABLE_PROOF!=='true'||!/^\d{5,20}$/.test(run||''))throw Error('DISPOSABLE_PROOF_NOT_AUTHORIZED');
 const scope='private-pages-bridge/proof-'+run+'-'+randomBytes(6).toString('hex');
-const cfg=primaryStorageConfig(process.env),io=makeAzureIO(process.env);
-if(!cfg||!io)throw Error('PROOF_NOT_CONFIGURED');
 const ephemeral=process.env.PRIVATE_BRAIN_EPHEMERAL_SIGNER_PROOF==='true';
 if(ephemeral&&(process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1'))throw Error('EPHEMERAL_PROOF_NOT_AUTHORIZED');
+const cfg=primaryStorageConfig(process.env),io=makeAzureIO(process.env);
+if(!cfg||!io)throw Error('PROOF_NOT_CONFIGURED');
 // Never supply this to the Worker or persist/print it. The random synthetic scope
 // is fully erased in finally; production still requires a long-lived configured secret.
 const secret=ephemeral?randomBytes(32).toString('hex'):process.env.BEASTBOX_CLOUD_AUTH_SECRET;
