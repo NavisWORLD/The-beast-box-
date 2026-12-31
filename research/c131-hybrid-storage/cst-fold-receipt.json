@@ -1,0 +1,38 @@
+{
+  "schema": "zeref-cst-folded-weights-shadow/v1",
+  "label": "DERIVED",
+  "route": "shadow_not_deployed",
+  "rows": [
+    {
+      "leaf_codec": "NONE",
+      "source_bytes": 87284586,
+      "archive_bytes": 87296801,
+      "archive_sha256": "44f46913e073e76b1e097e9665a0330d0c8b16c61b75c31f6b7ef4704153b3eb",
+      "root": "85ab0138cd9750bfb1e9aed7d564fa02e917be69620b02e65c3fb99e2acbc346",
+      "leaf_references": 84,
+      "duplicate_payload_bytes": 0,
+      "node_count": 167,
+      "reconstructed_sha256": "1833bf4dec05e5653c9d57434f3ca14905ef91e4069790b651302b412a63bdbe",
+      "exact_reconstruction": true,
+      "exact_ranges": 32,
+      "max_materialized_range_bytes": 1048576,
+      "elapsed_seconds": 0.48255268299999443
+    },
+    {
+      "leaf_codec": "DEFLATE_IF_SMALLER",
+      "source_bytes": 87284586,
+      "archive_bytes": 72456454,
+      "archive_sha256": "1ed3fd983a9cff460d05494cb0ba96cb73d5c067984013171f35b9ac995d99b9",
+      "root": "85ab0138cd9750bfb1e9aed7d564fa02e917be69620b02e65c3fb99e2acbc346",
+      "leaf_references": 84,
+      "duplicate_payload_bytes": 0,
+      "node_count": 167,
+      "reconstructed_sha256": "1833bf4dec05e5653c9d57434f3ca14905ef91e4069790b651302b412a63bdbe",
+      "exact_reconstruction": true,
+      "exact_ranges": 32,
+      "max_materialized_range_bytes": 1048576,
+      "elapsed_seconds": 5.351971447000324
+    }
+  ],
+  "scope": "exact storage and reconstruction, not inference residency or physical device proof"
+}

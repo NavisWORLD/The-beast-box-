@@ -11,7 +11,7 @@ permissions:
 jobs:
   shadow:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,6 +53,30 @@ jobs:
           python scripts/zeref_stage_shadow_audit.py --root build/zeref-stage
       - name: Actual phone-size Chromium WASM staged comparison
         run: python scripts/zeref_stage_shadow_browser.py --root build/zeref-stage
+      - name: Reproduce compact storage with one resident stage (shadow only)
+        run: |
+          root=build/zeref-stage
+          compact=build/zeref-compact-stage
+          mkdir -p "$compact"
+          cp "$root/manifest.json" "$root/parity-reference.json" "$compact/"
+          cp -r "$root/ort" "$compact/ort"
+          python scripts/zeref_storage_shadow.py --graph "$root/full.onnx" --manifest "$root/manifest.json" --reference "$root/parity-reference.json" --out "$compact"
+          mv "$compact/large-weight-fp16-latecast.onnx" "$compact/full.onnx"
+          python scripts/zeref_stage_shadow_build.py --root "$compact" --storage fp16-latecast
+          node --expose-gc scripts/zeref_stage_shadow_wasm.mjs "$compact" baseline fp16-latecast
+          node --expose-gc scripts/zeref_stage_shadow_wasm.mjs "$compact" paged fp16-latecast
+          python - <<'PYCOMPACT'
+          import pathlib,json
+          root=pathlib.Path('build/zeref-compact-stage')
+          a=json.loads((root/'segment-wasm-baseline.json').read_text());b=json.loads((root/'segment-wasm-paged.json').read_text())
+          assert len(a['rows'])==len(b['rows'])==8
+          exact=sum(x['tensors'][k]==y['tensors'][k] for x,y in zip(a['rows'],b['rows']) for k in x['tensors'])
+          tokens=sum(x['token']==y['token'] for x,y in zip(a['rows'],b['rows']))
+          assert exact==40 and tokens==8
+          result={'schema':'cst-compact-staged-wasm/v1','source_sha256':'191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252','exact_tensors':exact,'total_tensors':40,'exact_tokens':tokens,'total_tokens':8,'baseline':a,'paged':b,'physical_device':False,'production_route':False}
+          (root/'segment-wasm-comparison.json').write_text(json.dumps(result,indent=2)+'\n')
+          print('compact relative exactness',exact,tokens,'peak KiB',a['peakRSSKiB'],b['peakRSSKiB'],'latency ms',sum(x['ms'] for x in a['rows']),sum(x['ms'] for x in b['rows']))
+          PYCOMPACT
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,4 +84,6 @@ jobs:
           path: |
             build/zeref-stage/segment-*.json
             build/zeref-stage/segments/receipt.json
+            build/zeref-compact-stage/segment-*.json
+            build/zeref-compact-stage/segments/receipt.json
           if-no-files-found: warn

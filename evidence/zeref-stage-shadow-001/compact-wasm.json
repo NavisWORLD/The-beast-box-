@@ -1,0 +1,1601 @@
+{
+  "schema": "cst-compact-stage-wasm-comparison/v1",
+  "source_sha256": "191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252",
+  "exact_tensors": 40,
+  "total_tensors": 40,
+  "exact_tokens": 8,
+  "total_tokens": 8,
+  "baseline": {
+    "schema": "cst-stage-wasm-shadow/v1",
+    "mode": "baseline",
+    "loadMs": 1823.414097,
+    "peakRSSKiB": 676544,
+    "rows": [
+      {
+        "arm": 0,
+        "step": 0,
+        "token": 334,
+        "ms": 347.6905039999999,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "605f3b9742155c5cf2011467ae0002351f6b1aa6cdd3043eddbf1a2a75fca7ad"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "4c4955d796ba6e3d023d3bde03c676ea06aa0279ee7b84f2b67fd0e7ed174b5f"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "df8dcff78249de44315de3871163e53b38130ed9df2c1797a7c884dc32b14aff"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              17,
+              54
+            ],
+            "type": "float32",
+            "sha": "85befce4bef0f3595642d804144a00bc22b59d91d0dc9bf66307325518c148b0"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "d302de1f242bd0ea6b0a9ad68bdcfeeb8c63ce14f1e37b7c2f1b7de46903ed14"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 1,
+        "token": 1087,
+        "ms": 116.02538300000015,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "1f7740c259947ddadcb8b4f3313c363b15ec70ce2d01a8966a619fe833630500"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "21fa49ea247b118c505c71a846b1782be6ca2b72d68278caddeb5c781e11ad41"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "eebe7e72a3e0f91117632b65227938feca777db27d3e58e51f9a496244e9dd0e"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              18,
+              54
+            ],
+            "type": "float32",
+            "sha": "722473e0f78e8478e7f99fe0466b2f29b621dc1560352341257d8f863cbd15fc"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "99eccfc673b8c578d40d71ed4995cb83c8d5cdf889ab69c015fc9d74f5f7bd23"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 2,
+        "token": 1962,
+        "ms": 119.74123000000009,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "1a3b3340896d3463e3d56c74995aec7e562796c50d153c7026536910ebb3c210"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "6d51919d6d955d5f1048495c92450b8f883d965b10a4e035966bf2b0ddaf8d6b"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "339144bec9b9bf970efd23d3c1dcf80f2ee29fdd75b83d80ba83915f3b5657ce"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              19,
+              54
+            ],
+            "type": "float32",
+            "sha": "5e7c32ca5135cd033616f8cb09cf1dbbe98c3509069609f4b44ec3d4fa713ff4"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "cd1fd088f88bea19dd0205cf1d1209b708f823f0d8f70d7f168b587ffb8f9864"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 3,
+        "token": 1433,
+        "ms": 103.82588299999998,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f0ef0cbec5eb6e7f537272450f6e4ce2d6abd486069afcc292c728b7d9e718dd"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "90a00e550acc4407ef4f5e6268e4ccc2ea0efeb3620f690d4c93e5af56faf65a"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "43a6f8c715c7b5d019480847035960197624bbdd17c354a8e2618f9323f110f5"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              20,
+              54
+            ],
+            "type": "float32",
+            "sha": "73fe651e4405293f6d528c0861ca74eab468494efca1067ef87dae5f75c8fb89"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "119398ce0fc9e3c6315294a378434d6a87c11e6654d80dfa194fc6b6ad33c859"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 0,
+        "token": 468,
+        "ms": 244.86165100000017,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "99bc63c308340354971f60a6f7a3b67814196862ffd080168ab18dd97bad9d31"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "c08c9ca3ccbf29b948db3ba3d36410dbfac762414f58003dc37e8bcac9363860"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "2df0ef49cad53266225b3830362edc04bd503baa28c7d4eaf6f0880eb457d068"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              23,
+              54
+            ],
+            "type": "float32",
+            "sha": "29b3454e9241d0c9546f27d024b76a770a4a0da8c2a999f879144ef7c0b213bc"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "af60d9e19f15feb4f31899069c333e21d951a31ed80fa92c86eeccee1ffc7954"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 1,
+        "token": 907,
+        "ms": 105.91162499999973,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "890e847beeb3bd7f13c4161ac3e2333e7b037bb78fefa16d33a28ff493f2c211"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "e192a0660493857ee3d3e2c9fc97b8ac7389b3df60fb96be92c21397feec4247"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "15321865f6dc2bfb3526029510e0bff4542d756a6077fc561cdc55d5d09d119d"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              24,
+              54
+            ],
+            "type": "float32",
+            "sha": "23cd855cfdba3d03c355c3befa2b0fb1551be4b12909e7dfb33054f407c86c35"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "801316e1d1e2efa65753b7464f07c2495637181c8e40dc358e087d32bb1f9235"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 2,
+        "token": 390,
+        "ms": 92.52980800000023,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "53953af9ecc34fe9c7ffd253aae7038bcd326e0001673ec9ef19772fe1aa9e5c"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "a2b141e39c19de57c60dce17c5e42e07297e77c78bf2b03bad236880fc3b31d8"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "bceb87ccd5fa248915105c6ef6d5dc6455fc423c26d9d162cdf41c96d2cf4234"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              25,
+              54
+            ],
+            "type": "float32",
+            "sha": "941d39e9bd0cdbf3f1109e6bb567d6f21f9ac087e178563b4a8b73eed077817a"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "d9a89fd84f3f9d6fa7f6c5fa28a1cbac47b1af1f1983b0b8009fc2f2d4a39d6c"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 3,
+        "token": 713,
+        "ms": 101.03480300000001,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "13ece1281e8c33474c80131cecb23bf89b498c0135391646610dcc38a7d3a9aa"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "5610c183b1d968a767edf3fef1df8f0f443daa78bb412b925ca5c0f84eb7eb8a"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "497258d3cd58e6ffbbaefa4644a5156e314c74cbb78fbf50761214509f5d388d"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              26,
+              54
+            ],
+            "type": "float32",
+            "sha": "ab8e185c273ae337fe4357f6e434eb7aee03088c0c10b1052bf47fb3c4f9766f"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "5ed442a131578f8cd4dc4bdce13776ef111604593c1c0167b4591db76210c2bd"
+          }
+        }
+      }
+    ]
+  },
+  "paged": {
+    "schema": "cst-stage-wasm-shadow/v1",
+    "mode": "paged",
+    "loadMs": 0,
+    "peakRSSKiB": 511380,
+    "rows": [
+      {
+        "arm": 0,
+        "step": 0,
+        "token": 334,
+        "ms": 7153.8195479999995,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "605f3b9742155c5cf2011467ae0002351f6b1aa6cdd3043eddbf1a2a75fca7ad"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "4c4955d796ba6e3d023d3bde03c676ea06aa0279ee7b84f2b67fd0e7ed174b5f"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              17,
+              64
+            ],
+            "type": "float32",
+            "sha": "df8dcff78249de44315de3871163e53b38130ed9df2c1797a7c884dc32b14aff"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              17,
+              54
+            ],
+            "type": "float32",
+            "sha": "85befce4bef0f3595642d804144a00bc22b59d91d0dc9bf66307325518c148b0"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "d302de1f242bd0ea6b0a9ad68bdcfeeb8c63ce14f1e37b7c2f1b7de46903ed14"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 1,
+        "token": 1087,
+        "ms": 6528.276916000001,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "1f7740c259947ddadcb8b4f3313c363b15ec70ce2d01a8966a619fe833630500"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "21fa49ea247b118c505c71a846b1782be6ca2b72d68278caddeb5c781e11ad41"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              18,
+              64
+            ],
+            "type": "float32",
+            "sha": "eebe7e72a3e0f91117632b65227938feca777db27d3e58e51f9a496244e9dd0e"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              18,
+              54
+            ],
+            "type": "float32",
+            "sha": "722473e0f78e8478e7f99fe0466b2f29b621dc1560352341257d8f863cbd15fc"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "99eccfc673b8c578d40d71ed4995cb83c8d5cdf889ab69c015fc9d74f5f7bd23"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 2,
+        "token": 1962,
+        "ms": 6640.359370999999,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "1a3b3340896d3463e3d56c74995aec7e562796c50d153c7026536910ebb3c210"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "6d51919d6d955d5f1048495c92450b8f883d965b10a4e035966bf2b0ddaf8d6b"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              19,
+              64
+            ],
+            "type": "float32",
+            "sha": "339144bec9b9bf970efd23d3c1dcf80f2ee29fdd75b83d80ba83915f3b5657ce"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              19,
+              54
+            ],
+            "type": "float32",
+            "sha": "5e7c32ca5135cd033616f8cb09cf1dbbe98c3509069609f4b44ec3d4fa713ff4"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "cd1fd088f88bea19dd0205cf1d1209b708f823f0d8f70d7f168b587ffb8f9864"
+          }
+        }
+      },
+      {
+        "arm": 0,
+        "step": 3,
+        "token": 1433,
+        "ms": 6420.788955,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "f0ef0cbec5eb6e7f537272450f6e4ce2d6abd486069afcc292c728b7d9e718dd"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "90a00e550acc4407ef4f5e6268e4ccc2ea0efeb3620f690d4c93e5af56faf65a"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              20,
+              64
+            ],
+            "type": "float32",
+            "sha": "43a6f8c715c7b5d019480847035960197624bbdd17c354a8e2618f9323f110f5"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              20,
+              54
+            ],
+            "type": "float32",
+            "sha": "73fe651e4405293f6d528c0861ca74eab468494efca1067ef87dae5f75c8fb89"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "119398ce0fc9e3c6315294a378434d6a87c11e6654d80dfa194fc6b6ad33c859"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 0,
+        "token": 468,
+        "ms": 6356.998176000001,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "99bc63c308340354971f60a6f7a3b67814196862ffd080168ab18dd97bad9d31"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "c08c9ca3ccbf29b948db3ba3d36410dbfac762414f58003dc37e8bcac9363860"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              23,
+              64
+            ],
+            "type": "float32",
+            "sha": "2df0ef49cad53266225b3830362edc04bd503baa28c7d4eaf6f0880eb457d068"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              23,
+              54
+            ],
+            "type": "float32",
+            "sha": "29b3454e9241d0c9546f27d024b76a770a4a0da8c2a999f879144ef7c0b213bc"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "af60d9e19f15feb4f31899069c333e21d951a31ed80fa92c86eeccee1ffc7954"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 1,
+        "token": 907,
+        "ms": 6009.934756000002,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "890e847beeb3bd7f13c4161ac3e2333e7b037bb78fefa16d33a28ff493f2c211"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "e192a0660493857ee3d3e2c9fc97b8ac7389b3df60fb96be92c21397feec4247"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              24,
+              64
+            ],
+            "type": "float32",
+            "sha": "15321865f6dc2bfb3526029510e0bff4542d756a6077fc561cdc55d5d09d119d"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              24,
+              54
+            ],
+            "type": "float32",
+            "sha": "23cd855cfdba3d03c355c3befa2b0fb1551be4b12909e7dfb33054f407c86c35"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "801316e1d1e2efa65753b7464f07c2495637181c8e40dc358e087d32bb1f9235"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 2,
+        "token": 390,
+        "ms": 5892.081486000003,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "53953af9ecc34fe9c7ffd253aae7038bcd326e0001673ec9ef19772fe1aa9e5c"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "a2b141e39c19de57c60dce17c5e42e07297e77c78bf2b03bad236880fc3b31d8"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              25,
+              64
+            ],
+            "type": "float32",
+            "sha": "bceb87ccd5fa248915105c6ef6d5dc6455fc423c26d9d162cdf41c96d2cf4234"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              25,
+              54
+            ],
+            "type": "float32",
+            "sha": "941d39e9bd0cdbf3f1109e6bb567d6f21f9ac087e178563b4a8b73eed077817a"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "d9a89fd84f3f9d6fa7f6c5fa28a1cbac47b1af1f1983b0b8009fc2f2d4a39d6c"
+          }
+        }
+      },
+      {
+        "arm": 1,
+        "step": 3,
+        "token": 713,
+        "ms": 6207.9840970000005,
+        "tensors": {
+          "logits": {
+            "shape": [
+              1,
+              4096
+            ],
+            "type": "float32",
+            "sha": "13ece1281e8c33474c80131cecb23bf89b498c0135391646610dcc38a7d3a9aa"
+          },
+          "nk": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "5610c183b1d968a767edf3fef1df8f0f443daa78bb412b925ca5c0f84eb7eb8a"
+          },
+          "nv": {
+            "shape": [
+              46,
+              1,
+              4,
+              26,
+              64
+            ],
+            "type": "float32",
+            "sha": "497258d3cd58e6ffbbaefa4644a5156e314c74cbb78fbf50761214509f5d388d"
+          },
+          "ns": {
+            "shape": [
+              46,
+              1,
+              26,
+              54
+            ],
+            "type": "float32",
+            "sha": "ab8e185c273ae337fe4357f6e434eb7aee03088c0c10b1052bf47fb3c4f9766f"
+          },
+          "nfast": {
+            "shape": [
+              1,
+              32,
+              32
+            ],
+            "type": "float32",
+            "sha": "5ed442a131578f8cd4dc4bdce13776ef111604593c1c0167b4591db76210c2bd"
+          }
+        }
+      }
+    ]
+  },
+  "stages": [
+    {
+      "name": "stage0.onnx",
+      "bytes": 24564289,
+      "sha256": "8b0539589e49497036f2b30ba4be7df36b029c498cbdc459b594da789999e218",
+      "inputs": [
+        "condition62",
+        "ids",
+        "pk",
+        "ps",
+        "pv"
+      ],
+      "outputs": [
+        "/Gather_100_output_0",
+        "/Gather_101_output_0",
+        "/Gather_102_output_0",
+        "/Gather_103_output_0",
+        "/Gather_104_output_0",
+        "/Gather_105_output_0",
+        "/Gather_106_output_0",
+        "/Gather_107_output_0",
+        "/Gather_108_output_0",
+        "/Gather_109_output_0",
+        "/Gather_110_output_0",
+        "/Gather_111_output_0",
+        "/Gather_112_output_0",
+        "/Gather_113_output_0",
+        "/Gather_114_output_0",
+        "/Gather_115_output_0",
+        "/Gather_116_output_0",
+        "/Gather_117_output_0",
+        "/Gather_118_output_0",
+        "/Gather_119_output_0",
+        "/Gather_120_output_0",
+        "/Gather_121_output_0",
+        "/Gather_122_output_0",
+        "/Gather_123_output_0",
+        "/Gather_124_output_0",
+        "/Gather_125_output_0",
+        "/Gather_126_output_0",
+        "/Gather_127_output_0",
+        "/Gather_128_output_0",
+        "/Gather_129_output_0",
+        "/Gather_130_output_0",
+        "/Gather_131_output_0",
+        "/Gather_132_output_0",
+        "/Gather_133_output_0",
+        "/Gather_134_output_0",
+        "/Gather_135_output_0",
+        "/Gather_136_output_0",
+        "/Gather_137_output_0",
+        "/Gather_30_output_0",
+        "/Gather_33_output_0",
+        "/Gather_34_output_0",
+        "/Gather_35_output_0",
+        "/Gather_36_output_0",
+        "/Gather_37_output_0",
+        "/Gather_38_output_0",
+        "/Gather_39_output_0",
+        "/Gather_40_output_0",
+        "/Gather_41_output_0",
+        "/Gather_42_output_0",
+        "/Gather_43_output_0",
+        "/Gather_44_output_0",
+        "/Gather_45_output_0",
+        "/Gather_46_output_0",
+        "/Gather_47_output_0",
+        "/Gather_48_output_0",
+        "/Gather_49_output_0",
+        "/Gather_50_output_0",
+        "/Gather_51_output_0",
+        "/Gather_52_output_0",
+        "/Gather_53_output_0",
+        "/Gather_54_output_0",
+        "/Gather_55_output_0",
+        "/Gather_56_output_0",
+        "/Gather_57_output_0",
+        "/Gather_58_output_0",
+        "/Gather_59_output_0",
+        "/Gather_60_output_0",
+        "/Gather_61_output_0",
+        "/Gather_62_output_0",
+        "/Gather_63_output_0",
+        "/Gather_64_output_0",
+        "/Gather_65_output_0",
+        "/Gather_66_output_0",
+        "/Gather_67_output_0",
+        "/Gather_68_output_0",
+        "/Gather_69_output_0",
+        "/Gather_70_output_0",
+        "/Gather_71_output_0",
+        "/Gather_72_output_0",
+        "/Gather_73_output_0",
+        "/Gather_74_output_0",
+        "/Gather_75_output_0",
+        "/Gather_76_output_0",
+        "/Gather_77_output_0",
+        "/Gather_78_output_0",
+        "/Gather_79_output_0",
+        "/Gather_80_output_0",
+        "/Gather_81_output_0",
+        "/Gather_82_output_0",
+        "/Gather_83_output_0",
+        "/Gather_84_output_0",
+        "/Gather_85_output_0",
+        "/Gather_86_output_0",
+        "/Gather_87_output_0",
+        "/Gather_88_output_0",
+        "/Gather_89_output_0",
+        "/Gather_90_output_0",
+        "/Gather_91_output_0",
+        "/Gather_92_output_0",
+        "/Gather_93_output_0",
+        "/Gather_94_output_0",
+        "/Gather_95_output_0",
+        "/Gather_96_output_0",
+        "/Gather_97_output_0",
+        "/Gather_98_output_0",
+        "/Gather_99_output_0",
+        "/Unsqueeze_100_output_0",
+        "/Unsqueeze_101_output_0",
+        "/Unsqueeze_102_output_0",
+        "/Unsqueeze_1_output_0",
+        "/Unsqueeze_2_output_0",
+        "/Unsqueeze_3_output_0",
+        "/Unsqueeze_46_output_0",
+        "/Unsqueeze_47_output_0",
+        "/Unsqueeze_48_output_0",
+        "/Unsqueeze_49_output_0",
+        "/Unsqueeze_4_output_0",
+        "/Unsqueeze_50_output_0",
+        "/Unsqueeze_51_output_0",
+        "/Unsqueeze_52_output_0",
+        "/Unsqueeze_53_output_0",
+        "/Unsqueeze_54_output_0",
+        "/Unsqueeze_55_output_0",
+        "/Unsqueeze_56_output_0",
+        "/Unsqueeze_5_output_0",
+        "/Unsqueeze_6_output_0",
+        "/Unsqueeze_7_output_0",
+        "/Unsqueeze_8_output_0",
+        "/Unsqueeze_92_output_0",
+        "/Unsqueeze_93_output_0",
+        "/Unsqueeze_94_output_0",
+        "/Unsqueeze_95_output_0",
+        "/Unsqueeze_96_output_0",
+        "/Unsqueeze_97_output_0",
+        "/Unsqueeze_98_output_0",
+        "/Unsqueeze_99_output_0",
+        "/Unsqueeze_9_output_0",
+        "/Unsqueeze_output_0",
+        "/m/blocks.0/attn/Unsqueeze_29_output_0",
+        "/m/blocks.10/attn/Concat_8_output_0",
+        "/m/blocks.10/attn/Div_5_output_0",
+        "/m/blocks.10/attn/Mul_10_output_0",
+        "/m/blocks.10/attn/Mul_4_output_0",
+        "/m/blocks.10/attn/Mul_5_output_0",
+        "/m/blocks.10/attn/Mul_6_output_0",
+        "/m/blocks.10/attn/Mul_7_output_0",
+        "/m/blocks.10/attn/Mul_9_output_0",
+        "/m/blocks.10/attn/Slice_6_output_0",
+        "/m/blocks.10/attn/Slice_7_output_0",
+        "/m/blocks.10/attn/Unsqueeze_12_output_0",
+        "/m/blocks.10/attn/Unsqueeze_14_output_0",
+        "/m/blocks.10/attn/Unsqueeze_25_output_0",
+        "/m/blocks.10/n1/Cast_output_0",
+        "/m/blocks.10/transition/Mul_1_output_0",
+        "/m/blocks.10/transition/Mul_2_output_0",
+        "/m/blocks.10/transition/Mul_3_output_0",
+        "/m/blocks.10/transition/Mul_6_output_0",
+        "/m/blocks.10/transition/Mul_7_output_0",
+        "/m/blocks.10/transition/Slice_1_output_0",
+        "/m/blocks.10/transition/Slice_output_0",
+        "/m/blocks.11/attn/Cast_2_output_0",
+        "/m/blocks.12/attn/Cast_2_output_0",
+        "/m/blocks.13/attn/Cast_2_output_0",
+        "/m/blocks.14/attn/Cast_2_output_0",
+        "/m/blocks.15/attn/Cast_2_output_0",
+        "/m/blocks.16/attn/Cast_2_output_0",
+        "/m/blocks.17/attn/Cast_2_output_0",
+        "/m/blocks.18/attn/Cast_2_output_0",
+        "/m/blocks.19/attn/Cast_2_output_0",
+        "/m/blocks.20/attn/Cast_2_output_0",
+        "/m/blocks.21/attn/Cast_2_output_0",
+        "/m/blocks.22/attn/Cast_2_output_0",
+        "/m/blocks.23/attn/Cast_2_output_0",
+        "/m/blocks.24/attn/Cast_2_output_0",
+        "/m/blocks.25/attn/Cast_2_output_0",
+        "/m/blocks.26/attn/Cast_2_output_0",
+        "/m/blocks.27/attn/Cast_2_output_0",
+        "/m/blocks.28/attn/Cast_2_output_0",
+        "/m/blocks.29/attn/Cast_2_output_0",
+        "/m/blocks.30/attn/Cast_2_output_0",
+        "/m/blocks.31/attn/Cast_2_output_0",
+        "/m/blocks.32/attn/Cast_2_output_0",
+        "/m/blocks.33/attn/Cast_2_output_0",
+        "/m/blocks.34/attn/Cast_2_output_0",
+        "/m/blocks.35/attn/Cast_2_output_0",
+        "/m/blocks.36/attn/Cast_2_output_0",
+        "/m/blocks.37/attn/Cast_2_output_0",
+        "/m/blocks.38/attn/Cast_2_output_0",
+        "/m/blocks.39/attn/Cast_2_output_0",
+        "/m/blocks.40/attn/Cast_2_output_0",
+        "/m/blocks.41/attn/Cast_2_output_0",
+        "/m/blocks.42/attn/Cast_2_output_0",
+        "/m/blocks.43/attn/Cast_2_output_0",
+        "/m/blocks.44/attn/Cast_2_output_0",
+        "/m/blocks.45/attn/Cast_2_output_0"
+      ],
+      "init_bytes": 24267588,
+      "nodes": 1999
+    },
+    {
+      "name": "stage1.onnx",
+      "bytes": 26230183,
+      "sha256": "d4c880ee1f985f3e50c11386d3f6545deb0dccc62b5ce5b8561956d30f3b7cd1",
+      "inputs": [
+        "/Gather_30_output_0",
+        "/Gather_33_output_0",
+        "/Gather_34_output_0",
+        "/Gather_35_output_0",
+        "/Gather_36_output_0",
+        "/Gather_37_output_0",
+        "/Gather_38_output_0",
+        "/Gather_39_output_0",
+        "/Gather_40_output_0",
+        "/Gather_41_output_0",
+        "/Gather_42_output_0",
+        "/Gather_43_output_0",
+        "/Gather_44_output_0",
+        "/Gather_45_output_0",
+        "/Gather_46_output_0",
+        "/Gather_47_output_0",
+        "/Gather_48_output_0",
+        "/Gather_49_output_0",
+        "/Gather_50_output_0",
+        "/Gather_51_output_0",
+        "/Gather_52_output_0",
+        "/Gather_53_output_0",
+        "/Gather_54_output_0",
+        "/Gather_55_output_0",
+        "/Gather_56_output_0",
+        "/Gather_57_output_0",
+        "/Gather_58_output_0",
+        "/Gather_59_output_0",
+        "/Gather_60_output_0",
+        "/Gather_61_output_0",
+        "/Gather_62_output_0",
+        "/Gather_63_output_0",
+        "/Gather_64_output_0",
+        "/Gather_65_output_0",
+        "/Gather_67_output_0",
+        "/Gather_68_output_0",
+        "/m/blocks.0/attn/Unsqueeze_29_output_0",
+        "/m/blocks.10/attn/Concat_8_output_0",
+        "/m/blocks.10/attn/Div_5_output_0",
+        "/m/blocks.10/attn/Mul_10_output_0",
+        "/m/blocks.10/attn/Mul_4_output_0",
+        "/m/blocks.10/attn/Mul_5_output_0",
+        "/m/blocks.10/attn/Mul_6_output_0",
+        "/m/blocks.10/attn/Mul_7_output_0",
+        "/m/blocks.10/attn/Mul_9_output_0",
+        "/m/blocks.10/attn/Slice_6_output_0",
+        "/m/blocks.10/attn/Slice_7_output_0",
+        "/m/blocks.10/attn/Unsqueeze_12_output_0",
+        "/m/blocks.10/attn/Unsqueeze_14_output_0",
+        "/m/blocks.10/attn/Unsqueeze_25_output_0",
+        "/m/blocks.10/n1/Cast_output_0",
+        "/m/blocks.10/transition/Mul_1_output_0",
+        "/m/blocks.10/transition/Mul_2_output_0",
+        "/m/blocks.10/transition/Mul_3_output_0",
+        "/m/blocks.10/transition/Mul_6_output_0",
+        "/m/blocks.10/transition/Mul_7_output_0",
+        "/m/blocks.10/transition/Slice_1_output_0",
+        "/m/blocks.10/transition/Slice_output_0",
+        "/m/blocks.11/attn/Cast_2_output_0",
+        "/m/blocks.12/attn/Cast_2_output_0",
+        "/m/blocks.13/attn/Cast_2_output_0",
+        "/m/blocks.14/attn/Cast_2_output_0",
+        "/m/blocks.15/attn/Cast_2_output_0",
+        "/m/blocks.16/attn/Cast_2_output_0",
+        "/m/blocks.17/attn/Cast_2_output_0",
+        "/m/blocks.18/attn/Cast_2_output_0",
+        "/m/blocks.19/attn/Cast_2_output_0",
+        "/m/blocks.20/attn/Cast_2_output_0",
+        "/m/blocks.21/attn/Cast_2_output_0",
+        "/m/blocks.22/attn/Cast_2_output_0"
+      ],
+      "outputs": [
+        "/Unsqueeze_103_output_0",
+        "/Unsqueeze_104_output_0",
+        "/Unsqueeze_105_output_0",
+        "/Unsqueeze_106_output_0",
+        "/Unsqueeze_107_output_0",
+        "/Unsqueeze_108_output_0",
+        "/Unsqueeze_109_output_0",
+        "/Unsqueeze_10_output_0",
+        "/Unsqueeze_110_output_0",
+        "/Unsqueeze_111_output_0",
+        "/Unsqueeze_112_output_0",
+        "/Unsqueeze_113_output_0",
+        "/Unsqueeze_114_output_0",
+        "/Unsqueeze_11_output_0",
+        "/Unsqueeze_12_output_0",
+        "/Unsqueeze_13_output_0",
+        "/Unsqueeze_14_output_0",
+        "/Unsqueeze_15_output_0",
+        "/Unsqueeze_16_output_0",
+        "/Unsqueeze_17_output_0",
+        "/Unsqueeze_18_output_0",
+        "/Unsqueeze_19_output_0",
+        "/Unsqueeze_20_output_0",
+        "/Unsqueeze_21_output_0",
+        "/Unsqueeze_57_output_0",
+        "/Unsqueeze_58_output_0",
+        "/Unsqueeze_59_output_0",
+        "/Unsqueeze_60_output_0",
+        "/Unsqueeze_61_output_0",
+        "/Unsqueeze_62_output_0",
+        "/Unsqueeze_63_output_0",
+        "/Unsqueeze_64_output_0",
+        "/Unsqueeze_65_output_0",
+        "/Unsqueeze_66_output_0",
+        "/Unsqueeze_67_output_0",
+        "/Unsqueeze_68_output_0",
+        "/m/blocks.22/attn/Concat_8_output_0",
+        "/m/blocks.22/attn/Div_5_output_0",
+        "/m/blocks.22/attn/Mul_4_output_0",
+        "/m/blocks.22/attn/Mul_5_output_0",
+        "/m/blocks.22/attn/Slice_3_output_0",
+        "/m/blocks.22/attn/Slice_4_output_0",
+        "/m/blocks.22/attn/Slice_6_output_0",
+        "/m/blocks.22/attn/Slice_7_output_0",
+        "/m/blocks.22/attn/Unsqueeze_12_output_0",
+        "/m/blocks.22/attn/Unsqueeze_14_output_0",
+        "/m/blocks.22/attn/Unsqueeze_25_output_0",
+        "/m/blocks.22/n1/Cast_output_0",
+        "/m/blocks.22/transition/Mul_1_output_0",
+        "/m/blocks.22/transition/Mul_2_output_0",
+        "/m/blocks.22/transition/Mul_3_output_0",
+        "/m/blocks.22/transition/Mul_6_output_0",
+        "/m/blocks.22/transition/Mul_7_output_0",
+        "/m/blocks.22/transition/Slice_1_output_0",
+        "/m/blocks.22/transition/Slice_output_0"
+      ],
+      "init_bytes": 25918792,
+      "nodes": 2000
+    },
+    {
+      "name": "stage2.onnx",
+      "bytes": 26229860,
+      "sha256": "c6c87798c13dfeae77e25af8a27f463fdf005d5307f583a00558967533b284fc",
+      "inputs": [
+        "/Gather_100_output_0",
+        "/Gather_101_output_0",
+        "/Gather_103_output_0",
+        "/Gather_104_output_0",
+        "/Gather_66_output_0",
+        "/Gather_69_output_0",
+        "/Gather_70_output_0",
+        "/Gather_71_output_0",
+        "/Gather_72_output_0",
+        "/Gather_73_output_0",
+        "/Gather_74_output_0",
+        "/Gather_75_output_0",
+        "/Gather_76_output_0",
+        "/Gather_77_output_0",
+        "/Gather_78_output_0",
+        "/Gather_79_output_0",
+        "/Gather_80_output_0",
+        "/Gather_81_output_0",
+        "/Gather_82_output_0",
+        "/Gather_83_output_0",
+        "/Gather_84_output_0",
+        "/Gather_85_output_0",
+        "/Gather_86_output_0",
+        "/Gather_87_output_0",
+        "/Gather_88_output_0",
+        "/Gather_89_output_0",
+        "/Gather_90_output_0",
+        "/Gather_91_output_0",
+        "/Gather_92_output_0",
+        "/Gather_93_output_0",
+        "/Gather_94_output_0",
+        "/Gather_95_output_0",
+        "/Gather_96_output_0",
+        "/Gather_97_output_0",
+        "/Gather_98_output_0",
+        "/Gather_99_output_0",
+        "/m/blocks.0/attn/Unsqueeze_29_output_0",
+        "/m/blocks.22/attn/Concat_8_output_0",
+        "/m/blocks.22/attn/Div_5_output_0",
+        "/m/blocks.22/attn/Mul_4_output_0",
+        "/m/blocks.22/attn/Mul_5_output_0",
+        "/m/blocks.22/attn/Slice_3_output_0",
+        "/m/blocks.22/attn/Slice_4_output_0",
+        "/m/blocks.22/attn/Slice_6_output_0",
+        "/m/blocks.22/attn/Slice_7_output_0",
+        "/m/blocks.22/attn/Unsqueeze_12_output_0",
+        "/m/blocks.22/attn/Unsqueeze_14_output_0",
+        "/m/blocks.22/attn/Unsqueeze_25_output_0",
+        "/m/blocks.22/n1/Cast_output_0",
+        "/m/blocks.22/transition/Mul_1_output_0",
+        "/m/blocks.22/transition/Mul_2_output_0",
+        "/m/blocks.22/transition/Mul_3_output_0",
+        "/m/blocks.22/transition/Mul_6_output_0",
+        "/m/blocks.22/transition/Mul_7_output_0",
+        "/m/blocks.22/transition/Slice_1_output_0",
+        "/m/blocks.22/transition/Slice_output_0",
+        "/m/blocks.23/attn/Cast_2_output_0",
+        "/m/blocks.24/attn/Cast_2_output_0",
+        "/m/blocks.25/attn/Cast_2_output_0",
+        "/m/blocks.26/attn/Cast_2_output_0",
+        "/m/blocks.27/attn/Cast_2_output_0",
+        "/m/blocks.28/attn/Cast_2_output_0",
+        "/m/blocks.29/attn/Cast_2_output_0",
+        "/m/blocks.30/attn/Cast_2_output_0",
+        "/m/blocks.31/attn/Cast_2_output_0",
+        "/m/blocks.32/attn/Cast_2_output_0",
+        "/m/blocks.33/attn/Cast_2_output_0",
+        "/m/blocks.34/attn/Cast_2_output_0"
+      ],
+      "outputs": [
+        "/Unsqueeze_115_output_0",
+        "/Unsqueeze_116_output_0",
+        "/Unsqueeze_117_output_0",
+        "/Unsqueeze_118_output_0",
+        "/Unsqueeze_119_output_0",
+        "/Unsqueeze_120_output_0",
+        "/Unsqueeze_121_output_0",
+        "/Unsqueeze_122_output_0",
+        "/Unsqueeze_123_output_0",
+        "/Unsqueeze_124_output_0",
+        "/Unsqueeze_125_output_0",
+        "/Unsqueeze_126_output_0",
+        "/Unsqueeze_22_output_0",
+        "/Unsqueeze_23_output_0",
+        "/Unsqueeze_24_output_0",
+        "/Unsqueeze_25_output_0",
+        "/Unsqueeze_26_output_0",
+        "/Unsqueeze_27_output_0",
+        "/Unsqueeze_28_output_0",
+        "/Unsqueeze_29_output_0",
+        "/Unsqueeze_30_output_0",
+        "/Unsqueeze_31_output_0",
+        "/Unsqueeze_32_output_0",
+        "/Unsqueeze_33_output_0",
+        "/Unsqueeze_69_output_0",
+        "/Unsqueeze_70_output_0",
+        "/Unsqueeze_71_output_0",
+        "/Unsqueeze_72_output_0",
+        "/Unsqueeze_73_output_0",
+        "/Unsqueeze_74_output_0",
+        "/Unsqueeze_75_output_0",
+        "/Unsqueeze_76_output_0",
+        "/Unsqueeze_77_output_0",
+        "/Unsqueeze_78_output_0",
+        "/Unsqueeze_79_output_0",
+        "/Unsqueeze_80_output_0",
+        "/m/blocks.34/attn/Cast_7_output_0",
+        "/m/blocks.34/attn/Cast_8_output_0",
+        "/m/blocks.34/attn/Concat_8_output_0",
+        "/m/blocks.34/attn/Div_5_output_0",
+        "/m/blocks.34/attn/Slice_3_output_0",
+        "/m/blocks.34/attn/Slice_4_output_0",
+        "/m/blocks.34/attn/Slice_6_output_0",
+        "/m/blocks.34/attn/Slice_7_output_0",
+        "/m/blocks.34/attn/Unsqueeze_25_output_0",
+        "/m/blocks.34/n1/Cast_output_0",
+        "/m/blocks.34/transition/Mul_1_output_0",
+        "/m/blocks.34/transition/Mul_2_output_0",
+        "/m/blocks.34/transition/Mul_3_output_0",
+        "/m/blocks.34/transition/Mul_6_output_0",
+        "/m/blocks.34/transition/Mul_7_output_0",
+        "/m/blocks.34/transition/Slice_1_output_0",
+        "/m/blocks.34/transition/Slice_output_0"
+      ],
+      "init_bytes": 25918792,
+      "nodes": 2000
+    },
+    {
+      "name": "stage3.onnx",
+      "bytes": 27949346,
+      "sha256": "5b123af13abab1ff16cd92b156c76e92e8675865989d1547d46d74d4913581fb",
+      "inputs": [
+        "/Gather_102_output_0",
+        "/Gather_105_output_0",
+        "/Gather_106_output_0",
+        "/Gather_107_output_0",
+        "/Gather_108_output_0",
+        "/Gather_109_output_0",
+        "/Gather_110_output_0",
+        "/Gather_111_output_0",
+        "/Gather_112_output_0",
+        "/Gather_113_output_0",
+        "/Gather_114_output_0",
+        "/Gather_115_output_0",
+        "/Gather_116_output_0",
+        "/Gather_117_output_0",
+        "/Gather_118_output_0",
+        "/Gather_119_output_0",
+        "/Gather_120_output_0",
+        "/Gather_121_output_0",
+        "/Gather_122_output_0",
+        "/Gather_123_output_0",
+        "/Gather_124_output_0",
+        "/Gather_125_output_0",
+        "/Gather_126_output_0",
+        "/Gather_127_output_0",
+        "/Gather_128_output_0",
+        "/Gather_129_output_0",
+        "/Gather_130_output_0",
+        "/Gather_131_output_0",
+        "/Gather_132_output_0",
+        "/Gather_133_output_0",
+        "/Gather_134_output_0",
+        "/Gather_135_output_0",
+        "/Gather_136_output_0",
+        "/Gather_137_output_0",
+        "/Unsqueeze_100_output_0",
+        "/Unsqueeze_101_output_0",
+        "/Unsqueeze_102_output_0",
+        "/Unsqueeze_103_output_0",
+        "/Unsqueeze_104_output_0",
+        "/Unsqueeze_105_output_0",
+        "/Unsqueeze_106_output_0",
+        "/Unsqueeze_107_output_0",
+        "/Unsqueeze_108_output_0",
+        "/Unsqueeze_109_output_0",
+        "/Unsqueeze_10_output_0",
+        "/Unsqueeze_110_output_0",
+        "/Unsqueeze_111_output_0",
+        "/Unsqueeze_112_output_0",
+        "/Unsqueeze_113_output_0",
+        "/Unsqueeze_114_output_0",
+        "/Unsqueeze_115_output_0",
+        "/Unsqueeze_116_output_0",
+        "/Unsqueeze_117_output_0",
+        "/Unsqueeze_118_output_0",
+        "/Unsqueeze_119_output_0",
+        "/Unsqueeze_11_output_0",
+        "/Unsqueeze_120_output_0",
+        "/Unsqueeze_121_output_0",
+        "/Unsqueeze_122_output_0",
+        "/Unsqueeze_123_output_0",
+        "/Unsqueeze_124_output_0",
+        "/Unsqueeze_125_output_0",
+        "/Unsqueeze_126_output_0",
+        "/Unsqueeze_12_output_0",
+        "/Unsqueeze_13_output_0",
+        "/Unsqueeze_14_output_0",
+        "/Unsqueeze_15_output_0",
+        "/Unsqueeze_16_output_0",
+        "/Unsqueeze_17_output_0",
+        "/Unsqueeze_18_output_0",
+        "/Unsqueeze_19_output_0",
+        "/Unsqueeze_1_output_0",
+        "/Unsqueeze_20_output_0",
+        "/Unsqueeze_21_output_0",
+        "/Unsqueeze_22_output_0",
+        "/Unsqueeze_23_output_0",
+        "/Unsqueeze_24_output_0",
+        "/Unsqueeze_25_output_0",
+        "/Unsqueeze_26_output_0",
+        "/Unsqueeze_27_output_0",
+        "/Unsqueeze_28_output_0",
+        "/Unsqueeze_29_output_0",
+        "/Unsqueeze_2_output_0",
+        "/Unsqueeze_30_output_0",
+        "/Unsqueeze_31_output_0",
+        "/Unsqueeze_32_output_0",
+        "/Unsqueeze_33_output_0",
+        "/Unsqueeze_3_output_0",
+        "/Unsqueeze_46_output_0",
+        "/Unsqueeze_47_output_0",
+        "/Unsqueeze_48_output_0",
+        "/Unsqueeze_49_output_0",
+        "/Unsqueeze_4_output_0",
+        "/Unsqueeze_50_output_0",
+        "/Unsqueeze_51_output_0",
+        "/Unsqueeze_52_output_0",
+        "/Unsqueeze_53_output_0",
+        "/Unsqueeze_54_output_0",
+        "/Unsqueeze_55_output_0",
+        "/Unsqueeze_56_output_0",
+        "/Unsqueeze_57_output_0",
+        "/Unsqueeze_58_output_0",
+        "/Unsqueeze_59_output_0",
+        "/Unsqueeze_5_output_0",
+        "/Unsqueeze_60_output_0",
+        "/Unsqueeze_61_output_0",
+        "/Unsqueeze_62_output_0",
+        "/Unsqueeze_63_output_0",
+        "/Unsqueeze_64_output_0",
+        "/Unsqueeze_65_output_0",
+        "/Unsqueeze_66_output_0",
+        "/Unsqueeze_67_output_0",
+        "/Unsqueeze_68_output_0",
+        "/Unsqueeze_69_output_0",
+        "/Unsqueeze_6_output_0",
+        "/Unsqueeze_70_output_0",
+        "/Unsqueeze_71_output_0",
+        "/Unsqueeze_72_output_0",
+        "/Unsqueeze_73_output_0",
+        "/Unsqueeze_74_output_0",
+        "/Unsqueeze_75_output_0",
+        "/Unsqueeze_76_output_0",
+        "/Unsqueeze_77_output_0",
+        "/Unsqueeze_78_output_0",
+        "/Unsqueeze_79_output_0",
+        "/Unsqueeze_7_output_0",
+        "/Unsqueeze_80_output_0",
+        "/Unsqueeze_8_output_0",
+        "/Unsqueeze_92_output_0",
+        "/Unsqueeze_93_output_0",
+        "/Unsqueeze_94_output_0",
+        "/Unsqueeze_95_output_0",
+        "/Unsqueeze_96_output_0",
+        "/Unsqueeze_97_output_0",
+        "/Unsqueeze_98_output_0",
+        "/Unsqueeze_99_output_0",
+        "/Unsqueeze_9_output_0",
+        "/Unsqueeze_output_0",
+        "/m/blocks.0/attn/Unsqueeze_29_output_0",
+        "/m/blocks.34/attn/Cast_7_output_0",
+        "/m/blocks.34/attn/Cast_8_output_0",
+        "/m/blocks.34/attn/Concat_8_output_0",
+        "/m/blocks.34/attn/Div_5_output_0",
+        "/m/blocks.34/attn/Slice_3_output_0",
+        "/m/blocks.34/attn/Slice_4_output_0",
+        "/m/blocks.34/attn/Slice_6_output_0",
+        "/m/blocks.34/attn/Slice_7_output_0",
+        "/m/blocks.34/attn/Unsqueeze_25_output_0",
+        "/m/blocks.34/n1/Cast_output_0",
+        "/m/blocks.34/transition/Mul_1_output_0",
+        "/m/blocks.34/transition/Mul_2_output_0",
+        "/m/blocks.34/transition/Mul_3_output_0",
+        "/m/blocks.34/transition/Mul_6_output_0",
+        "/m/blocks.34/transition/Mul_7_output_0",
+        "/m/blocks.34/transition/Slice_1_output_0",
+        "/m/blocks.34/transition/Slice_output_0",
+        "/m/blocks.35/attn/Cast_2_output_0",
+        "/m/blocks.36/attn/Cast_2_output_0",
+        "/m/blocks.37/attn/Cast_2_output_0",
+        "/m/blocks.38/attn/Cast_2_output_0",
+        "/m/blocks.39/attn/Cast_2_output_0",
+        "/m/blocks.40/attn/Cast_2_output_0",
+        "/m/blocks.41/attn/Cast_2_output_0",
+        "/m/blocks.42/attn/Cast_2_output_0",
+        "/m/blocks.43/attn/Cast_2_output_0",
+        "/m/blocks.44/attn/Cast_2_output_0",
+        "/m/blocks.45/attn/Cast_2_output_0",
+        "fast"
+      ],
+      "outputs": [
+        "logits",
+        "nfast",
+        "nk",
+        "ns",
+        "nv"
+      ],
+      "init_bytes": 27642753,
+      "nodes": 1927
+    }
+  ]
+}

@@ -4,13 +4,15 @@ import onnx
 from onnx import helper,AttributeProto
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--root',type=pathlib.Path,required=True)
-p=parser.parse_args().root
+parser.add_argument('--storage',choices=('fp32','fp16-latecast'),default='fp32')
+a=parser.parse_args();p=a.root
 def digest(path):
  h=hashlib.sha256()
  with path.open('rb') as f:
   while block:=f.read(1024*1024):h.update(block)
  return h.hexdigest()
-assert digest(p/'full.onnx')=='b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57'
+expected={'fp32':'b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57','fp16-latecast':'191a9b71591c8d3b218b6c99610b9401a73ed473f28930c24303cefc44d12252'}[a.storage]
+assert digest(p/'full.onnx')==expected
 m=onnx.load(p/'full.onnx')
 g=onnx.shape_inference.infer_shapes(m,strict_mode=False).graph
 types={v.name:v for v in [*g.value_info,*g.input,*g.output]};init={v.name:v for v in g.initializer}
