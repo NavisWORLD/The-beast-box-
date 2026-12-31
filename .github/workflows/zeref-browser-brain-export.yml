@@ -178,6 +178,7 @@ jobs:
           man = json.load(open("evidence/zeref-browser-brain-001/manifest.json"))
           p = man["provenance"]
           steps, sha12, tag = p["training_steps"], p["checkpoint_sha256"][:12], p["release_tag"]
+          sha_full = p["checkpoint_sha256"]
           print("exported pin:", steps, sha12, tag)
           test = Path("tests/test_zeref_onnx_export_contract.py")
           t = test.read_text(encoding="utf-8")
@@ -190,8 +191,14 @@ jobs:
           t = readme.read_text(encoding="utf-8")
           t, n = re.subn(r"export record \(\d{4}-\d{2}-\d{2}\)", f"export record ({date.today().isoformat()})", t)
           assert n == 1, f"README date: found {n}"
-          t, n2 = re.subn("step \\d+, sha256 [0-9a-f]{12}\u2026, release zeref-006-cycle-\\d+-[0-9a-f]{12}",
-                          f"step {steps}, sha256 {sha12}\u2026, release {tag}", t)
+          # Source line has carried two formats: legacy short
+          # "step N, sha256 <12>\u2026, release <tag>" and current full
+          # "step N, SHA-256 `<64>`, release `<tag>`" (cycle 131).
+          # Accept exactly one of either, fail closed otherwise, and
+          # stamp the current full format from the exported manifest.
+          t, n2 = re.subn(
+              r"step \d+, (?:sha256 [0-9a-f]{12}\u2026|SHA-256 `[0-9a-f]{64}`), release `?zeref-006-cycle-\d+-[0-9a-f]{12}`?",
+              f"step {steps}, SHA-256 `{sha_full}`, release `{tag}`", t)
           assert n2 == 1, f"README source line: found {n2}"
           readme.write_text(t, encoding="utf-8")
           print("test + README updated to the exported pin")
