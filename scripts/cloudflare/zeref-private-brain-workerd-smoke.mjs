@@ -1,5 +1,5 @@
 // Real local workerd smoke, no network Azure or Cloudflare credentials.
-import {Miniflare} from 'miniflare';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {build} from 'esbuild';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -13,8 +13,11 @@ let real,synthetic;
 try{
  const realPath=join(dir,'worker.mjs');
  await build({...common,entryPoints:[join(source,'zeref-private-brain-worker.mjs')],outfile:realPath});
- const opts={modules:true,compatibilityDate:'2026-12-17',compatibilityFlags:['nodejs_compat']};
- real=new Miniflare({...opts,scriptPath:realPath});
+ // Miniflare v5 requires explicit manifest-shaped workers. Its published converter
+ // maps the single compiled ESM file into a manifest; no implicit module discovery.
+ const opts={modules:true,modulesRoot:dir,compatibilityDate:'2026-12-17',compatibilityFlags:['nodejs_compat']};
+ const launch=scriptPath=>new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{...opts,scriptPath,rootPath:dir}]}));
+ real=launch(realPath);
  // No Worker env secrets or bindings configured: real production entry must fail closed.
  assert.equal((await real.dispatchFetch('https://zeref-private-brain.fixture.workers.dev/v1/session',{headers:{Origin:origin}})).status,503);
  assert.equal((await real.dispatchFetch('https://zeref-private-brain.fixture.workers.dev/v1/session',{headers:{Origin:'https://untrusted.example'}})).status,403);
@@ -29,7 +32,7 @@ try{
  async delete(p,o){if(records.get(p)?.etag!==o.ifMatch)throw Object.assign(Error('conflict'),{status:412});records.delete(p);return true;}};
  export default{fetch:req=>handlePrivateBrain(req,{io,scope:'private-pages-bridge/proof-workerd',secret:'synthetic fixture only never a real credential',allowIssue:async()=>true})};
  `},outfile:syntheticPath});
- synthetic=new Miniflare({...opts,scriptPath:syntheticPath});
+ synthetic=launch(syntheticPath);
  const call=(method,path,body,token)=>synthetic.dispatchFetch('https://zeref-private-brain.fixture.workers.dev'+path,{method,headers:{Origin:origin,...token?{Authorization:'Bearer '+token}:{},...body===undefined?{}:{'Content-Type':'application/json'}},body:body===undefined?undefined:JSON.stringify(body)});
  const issue=()=>call('POST','/v1/session',{consent:true,schema:'zeref-pages-private-consent/v1'});
  const a=await issue(),b=await issue();assert.equal(a.status,201);assert.equal(b.status,201);
