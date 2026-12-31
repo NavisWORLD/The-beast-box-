@@ -1,0 +1,68 @@
+name: Deploy reviewed private Pages Azure brain
+on:
+  pull_request:
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-worker.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy the reviewed private bridge, using existing server-side credentials and isolated synthetic proof'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: zeref-private-brain-production
+  cancel-in-progress: false
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --check scripts/cloudflare/zeref-private-brain-deploy.mjs
+          node --test scripts/cloudflare/test_zeref_private_brain.mjs
+      - name: Build exact deployment bundle, no credentials
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/zeref-bridge-tools" --no-save --no-package-lock esbuild@0.28.2
+          "$RUNNER_TEMP/zeref-bridge-tools/node_modules/.bin/esbuild" scripts/cloudflare/zeref-private-brain-worker.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$RUNNER_TEMP/zeref-private-brain.mjs" --log-level=error
+          node --check "$RUNNER_TEMP/zeref-private-brain.mjs"
+  deployment:
+    needs: fixture
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.run_attempt == 1) || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build deployment bundle before making credentials available
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/zeref-bridge-tools" --no-save --no-package-lock esbuild@0.28.2
+          "$RUNNER_TEMP/zeref-bridge-tools/node_modules/.bin/esbuild" scripts/cloudflare/zeref-private-brain-worker.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$RUNNER_TEMP/zeref-private-brain.mjs" --log-level=error
+          node --check "$RUNNER_TEMP/zeref-private-brain.mjs"
+      - name: Deploy only after isolated HTTPS write read isolation erase and cleanup
+        env:
+          PRIVATE_BRAIN_DEPLOY: 'true'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BEASTBOX_CLOUD_AUTH_SECRET: ${{ secrets.BEASTBOX_CLOUD_AUTH_SECRET }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_CONTAINER: beastbox
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+        run: node scripts/cloudflare/zeref-private-brain-deploy.mjs "$RUNNER_TEMP/zeref-private-brain.mjs"

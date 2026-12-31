@@ -79,3 +79,16 @@ test('ephemeral signer is restricted to authorized first main push and fails clo
  const unconfigured=spawnSync(process.execPath,[script],{env:base,encoding:'utf8'});
  assert.notEqual(unconfigured.status,0);assert.match(unconfigured.stderr,/PROOF_NOT_CONFIGURED/);assert.equal(unconfigured.stdout,'');
 });
+
+test('deployed disposable proof gate denies absent/incorrect proof capability before Azure or limiter',async()=>{
+ const {default:worker}=await import('./zeref-private-brain-worker.mjs');
+ let calls=0;
+ const env={PRIVATE_BRAIN_ENABLED:'true',PRIVATE_BRAIN_PROOF_SCOPE:'private-pages-bridge/proof-ci-fixture',PRIVATE_BRAIN_PROOF_TOKEN:'a'.repeat(64),PRIVATE_BRAIN_ISSUANCE_LIMITER:{limit:async()=>{calls++;return {success:true}}},PRIVATE_BRAIN_REQUEST_LIMITER:{limit:async()=>{calls++;return {success:false}}}};
+ const req=cap=>new Request('https://zeref-private-brain.fixture.workers.dev/v1/session',{headers:{Origin:ORIGIN,'CF-Connecting-IP':'192.0.2.1',...cap?{'x-zeref-proof':cap}:{}}});
+ assert.equal((await worker.fetch(req(),env)).status,403);
+ assert.equal((await worker.fetch(req('b'.repeat(64)),env)).status,403);
+ assert.equal(calls,0);
+ assert.equal((await worker.fetch(req('a'.repeat(64)),env)).status,429);
+ assert.equal(calls,1);
+ assert.equal((await worker.fetch(req('a'.repeat(64)),{...env,PRIVATE_BRAIN_PROOF_SCOPE:'private-pages-bridge/v1'})).status,403);
+});
