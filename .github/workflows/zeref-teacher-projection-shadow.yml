@@ -1,0 +1,55 @@
+name: Native teacher projection shadow C132
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_teacher_projection_*.py'
+      - 'scripts/test_zeref_teacher_projection_geometry.py'
+      - 'scripts/test_zeref_teacher_projection_tensors.py'
+      - '.github/workflows/zeref-teacher-projection-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  matched-projection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [73357, 73363]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/test_zeref_teacher_projection_geometry.py
+      - name: Install exact native CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install 'tokenizers==0.22.2' safetensors numpy
+      - name: Verify actual Torch projection writeback
+        env:
+          PYTHONPATH: models
+        run: python scripts/test_zeref_teacher_projection_tensors.py
+      - name: Verify immutable C132 checkpoint
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 -o /tmp/parent.tar.gz https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-132-e7350f7288c0/zeref-006-cycle-132-e7350f7288c0.tar.gz
+          printf '%s  %s\n' 'c05e70ebaae6fea1989a0a884702ee334391804c138bac9c3cdbf908d412d65b' '/tmp/parent.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+      - name: Compare post-Adam projection retaining old supports and new acquisition
+        env:
+          PYTHONPATH: models
+          OMP_NUM_THREADS: '2'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python -u scripts/zeref_teacher_projection_shadow.py --checkpoint accepted-checkpoint --out build/teacher-projection --seed ${{ matrix.seed }}
+          python scripts/zeref_teacher_projection_audit.py build/teacher-projection
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-teacher-projection-${{ matrix.seed }}-${{ github.run_id }}
+          path: build/teacher-projection/
+          if-no-files-found: warn
