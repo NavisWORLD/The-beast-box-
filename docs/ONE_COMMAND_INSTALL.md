@@ -47,6 +47,32 @@ Linux/macOS activation:
 source .venv/bin/activate
 ```
 
+## Native Zeref (RAWRPHØS), no external mouth
+
+In a virtual environment on a supported computer, install the existing runtime
+with its optional native ML dependencies:
+
+```bash
+python -m pip install "cosmos-beast-box[ml] @ git+https://github.com/NavisWORLD/The-beast-box-.git"
+zeref-native install
+zeref-native info
+zeref-native prompt "What is an apple?"
+```
+
+The new `zeref-native` command is separate from the historical `zeref` Ollama
+launcher. `install` explicitly fetches the current approved main public pin
+and its exact release archive, verifies archive and every native checkpoint
+file against their SHA-256 receipts, and atomically selects the immutable
+local checkpoint under `~/.beastbox/native`. Already verified pins are reused;
+prior pins are not deleted. The install has a 4 GiB compressed/expanded bound
+and needs sufficient disk space for staging plus the completed checkpoint.
+The release includes optimizer state for lineage integrity, but inference does
+not deserialize it. `info` loads actual tensors, and `prompt` runs the native
+model locally with no teacher, no network and no shell/tool authority. This
+is an inference entry point, not the full browser Talk/Call sensor/persistence
+experience or a claim of fluent instruction following. The app remains at
+[Zeref on GitHub Pages](https://navisworld.github.io/NavisWORLD/).
+
 ## Bring your own model
 
 The core package does not download a model or require a hosted inference

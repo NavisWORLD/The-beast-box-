@@ -44,6 +44,8 @@ jobs:
           HOME=/tmp/beast-home /tmp/clean-beast/bin/beastbox-desktop --smoke --data-dir ./desktop-beast
           test -x /tmp/clean-beast/bin/beastbox-desktop-gui
           /tmp/clean-beast/bin/python -c "from beastbox.routing import ROUTING_PATH; assert ROUTING_PATH.exists(), ROUTING_PATH"
+          /tmp/clean-beast/bin/zeref-native --help
+          /tmp/clean-beast/bin/python -c "from rawrphos.inference import public_pin; assert public_pin.PIN_URL.startswith('https://')"
       - uses: actions/upload-artifact@v4
         with:
           name: cosmos-beast-box-dist

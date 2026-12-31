@@ -10,6 +10,9 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 dependencies = ["torch>=2.2", "numpy>=1.26", "tokenizers>=0.20,<1.0", "safetensors>=0.4.5"]
 
+[project.scripts]
+zeref-native = "rawrphos.inference.public_pin:main"
+
 [project.optional-dependencies]
 serve = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27"]
 dev = ["pytest>=8", "psutil>=6", "pyarrow>=15"]
