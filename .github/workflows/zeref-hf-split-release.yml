@@ -1,0 +1,143 @@
+name: Zeref verified HF split alternate release
+on:
+  pull_request:
+    paths:
+      - 'evidence/zeref-hf-split-release-001/**'
+      - 'scripts/zeref_hf_split_package.py'
+      - '.github/workflows/zeref-hf-split-release.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'evidence/zeref-hf-split-release-001/request.json'
+      - '.github/workflows/zeref-hf-split-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zeref-hf-split-release-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  verify-package:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify alternate package integrity contract
+        env:
+          PYTHONPATH: .
+        run: python tests/test_zeref_hf_split_package.py
+      - name: Exact reviewed parent request
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('evidence/zeref-hf-split-release-001/request.json'))
+          p=json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))
+          assert r['schema']=='zeref-hf-split-release-request/v1'
+          assert r['training_steps']==p['training_steps'] and r['checkpoint_sha256']==p['checkpoint_sha256']
+          assert r['worker_revision']=='56c274a454994f37aaabaf70cecb517b284650d6'
+          PY
+      - name: CPU native runtime and Chromium
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install tokenizers==0.22.2 safetensors numpy onnx==1.17.0 onnxruntime==1.20.1 playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify current checkpoint and immutable shared block
+        env:
+          PYTHONPATH: .:models
+        run: |
+          set -Eeuo pipefail
+          TAG=$(python -c "import json;print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_tag'])")
+          SHA=$(python -c "import json;print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['promotion']['release_asset_sha256'])")
+          curl -fL --retry 3 -o /tmp/parent.tar.gz "https://github.com/NavisWORLD/The-beast-box-/releases/download/$TAG/$TAG.tar.gz"
+          printf '%s  %s\n' "$SHA" /tmp/parent.tar.gz | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+          mkdir -p build/hf-release
+          python scripts/zeref_hf_loop46_fetch.py build/hf-release/chunks
+      - name: Export alternate native split without normal publication
+        env:
+          PYTHONPATH: .:models
+          OMP_NUM_THREADS: '2'
+        run: |
+          set -Eeuo pipefail
+          CKPT=$(python -c "import json;print(json.load(open('apps/beastbox-cloud/lib/rawrphos-public-pin.json'))['checkpoint_sha256'])")
+          python scripts/zeref_hf_loop46_export.py build/hf-release/chunks build/hf-release/hf-loop-pass.onnx
+          python scripts/zeref_hf_loop46_split_export.py accepted-checkpoint "$CKPT" build/hf-release/split-shadow
+      - name: Actual dedicated native worker Chromium proof
+        run: |
+          python evidence/zeref-hf-loop46-cache-c132/prepare_browser_proof.py build/hf-release evidence/zeref-hf-loop46-cache-c132/web
+          python evidence/zeref-hf-split-release-001/prepare_worker_release.py build/hf-release evidence/zeref-hf-split-release-001
+          python evidence/zeref-hf-split-release-001/worker_browser_probe.py build/hf-release
+      - name: Build and verify exact resumable graph chunks
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -Eeuo pipefail
+          python scripts/zeref_hf_split_package.py make build/hf-release apps/beastbox-cloud/lib/rawrphos-public-pin.json evidence/zeref-browser-brain-001/manifest.json build/release "$GITHUB_RUN_ID" "$HEAD"
+          python scripts/zeref_hf_split_package.py verify build/release apps/beastbox-cloud/lib/rawrphos-public-pin.json evidence/zeref-browser-brain-001/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zeref-hf-split-release-${{ github.run_id }}
+          path: build/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zeref-hf-worker-proof-${{ github.run_id }}
+          path: |
+            build/hf-release/worker-proof.json
+            build/hf-release/split-shadow/export-receipt.json
+            build/hf-release/hf-loop-pass.onnx.receipt.json
+          if-no-files-found: warn
+  publish-verified:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Recover exact successful reviewed PR artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          # Review lane uses expected-head merge commits, not a fresh export.
+          HEAD=$(git rev-parse "$GITHUB_SHA^2")
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/zeref-hf-split-release.yml/runs?event=pull_request&head_sha=$HEAD&status=completed&per_page=10" --jq '.workflow_runs|map(select(.conclusion=="success"))|sort_by(.id)|last|.id // empty')
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "zeref-hf-split-release-$RUN" --dir build/release
+          python scripts/zeref_hf_split_package.py verify build/release apps/beastbox-cloud/lib/rawrphos-public-pin.json evidence/zeref-browser-brain-001/manifest.json
+          python - "$HEAD" "$RUN" <<'PY'
+          import json,sys
+          p=json.load(open('build/release/manifest.json'))['proof']
+          assert p['head_sha']==sys.argv[1] and p['run_id']==sys.argv[2]
+          PY
+      - name: Publish verified alternate release, then read back every byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          TAG=$(python -c "import json;print(json.load(open('build/release/manifest.json'))['release_tag'])")
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Draft is not a public marker; all bytes must first verify.
+            gh release create "$TAG" build/release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Zeref HF split alternate $TAG" --notes "Exact pinned alternate native loop; dedicated worker parity and rollback verified. Not yet activated in Talk."
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir build/readback
+          python scripts/zeref_hf_split_package.py verify build/readback apps/beastbox-cloud/lib/rawrphos-public-pin.json evidence/zeref-browser-brain-001/manifest.json
+          cmp build/release/manifest.json build/readback/manifest.json
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          fi
+          echo "VERIFIED_ALTERNATE_RELEASE=$TAG"
