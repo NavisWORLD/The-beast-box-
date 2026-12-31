@@ -5,12 +5,12 @@
     "note": "Schedule plus appetite and diary workflow triggers. GitHub may throttle scheduled runs; a cycle older than stale_after_s must be labeled STALE with its age.",
     "stale_after_s": 900
   },
-  "chain_head": "70b2817da0e1b822593c2d1fa9be3d1cac8678a9f695e8028aea961c0abf925b",
-  "chain_seq": 2685,
+  "chain_head": "ff1891f9ba671629b270880de29b6c42cee02fef74272799d667f973f56033ee",
+  "chain_seq": 2686,
   "cond62": {
     "blocks": {
       "dyn12": {
-        "age_seconds": 2.063739061355591,
+        "age_seconds": 2.0951621532440186,
         "applied": true,
         "label": "DERIVED (Onyxx CNS dyn12, SIMULATED sensorium)",
         "mask": [
@@ -28,7 +28,7 @@
           true
         ],
         "nonzero": 12,
-        "norm": 0.407988,
+        "norm": 0.416937,
         "presence": "PRESENT",
         "present_count": 12,
         "slots": "0-11",
@@ -36,10 +36,10 @@
         "stale_after_s": 900.0
       },
       "her54_body": {
-        "age_seconds": 2.063739061355591,
+        "age_seconds": 2.0951621532440186,
         "applied": true,
         "body_summary_contract": "beastbox-her54-body-summary/v1",
-        "body_summary_state_sha256": "7a78cafc3b52dce7b631426602a5cbe0c1a6ddab1086c3356ea27c829f8a0f75",
+        "body_summary_state_sha256": "cadf800e65d0ed3aaa7f8c4b07426eaa70d7dad3d849c8794e6cce734140e782",
         "body_summary_status": "canonical_her54_body",
         "label": "DERIVED (HER54 body state)",
         "mask": [
@@ -51,7 +51,7 @@
           true
         ],
         "nonzero": 6,
-        "norm": 0.251428,
+        "norm": 0.25263,
         "presence": "PRESENT",
         "present_count": 6,
         "semantics": "her54_body_derived",
@@ -60,7 +60,7 @@
         "stale_after_s": 900.0
       },
       "respark": {
-        "age_seconds": 42.348989486694336,
+        "age_seconds": 88.86658358573914,
         "applied": true,
         "label": "RECORDED-derived",
         "mask": [
@@ -87,7 +87,7 @@
         "tick": 94760
       },
       "spark_derivative": {
-        "age_seconds": 42.348989486694336,
+        "age_seconds": 88.86658358573914,
         "applied": true,
         "label": "SIMULATED",
         "mask": [
@@ -114,7 +114,7 @@
         "tick": 94760
       },
       "spark_state": {
-        "age_seconds": 42.348989486694336,
+        "age_seconds": 88.86658358573914,
         "applied": true,
         "label": "SIMULATED",
         "mask": [
@@ -141,7 +141,7 @@
         "tick": 94760
       },
       "step": {
-        "age_seconds": 2.063739061355591,
+        "age_seconds": 2.0951621532440186,
         "applied": true,
         "counters": {
           "applied_in_round": 0.0,
@@ -181,14 +181,14 @@
         "runner_age_seconds": null,
         "runner_stale_after_s": 480.0,
         "slot_ages_seconds": [
-          2.063739061355591,
-          2.063739061355591,
+          2.0951621532440186,
+          2.0951621532440186,
           null,
           null,
           null,
-          2.063739061355591,
-          2.063739061355591,
-          2.063739061355591
+          2.0951621532440186,
+          2.0951621532440186,
+          2.0951621532440186
         ],
         "slot_labels": [
           "DERIVED",
@@ -227,7 +227,7 @@
     },
     "body_summary_profile": "legacy_compatible",
     "body_summary_status": "canonical_her54_body",
-    "generated_at_utc": "2026-12-31T03:16:07.026376Z",
+    "generated_at_utc": "2026-12-31T03:16:53.543970Z",
     "label": "cond62: dyn12 DERIVED, slots 12-17 HER54 body DERIVED, spark state/derivative SIMULATED, respark RECORDED-derived, step DERIVED/RECORDED-derived per slot; absent or stale slots exact zeros with mask False",
     "present": true,
     "present_mask": [
@@ -363,24 +363,24 @@
     "slots_12_17_semantics": "her54_body_derived",
     "slots_12_17_semantics_contract": "beastbox-cond62-slots12-17/v1",
     "vector62": [
-      0.13626356422901154,
-      0.1587800681591034,
-      -0.12217685580253601,
-      -0.044771336019039154,
-      0.07214967906475067,
-      -0.11606627702713013,
-      -0.16460877656936646,
-      -0.05884699150919914,
-      -0.12838305532932281,
-      0.19277061522006989,
-      -0.04165871441364288,
-      -0.03361295536160469,
-      -0.16066661477088928,
-      -0.15352486073970795,
-      -0.015698622912168503,
-      -0.07746555656194687,
-      -0.07490315288305283,
-      0.04443363472819328,
+      0.1584111750125885,
+      0.15147529542446136,
+      -0.12495376914739609,
+      -0.014812815934419632,
+      0.07686523348093033,
+      -0.1196833923459053,
+      -0.13393725454807281,
+      -0.03951676934957504,
+      -0.12673820555210114,
+      0.23124250769615173,
+      -0.008195730857551098,
+      -0.02506929822266102,
+      -0.1754848212003708,
+      -0.13450494408607483,
+      -0.014911997132003307,
+      -0.0924135074019432,
+      -0.05826573073863983,
+      0.052706278860569,
       -0.24496975541114807,
       0.09724552184343338,
       -0.33045729994773865,
@@ -426,30 +426,30 @@
       0.5,
       0.6780123710632324
     ],
-    "vector_sha256": "a28161bdb9cb417128238be7fb17e8b623e52bbd769380817facd736b9bf2f61",
+    "vector_sha256": "b99140d93c8854ef52d4d3bdc4fbbe41a233c200615ffbe83c33431c2ecabb73",
     "width": 62
   },
   "external_spark": null,
   "external_spark_status": "unavailable",
-  "generated_at_utc": "2026-12-31T03:16:07.026376Z",
+  "generated_at_utc": "2026-12-31T03:16:53.543970Z",
   "hebbian": null,
   "hebbian_status": "unavailable",
   "her54": {
-    "condition54_max_abs": 0.2064892001037591,
-    "energy_deterministic": 0.016244854344945804,
-    "energy_measured": 0.01580432468853616,
-    "entropy54": 3.7430978045545547,
+    "condition54_max_abs": 0.22392773104938737,
+    "energy_deterministic": 0.016659052830955506,
+    "energy_measured": 0.016290002281948088,
+    "entropy54": 3.6740634814392883,
     "measurement_v2": {
       "condition": {
-        "amplitude_mean_abs": 0.06231970924550137,
-        "amplitude_peak_abs": 0.2064892001037591,
-        "amplitude_rms": 0.07738257142923394,
+        "amplitude_mean_abs": 0.061501322765148844,
+        "amplitude_peak_abs": 0.22392773104938737,
+        "amplitude_rms": 0.07912157689646508,
         "entropy54_basis": "instantaneous normalized absolute condition54 coordinates",
         "entropy54_max_nats": 3.9889840465642745,
-        "entropy54_nats": 3.743097804609371,
+        "entropy54_nats": 3.6740634814940933,
         "entropy54_status": "defined",
         "window": {
-          "condition_rms_delta": 0.013649117033823639,
+          "condition_rms_delta": 0.013761869790749344,
           "elapsed_s": 0.01,
           "samples": 2
         }
@@ -460,29 +460,29 @@
         "legacy_feedback_target": 0.07372628410963414,
         "legacy_target_lock_basis": "readout energy",
         "noise_applied": true,
-        "post_fold": 0.01580432468853616,
-        "post_noise_pre_fold": 0.01615506529851664,
-        "prior_post_fold": 0.015604129496923037,
-        "rk4_pre_noise": 0.016244854344945804
+        "post_fold": 0.016290002281948088,
+        "post_noise_pre_fold": 0.01667213683201669,
+        "prior_post_fold": 0.01580432468853616,
+        "rk4_pre_noise": 0.016659052830955506
       },
       "label": "DERIVED",
       "schema": "beastbox-her54-measurement/v2",
       "state_label": "SIMULATED"
     },
-    "polarity_entropy8": 1.8368964643160353,
+    "polarity_entropy8": 1.8153196821845132,
     "simulated": true
   },
   "injector_status": "unavailable",
   "ledger": {
-    "active_bytes": 183717,
+    "active_bytes": 220529,
     "format": "zeref-onyxx-ledger-link/v1",
     "lifetime_ceiling": null,
     "manifest_file": "onyxx-ledger-manifest.json",
-    "prev_hash": "69948215b93ad907e68557a26faab2c2c88c703bd41db5ee8a55c3ad3c489513",
-    "record_hash": "c0c65d2259128548da4a78732394a2aa75d523c138f2988e8a5cee75882b6d78",
+    "prev_hash": "c0c65d2259128548da4a78732394a2aa75d523c138f2988e8a5cee75882b6d78",
+    "record_hash": "2e286cba784107555b3d7dd0cf5bb35d0c4e9b331f6458616f4c9ccd4844e7a0",
     "segment_count": 122,
-    "total_bytes": 66619647,
-    "total_records": 2460,
+    "total_bytes": 66656459,
+    "total_records": 2461,
     "verified": true
   },
   "mode": "heartbeat",
@@ -490,35 +490,35 @@
     "archive_file_sha256": "986b4778097affe6fbda6170e3401bb4d5ae0ff2b2eef5764b42a4a8399a3b82",
     "archive_revision": "b414724c627300c41b099dcc6853766d08fd27a4",
     "chunk_bits": 131072,
-    "chunk_ones": 65453,
-    "chunk_sha256": "c835febd1c53eb5a527a81093599c2308122b5bacc2c5b9aa6328aca2140cd23",
+    "chunk_ones": 65544,
+    "chunk_sha256": "a892f49720b571d6aa14776a786c67f8ba43f7b05034513d44a4f27084153d9d",
     "dropped": 0,
-    "end_bit_exclusive": 10485760,
+    "end_bit_exclusive": 10616832,
     "epoch": 13,
     "hebbian_effect": {
       "applied": false,
-      "correct_norm": 0.022678809049865817,
-      "correct_norm_rank_among_shuffles": 29,
-      "correct_shuffled_cosine": -0.37080323162793927,
-      "cosine_mean": 0.02723334420945966,
+      "correct_norm": 0.02001410784359487,
+      "correct_norm_rank_among_shuffles": 32,
+      "correct_shuffled_cosine": 0.0783185616939456,
+      "cosine_mean": -0.06899453907738878,
       "label": "RECORDED-derived",
       "mode": "shadow",
       "note": "shadow lane-mean A/B only; no production slot signal or Hebbian weight effect claimed",
       "production_transform": false,
       "reduction": "lane_mean_mod12_shadow",
       "shuffle_count": 32,
-      "shuffled_norm": 0.029242766113350093,
-      "shuffled_norm_max": 0.04152001541207689,
-      "shuffled_norm_mean": 0.029083446723912942,
+      "shuffled_norm": 0.028240491460290843,
+      "shuffled_norm_max": 0.05485437459444466,
+      "shuffled_norm_mean": 0.03318668618849174,
       "slots": "42-53",
       "weight_write": false,
       "zero_norm": 0.0
     },
     "label": "RECORDED",
-    "lifetime_bytes": 19761152,
+    "lifetime_bytes": 19777536,
     "mode": "shadow",
-    "previous": "6b2c1dd7e479a57cd97319666ea7c3b7655e00af05c8ad94ae58e5331a266680",
-    "processed_this_pass": 10485760,
+    "previous": "fcd3dcc4bfc0fe62a0a3c8011991bc378603d693a3e968552d37829ef14d696b",
+    "processed_this_pass": 10616832,
     "proof_sha256": "b726ffa782fea022d49b9b7cfb00e1660db7da9921542572d578e9a2305fb32a",
     "provenance": {
       "classical_simulator_excluded": 1024,
@@ -529,35 +529,35 @@
       "total_in_table": 11354112
     },
     "raw_shot_order": "UNVERIFIED",
-    "remaining_this_pass": 868352,
-    "replayed": 146735104,
+    "remaining_this_pass": 737280,
+    "replayed": 146866176,
     "schema": "qc67-coverage/v1",
-    "seal": "fcd3dcc4bfc0fe62a0a3c8011991bc378603d693a3e968552d37829ef14d696b",
-    "start_bit": 10354688,
+    "seal": "611736666b1fb651f5a00fe248a47799ad1cb05f48f3f2191867ff191bdb5e48",
+    "start_bit": 10485760,
     "table_sha256": "fdd6ad7f41578b9654adc168d4982a3b7f787d355543915e3bac7bc317f910d5",
     "throughput": {
-      "chunk_counts_per_second": 92149.46512758613,
+      "chunk_counts_per_second": 93801.14558327464,
       "clock": "time.perf_counter_ns",
       "cycle_interval": {
         "committed_chunk_bits": 131072,
-        "counts_per_second": 537.0018913838209,
-        "current_generated_at_utc": "2026-12-31T03:16:04.962637Z",
-        "current_tick": 2686,
-        "elapsed_s": 244.081077,
-        "previous_generated_at_utc": "2026-12-31T03:12:00.881560Z",
-        "previous_tick": 2684,
+        "counts_per_second": 2819.591228539774,
+        "current_generated_at_utc": "2026-12-31T03:16:51.448808Z",
+        "current_tick": 2687,
+        "elapsed_s": 46.486171,
+        "previous_generated_at_utc": "2026-12-31T03:16:04.962637Z",
+        "previous_tick": 2686,
         "semantics": "one newly committed scan chunk per source-cycle UTC interval"
       },
-      "scan_elapsed_ns": 1422384816,
+      "scan_elapsed_ns": 1397339011,
       "schema": "qc67-scan-timing/v1",
       "scope": "local scanner wall time, excludes ledger publish and workflow queue",
-      "shadow_ab_chunk_counts_per_second": 92260.08351515485,
-      "shadow_ab_elapsed_ns": 1420679399,
+      "shadow_ab_chunk_counts_per_second": 93915.82157790648,
+      "shadow_ab_elapsed_ns": 1395632789,
       "table_verified_bytes": 1419264,
-      "table_verify_bytes_per_second": 1319987723.3284662,
-      "table_verify_elapsed_ns": 1075210
+      "table_verify_bytes_per_second": 1328393887.7168417,
+      "table_verify_elapsed_ns": 1068406
     },
-    "tick": 2686,
+    "tick": 2687,
     "total": 11354112,
     "unique_processed": 11354112,
     "unit": "shuffled parity bit per recorded count"
@@ -574,7 +574,7 @@
     "device_measurements": false,
     "mode": "simulated-heartbeat",
     "schema": "zeref-heartbeat-sensorium/v1",
-    "tick": 2686
+    "tick": 2687
   },
   "sensor_status": "simulated_heartbeat",
   "source_commit": "5abafa1f5f81e10c67957a85abb6d23cceab2d8c",
@@ -648,7 +648,7 @@
         "weight": 0.7
       }
     },
-    "generated_at_utc": "2026-12-31T03:16:07.026376Z",
+    "generated_at_utc": "2026-12-31T03:16:53.543970Z",
     "label": "spark state/derivative SIMULATED (rigetti.sim.qvm, not QPU); respark RECORDED-derived",
     "mask36": [
       true,
@@ -696,7 +696,7 @@
     "source": "onyxx_cycle",
     "stale_after_s": 180.0,
     "tick": 94760,
-    "tick_age_seconds": 39.92411971092224,
+    "tick_age_seconds": 86.4492826461792,
     "tick_at_epoch": 1798686924.6773865,
     "transform": "spark-signal-homeostatic-v1",
     "vector36": [
@@ -750,8 +750,8 @@
       "round_phase_source": "pin_cycle_position",
       "runner_t": null
     },
-    "generated_age_seconds": 3.3e-05,
-    "generated_at_utc": "2026-12-31T03:16:07.026376Z",
+    "generated_age_seconds": 3.1e-05,
+    "generated_at_utc": "2026-12-31T03:16:53.543970Z",
     "label": "step slots 54-61: pin step, cycle, round phase and lessons DERIVED; runner t and phase RECORDED-derived when fresh, exact zeros labeled ABSENT or STALE otherwise; no live quantum, no consciousness claim",
     "labels": [
       "DERIVED",
@@ -1131,7 +1131,7 @@
     ]
   },
   "step_signal_status": "partial",
-  "tick": 2686,
+  "tick": 2687,
   "tick_synapse": {
     "absent_updates": 0,
     "applied": true,
@@ -1410,14 +1410,14 @@
     "updates": 124
   },
   "tick_synapse_status": "applied",
-  "workflow_run_id": "52892388040",
-  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/52892388040",
+  "workflow_run_id": "52892458507",
+  "workflow_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/52892458507",
   "world_spark": {
-    "activity": 0.06684915560114141,
-    "gain_p": 0.9336983112022827,
-    "max_abs": 0.28586204962749395,
-    "state_sha256": "319982b34f76885976318a9ff57d73acb60b8c77bc53a0e1591a68ee79bd7871",
+    "activity": 0.062365028838930726,
+    "gain_p": 0.9247300576778614,
+    "max_abs": 0.2869670595528666,
+    "state_sha256": "5bfe638d64f5e1613fa58407626e046a5eb8b29f1fb104023913e56db4b0fd54",
     "status": "active",
-    "steps": 2429
+    "steps": 2430
   }
 }
