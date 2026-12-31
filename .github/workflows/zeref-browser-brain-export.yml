@@ -62,6 +62,7 @@ on:
       - apps/beastbox-cloud/lib/rawrphos-public-pin.json
       - .github/workflows/zeref-browser-brain-export.yml
       - scripts/zeref_publication_preflight.py
+      - scripts/zeref_browser_export_stamp.py
 
 permissions:
   contents: write
@@ -171,43 +172,12 @@ jobs:
         if: steps.check.outputs.export_needed == 'true'
         run: |
           set -Eeuo pipefail
-          python - <<'PY'
-          import json, re
-          from datetime import date
-          from pathlib import Path
-          man = json.load(open("evidence/zeref-browser-brain-001/manifest.json"))
-          p = man["provenance"]
-          steps, sha12, tag = p["training_steps"], p["checkpoint_sha256"][:12], p["release_tag"]
-          sha_full = p["checkpoint_sha256"]
-          print("exported pin:", steps, sha12, tag)
-          test = Path("tests/test_zeref_onnx_export_contract.py")
-          t = test.read_text(encoding="utf-8")
-          t, n1 = re.subn(r'p\["training_steps"\] == \d+', f'p["training_steps"] == {steps}', t)
-          t, n2 = re.subn(r'p\["checkpoint_sha256"\]\.startswith\("[0-9a-f]{12}"\)', f'p["checkpoint_sha256"].startswith("{sha12}")', t)
-          t, n3 = re.subn(r'p\["release_tag"\] == "zeref-006-cycle-\d+-[0-9a-f]{12}"', f'p["release_tag"] == "{tag}"', t)
-          assert (n1, n2, n3) == (1, 1, 1), f"test replacements: steps={n1} sha={n2} tag={n3} (expected 1,1,1)"
-          test.write_text(t, encoding="utf-8")
-          readme = Path("evidence/zeref-browser-brain-001/README.md")
-          t = readme.read_text(encoding="utf-8")
-          t, n = re.subn(r"export record \(\d{4}-\d{2}-\d{2}\)", f"export record ({date.today().isoformat()})", t)
-          assert n == 1, f"README date: found {n}"
-          # Source line has carried two formats: legacy short
-          # "step N, sha256 <12>\u2026, release <tag>" and current full
-          # "step N, SHA-256 `<64>`, release `<tag>`" (cycle 131).
-          # Accept exactly one of either, fail closed otherwise, and
-          # stamp the current full format from the exported manifest.
-          t, n2 = re.subn(
-              r"step \d+, (?:sha256 [0-9a-f]{12}\u2026|SHA-256 `[0-9a-f]{64}`), release `?zeref-006-cycle-\d+-[0-9a-f]{12}`?",
-              f"step {steps}, SHA-256 `{sha_full}`, release `{tag}`", t)
-          assert n2 == 1, f"README source line: found {n2}"
-          readme.write_text(t, encoding="utf-8")
-          print("test + README updated to the exported pin")
-          PY
+          python scripts/zeref_browser_export_stamp.py
       - name: Contract tests (3)
         if: steps.check.outputs.export_needed == 'true'
         run: |
           set -Eeuo pipefail
-          python -m pytest tests/test_zeref_onnx_export_contract.py -q
+          python -m pytest tests/test_zeref_onnx_export_contract.py tests/test_zeref_browser_export_stamp.py -q
       - name: Stamp the ledger into the manifest (PR 1, world stack)
         # Syncs classification + ledger_accounting (S_lived from the pin's
         # promotion.ledger_accounting, counted at promote time on the box;
