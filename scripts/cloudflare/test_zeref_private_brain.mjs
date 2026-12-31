@@ -46,3 +46,24 @@ test('browser client does not transmit before explicit consent, no user key, pau
  await client.revoke(true);assert.equal(client.hasPrivateIdentity(),false);
  assert.equal([...records.values()].some(x=>x.text.includes('private"')),false);
 });
+
+test('live worker requires rate limit bindings and fail closed before Azure',async()=>{
+ const {default:worker}=await import('./zeref-private-brain-worker.mjs');
+ const req=()=>new Request('https://zeref-private-brain.fixture.workers.dev/v1/ledger',{headers:{Origin:ORIGIN,'CF-Connecting-IP':'192.0.2.1'}});
+ assert.equal((await worker.fetch(req(),{})).status,503);
+ const env={PRIVATE_BRAIN_ENABLED:'true',PRIVATE_BRAIN_ISSUANCE_LIMITER:{limit:async()=>({success:true})},PRIVATE_BRAIN_REQUEST_LIMITER:{limit:async()=>({success:false})}};
+ assert.equal((await worker.fetch(req(),env)).status,429);
+});
+test('revoke fences a delayed conditional writer; ledger size cap fails closed',async()=>{
+ const {records,request,io}=fixture();
+ const a=await(await request('POST','/v1/session',{consent:true,schema:'zeref-pages-private-consent/v1'})).json();
+ const over=bundle(Array(5).fill('a'.repeat(60000)));
+ assert.equal((await request('PUT','/v1/ledger',{revision:1,bundle:over},a.token)).status,413);
+ let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r);const original=io.put.bind(io);
+ io.put=async(p,text,o)=>{if(text.includes('late fixture event')){enter();await gate;}return original(p,text,o);};
+ const pending=request('PUT','/v1/ledger',{revision:1,bundle:bundle(['late fixture event'])},a.token);
+ await entered;
+ assert.equal((await request('DELETE','/v1/session',{confirm:true},a.token)).status,200);
+ release();assert.equal((await pending).status,409);
+ assert.equal([...records.values()].some(r=>r.text.includes('late fixture event')),false);
+});
