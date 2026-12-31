@@ -67,3 +67,15 @@ test('revoke fences a delayed conditional writer; ledger size cap fails closed',
  release();assert.equal((await pending).status,409);
  assert.equal([...records.values()].some(r=>r.text.includes('late fixture event')),false);
 });
+
+test('ephemeral signer is restricted to authorized first main push and fails closed without Azure',async()=>{
+ const {spawnSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url');
+ const script=fileURLToPath(new URL('./zeref-private-brain-proof.mjs',import.meta.url));
+ const base={PRIVATE_BRAIN_DISPOSABLE_PROOF:'true',PRIVATE_BRAIN_EPHEMERAL_SIGNER_PROOF:'true',GITHUB_RUN_ID:'123456',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1'};
+ for(const override of [{GITHUB_REF:'refs/heads/branch'},{GITHUB_EVENT_NAME:'pull_request'},{GITHUB_RUN_ATTEMPT:'2'}]){
+  const rejected=spawnSync(process.execPath,[script],{env:{...base,...override},encoding:'utf8'});
+  assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/EPHEMERAL_PROOF_NOT_AUTHORIZED/);assert.equal(rejected.stdout,'');
+ }
+ const unconfigured=spawnSync(process.execPath,[script],{env:base,encoding:'utf8'});
+ assert.notEqual(unconfigured.status,0);assert.match(unconfigured.stderr,/PROOF_NOT_CONFIGURED/);assert.equal(unconfigured.stdout,'');
+});
