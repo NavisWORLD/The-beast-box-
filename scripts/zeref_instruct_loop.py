@@ -116,12 +116,19 @@ CURRICULUM = (
     {"skill": "plan_steps", "level": 4,
      "instruction": "Give me two small steps.",
      "lesson": "First one small step. Then the next small step."},
+    {"skill": "creative_joke", "level": 3,
+     "instruction": "Write a playful question-and-answer joke about a pencil.",
+     "lesson": "Why did the pencil need a break? It was worn down to the point."},
     {"skill": "summarize", "level": 4,
      "instruction": "Say that back in your own words.",
      "lesson": "I say the meaning back in my own words, "
                "short and true."},
 )
 _SKILLS = {item["skill"]: item for item in CURRICULUM}
+try:
+    from zeref_instruction_practice import _CREATIVE_PRACTICE
+except ImportError:
+    from scripts.zeref_instruction_practice import _CREATIVE_PRACTICE
 
 _SECRET_RE = re.compile(
     r"(api[_-]?key|secret|token|password|bearer)\s*[:=]\s*\S+",
@@ -147,6 +154,8 @@ def novelty_score(coverage_gap: float, familiarity: float) -> float:
 def classify_instruction(text: str) -> str:
     """Map an instruction to a curriculum skill, deterministic."""
     low = (text or "").lower()
+    if re.search(r"\b(joke|pun|punchline|riddle)\b|make me laugh|something funny", low):
+        return "creative_joke"
     if "who are you" in low:
         return "identity"
     if "who is cory" in low or "who is emeth" in low:
@@ -171,7 +180,7 @@ def classify_instruction(text: str) -> str:
         return "plan_steps"
     if "own words" in low or "summar" in low or "say that back" in low:
         return "summarize"
-    return "summarize"
+    return "unclassified"
 
 
 def check_reply(skill: str, reply: str, facts: dict | None = None) -> dict:
@@ -223,9 +232,26 @@ def check_reply(skill: str, reply: str, facts: dict | None = None) -> dict:
     elif skill == "plan_steps":
         passed = ("first" in low and ("then" in low or "next" in low))
         detail = "two steps in order" if passed else "steps not ordered"
-    else:  # summarize
-        passed = 3 <= len(text.split()) <= 40
-        detail = "short own words" if passed else "too thin or too long"
+    elif skill == "creative_joke":
+        setup, sep, punchline = text.partition("?")
+        identity = bool(re.match(r"\s*(i am|i'm) zeref\b", low))
+        passed = bool(sep and not identity and len(setup.split()) >= 3
+                      and len(punchline.split()) >= 3
+                      and setup.strip().lower() != punchline.strip().lower())
+        detail = ("two-part joke structure present" if passed else
+                  "joke structure missing or identity-only reply")
+        return {"skill": skill, "passed": passed, "detail": detail,
+                "scored": True, "metric": "structure_proxy_not_humor"}
+    elif skill == "summarize":
+        # Length alone cannot establish the meaning was retained.
+        passed = False
+        detail = "semantic summary requires source and independent review"
+        return {"skill": skill, "passed": False, "detail": detail,
+                "scored": False, "metric": "semantic_unmeasured"}
+    else:
+        return {"skill": skill, "passed": False,
+                "detail": "instruction not covered by deterministic scorer",
+                "scored": False, "metric": "unmeasured"}
     return {"skill": skill, "passed": bool(passed), "detail": detail}
 
 
@@ -246,14 +272,20 @@ def think_learn_turn(turn: dict) -> dict:
     check = check_reply(skill, reply, turn.get("facts"))
     novelty = novelty_score(turn.get("coverage_gap", 0.0),
                             turn.get("familiarity", 0.0))
-    confusion = 0.0 if check["passed"] else 1.0
-    wants_lesson = (not check["passed"]) or novelty >= NOVELTY_LEARN_THRESHOLD
+    scored = check.get("scored", True)
+    confusion = (0.0 if check["passed"] else 1.0) if scored else None
+    wants_lesson = skill in _SKILLS and ((scored and not check["passed"])
+                                      or novelty >= NOVELTY_LEARN_THRESHOLD)
     candidate = None
     shadow = (turn.get("planetary_shadow") is True
               or turn.get("teacher_status") == "skipped:planetary_shadow"
               or bool(re.search(r"\bPLANETARY\b", instruction, re.I)))
     if wants_lesson and not shadow:
         spec = _SKILLS[skill]
+        if skill == "creative_joke":
+            i = int(_sha({"skill": skill, "instruction": instruction})[:8],16) % len(_CREATIVE_PRACTICE)
+            question, lesson = _CREATIVE_PRACTICE[i]
+            spec = {**spec, "instruction": question, "lesson": lesson}
         candidate = {
             "schema": SCHEMA,
             "kind": "lesson_candidate",
@@ -285,7 +317,8 @@ def think_learn_turn(turn: dict) -> dict:
         "learning_note": ("shadow only" if shadow else
                           "candidate queued for existing admission"
                           if candidate else
-                          "check passed, no lesson needed this turn"),
+                          "check passed, no lesson needed this turn"
+                          if scored else "unmeasured instruction, no false pass"),
         "heartbeat_is_learning": False,
     }
     receipt["receipt_hash"] = _sha(receipt)
@@ -299,7 +332,7 @@ def upgrade_candidates(receipts: list,
     for r in receipts:
         if r.get("kind") != "think_learn_turn":
             continue
-        if not r.get("check", {}).get("passed", True):
+        if r.get("check", {}).get("scored", True) and not r.get("check", {}).get("passed", True):
             counts[r["skill"]] = counts.get(r["skill"], 0) + 1
     return [{"skill": skill, "failed_turns": n, "threshold": threshold}
             for skill, n in sorted(counts.items()) if n >= threshold]
@@ -557,6 +590,7 @@ _SKILL_TOPICS = {
     "uncertainty": "saying not know",
     "help_kindly": "helping kindly today",
     "plan_steps": "two small steps",
+    "creative_joke": "playful question and answer",
     "summarize": "saying meaning back",
 }
 
@@ -596,6 +630,17 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
                    if validate_talk_lesson_row(r)]
     state = dict(hebbian_state or {})
     admitted, rejected, duplicates = [], [], []
+    # Reviewed authored practice already enters the normal native corpus
+    # at a bounded dose. Do not admit the same pair through a second lane
+    # or take an extra Hebbian update for duplicate exposure.
+    try:
+        from zeref_instruction_practice import PACK as creative_pack, validate as creative_validate
+    except ImportError:
+        from scripts.zeref_instruction_practice import PACK as creative_pack, validate as creative_validate
+    root=Path(__file__).resolve().parents[1]
+    creative_pairs=set()
+    if (root/creative_pack/"dialogue.jsonl").exists():
+        creative_pairs={(r["user"], r["assistant"]) for r in creative_validate(root)}
     for receipt in cycle.get("receipts") or []:
         candidate = receipt.get("candidate")
         if not candidate:
@@ -607,6 +652,11 @@ def admit_lesson_candidates(cycle: dict, teacher=None,
         lesson = {"topic": _SKILL_TOPICS.get(skill, "learning new skill"),
                   "question": candidate["question"],
                   "lesson": candidate["lesson"]}
+        if skill == "creative_joke" and (lesson["question"], lesson["lesson"]) in creative_pairs:
+            duplicates.append({"skill": skill, "fingerprint": candidate["fingerprint"],
+                               "status": "skipped:authored-practice",
+                               "gate_verdict": "already in reviewed train-only pack; optimizer exposure unverified"})
+            continue
         fingerprint = candidate["fingerprint"]
         lesson_hash = hashlib.sha256(
             canonical(lesson).encode("utf-8")).hexdigest()
