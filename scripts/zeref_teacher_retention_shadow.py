@@ -30,8 +30,9 @@ def fisher_diag(m,params,rows):
     values=[torch.zeros_like(p) for p in params]
     # Each old support example independently, no scored queries or new items.
     for row in rows:
-        b=A.batchify([row]);loss=A.ce(A.tail(m,b),b[-1]);g=torch.autograd.grad(loss,params)
-        for v,x in zip(values,g):v.add_(x.detach().square()/len(rows))
+        b=A.batchify([row]);loss=A.ce(A.tail(m,b),b[-1]);g=torch.autograd.grad(loss,params,allow_unused=True)
+        for v,x in zip(values,g):
+            if x is not None:v.add_(x.detach().square()/len(rows))
     mean=sum(float(v.double().sum()) for v in values)/sum(v.numel() for v in values)
     assert math.isfinite(mean) and mean>0.
     values=[(v/mean).clamp(max=100.) for v in values]
@@ -115,7 +116,7 @@ def run(root,checkpoint,out,seed):
         fisher,fi=fisher_diag(m,params,[support["old",j,f,False] for j in range(N) for f in range(2)])
         step=plan["interference"][0];tb=teacher_batch("new",step["new"]);ab,ar=anchor_batch(step["anchors"])
         tl,_=teach(m,tb,new,step["new"]);pl,_=preserve(m,ab,ar)
-        g=torch.autograd.grad(tl+pl,params);gn=A.norm(g)
+        g=torch.autograd.grad(tl+pl,params,allow_unused=True);gn=A.norm([x for x in g if x is not None])
         weighted=A.norm([v*(a-p) for v,a,p in zip(fisher,acquired,pin)])
         lam=max(1e-4,min(10.,.5*gn/max(weighted,1e-12)))
         assert math.isfinite(lam)
