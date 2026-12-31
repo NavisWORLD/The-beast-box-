@@ -44,6 +44,7 @@ beastbox-cosmic = "beastbox.cosmic_entry:main"
 cosmic-cypher = "beastbox.cypher.cli:main"
 cypher = "beastbox.cypher.cli:main"
 zeref = "beastbox.cypher.easy_ollama:main"
+zeref-native = "rawrphos.inference.public_pin:main"
 beast-arms = "beastbox.arms.cli:main"
 beastbox-muse = "beastbox_muse.cli:main"
 
@@ -59,9 +60,9 @@ beastbox = ["ui_theme.css", "cosmic_layout.css", "routing.json"]
 beastbox_muse = ["muse_browser.js", "fixtures/*.json"]
 
 [tool.setuptools.packages.find]
-where = [".", "packages/beastbox-muse/src"]
-include = ["beastbox*", "beastbox_muse*"]
-exclude = ["tests*", "scripts*", "docs*", "experiments*", "evidence*", "QUANTUM_BEAST_STARTER*"]
+where = [".", "packages/beastbox-muse/src", "models"]
+include = ["beastbox*", "beastbox_muse*", "rawrphos", "rawrphos.*"]
+exclude = ["tests*", "scripts*", "docs*", "experiments*", "evidence*", "QUANTUM_BEAST_STARTER*", "rawrphos.tests*", "rawrphos.evidence*", "rawrphos.config*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
