@@ -1,0 +1,28 @@
+{
+  "main_module": "ollama-relay-worker.mjs",
+  "compatibility_date": "2026-12-31",
+  "bindings": [
+    {
+      "type": "durable_object_namespace",
+      "name": "RELAY_QUOTA",
+      "class_name": "RelayQuota"
+    }
+  ],
+  "migrations": {
+    "new_tag": "v1",
+    "new_sqlite_classes": [
+      "RelayQuota"
+    ]
+  },
+  "observability": {
+    "enabled": false,
+    "logs": {
+      "enabled": false,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
+  "logpush": false
+}
