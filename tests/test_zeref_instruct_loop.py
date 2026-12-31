@@ -327,3 +327,53 @@ def test_heldout_identity_candidate_skips_before_teacher():
     assert result["admitted"] == []
     assert calls == []
     assert [d["status"] for d in result["duplicates"]] == ["skipped:heldout"]
+
+def test_creative_instruct_failure_is_not_summary_pass():
+    receipt = think_learn_turn({"instruction": "Tell me a joke",
+                                "reply": " I am Zeref. Rawr."})
+    assert receipt["skill"] == "creative_joke"
+    assert receipt["check"]["passed"] is False
+    assert receipt["check"]["metric"] == "structure_proxy_not_humor"
+    candidate = receipt["candidate"]
+    assert candidate["question"] != receipt["instruction"]
+    assert candidate["lesson"] != receipt["reply_verbatim"]
+    assert candidate["admitted"] is False and not candidate["hebbian_applied"]
+    assert receipt["reply_verbatim"] == " I am Zeref. Rawr."
+    assert not receipt["learned"]
+    assert check_reply("creative_joke", "Why was the cup tired? It had been up all night.")["passed"]
+    assert not check_reply("creative_joke", "I am Zeref. Rawr.")["passed"]
+    assert not check_reply("creative_joke", "Rawr? Rawr.")["passed"]
+    other = think_learn_turn({"instruction": "Make me laugh", "reply": "Rawr."})
+    assert other["skill"] == "creative_joke"
+    variants = {think_learn_turn({"instruction": f"Tell a joke about topic {i}",
+                                "reply": "Rawr."})["candidate"]["question"] for i in range(64)}
+    assert len(variants) == 8
+    assert upgrade_candidates([receipt]*3)[0]["skill"] == "creative_joke"
+
+
+def test_unknown_and_summary_not_false_semantic_pass():
+    for prompt in ["Tell me what to do with this box", "Say that back in your own words."]:
+        receipt = think_learn_turn({"instruction": prompt, "reply": "I am Zeref. Rawr."})
+        assert receipt["check"]["passed"] is False
+        assert receipt["check"]["scored"] is False
+        assert receipt["confusion"] is None
+        assert not upgrade_candidates([receipt]*3)
+
+def test_exact_creative_practice_reaches_existing_quality_gate():
+    from zeref_instruction_practice import _CREATIVE_PRACTICE
+    from zeref_talk_teacher import lesson_quality_ok
+    for q, a in _CREATIVE_PRACTICE:
+        lesson = {"topic": "playful question and answer", "question": q, "lesson": a}
+        assert lesson_quality_ok(lesson, q) == (True, "ok")
+        assert lesson_quality_ok({**lesson, "lesson": a+" Another question?"}, q) == (False, "question_or_echo")
+        assert lesson_quality_ok({**lesson, "question": "Tell me a joke"}, "Tell me a joke") == (False, "question_or_echo")
+
+def test_creative_practice_does_not_double_admit_or_write():
+    result=admit_lesson_candidates(
+        run_cycle([{"instruction":"Tell me a joke","reply":"I am Zeref. Rawr."}]),
+        teacher=lambda _: (_ for _ in ()).throw(AssertionError("duplicate teacher call")),
+        hebbian_fn=lambda *_: (_ for _ in ()).throw(AssertionError("duplicate Hebbian write")),
+        heldout_hashes=set())
+    assert result["admitted"]==[]
+    assert result["duplicates"][0]["status"]=="skipped:authored-practice"
+    assert result["hebbian_state"] is None

@@ -55,6 +55,28 @@ class ExactInstructGrowth(unittest.TestCase):
             p=Path(tmp)/"example.jsonl"
             p.write_text(json.dumps({"user":"Explain the imaginary Rinfel box.","assistant":"Tiny","source":"test-only","mode":"chat"})+"\n")
             self.assertEqual(extra_slice(str(p),.02,1,2788,held),[])
+    def test_creative_rows_survive_existing_admission(self):
+        from zeref_chat_corpus import extra_slice,held
+        from zeref_instruction_practice import SOURCE as creative, PACK, validate as validate_creative
+        actual=validate_creative(ROOT)
+        admitted=extra_slice(PACK+"/dialogue.jsonl",.01,1,2788,held)
+        self.assertEqual(len(admitted),8)
+        self.assertEqual({(r["user"],r["assistant"]) for r in admitted},{(r["user"],r["assistant"]) for r in actual})
+        self.assertTrue(all(r["admission_sha256"] and row_fresh_weight(r,20)==3 for r in admitted))
+        self.assertEqual(verify_mix_rows(admitted,gate_prompts=held)["excluded_rows"],0)
+        self.assertIn(prompt_hash("Tell me a joke"),_gate_hashes(held))
+        shaped=copy.deepcopy(admitted)
+        self.assertEqual(apply_served_shape(shaped,set(),{},_byte_encode,fraction=1.0)["rows"],0)
+        for r in shaped:
+            e=encode_chat_row(_byte_encode,r)
+            self.assertIsNotNone(e)
+            self.assertEqual(e["source"],creative)
+            self.assertEqual([t for t in e["target"] if t!=-100],_byte_encode(" "+r["assistant"],add_eos=True))
+        cond=torch.ones(2,62)
+        out,drop,n=mask_concept_conditions([{"source":"other"},{"source":creative}],cond,[False]*2,source=creative)
+        self.assertEqual(n,1);self.assertEqual(drop,[False,True])
+        self.assertEqual(float(out[1].abs().sum()),0)
+        self.assertTrue(torch.equal(out[0],cond[0]))
     def test_absent_condition(self):
         x=torch.ones(3,62);out,drop,n=mask_concept_conditions([{"source":"other"},{"source":SOURCE},{"source":"zeref-sensory-education-001"}],x,[False]*3,source=SOURCE)
         self.assertEqual(n,1);self.assertEqual(drop,[False,True,False])
