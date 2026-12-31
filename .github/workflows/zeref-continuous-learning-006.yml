@@ -11,6 +11,9 @@ on:
       - 'apps/beastbox-cloud/tests/rawrphos-native-observed-play.cjs'
       - 'scripts/zeref_continuation_006.py'
       - 'scripts/zeref_chat_corpus.py'
+      - 'scripts/zeref_public_training.py'
+      - 'tests/test_zeref_public_training.py'
+      - 'evidence/zeref-public-training-001/**'
       - 'scripts/zeref_growth_request.py'
       - 'scripts/zeref_native_instruct_pack.py'
       - 'tests/test_zeref_exact_instruct_growth.py'
@@ -1194,6 +1197,7 @@ jobs:
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
           python -m unittest discover -s tests -p test_zeref_english_corpus.py
           python -m unittest discover -s tests -p test_zeref_exact_instruct_growth.py
+          python -m unittest discover -s tests -p test_zeref_public_training.py
           python -m unittest discover -s tests -p test_zeref_self_study_join.py
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
