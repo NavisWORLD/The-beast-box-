@@ -23,6 +23,22 @@ def test_release_071_is_version_consistent_and_source_bound() -> None:
     assert "origin/main" in release and "GITHUB_SHA" in release
 
 
+def test_release_071_active_identity_is_consistent() -> None:
+    assert 'version = "0.7.1"' in text("pyproject.toml")
+    assert '__version__ = "0.7.1"' in text("beastbox/__init__.py")
+
+    android = text("apps/android/app/build.gradle.kts")
+    assert 'versionCode = 701' in android
+    assert 'versionName = "0.7.1"' in android
+    assert "0.7.1" in text("apps/android/scripts/build_receipt.py")
+
+    ios = text("apps/ios/project.yml")
+    assert "MARKETING_VERSION: '0.7.1'" in ios
+    assert "CURRENT_PROJECT_VERSION: '8'" in ios
+
+
+
+
 def test_release_071_requires_canonical_ci_config_and_web_gates() -> None:
     release = text(".github/workflows/release.yml")
     for workflow in ("ci.yml", "config-contract.yml", "web-runtime.yml"):
@@ -56,3 +72,11 @@ def test_public_stranger_smoke_follows_published_release_and_public_checksums() 
     assert "standalone.html" in smoke
     assert "beastbox-cosmic" in smoke
     assert "0.6.0" not in smoke
+
+
+def test_release_071_notes_preserve_v070_audit_history() -> None:
+    notes = text("docs/closure/RELEASE_NOTES_0.7.1.md")
+    assert "Synapse Trace" in notes
+    assert "v0.7.0" in notes
+    assert "historical" in notes.lower()
+    assert "public stranger" in notes.lower()
