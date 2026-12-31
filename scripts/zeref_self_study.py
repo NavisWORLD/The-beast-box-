@@ -1553,6 +1553,27 @@ def _recovery_candidate_text(topic: str, teacher_reply: str) -> str | None:
     return flat
 
 
+def _verb_source_template(topic: str, abstract: str) -> str | None:
+    """Preserve the complete first infinitive gloss, with a verb subject.
+
+    A dictionary verb is not a noun ("The call is to ..."). Do not
+    truncate the gloss or rewrite the predicate: only change the subject
+    frame. The unchanged anti-copy, quality and teacher review gates apply.
+    """
+    if not re.fullmatch(r"[A-Za-z][A-Za-z-]*", topic):
+        return None
+    source = " ".join(str(abstract or "").split())
+    match = re.match(
+        r"^The word " + re.escape(topic) + r" means (to\b[^.!?;]+)\s*\.",
+        source, re.I)
+    if not match:
+        return None
+    predicate = match.group(1).strip()
+    if not predicate or len(predicate.split()) < 2:
+        return None
+    return "To " + topic + " is " + predicate[0].lower() + predicate[1:] + "."
+
+
 def teacher_recovery_candidate(topic: str, abstract: str,
                                teacher_reply: str) -> tuple[str, str] | None:
     """Return a screened teacher recovery lesson and its method.
@@ -1568,6 +1589,7 @@ def teacher_recovery_candidate(topic: str, abstract: str,
     if not usable_recovery_source(topic, abstract):
         return None
     candidates = [
+        ("deterministic-source-verb-template", _verb_source_template(topic, abstract)),
         ("deterministic-source-template", narrate(topic, abstract)),
         ("teacher-definition-normalized",
          _recovery_candidate_text(topic, teacher_reply)),

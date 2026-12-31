@@ -1,0 +1,28 @@
+{
+  "schema": "zeref-study-verb-recovery-audit/v1",
+  "base_sha": "5abafa1f5f81e10c67957a85abb6d23cceab2d8c",
+  "observed_run": 52892387923,
+  "observed_job": 163747294862,
+  "checkpoint_step": 60144,
+  "checkpoint_sha256": "78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554",
+  "topic": "call",
+  "source": "Wiktionary",
+  "license": "CC-BY-SA-4.0",
+  "native_attempts": 12,
+  "native_valid": 0,
+  "prior_candidate": null,
+  "root": "A verb gloss was incorrectly converted to a noun frame, which the existing quality gate correctly rejects. The teacher's unreframed sentence fails the existing eight-word anti-copy gate.",
+  "reproduction": {
+    "label": "DERIVED",
+    "candidate": "To call is to reach out with one's voice.",
+    "method": "deterministic-source-verb-template",
+    "source_url": "https://en.wiktionary.org/wiki/call",
+    "speaker_label": "TEACHER_NOT_BEAST_VOICE",
+    "quality_and_anticopy_pass": true,
+    "current_hashed_lesson_screen": "ok",
+    "full_exact_heldout_hash_collision": false,
+    "actual_teacher_review": "NOT_RUN",
+    "actual_admission": false
+  },
+  "limitations": "Reproduction uses the immutable recorded source excerpt, not new native generation. New teacher review and append-only admission remain mandatory. No knowledge acquisition or trained weights are claimed."
+}
