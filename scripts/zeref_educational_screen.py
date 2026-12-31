@@ -17,6 +17,7 @@ TALK_REPAIR_HASHES = ROOT / "evidence/zeref-talk-repair-129/heldout-hashes.json"
 SENSORY_EDUCATION_HASHES = ROOT / "evidence/zeref-sensory-education-001/heldout-hashes.json"
 SCALE50_HASHES = ROOT / "evidence/zeref-native-instruct-001/heldout-hashes.json"
 CATEGORY_HASHES = ROOT / "evidence/zeref-contextual-category-001/heldout-hashes.json"
+CREATIVE_PROBE_HASHES = ROOT / "evidence/zeref-instruct-loop-creative/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -57,6 +58,22 @@ def load_oracle(path=None) -> dict:
     return {"hashes": frozenset(hashes), "oracle_sha256": _digest_hashes(hashes),
             "oracle_hash_count": count, "oracle_source_sha256": source_hash,
             "oracle_file_sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def creative_probe_hashes():
+    if not CREATIVE_PROBE_HASHES.exists():
+        if CREATIVE_PROBE_HASHES.with_name("dialogue.jsonl").exists():
+            raise ValueError("creative practice present without probe denylist")
+        return frozenset()
+    d = json.loads(CREATIVE_PROBE_HASHES.read_text(encoding="utf-8"))
+    hashes = d.get("hashes")
+    if (d.get("schema") != "zeref-instruct-creative-heldout-hashes/v1"
+            or not isinstance(hashes, list) or not hashes
+            or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+            or len(set(hashes)) != len(hashes) or d.get("count") != len(hashes)
+            or d.get("sha256") != _digest_hashes(hashes)):
+        raise ValueError("invalid creative instruction probe denylist")
+    return frozenset(hashes)
 
 
 def _gate_hashes(gate_prompts=None):
@@ -123,6 +140,7 @@ def _gate_hashes(gate_prompts=None):
         gate = gate | frozenset(hashes)
     elif CATEGORY_HASHES.with_name("dialogue.jsonl").exists():
         raise ValueError("contextual category curriculum present without probe denylist")
+    gate = gate | creative_probe_hashes()
     return gate
 
 
