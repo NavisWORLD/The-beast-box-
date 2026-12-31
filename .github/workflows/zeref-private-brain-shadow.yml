@@ -1,0 +1,48 @@
+name: Private Pages Azure bridge shadow
+on:
+  pull_request:
+    paths: ['scripts/cloudflare/zeref-private-brain-*.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs', '.github/workflows/zeref-private-brain-shadow.yml']
+  workflow_dispatch:
+    inputs:
+      disposable_azure_proof:
+        description: 'Use existing Azure credentials for a disposable isolated synthetic namespace only'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --check scripts/cloudflare/zeref-private-brain-worker.mjs
+          node --test scripts/cloudflare/test_zeref_private_brain.mjs
+  disposable-proof:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.disposable_azure_proof == true
+    needs: fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify isolated synthetic ledger round trip and erasure
+        env:
+          PRIVATE_BRAIN_DISPOSABLE_PROOF: 'true'
+          BEASTBOX_CLOUD_AUTH_SECRET: ${{ secrets.BEASTBOX_CLOUD_AUTH_SECRET }}
+          AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
+          AZURE_STORAGE_CONTAINER: beastbox
+          AZURE_STORAGE_ACCOUNT_KEY: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_STORAGE_CONTAINER_SAS_URL: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+        run: node scripts/cloudflare/zeref-private-brain-proof.mjs
