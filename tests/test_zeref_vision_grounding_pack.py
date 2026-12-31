@@ -40,6 +40,6 @@ class VisionGroundingPack(unittest.TestCase):
         self.assertTrue(set(denied()["hashes"])<=_gate_hashes(held))
         import copy
         before=copy.deepcopy(rr)
-        apply_served_shape(rr,set(),[],encode)
+        apply_served_shape(rr,set(),{"state_bank":[]},encode)
         self.assertEqual(rr,before)
 if __name__=="__main__":unittest.main()
