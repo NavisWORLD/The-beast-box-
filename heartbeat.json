@@ -1,30 +1,28 @@
 {
- "disk_free_mb": 73522,
+ "disk_free_mb": 72738,
  "last_batch": {
-  "grad_norm": 7.149936676025391,
+  "grad_norm": 7.728328704833984,
   "sources": {
+   "dolly-15k-cc-by-sa-3.0": 1,
    "game": 1,
-   "zeref-dictionary-shelf": 2,
-   "zeref-lessons-006": 4,
+   "zeref-dictionary-shelf": 1,
+   "zeref-lessons-006": 5,
    "zeref-live-dialogue": 3,
-   "zeref-reviewed-dialogue": 1,
-   "zeref-self-study-taught": 1,
-   "zeref-talk-copy-shape": 1,
-   "zeref-talk-teacher": 1,
-   "zeref-world-001": 1,
-   "zeref-world-onboarding-001": 1
+   "zeref-talk-copy-shape": 2,
+   "zeref-talk-teacher": 2,
+   "zeref-world-001": 1
   },
-  "step": 223
+  "step": 263
  },
  "last_lines": [
-  "ZEREF_006_REAL_TRAINING_GATE={\"approved\": true, \"cycle\": 131, \"canonical_root\": \"37ca3f8fc9cdc0e78175508fc816ed02d5a12da1f3b106505715b7366fde5a48\", \"parent\": \"d4c0bb79cc24f187ab5139bf669ebe856b515c26cca42e959e19953b1ec70ea9\", \"candidate\": \"78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fe",
-  "ZEREF_006_OBSERVATION_DIAGNOSTICS={\"source\": \"original_native_rom_emulator_screen_summaries\", \"scripted_teacher_action_histogram\": {\"A\": 5, \"B\": 5, \"DOWN\": 7, \"LEFT\": 15, \"RIGHT\": 16, \"UP\": 8}, \"unique_before_frame_summaries\": 24, \"unique_after_frame_summaries\": 28, \"different_before_after_summaries",
-  "ZEREF_006_NEXT_PARENT={\"accepted\": true, \"optimizer_steps_completed\": 216, \"attempted_updates\": 223, \"checkpoint_preserved\": true}"
+  "ZEREF_STEP_SIGNAL_RECEIPT_RESTORED={\"candidate\": 2, \"tick_synapse_updates\": 124}",
+  "ZEREF_006_SPLIT_ROUND={\"best_in_cycle\": {\"best_in_cycle\": {\"best_in_cycle_applied_steps\": 124, \"best_in_cycle_min_selection_score\": 3.444611957073212, \"best_in_cycle_selection_score\": 3.444611957073212, \"best_in_cycle_skipped_before_kept\": 4, \"best_in_cycle_snapshot_kind\": \"raw\", \"best_in_cycle_step",
+  "ZEREF_006_CANDIDATE_SELECTED={\"index\": 2, \"chat_a_nll\": 3.444611957073212, \"of\": 3, \"rule\": \"lowest composite set A plus retention excess; set B never used to select; unchanged Gate v2 applies to the selected candidate only\"}"
  ],
- "log_bytes": 1844723,
- "mem_available_mb": 14988,
- "run_id": "52823245642",
+ "log_bytes": 2011612,
+ "mem_available_mb": 13238,
+ "run_id": "52918259524",
  "schema": "zeref-round-heartbeat-v1",
- "trainer_rss_mb": null,
- "ts": 1798664459.7831016
+ "trainer_rss_mb": 1960,
+ "ts": 1798704849.229053
 }
