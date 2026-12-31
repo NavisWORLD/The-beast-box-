@@ -69,8 +69,11 @@ jobs:
           python scripts/zeref_hf_loop46_export.py build/hf-release/chunks build/hf-release/hf-loop-pass.onnx
           python scripts/zeref_hf_loop46_split_export.py accepted-checkpoint "$CKPT" build/hf-release/split-shadow
       - name: Actual dedicated native worker Chromium proof
+        env:
+          PYTHONPATH: .:models
         run: |
           python evidence/zeref-hf-loop46-cache-c132/prepare_browser_proof.py build/hf-release evidence/zeref-hf-loop46-cache-c132/web
+          python evidence/zeref-hf-split-release-001/refresh_worker_fixtures.py accepted-checkpoint build/hf-release evidence/zeref-hf-split-release-001/request.json
           python evidence/zeref-hf-split-release-001/prepare_worker_release.py build/hf-release evidence/zeref-hf-split-release-001
           python evidence/zeref-hf-split-release-001/worker_browser_probe.py build/hf-release
       - name: Build and verify exact resumable graph chunks
@@ -93,6 +96,8 @@ jobs:
           name: zeref-hf-worker-proof-${{ github.run_id }}
           path: |
             build/hf-release/worker-proof.json
+            build/hf-release/native-reference-receipt.json
+            build/hf-release/web/fixtures.json
             build/hf-release/split-shadow/export-receipt.json
             build/hf-release/hf-loop-pass.onnx.receipt.json
           if-no-files-found: warn
