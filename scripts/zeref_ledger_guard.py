@@ -149,7 +149,7 @@ def count_world_onboarding_lessons(root: Path) -> int:
     """
     seen = set()
     return sum(_count_earth_pack(root, source, seen) for source in
-               (WORLD_ONBOARDING_REL.parent.name, "zeref-world-onboarding-002"))
+               (WORLD_ONBOARDING_REL.parent.name, "zeref-world-onboarding-002", "zeref-world-onboarding-003"))
 
 
 def count_talk_repair_lessons(root: Path) -> int:
