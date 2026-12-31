@@ -1,0 +1,117 @@
+name: Native teacher retention shadow C131
+on:
+  pull_request:
+    paths:
+      - 'scripts/zeref_teacher_retention_*.py'
+      - 'scripts/test_zeref_teacher_retention_plan.py'
+      - '.github/workflows/zeref-teacher-retention-shadow.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  matched-retention:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [73141, 73149]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/test_zeref_teacher_retention_plan.py
+      # One-time exact evidence recheck on #1674 after retargeting to main.
+      # No model/optimizer execution in this path; all scientific code and
+      # dependencies must match the actual completed experiment. A mismatch
+      # fails closed. Other PRs run the full native experiment as before.
+      - name: Verify exact previously tested source
+        if: github.event.pull_request.number == 1674
+        run: |
+          set -Eeuo pipefail
+          tested=e5dfa09d60aa61fd5bfd8c1e470e8d8be2d0c673
+          git fetch --no-tags --depth=1 origin "$tested"
+          python - <<'PY'
+          import hashlib,json,subprocess
+          from pathlib import Path
+          p=Path('evidence/zeref-teacher-retention-shadow/actual-receipt.json')
+          r=json.loads(p.read_text())
+          tested='e5dfa09d60aa61fd5bfd8c1e470e8d8be2d0c673'
+          git=lambda *a:subprocess.check_output(['git',*a])
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          assert r['original_head']==tested and r['original_run']==52928162328
+          assert r['checkpoint']=='78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554'
+          assert r['release_sha256']=='c0ee8cc62b2e500f038778becc98b9d404c09a59df89d33a26eb10827609f84c'
+          assert git('rev-parse',tested+'^{tree}').decode().strip()==r['source_manifest']['head_tree']
+          assert git('rev-parse',tested+':models/rawrphos').decode().strip()==git('rev-parse','HEAD:models/rawrphos').decode().strip()==r['source_manifest']['native_package_tree']
+          for path,d in r['source_manifest']['source_files'].items():
+              old=git('show',tested+':'+path)
+              assert sha(old)==d['sha256'] and git('rev-parse',tested+':'+path).decode().strip()==d['git_blob'],path
+              if path!='.github/workflows/zeref-teacher-retention-shadow.yml':
+                  assert sha(Path(path).read_bytes())==d['sha256'] and git('rev-parse','HEAD:'+path).decode().strip()==d['git_blob'],path
+          print(json.dumps({'recheck':'exact scientific source matches original executed head','native_package_tree':r['source_manifest']['native_package_tree'],'source_files':r['source_manifest']['source_files'],'original_run':r['original_run']},sort_keys=True))
+          PY
+      - name: Retrieve original immutable seed artifact
+        if: github.event.pull_request.number == 1674
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52928162328
+          name: native-teacher-retention-${{ matrix.seed }}-52928162328
+          path: build/teacher-retention
+      - name: Recompute prior evidence, not new training
+        if: github.event.pull_request.number == 1674
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          r=json.loads(Path('evidence/zeref-teacher-retention-shadow/actual-receipt.json').read_text())
+          s=r['seeds'][os.environ['SEED']];p=Path('build/teacher-retention')
+          assert set(x.name for x in p.iterdir())==set(s['files'])
+          for f,h in s['files'].items():
+              assert hashlib.sha256((p/f).read_bytes()).hexdigest()==h,f
+          rows=[json.loads(x) for x in (p/'journal.jsonl').read_text().splitlines()]
+          assert rows[0]==s['start'] and rows[0]['checkpoint']==r['checkpoint'] and rows[0]['seed']==int(os.environ['SEED'])
+          assert rows[-1]['entry_sha256']==s['journal_head'] and rows[-1]['restored_exact'] and not rows[-1]['production_routed'] and rows[-1]['durable_writes']==0
+          summary=json.loads((p/'summary.json').read_text())
+          assert {k:v for k,v in rows[-1].items() if k not in ('previous_sha256','entry_sha256')}==summary
+          assert summary['comparisons']==s['comparisons']
+          assert len([x for x in rows if x['kind']=='query'])==s['queries']==832
+          assert len([x for x in rows if x['kind']=='update'])==s['updates']==1984
+          print(json.dumps({'mode':'artifact recheck only; no fresh training','original_run':r['original_run'],'seed':int(os.environ['SEED']),'artifact_id':s['artifact_id'],'artifact_zip_sha256':s['zip_digest'],'raw_file_sha256':s['files'],'journal_head':s['journal_head']},sort_keys=True))
+          PY
+          python scripts/zeref_teacher_retention_audit.py build/teacher-retention
+      - name: Install native CPU runtime
+        if: github.event.pull_request.number != 1674
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install 'tokenizers==0.22.2' safetensors numpy
+      - name: Recover immutable C131 checkpoint
+        if: github.event.pull_request.number != 1674
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 -o /tmp/parent.tar.gz https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-131-78b074e52815/zeref-006-cycle-131-78b074e52815.tar.gz
+          printf '%s  %s\n' 'c0ee8cc62b2e500f038778becc98b9d404c09a59df89d33a26eb10827609f84c' '/tmp/parent.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+      - name: Matched teacher retention and new acquisition
+        if: github.event.pull_request.number != 1674
+        env:
+          PYTHONPATH: models
+          OMP_NUM_THREADS: '2'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python -u scripts/zeref_teacher_retention_shadow.py --checkpoint accepted-checkpoint --out build/teacher-retention --seed ${{ matrix.seed }}
+          python scripts/zeref_teacher_retention_audit.py build/teacher-retention
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event.pull_request.number != 1674
+        with:
+          name: native-teacher-retention-${{ matrix.seed }}-${{ github.run_id }}
+          path: build/teacher-retention/
+          if-no-files-found: warn
