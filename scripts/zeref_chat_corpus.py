@@ -111,6 +111,7 @@ EXTRA=[("evidence/zeref-warm-002/dialogue.jsonl",0.05,2),("evidence/zeref-voice-
  ("evidence/zeref-live-learning/dialogue.jsonl",0.04,1),
  ("evidence/zeref-world-onboarding-001/dialogue.jsonl",0.04,1),  # Earth onboarding, original train-only concept pairs
  ("evidence/zeref-world-onboarding-002/dialogue.jsonl",0.04,1),
+ ("evidence/zeref-world-onboarding-003/dialogue.jsonl",0.04,1),  # hypothetical geometry and Earth teaching
  ("evidence/zeref-talk-repair-129/dialogue.jsonl",0.02,1),  # bounded train-only corrective forms
  ("evidence/zeref-sensory-education-001/dialogue.jsonl",0.02,1),  # original source-labelled sensory education
  ("evidence/zeref-native-instruct-001/dialogue.jsonl",0.02,1),  # verified exact-output practice, bounded independent source
@@ -289,7 +290,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
  if path=="evidence/zeref-contextual-category-001/dialogue.jsonl":
   from zeref_contextual_category_pack import validate
   validate(Path.cwd())
- if path=="evidence/zeref-world-onboarding-002/dialogue.jsonl":
+ if path in ("evidence/zeref-world-onboarding-002/dialogue.jsonl","evidence/zeref-world-onboarding-003/dialogue.jsonl"):
   from zeref_ledger_guard import count_world_onboarding_lessons
   count_world_onboarding_lessons(Path.cwd())
  if path=="evidence/zeref-talk-repair-129/dialogue.jsonl":
@@ -338,6 +339,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
       "evidence/zeref-live-learning/dialogue.jsonl",
       "evidence/zeref-world-onboarding-001/dialogue.jsonl",
       "evidence/zeref-world-onboarding-002/dialogue.jsonl",
+      "evidence/zeref-world-onboarding-003/dialogue.jsonl",
       "evidence/zeref-talk-repair-129/dialogue.jsonl",
       "evidence/zeref-sensory-education-001/dialogue.jsonl",
       "evidence/zeref-native-instruct-001/dialogue.jsonl",
@@ -364,7 +366,7 @@ def extra_slice(path,frac,repeat,base_rows,held):
   # It contains hashes/labels/tick only, never owner text or device data.
   if "recorded_cond_proof" in (r.get("provenance") or {}):
    row["recorded_cond_proof"]=(r["provenance"])["recorded_cond_proof"]
-  if r.get("label") in ("TAUGHT","TAUGHT_CANDIDATE") and r.get("source") in ("zeref-talk-teacher","zeref-self-study-taught","zeref-live-dialogue","zeref-owner-talk","zeref-autonomous-study","zeref-world-onboarding-001","zeref-world-onboarding-002","zeref-talk-repair-129","zeref-sensory-education-001","zeref-native-instruct-001","zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-vision-grounding-001"):
+  if r.get("label") in ("TAUGHT","TAUGHT_CANDIDATE") and r.get("source") in ("zeref-talk-teacher","zeref-self-study-taught","zeref-live-dialogue","zeref-owner-talk","zeref-autonomous-study","zeref-world-onboarding-001","zeref-world-onboarding-002","zeref-world-onboarding-003","zeref-talk-repair-129","zeref-sensory-education-001","zeref-native-instruct-001","zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-vision-grounding-001"):
    # The original line remains in the append-only corpus. Bind the sampler
    # receipt to those bytes, not to the transient served-shape context.
    row["admission_sha256"]=hashlib.sha256(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()

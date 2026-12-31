@@ -1128,6 +1128,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # Original hypothetical sensory lessons train as text only, never with
   # unrelated synthetic/archived signals dressed as their source.
   cond,dropped,sensory_concept_rows=mask_concept_conditions(batch,cond,dropped)
+  cond,dropped,earth_geometry_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-world-onboarding-003")
   cond,dropped,native_exact_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-native-instruct-001")
   cond,dropped,category_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-contextual-category-001")
   cond,dropped,creative_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-instruct-loop-creative")
@@ -1169,6 +1170,8 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   gnorms.append(gn)
   opt.step();applied+=1
   exposure.commit(n+1,batch)
+  if earth_geometry_rows:
+   print("ZEREF_006_EARTH_GEOMETRY_ABSENT="+json.dumps({"step":n+1,"rows":earth_geometry_rows,"source":"zeref-world-onboarding-003","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if sensory_concept_rows:
    print("ZEREF_006_SENSORY_EDUCATION_ABSENT="+json.dumps({"step":n+1,"rows":sensory_concept_rows,"source":"zeref-sensory-education-001","condition_label":"ABSENT","virtual_signal_applied":False},sort_keys=True),flush=True)
   if native_exact_rows:
