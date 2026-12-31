@@ -1,0 +1,53 @@
+name: Zeref public training intake
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: zeref-public-training-intake
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'NavisWORLD/The-beast-box-' && github.event.issue.pull_request == null && github.event.comment.user.login == 'NavisWORLD' && startsWith(github.event.comment.body, '/approve-public-training ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing lightweight evaluator dependencies
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify public event, exact approval hash, heldout and source
+        id: intake
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          ROW=$(python scripts/zeref_public_training.py --event "$GITHUB_EVENT_PATH")
+          if [ "$ROW" = UNCHANGED ]; then echo "Already admitted; no duplicate write."; exit 0; fi
+          [[ "$ROW" =~ ^evidence/zeref-public-training-001/rows/issue-[0-9]+[.]json$ ]]
+          ID=$(basename "$ROW" .json)
+          DIGEST=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["provenance"]["content_sha256"][:12])' "$ROW")
+          [[ "$DIGEST" =~ ^[0-9a-f]{12}$ ]]
+          BRANCH="zeref/public-training-${ID}-${DIGEST}"
+          git add -- "$ROW"
+          git diff --cached --quiet && exit 0
+          git checkout -b "$BRANCH"
+          git -c user.name=zeref-public-intake -c user.email=zeref-public-intake@users.noreply.github.com commit -m "Stage approved original public training contribution $ID"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git fetch origin "$BRANCH"
+            git diff --exit-code "origin/$BRANCH" HEAD -- "$ROW" || exit 1
+          else
+            git push origin "$BRANCH"
+          fi
+          # Existing repository permission may deny Actions PR creation.
+          # Leave the exact immutable branch for the owner lane; never
+          # bypass review, force-push, or write directly to main.
+          if ! gh pr list --head "$BRANCH" --state all --json number --jq 'length' | grep -qx '0'; then exit 0; fi
+          gh pr create --base main --head "$BRANCH" --title "Admit reviewed public training $ID" --body "Public opt-in and exact content-hash approval verified; heldout screened. Candidate only, normal native training after green review." || echo "::warning::Owner-lane pull request required; immutable public candidate branch preserved."
