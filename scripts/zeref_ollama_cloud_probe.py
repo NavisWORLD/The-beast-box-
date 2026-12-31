@@ -1,6 +1,7 @@
 """Bounded live provider diagnostic; never prints credentials or provider bodies."""
 import json
 import os
+import sys
 import re
 import urllib.error
 import urllib.request
@@ -79,12 +80,44 @@ def probe(keys, call=request):
     return result
 
 
+def auth_only_probe(keys, call=request):
+    """Compare a known-invalid bearer with configured credentials without inference.
+
+    An unknown, noncatalog model and zero messages deliberately cannot request
+    a real model response. The result distinguishes provider authentication
+    and billing statuses, not successful inference or a user's iPhone key.
+    """
+    missing_model = "zeref-auth-check-model-that-does-not-exist-20261231"
+    fixture_key = "fixture-invalid-key-never-real-12345"
+    status, body = call("/api/tags", fixture_key)
+    models = body.get("models") if isinstance(body, dict) else None
+    known = [m.get("name") or m.get("model") for m in models
+             if isinstance(m, dict)] if isinstance(models, list) else []
+    result = {"schema": "zeref-ollama-auth-only/v1", "label": "MEASURED",
+              "catalog_http": status, "catalog_count": len(known),
+              "noncatalog_probe_verified": status == 200 and bool(known) and missing_model not in known,
+              "generation_attempts": 0, "credential_checks": [],
+              "production_routing_changed": False}
+    if not result["noncatalog_probe_verified"]:
+        return result
+    payload = {"model": missing_model, "messages": [], "stream": False}
+    control_status, _ = call("/api/chat", fixture_key, payload)
+    result["invalid_control_http"] = control_status
+    for name, key in keys:
+        row = {"credential": name, "configured": bool(key)}
+        if key:
+            provider_status, _ = call("/api/chat", key, payload)
+            row["non_generating_http"] = provider_status
+        result["credential_checks"].append(row)
+    return result
+
+
 if __name__=="__main__":
     keys=[("OLLAMA_API_KEY",os.environ.get("OLLAMA_API_KEY","")),
           ("ZEREFS_TEACHERS",os.environ.get("ZEREFS_TEACHERS",""))]
     # Same installed secret may be present under both names; both list calls
     # are read-only. There is deliberately at most one chat request.
-    result=probe(keys)
+    result=auth_only_probe(keys) if "--auth-only" in sys.argv[1:] else probe(keys)
     output=Path("build/ollama-cloud-probe.json")
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(result,indent=2)+"\n")
