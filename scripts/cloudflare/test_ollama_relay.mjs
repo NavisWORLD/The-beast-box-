@@ -19,30 +19,45 @@ test("exact origin, paths, CORS methods and no cache",async()=>{
 });
 test("reject oversized, private, multi-message, invalid and unsupported payloads",async()=>{
  for(const [body,code] of [
- ["x".repeat(4097),413],["{",400],[{model:"other",messages:[]},403],[{model:"gemma4:31b",messages:[]},400],
+ ["x".repeat(4097),413],["{",400],[{model:"../bad model",messages:[]},403],[{model:"gemma4:31b",messages:[]},400],
  [{model:"gemma4:31b",messages:[{role:"user",content:"my password is 123"}]},400],
  [{model:"gemma4:31b",messages:[{role:"user",content:key}]},400],
  [{model:"gemma4:31b",messages:[{role:"user",content:"x".repeat(501)}]},400]])assert.equal((await handle(req("/api/chat",{body}),no,no)).status,code);
 });
-test("relay sends only allowlisted model and public prompt using request-local key",async()=>{
+test("relay sends only freshly catalogued model and public prompt using request-local key",async()=>{
  const second="fixture-not-a-real-key-002";
  for(const k of [key,second]){
  const r=await handle(req("/api/chat",{headers:{Authorization:"Bearer "+k},body:{model:"gemma4:31b",messages:[{role:"user",content:"Define a cat."}],history:["secret"],options:{num_predict:999},stream:true}}),yes,async(u,i)=>{
- assert.equal(u,"https://ollama.com/api/chat");assert.equal(i.redirect,"manual");assert.equal(i.cache,"no-store");assert.equal(i.headers.Authorization,"Bearer "+k);
+ assert.equal(i.redirect,"manual");assert.equal(i.cache,"no-store");assert.equal(i.headers.Authorization,"Bearer "+k);
+ if(u==="https://ollama.com/api/tags"){assert.equal(i.method,"GET");return json({models:[{name:"gemma4:31b"},{name:"qwen3:32b"}]});}
+ assert.equal(u,"https://ollama.com/api/chat");
  const b=JSON.parse(i.body);assert.equal(b.messages.length,2);assert.equal(b.messages[1].content,"Define a cat.");assert.equal(b.stream,false);assert.equal(b.options.num_predict,128);assert.equal(b.history,undefined);
  return json({message:{content:"A cat is a mammal."}});
  });assert.equal(r.status,200);assert.equal((await r.json()).role,"TEACHER_NOT_BEAST_VOICE");
  }
 });
-test("catalog filtered, account errors propagated, redirect and key echo rejected",async()=>{
- const r=await handle(req("/api/tags",{method:"GET"}),yes,async(u,i)=>{assert.equal(u,"https://ollama.com/api/tags");assert.equal(i.method,"GET");return json({models:[{name:"gemma4:31b",other:key},{name:"other"}]});});assert.deepEqual(await r.json(),{models:[{name:"gemma4:31b"}]});
+test("catalog includes all valid exact tags, strips metadata, duplicates and key echoes",async()=>{
+ const r=await handle(req("/api/tags",{method:"GET"}),yes,async(u,i)=>{assert.equal(u,"https://ollama.com/api/tags");assert.equal(i.method,"GET");return json({models:[{name:"gemma4:31b",other:key},{name:"qwen3:32b"},{model:"qwen3:32b"},{name:"dev/model:cloud"},{name:key},{name:"https://evil.example"},{name:"bad model"}]});});
+ assert.deepEqual(await r.json(),{models:[{name:"gemma4:31b"},{name:"qwen3:32b"},{name:"dev/model:cloud"}]});
+ let calls=[];
+ const modelBody={model:"qwen3:32b",messages:[{role:"user",content:"Define a cat."}]};
+ const upstream=async(u,i)=>{calls.push(u);if(u.endsWith("/tags"))return json({models:[{name:"qwen3:32b"}]});assert.equal(JSON.parse(i.body).model,"qwen3:32b");return json({message:{content:"A cat is a mammal."}})};
+ assert.equal((await handle(req("/api/chat",{body:modelBody}),yes,upstream)).status,200);
+ assert.equal(calls.length,2);calls=[];
+ assert.equal((await handle(req("/api/chat",{body:{...modelBody,model:"gemma4"}}),yes,upstream)).status,403);
+ assert.deepEqual(calls,["https://ollama.com/api/tags"]);
+});
+test("account errors, bounded calls, no relay retries or key echo",async()=>{
+ const catalog=()=>json({models:[{name:"gemma4:31b"}]});
+ const chat=fn=>(u,i)=>u.endsWith("/tags")?catalog():fn(u,i);
  for(const c of [401,402,403,404,429,302,500]){
-  const r=await handle(req(),yes,async()=>json({error:key},c));assert.equal(r.status,c===302||c===500?502:c);assert.ok(!(await r.text()).includes(key));
+  const r=await handle(req(),yes,chat(()=>json({error:key},c)));assert.equal(r.status,c===302||c===500?502:c);assert.ok(!(await r.text()).includes(key));
  }
- assert.equal((await handle(req(),yes,async()=>json({message:{content:key}}))).status,502);
- assert.equal((await handle(req(),yes,async()=>json({message:{content:"x".repeat(66000)}}))).status,502);
+ assert.equal((await handle(req(),yes,chat(()=>json({message:{content:key}})))).status,502);
+ assert.equal((await handle(req(),yes,chat(()=>json({message:{content:"x".repeat(66000)}})))).status,502);
  assert.equal((await handle(req(),async()=>false,no)).status,429);
  assert.equal((await handle(req(),async()=>{throw Error("quota")},no)).status,503);
+ let calls=0;assert.equal((await handle(req(),async k=>k==="tags",async()=>{calls++;return catalog()})).status,429);assert.equal(calls,1);
 });
 test("SQLite rolling caps: persist across caller, independent catalog, expiry",()=>{
  const db=new DatabaseSync(":memory:");db.exec("CREATE TABLE calls(kind TEXT NOT NULL, ts INTEGER NOT NULL)");
