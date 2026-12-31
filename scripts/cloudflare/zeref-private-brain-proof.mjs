@@ -36,5 +36,5 @@ try{
  try{for(const name of await listBlobs(cfg,scope+'/',{max:10})){if(!name.startsWith(scope+'/'))throw Error();const record=await io.get(name);if(record)await io.delete(name,{ifMatch:record.etag});}
  cleanup=(await listBlobs(cfg,scope+'/',{max:10})).length===0;}catch{cleanup=false;}
 }
-console.log(JSON.stringify({schema:'zeref-private-brain-disposable-proof/v1',status,stage,cleanup,scope,signingMode:ephemeral?'ephemeral_synthetic_proof_only':'configured_private_auth',productionSignerVerified:!ephemeral&&status==='PASS',peer:'azurequantumb0ab',userRecordsAccessed:0,productionRouted:false}));
+console.log(JSON.stringify({schema:'zeref-private-brain-disposable-proof/v1',status,stage,cleanup,scope,signingMode:ephemeral?'ephemeral_synthetic_proof_only':'configured_private_auth',configuredSignerUsed:!ephemeral,productionSignerVerified:false,peer:'azurequantumb0ab',userRecordsAccessed:0,productionRouted:false}));
 if(status!=='PASS'||!cleanup)process.exitCode=1;
