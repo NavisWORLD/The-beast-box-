@@ -1,0 +1,64 @@
+name: Native HF causal loop split browser shadow
+on:
+  pull_request:
+    paths:
+      - 'beastbox/zeref_hf_loop46_cache.py'
+      - 'tests/test_zeref_hf_loop46_cache.py'
+      - 'scripts/zeref_hf_loop46_split_export.py'
+      - 'evidence/zeref-hf-loop46-cache-c132/**'
+      - '.github/workflows/zeref-hf-loop46-cache-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  browser-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU native runtime and browser
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install tokenizers==0.22.2 safetensors numpy pytest onnx==1.17.0 onnxruntime==1.20.1 playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify causal cache unit contracts
+        env:
+          PYTHONPATH: .:models
+          OMP_NUM_THREADS: '2'
+        run: python -m pytest -q tests/test_zeref_hf_loop46_cache.py
+      - name: Verify exact C132 parent and original HF chunks
+        env:
+          PYTHONPATH: .:models
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 -o /tmp/parent.tar.gz https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-132-e7350f7288c0/zeref-006-cycle-132-e7350f7288c0.tar.gz
+          printf '%s  %s\n' 'c05e70ebaae6fea1989a0a884702ee334391804c138bac9c3cdbf908d412d65b' '/tmp/parent.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/parent.tar.gz accepted-checkpoint
+          rm /tmp/parent.tar.gz
+          mkdir -p build/hf-loop46
+          python scripts/zeref_hf_loop46_fetch.py build/hf-loop46/chunks
+      - name: Export shadow split and shared pass
+        env:
+          PYTHONPATH: .:models
+          OMP_NUM_THREADS: '2'
+        run: |
+          python scripts/zeref_hf_loop46_export.py build/hf-loop46/chunks build/hf-loop46/hf-loop-pass.onnx
+          python scripts/zeref_hf_loop46_split_export.py accepted-checkpoint e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069 build/hf-loop46/split-shadow
+      - name: Real Chromium viewport and verified WASM inference
+        run: |
+          python evidence/zeref-hf-loop46-cache-c132/prepare_browser_proof.py build/hf-loop46 evidence/zeref-hf-loop46-cache-c132/web
+          python evidence/zeref-hf-loop46-cache-c132/browser_probe.py build/hf-loop46
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hf-causal-loop-shadow-${{ github.run_id }}
+          path: |
+            build/hf-loop46/browser-proof.json
+            build/hf-loop46/split-shadow/export-receipt.json
+            build/hf-loop46/hf-loop-pass.onnx.receipt.json
+            build/hf-loop46/web/graph-spec.json
+          if-no-files-found: warn
