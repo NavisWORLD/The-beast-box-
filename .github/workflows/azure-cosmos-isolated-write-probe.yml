@@ -1,0 +1,28 @@
+name: Azure Cosmos DB isolated write probe
+run-name: Cosmos DB isolated create-read-delete verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-cosmos-isolated-write-probe
+  cancel-in-progress: false
+
+jobs:
+  isolated-create-read-delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated Cosmos DB write and cleanup test
+        env:
+          AZURE_COSMOS_ENDPOINT: ${{ secrets.AZURE_COSMOS_ENDPOINT }}
+          AZURE_COSMOS_KEY: ${{ secrets.AZURE_COSMOS_KEY }}
+          BEASTBOX_COSMOS_PROBE_APPROVAL: YES_ISOLATED_COSMOS_CREATE_READ_DELETE
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/azure_cosmos_isolated_probe.mjs
