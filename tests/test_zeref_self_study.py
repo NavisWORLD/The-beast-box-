@@ -1763,3 +1763,31 @@ def test_coverage_separates_topic_subject_duplicates_and_false_reply():
     assert S.coverage_gap("moon", [{"user":"What is the moon?", "assistant":"I don't know what moon is."}]) == 1.0
     assert S.coverage_gap("cat", [{"user":"What is a cat?", "assistant":"A cat is a domestic mammal."}]) == 0.0
     assert S.coverage_gap("cat", [{"user":"What is a cat?", "assistant":"A category is a class of things."}]) == 1.0
+
+
+def test_actual_call_failure_recovers_verb_not_noun_candidate():
+    # Recorded run 52892387923: native 0/12; source and teacher text
+    # passed topic selection, but every prior candidate was rejected.
+    source = "The word call means To reach out with one's voice . To request , summon , or beckon."
+    teacher = "The word call means to reach out with one's voice to request, summon, or beckon."
+    answer, method = S.teacher_recovery_candidate("call", source, teacher)
+    assert answer == "To call is to reach out with one's voice."
+    assert method == "deterministic-source-verb-template"
+    assert S.is_valid_zeref_narration("call", answer, source)
+    assert S._verbatim_run(answer, source) is None
+    assert S.usable_recovery_definition("call", answer, source)
+    assert not S.recovery_review_decision("call", answer, source, method, "FAIL")[0]
+    assert not S.recovery_review_decision("call", answer, source, method, "PASS maybe")[0]
+    assert S.recovery_review_decision("call", answer, source, method, "PASS")[0]
+
+
+def test_verb_recovery_preserves_negation_and_never_truncates_long_gloss():
+    source = "The word abstain means To not take part in a vote."
+    assert S._verb_source_template("abstain", source) == "To abstain is to not take part in a vote."
+    assert S._verb_source_template("call", "A cat is an animal.") is None
+    assert S._verb_source_template("call", "The word call means A telephone conversation.") is None
+    long_source = "The word call means To reach out with a voice to request another person to provide help."
+    candidate = S._verb_source_template("call", long_source)
+    assert candidate == "To call is to reach out with a voice to request another person to provide help."
+    assert S._verbatim_run(candidate, long_source) is not None
+    assert S.teacher_recovery_candidate("call", long_source, "") is None
