@@ -61,6 +61,7 @@ async function replay(session,f){
 }
 try{
  const cases=fixtures.filter(f=>f.mode==='hard'&&f.tau===.9);
+ if(cases.length!==2||cases.some(f=>f.referenceCheckpoint!==hashes.checkpoint_sha256))throw Error('stale native reference');
  const worker=await open(),results=[];
  for(const f of cases){state.textContent='Checking actual worker '+f.seed;results.push(await replay(worker,f));}
  // Exercise actual production core's masks, primary/diagnostic cache split,
