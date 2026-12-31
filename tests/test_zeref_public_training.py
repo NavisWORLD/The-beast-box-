@@ -67,4 +67,29 @@ class PublicTraining(unittest.TestCase):
             self.assertEqual(n,1);self.assertEqual(drop,[False,True])
             self.assertEqual(float(out[1].abs().sum()),0)
             self.assertEqual(float(out[0].sum()),62)
+
+class TeacherAssistedTraining(unittest.TestCase):
+    def test_v2_exact_rights_and_model_hash(self):
+        from zeref_public_training import teacher_payload,TEACHER_CONSENT_NOTE,TEACHER_LABEL,TEACHER_SCHEMA
+        q="What helps a sail move a boat in a school exercise?"
+        a="Moving air pushes against the sail."
+        value=teacher_payload(q,a,"cloudflare-workers-ai","@cf/google/gemma-4-26b-a4b-it")
+        self.assertEqual(value["sha256"],"349e37640e13c19c4e161d64f228d9e2f31bbe7a2f480eefdca05a06730b5c56")
+        e=event();e["issue"]["body"]=TEACHER_CONSENT_NOTE+"\n\n"+MARKER+"\n"+FENCE+"json\n"+json.dumps(value)+"\n"+FENCE
+        e["comment"]["body"]="/approve-public-training "+value["sha256"]
+        row=row_from_event(e)
+        self.assertEqual(row["schema"],TEACHER_SCHEMA);self.assertEqual(row["provenance"]["teacher_label"],TEACHER_LABEL)
+        self.assertEqual(row["provenance"]["teacher_attribution_scope"],"contributor_declared_not_provider_verified")
+        self.assertEqual(validate_row(row),row)
+        for k,v in [("rights_attested",False),("teacher_provider","unknown"),("teacher_model","secret key"),("teacher_assisted",False)]:
+            changed=dict(value,**{k:v});x=copy.deepcopy(e);x["issue"]["body"]=TEACHER_CONSENT_NOTE+"\n\n"+MARKER+"\n"+FENCE+"json\n"+json.dumps(changed)+"\n"+FENCE
+            with self.assertRaises(ValueError):row_from_event(x)
+        changed=teacher_payload(q,a,"cloudflare-workers-ai","@cf/openai/gpt-oss-20b")
+        x=copy.deepcopy(e);x["issue"]["body"]=TEACHER_CONSENT_NOTE+"\n\n"+MARKER+"\n"+FENCE+"json\n"+json.dumps(changed)+"\n"+FENCE
+        with self.assertRaises(ValueError):row_from_event(x)
+        with tempfile.TemporaryDirectory() as tmp:
+            stage(tmp,e,gate_prompts=["Different heldout fixture"])
+            admitted,receipt=slice_rows(tmp,2788,[],["Different heldout fixture"])
+            self.assertEqual(len(admitted),1);self.assertEqual(admitted[0]["schema"],TEACHER_SCHEMA);self.assertFalse(receipt["trained"])
+
 if __name__=="__main__":unittest.main()

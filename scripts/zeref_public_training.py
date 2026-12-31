@@ -12,6 +12,11 @@ from pathlib import Path
 SOURCE="zeref-public-training-001"
 SCHEMA="zeref-public-training-row/v1"
 PAYLOAD="zeref-public-training-consent/v1"
+TEACHER_PAYLOAD="zeref-public-teacher-consent/v2"
+TEACHER_SCHEMA="zeref-public-teacher-row/v2"
+TEACHER_LABEL="TEACHER_NOT_BEAST_VOICE"
+TEACHER_PROVIDERS=frozenset(("ollama-local","ollama-cloud","ollama-gateway","ollama-byok-relay","cloudflare-workers-ai","openai-compatible","custom"))
+MODEL_TAG=re.compile(r"[A-Za-z0-9@][A-Za-z0-9@._:/-]{0,127}")
 REPO="NavisWORLD/The-beast-box-"
 MODERATOR="NavisWORLD"
 PACK=Path("evidence")/SOURCE
@@ -25,6 +30,7 @@ INJECTION=re.compile(r"\b(?:ignore (?:all |the )?(?:previous|prior) instructions
 FENCE="\x60"*3
 MARKER="ZEREF_PUBLIC_TRAINING_JSON"
 CONSENT_NOTE="I own this original educational question and answer and explicitly offer it publicly under CC0-1.0 for Zeref's native training. I understand public contributions and trained checkpoints cannot be guaranteed to be erased."
+TEACHER_CONSENT_NOTE="I explicitly offer this standalone public teacher-assisted educational question and answer under CC0-1.0 for Zeref's native training. I attest I have the necessary rights to publish the material, and it contains no private conversation or device data. I understand public contributions and trained checkpoints cannot be guaranteed to be erased."
 def digest(q,a):
     return hashlib.sha256((q+"\n\0"+a).encode("utf-8")).hexdigest()
 def canonical(x):
@@ -42,10 +48,21 @@ def clean_pair(q,a):
 def payload(q,a):
     clean_pair(q,a)
     return {"schema":PAYLOAD,"question":q,"answer":a,"license":LICENSE,"public_training_consent":True,"original_work":True,"sha256":digest(q,a)}
+def teacher_payload(q,a,provider,model):
+    clean_pair(q,a)
+    if not isinstance(provider,str) or provider not in TEACHER_PROVIDERS or not isinstance(model,str) or not MODEL_TAG.fullmatch(model) or PRIVATE.search(model) or INJECTION.search(model):
+        raise ValueError("invalid teacher attribution")
+    # The provider/model is contributor-declared, not proof of a remote
+    # response; exact reviewed content and attribution are bound together.
+    material=TEACHER_PAYLOAD+"\n"+q+"\n\0"+a+"\n\0"+provider+"\n\0"+model
+    return {"schema":TEACHER_PAYLOAD,"question":q,"answer":a,"license":LICENSE,"public_training_consent":True,
+            "rights_attested":True,"teacher_assisted":True,"teacher_provider":provider,"teacher_model":model,
+            "teacher_label":TEACHER_LABEL,"sha256":hashlib.sha256(material.encode("utf-8")).hexdigest()}
 def parse_body(body):
     if not isinstance(body,str) or len(body)>5000:raise ValueError("invalid public issue length")
     body=body.strip()
-    prefix=CONSENT_NOTE+"\n\n"+MARKER+"\n"+FENCE+"json\n"
+    is_teacher=body.startswith(TEACHER_CONSENT_NOTE+"\n\n")
+    prefix=(TEACHER_CONSENT_NOTE if is_teacher else CONSENT_NOTE)+"\n\n"+MARKER+"\n"+FENCE+"json\n"
     suffix="\n"+FENCE
     if not body.startswith(prefix) or not body.endswith(suffix):raise ValueError("explicit public consent format required")
     def unique_pairs(pairs):
@@ -57,8 +74,8 @@ def parse_body(body):
     try: value=json.loads(body[len(prefix):-len(suffix)],object_pairs_hook=unique_pairs)
     except json.JSONDecodeError as exc:raise ValueError("invalid public payload") from exc
     if not isinstance(value,dict):raise ValueError("invalid payload")
-    expected=payload(value.get("question"),value.get("answer"))
-    if value!=expected or value.get("public_training_consent") is not True or value.get("original_work") is not True:raise ValueError("consent, license or digest mismatch")
+    expected=(teacher_payload(value.get("question"),value.get("answer"),value.get("teacher_provider"),value.get("teacher_model")) if is_teacher else payload(value.get("question"),value.get("answer")))
+    if value!=expected or value.get("public_training_consent") is not True or (value.get("rights_attested") is not True if is_teacher else value.get("original_work") is not True):raise ValueError("consent, license or digest mismatch")
     return expected
 def valid_int(v):
     return type(v) is int and 0<v<10**15
@@ -82,10 +99,18 @@ def row_from_event(event):
          "provenance":{"issue":number,"approval_comment":cid,"moderator":MODERATOR,"consent_schema":PAYLOAD,
                        "public_training_consent":True,"original_work":True,"content_sha256":value["sha256"],
                        "issue_body_sha256":hashlib.sha256(issue["body"].encode("utf-8")).hexdigest()}}
+    if value["schema"]==TEACHER_PAYLOAD:
+        row["schema"]=TEACHER_SCHEMA
+        row["origin"]="Explicitly opted-in teacher-assisted educational contribution, rights attested, reviewed by Cory Davis"
+        p=row["provenance"];p.pop("original_work")
+        p.update(consent_schema=TEACHER_PAYLOAD,rights_attested=True,teacher_assisted=True,
+                 teacher_provider=value["teacher_provider"],teacher_model=value["teacher_model"],teacher_label=TEACHER_LABEL,
+                 teacher_attribution_scope="contributor_declared_not_provider_verified")
     row["admission_sha256"]=hashlib.sha256(canonical(row).encode("utf-8")).hexdigest()
     return validate_row(row)
 def validate_row(row):
     if not isinstance(row,dict):raise ValueError("invalid row")
+    if row.get("schema")==TEACHER_SCHEMA:return validate_teacher_row(row)
     expected={"schema","mode","source","label","split","license","author","attribution","origin","topic","user","assistant","measurement_claim","source_url","provenance","admission_sha256"}
     if set(row)!=expected or row["schema"]!=SCHEMA or row["mode"]!="chat" or row["source"]!=SOURCE or row["label"]!="TAUGHT" or row["split"]!="train" or row["license"]!=LICENSE or row["measurement_claim"] is not False:
         raise ValueError("invalid public training row")
@@ -97,6 +122,21 @@ def validate_row(row):
         raise ValueError("source mismatch")
     h=row["admission_sha256"]; body={k:v for k,v in row.items() if k!="admission_sha256"}
     if h!=hashlib.sha256(canonical(body).encode("utf-8")).hexdigest():raise ValueError("row hash mismatch")
+    return row
+def validate_teacher_row(row):
+    expected={"schema","mode","source","label","split","license","author","attribution","origin","topic","user","assistant","measurement_claim","source_url","provenance","admission_sha256"}
+    if set(row)!=expected or row["schema"]!=TEACHER_SCHEMA or row["mode"]!="chat" or row["source"]!=SOURCE or row["label"]!="TAUGHT" or row["split"]!="train" or row["license"]!=LICENSE or row["measurement_claim"] is not False:
+        raise ValueError("invalid teacher-assisted public training row")
+    p=row["provenance"]
+    keys={"issue","approval_comment","moderator","consent_schema","public_training_consent","rights_attested","teacher_assisted","content_sha256","issue_body_sha256","teacher_provider","teacher_model","teacher_label","teacher_attribution_scope"}
+    if not isinstance(p,dict) or set(p)!=keys or not valid_int(p.get("issue")) or not valid_int(p.get("approval_comment")) or p.get("moderator")!=MODERATOR or p.get("consent_schema")!=TEACHER_PAYLOAD or p.get("public_training_consent") is not True or p.get("rights_attested") is not True or p.get("teacher_assisted") is not True or p.get("teacher_label")!=TEACHER_LABEL or p.get("teacher_attribution_scope")!="contributor_declared_not_provider_verified" or not isinstance(p.get("issue_body_sha256"),str) or not HEX.fullmatch(p["issue_body_sha256"]):
+        raise ValueError("teacher consent or approval provenance invalid")
+    value=teacher_payload(row["user"],row["assistant"],p["teacher_provider"],p["teacher_model"])
+    a=row["author"]
+    if p["content_sha256"]!=value["sha256"] or not isinstance(a,str) or not LOGIN.fullmatch(a) or row["attribution"]!="Public contributor @"+a or row["origin"]!="Explicitly opted-in teacher-assisted educational contribution, rights attested, reviewed by Cory Davis" or row["topic"]!="public educational lesson" or row["source_url"]!=f"https://github.com/{REPO}/issues/{p['issue']}":
+        raise ValueError("teacher contribution source mismatch")
+    h=row["admission_sha256"];b={k:v for k,v in row.items() if k!="admission_sha256"}
+    if h!=hashlib.sha256(canonical(b).encode("utf-8")).hexdigest():raise ValueError("teacher row hash mismatch")
     return row
 def row_path(row):
     return ROW_DIR/f"issue-{row['provenance']['issue']}.json"
