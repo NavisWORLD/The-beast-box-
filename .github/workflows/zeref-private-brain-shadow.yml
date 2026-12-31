@@ -26,6 +26,14 @@ jobs:
       - run: |
           node --check scripts/cloudflare/zeref-private-brain-worker.mjs
           node --test scripts/cloudflare/test_zeref_private_brain.mjs
+      - name: Bundle and run actual local workerd without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_dir="$RUNNER_TEMP/zeref-private-workerd"
+          npm install --prefix "$runtime_dir" --no-save --no-package-lock miniflare@5.20261217.1 esbuild@0.28.2
+          cp scripts/cloudflare/zeref-private-brain-workerd-smoke.mjs "$runtime_dir/"
+          node "$runtime_dir/zeref-private-brain-workerd-smoke.mjs"
   proof-gate:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -67,6 +75,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Record credential presence only (no values)
+        env:
+          CF_TOKEN_PRESENT: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ALTERNATE_TOKEN_PRESENT: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_VAR_PRESENT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ACCOUNT_SECRET_PRESENT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AZURE_AUTH_PRESENT: ${{ secrets.BEASTBOX_CLOUD_AUTH_SECRET }}
+          AZURE_KEY_PRESENT: ${{ secrets.AZURE_STORAGE_ACCOUNT_KEY_azurequantumb0ab || secrets.AZURE_STORAGE_ACCOUNT_KEY }}
+          AZURE_CONNECTION_PRESENT: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING_azurequantumb0ab || secrets.AZURE_STORAGE_CONNECTION_STRING }}
+          AZURE_SAS_PRESENT: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
+          AZURE_CONTAINER_SAS_PRESENT: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_TOKEN }}
+          AZURE_CONTAINER_URL_PRESENT: ${{ secrets.AZURE_STORAGE_CONTAINER_SAS_URL }}
+        shell: bash
+        run: |
+          node - <<'JS'
+          const exists=name=>typeof process.env[name]==='string'&&process.env[name].trim().length>0;
+          console.log(JSON.stringify({
+            schema:'zeref-private-bridge-credential-presence/v1',
+            cloudflareApiToken:exists('CF_TOKEN_PRESENT'),
+            cloudflareAlternateToken:exists('CF_ALTERNATE_TOKEN_PRESENT'),
+            cloudflareAccountIdVariable:exists('CF_ACCOUNT_VAR_PRESENT'),
+            cloudflareAccountIdSecret:exists('CF_ACCOUNT_SECRET_PRESENT'),
+            azureAuthSecret:exists('AZURE_AUTH_PRESENT'),
+            azureAccountKey:exists('AZURE_KEY_PRESENT'),
+            azureConnectionString:exists('AZURE_CONNECTION_PRESENT'),
+            azureAccountSas:exists('AZURE_SAS_PRESENT'),
+            azureContainerSas:exists('AZURE_CONTAINER_SAS_PRESENT'),
+            azureContainerSasUrl:exists('AZURE_CONTAINER_URL_PRESENT'),
+            sourceValidation:'presence_only_not_authentication'
+          }));
+          JS
       - name: Verify isolated synthetic ledger round trip and erasure
         env:
           PRIVATE_BRAIN_DISPOSABLE_PROOF: 'true'
