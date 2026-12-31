@@ -22,7 +22,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install existing lightweight evaluator dependencies
-        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos
       - name: Verify public event, exact approval hash, heldout and source
         id: intake
         env:
