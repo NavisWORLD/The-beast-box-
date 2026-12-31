@@ -411,7 +411,10 @@ def lesson_quality_ok(lesson: dict, cory_message: str = "", facts=None,
         try:
             from zeref_instruction_practice import approved_question_shaped_lesson
         except ImportError:
-            from scripts.zeref_instruction_practice import approved_question_shaped_lesson
+            try:
+                from scripts.zeref_instruction_practice import approved_question_shaped_lesson
+            except ImportError:
+                return False, "question_or_echo"
         if not approved_question_shaped_lesson(topic, question, text):
             return False, "question_or_echo"
     if text.lower().startswith("cory said"):
