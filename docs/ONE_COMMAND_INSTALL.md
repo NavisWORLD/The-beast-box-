@@ -133,3 +133,37 @@ python -m pytest
 
 See [the complete installation guide](INSTALL.md) for the existing runtime,
 model, research, and native build workflows.
+
+
+## CST Memory Garden
+
+Research and architecture: Cory Shane Davis, Cosmic Synapse Theory.
+[Foundational deposit (September 26, 2024)](https://doi.org/10.5281/zenodo.17574447) ·
+[BEAST BOX](https://github.com/NavisWORLD/The-beast-box-) ·
+[Live Zeref](https://navisworld.github.io/NavisWORLD/).
+
+The existing durable runtime supplies the private diary and chain; the garden
+adds named reflection, rumination and meditation receipts. It does not replace
+the native model, sensors, HER54, cond62, or Hebbian fast weights.
+
+```bash
+beastbox garden init --data-dir .beastbox/my-beast
+beastbox runtime chat --data-dir .beastbox/my-beast "A pear is a fruit"
+beastbox garden reflect --data-dir .beastbox/my-beast
+beastbox garden ruminate --data-dir .beastbox/my-beast
+beastbox garden meditate --data-dir .beastbox/my-beast
+beastbox garden plan --data-dir .beastbox/my-beast
+beastbox garden review --data-dir .beastbox/my-beast
+beastbox garden vault --data-dir .beastbox/my-beast --out .beastbox/my-notebook
+```
+
+Add `--include-private` only for your own local notebook. Do not upload that
+folder. The default vault is redacted, and its Markdown files never become
+instructions or history. New local profiles receive a starter principles file;
+Garden initialization binds the principles to the existing runtime continuity.
+Explicit category corrections and preferences become local candidates for
+review, never automatically admitted to shared training. Reflect, Ruminate
+and Meditate do not invoke a model or claim semantic recall. The generic
+durable runtime does not assert a native pin; its vault marks pin/cycle ABSENT.
+The repository diary mirror records the exact approved public pin and is
+regenerated on diary tick and promotion, without private Talk or Call content.

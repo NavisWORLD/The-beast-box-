@@ -15,8 +15,12 @@
  */
 import {appendFileSync,existsSync,mkdirSync,readFileSync,unlinkSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-import {join} from 'node:path';
+import {join,dirname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {genesisState,planGrowthCircuit,stepDiary,summarize,verifyChain} from '../lib/zeref/zeref-diary.mjs';
+import {diaryGardenEntry} from '../lib/zeref/memory-garden.mjs';
+import {refreshPublicGarden} from './zeref-memory-garden.mjs';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 
 const args=process.argv.slice(2);
 const dir=args[0];
@@ -108,10 +112,17 @@ if(qvmPath){
 let {state:next,entry}=stepDiary(state,{now,care,growth});
 const {thought,note}=await modelThought(entry);
 if(thought)({state:next,entry}=stepDiary(state,{now,care,thought,growth}));
+// Add one derived skill receipt to this new entry only; all prior hashes and
+// the existing recurrence, learner, growth, and native thought are untouched.
+try{const pin=JSON.parse(readFileSync(join(root,'apps/beastbox-cloud/lib/rawrphos-public-pin.json'),'utf8'));
+ ({state:next,entry}=diaryGardenEntry({entry,state:next,entries,pin}));
+}catch{console.warn('CST_MEMORY_GARDEN_SKILL_DEFERRED: source unavailable or integrity check failed; original diary tick preserved');}
 appendFileSync(logPath,JSON.stringify(entry)+'\n');
 writeFileSync(statePath,JSON.stringify(next,null,1)+'\n');
 const prevEntry=entries.length?entries[entries.length-1]:null;
 const intervalS=prevEntry?Math.round((Date.parse(entry.at)-Date.parse(prevEntry.at))/1000):null;
 const cadence={expected_interval_s:1800,stale_after_s:3600,previous_tick_at:prevEntry?prevEntry.at:null,interval_s:intervalS,late:intervalS!==null&&intervalS>3600,label:'DERIVED',note:'Cron declares 30 min; the keep-alive dispatches after 40 min without a run. A latest.json older than stale_after_s must be labeled STALE with its age.'};
 writeFileSync(latestPath,JSON.stringify({...summarize(next,[...entries,entry]),generated_at:now,thought_source_note:note,cadence},null,1)+'\n');
+try{const garden=refreshPublicGarden(dir,{root});console.log('CST_MEMORY_GARDEN '+JSON.stringify(garden));}
+catch{console.warn('CST_MEMORY_GARDEN_MIRROR_DEFERRED: diary appended; mirror not confirmed');}
 console.log('ZEREF_DIARY_TICK '+JSON.stringify({tick:entry.tick,at:entry.at,mood:entry.mood,place:entry.place,new_combos:entry.new_combo_count,xp:entry.xp,stage:entry.stage_name,thought_by:entry.thought.by,note,growth:entry.growth_source.kind,job:entry.growth_source.job_id,hash:entry.hash.slice(0,16)}));
