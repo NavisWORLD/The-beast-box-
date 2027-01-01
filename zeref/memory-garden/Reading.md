@@ -1,6 +1,6 @@
 ---
 title: Reading
-chain_head: 0b137f34991a0438d5c4f9b763629d77725a443096f5c02d224e97e18e8ac385
+chain_head: b34fc808adc1fa0a005843ccbb0fa28aeea4f1207e3bdc7422dc035be05f9d63
 pin: 61424
 cycle: 135
 checkpoint: 3cd6213c4f75f31550a9a0ef6af2f14c23342ffe793745deea314722be4c4443
@@ -10,10 +10,6 @@ scope: public-diary-only
 
 # Reading
 
-- gutenberg · 57fa43cb59779f6dd757ae71e61fb5a98fbbaa0a41a59f8fead4dc1baae328df
-- gutenberg · 1079b3951082c1bca2d76ca45411ec7ba3ff412124ee7cb278960937b624bea0
-- gutenberg · 8d47711ba6d5e3ecd73d5994b0a6af0b494b2a8b0712d0f38647c1379eeec49a
-- gutenberg · 8a84d99a59c140bc4fd143ac2744fc455014c2c72f243e9ed083413ca21e6f41
 - gutenberg · e2076f03d583d4ecbef1d0ee00822f3e71dff256316f8fc000e3a3a0773c7345
 - gutenberg · 44db7ab5d5ae722c9566e82825c71b0c092fa745e3cee5b24653b458d5cd0fc5
 - wikisource · f04fd97f820ca0f98fd35eb6db936d44a20a2cdd036bbdb37f03add268e481f2
@@ -34,3 +30,7 @@ scope: public-diary-only
 - wikisource · 01a5ac8fa3dd07567c5fe9f185757012feea186dd659eb8c11ffc39250a96fc3
 - gutenberg · faa93cd3798975c82feeef6de76992d1f5d44e17a12b9a786f598cf78d586e2b
 - wikisource · 73635da9ebfee3beb94ef041e470c528e7cc9b9b4033d1f1d66853b65520509e
+- gutenberg · acf4fb7efedef7b0a0849f909bf1a86a24cdd3748953ba8edd8388095de19d26
+- gutenberg · 6f07348d6206f20b6fa9ac67ef3413678af4b948cea4a51791c3ec3d6524a17c
+- gutenberg · 36e83fd42267a106ddc030ab5625f8ba4dc95c1b055967be1b7fd93ea9234d4a
+- wikisource · fbefcdaabe991d88220cf2effb56ae16d539cc8da00a11b4cb843be3f3068e5c
