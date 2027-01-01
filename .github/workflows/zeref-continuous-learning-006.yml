@@ -4,7 +4,7 @@ on:
   # starts this same serialized production lane, not a second trainer.
   push:
     branches: [main]
-    paths: ['evidence/zeref-native-scale50-c130/growth-request.json']
+    paths: ['evidence/zeref-native-scale50-c130/growth-request.json', 'evidence/zeref-learning-resume-c133/request.json']
   pull_request:
     types: [opened, reopened, synchronize]
     paths:
@@ -15,6 +15,9 @@ on:
       - 'tests/test_zeref_public_training.py'
       - 'evidence/zeref-public-training-001/**'
       - 'scripts/zeref_growth_request.py'
+      - 'scripts/zeref_learning_resume_request.py'
+      - 'tests/test_zeref_learning_resume_request.py'
+      - 'evidence/zeref-learning-resume-c133/request.json'
       - 'scripts/zeref_native_instruct_pack.py'
       - 'tests/test_zeref_exact_instruct_growth.py'
       - 'evidence/zeref-native-instruct-001/**'
@@ -160,6 +163,21 @@ jobs:
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py
           python -m unittest discover -s tests -p test_zeref_resume_parent.py
           python -m unittest discover -s tests -p test_zeref_served_shape.py
+          python -m unittest discover -s tests -p test_zeref_learning_resume_request.py
+      - name: Guard one reviewed overdue learning restart (no growth, no duplicate round)
+        if: github.event_name == 'push'
+        run: |
+          set -Eeuo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" > /tmp/zeref-trigger-commit.json
+          if python -c "import json,sys;d=json.load(open('/tmp/zeref-trigger-commit.json'));sys.exit(0 if any(x.get('filename')=='evidence/zeref-learning-resume-c133/request.json' for x in d.get('files',[])) else 1)"; then
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/zeref-continuous-learning-006.yml/runs?branch=main&per_page=100" > /tmp/zeref-current-rounds.json
+            python scripts/zeref_learning_resume_request.py "evidence/zeref-learning-resume-c133/request.json" apps/beastbox-cloud/lib/rawrphos-public-pin.json /tmp/zeref-current-rounds.json "${GITHUB_RUN_ID}"
+          elif python -c "import json,sys;d=json.load(open('/tmp/zeref-trigger-commit.json'));sys.exit(0 if any(x.get('filename')=='evidence/zeref-native-scale50-c130/growth-request.json' for x in d.get('files',[])) else 1)"; then
+            echo 'Existing one-shot growth path unchanged.'
+          else
+            echo 'Unrecognized push trigger; refusing duplicate training.' >&2
+            exit 1
+          fi
       - name: Pin preflight (fail if pin lags a promotion in flight)
         run: |
           set -Eeuo pipefail
@@ -1192,6 +1210,7 @@ jobs:
           PYTHONPATH=.:models python -m unittest discover -s models/rawrphos/tests -p test_round_recovery.py
           python -m unittest discover -s tests -p test_zeref_resume_parent.py
           python -m unittest discover -s tests -p test_zeref_served_shape.py
+          python -m unittest discover -s tests -p test_zeref_learning_resume_request.py
           python -m unittest discover -s tests -p test_zeref_promotion_rule.py
           python -m unittest discover -s tests -p test_zeref_parallel_aggregate.py
           python -m unittest discover -s tests -p test_rawrphos_public_pin.py
