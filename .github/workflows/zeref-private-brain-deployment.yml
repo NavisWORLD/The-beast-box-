@@ -4,7 +4,7 @@ on:
     paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-worker.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs']
   push:
     branches: [main]
-    paths: ['.github/workflows/zeref-private-brain-deployment.yml']
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs']
   workflow_dispatch:
     inputs:
       deploy:
@@ -59,6 +59,7 @@ jobs:
           PRIVATE_BRAIN_DEPLOY: 'true'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRIVATE_BRAIN_USE_CONFIGURED_SIGNER: ${{ vars.PRIVATE_BRAIN_USE_CONFIGURED_SIGNER }}
           BEASTBOX_CLOUD_AUTH_SECRET: ${{ secrets.BEASTBOX_CLOUD_AUTH_SECRET }}
           AZURE_STORAGE_ACCOUNT_NAME: azurequantumb0ab
           AZURE_STORAGE_CONTAINER: beastbox
