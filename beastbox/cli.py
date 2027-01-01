@@ -62,6 +62,11 @@ def main() -> int:
     doctor.add_argument("--model")
 
     sub.add_parser("starter", help="show the shortest safe path to a first local Beast conversation")
+    garden = sub.add_parser("garden", help="CST Memory Garden: local learning receipts and Markdown notebook")
+    garden.add_argument("action", choices=["init","reflect","ruminate","meditate","plan","review","vault"])
+    garden.add_argument("--data-dir", type=Path, default=Path(".beastbox/durable"))
+    garden.add_argument("--out", type=Path)
+    garden.add_argument("--include-private", action="store_true", help="explicit local private export; never upload this folder")
 
     run = sub.add_parser("run", help="run the contained E1-E20 reference gauntlet")
     run.add_argument("--condition", default="all", help="E1..E20 or all")
@@ -140,6 +145,29 @@ def main() -> int:
     profiles.add_argument("--home", type=Path, help="profile home; default ~/.beastbox")
 
     args = p.parse_args()
+
+    if args.cmd == "garden":
+        from .durable import DurableRuntime
+        from .memory_garden import run_skill, export_vault, plan_review
+        if args.action != "init" and not (args.data_dir / "runtime.sqlite3").is_file():
+            p.exit(2, "No existing runtime. Run beastbox garden init first.\n")
+        try:
+            rt = DurableRuntime(args.data_dir)
+            try:
+                if args.action in {"plan", "review"}:
+                    result = plan_review(rt, args.action)
+                elif args.action == "vault":
+                    result = export_vault(rt, args.out or args.data_dir / "memory-garden", include_private=args.include_private)
+                else:
+                    result = run_skill(rt, args.action)
+                    if args.action == "init":
+                        result["vault"] = export_vault(rt, args.out or args.data_dir / "memory-garden", include_private=False)
+                _print(result)
+                return 0
+            finally:
+                rt.close()
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            p.exit(2, f"garden error: {exc}\n")
 
     if args.cmd == "muse":
         if getattr(args, "muse_missing", False):

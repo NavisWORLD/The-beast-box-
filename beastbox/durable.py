@@ -832,6 +832,7 @@ class DurableRuntime(CosmosRuntime):
         *,
         kind: str = "file_context",
         metadata: dict[str, Any] | None = None,
+        expected_checkpoint: str | None = None,
     ) -> dict[str, Any]:
         """Persist an explicitly confirmed external context in one durable transaction."""
         if not isinstance(text, str) or not 1 <= len(text) <= 512 * 1024:
@@ -845,6 +846,8 @@ class DurableRuntime(CosmosRuntime):
         try:
             with self.memory.transaction():
                 before = self.continuity.verify()
+                if expected_checkpoint is not None and before['sha256'] != expected_checkpoint:
+                    raise RuntimeError('memory source checkpoint changed; retry from verified state')
                 self._check_anchor(before)
                 self._restore(copy.deepcopy(before))
                 memory_id = self.memory.store(text, kind=kind, metadata=meta)

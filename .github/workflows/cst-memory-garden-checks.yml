@@ -1,0 +1,45 @@
+name: CST Memory Garden checks
+on:
+  pull_request:
+    paths:
+      - 'beastbox/memory_garden.py'
+      - 'beastbox/durable.py'
+      - 'beastbox/profiles.py'
+      - 'beastbox/cli.py'
+      - 'apps/beastbox-cloud/lib/zeref/memory-garden.mjs'
+      - 'apps/beastbox-cloud/scripts/zeref-memory-garden.mjs'
+      - 'apps/beastbox-cloud/scripts/zeref-diary-tick.mjs'
+      - 'apps/beastbox-cloud/tests/memory-garden.test.mjs'
+      - 'tests/test_memory_garden.py'
+      - '.github/workflows/cst-memory-garden-checks.yml'
+      - '.github/workflows/cst-memory-garden-mirror.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  garden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -q -e . pytest
+      - run: python -m pytest -q tests/test_memory_garden.py
+      - run: node --test apps/beastbox-cloud/tests/memory-garden.test.mjs
+      - name: Public diary tick and read-only rebuild on a disposable fixture
+        env:
+          ZEREF_DIARY_RAWRPHOS: 'off'
+        run: |
+          set -Eeuo pipefail
+          dir="$(mktemp -d)"
+          node apps/beastbox-cloud/scripts/zeref-diary-tick.mjs "$dir" --now 2027-01-01T00:00:00Z
+          node apps/beastbox-cloud/scripts/zeref-diary-tick.mjs "$dir" --now 2027-01-01T00:30:00Z
+          sha256sum "$dir/diary.jsonl" > "$dir/chain.sha"
+          node apps/beastbox-cloud/scripts/zeref-memory-garden.mjs "$dir"
+          sha256sum -c "$dir/chain.sha"
+          cat "$dir/memory-garden/Index.md"

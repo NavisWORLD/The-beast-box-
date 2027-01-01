@@ -112,6 +112,8 @@ class ProfileRegistry:
         if root.exists():
             raise ProfileError("profile directory collision")
         root.mkdir(mode=0o700)
+        from .memory_garden import write_starter_principles
+        write_starter_principles(root)
         profile = Profile(profile_id, name, root)
         self._write_index([*self.list(), profile])
         return profile
