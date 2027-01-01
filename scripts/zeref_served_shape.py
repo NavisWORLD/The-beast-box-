@@ -334,7 +334,7 @@ def encode_chat_row(encode, row, limit=TOKEN_CAP):
     """Served row when it still fits; otherwise the original single-turn row."""
     answer = row.get("assistant") or ""
     messages = row.get("messages") if row.get("served_shape") is True else None
-    vision_practice=row.get("source") in ("zeref-vision-grounding-001","zeref-cloud-vision-grounding-002")
+    vision_practice=row.get("source") in ("zeref-vision-grounding-001","zeref-cloud-vision-grounding-002","zeref-teacher-instruction-binding-001")
     if isinstance(messages, list) and messages:
         fitted = shrink_messages(messages, answer, encode, limit)
         if vision_practice and fitted!=messages:return None
@@ -526,7 +526,7 @@ def apply_served_shape(rows, forbidden, recorded, encode, seed=SELECTION_SEED, f
     for index, row in enumerate(rows):
         # Hypothetical sensory lessons are conceptual text; attaching a
         # random archived state would fabricate a source/answer pairing.
-        if row.get("source") in ("zeref-sensory-education-001", "zeref-world-onboarding-003", "zeref-native-instruct-001", "zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-public-training-001","zeref-vision-grounding-001","zeref-cloud-vision-grounding-002"):
+        if row.get("source") in ("zeref-sensory-education-001", "zeref-world-onboarding-003", "zeref-native-instruct-001", "zeref-contextual-category-001","zeref-instruct-loop-creative","zeref-public-training-001","zeref-vision-grounding-001","zeref-cloud-vision-grounding-002","zeref-teacher-instruction-binding-001"):
             continue
         user = row.get("user") or ""
         assistant = row.get("assistant") or ""
