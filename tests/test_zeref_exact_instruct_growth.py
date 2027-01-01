@@ -25,7 +25,10 @@ class ExactInstructGrowth(unittest.TestCase):
         with self.assertRaises(ValueError):plan(r,m,c,pin,"0"*64)
     def test_workflow_growth_event_is_bounded(self):
         w=(ROOT/".github/workflows/zeref-continuous-learning-006.yml").read_text()
-        self.assertIn("paths: ['evidence/zeref-native-scale50-c130/growth-request.json']",w)
+        self.assertIn("paths: ['evidence/zeref-native-scale50-c130/growth-request.json', 'evidence/zeref-learning-resume-c133/request.json']",w)
+        self.assertIn("Guard one reviewed overdue learning restart",w)
+        self.assertIn("scripts/zeref_learning_resume_request.py",w)
+        self.assertIn('echo "add_hidden=0" >> "$GITHUB_OUTPUT"',w)
         self.assertIn("if: github.event_name == 'push'",w)
         self.assertIn('test -n "$ZEREF_VERIFIED_REQUEST_WIDTH"',w)
         self.assertIn('export ZEREF_GROW_WIDTH="$ZEREF_VERIFIED_REQUEST_WIDTH"',w)
