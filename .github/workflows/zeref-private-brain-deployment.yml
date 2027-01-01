@@ -4,7 +4,7 @@ on:
     paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-worker.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs']
   push:
     branches: [main]
-    paths: ['.github/workflows/zeref-private-brain-deployment.yml']
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs']
   workflow_dispatch:
     inputs:
       deploy:

@@ -8,13 +8,19 @@ const ACCOUNT='d0c8eb357d314089477aa141219a77f1';
 const NAME='zeref-private-brain', HOST='https://zeref-private-brain.pheras-king.workers.dev';
 const ORIGIN='https://navisworld.github.io';
 const run=process.env.GITHUB_RUN_ID, token=process.env.CLOUDFLARE_API_TOKEN;
-const signer=process.env.BEASTBOX_CLOUD_AUTH_SECRET;
+const providedSigner=process.env.BEASTBOX_CLOUD_AUTH_SECRET;
+const configuredSigner=typeof providedSigner==='string'&&providedSigner.length>=32;
+// New install only: create a stable, cryptographically random Worker secret
+// if the admin did not supply one. Never print it. The inventory gate below
+// refuses all existing Workers; future reviewed updates must inherit this binding,
+// not rotate it or generate another signer for existing identities.
+const signer=configuredSigner?providedSigner:randomBytes(32).toString('hex');
 const receipt=(stage,details={})=>console.log(JSON.stringify({schema:'zeref-private-brain-deployment/v1',stage,...details}));
 if(process.env.GITHUB_REF!=='refs/heads/main'||!/^\d{5,20}$/.test(run||'')||process.env.PRIVATE_BRAIN_DEPLOY!=='true')throw Error('DEPLOY_NOT_AUTHORIZED');
 let cfg;
 try{cfg=primaryStorageConfig(process.env);}catch{}
 const presence={cloudflare:!!token,stableSigner:typeof signer==='string'&&signer.length>=32,azure:!!cfg,accountMatches:!process.env.CLOUDFLARE_ACCOUNT_ID||process.env.CLOUDFLARE_ACCOUNT_ID===ACCOUNT};
-receipt('credential-presence',presence);
+receipt('credential-presence',{...presence,signerSource:configuredSigner?'configured':'generated-first-install'});
 if(!Object.values(presence).every(Boolean)){process.exitCode=1;throw Error('DEPLOY_CREDENTIALS_MISSING_OR_MISMATCHED');}
 const secretNames=['AZURE_STORAGE_ACCOUNT_KEY','AZURE_STORAGE_CONNECTION_STRING','AZURE_STORAGE_SAS_TOKEN','AZURE_STORAGE_CONTAINER_SAS_TOKEN','AZURE_STORAGE_CONTAINER_SAS_URL'];
 const source=await readFile(process.argv[2],'utf8');
@@ -40,7 +46,7 @@ async function upload(mode){
  await api('PUT','/'+NAME,form);
 }
 async function request(method,path,body,credential=null,{proof=true,origin=ORIGIN}={}){
- const response=await fetch(HOST+path,{method,headers:{origin,...proof?{'x-zeref-proof':proofToken}:{},...credential?{authorization:'Bearer '+credential}:{},...body!==undefined?{'content-type':'application/json'}:{}},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
+ const response=await fetch(HOST+path,{method,headers:{origin,'User-Agent':'Mozilla/5.0 (compatible; ZerefPrivateBrainDeployment/1.0)',...proof?{'x-zeref-proof':proofToken}:{},...credential?{authorization:'Bearer '+credential}:{},...body!==undefined?{'content-type':'application/json'}:{}},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
  let data;try{data=await response.json();}catch{}
  return {status:response.status,data,cors:response.headers.get('access-control-allow-origin')};
 }
