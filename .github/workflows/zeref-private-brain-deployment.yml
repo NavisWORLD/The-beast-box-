@@ -1,10 +1,10 @@
 name: Deploy reviewed private Pages Azure brain
 on:
   pull_request:
-    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-worker.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs']
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-worker.mjs', 'scripts/cloudflare/test_zeref_private_brain.mjs', 'scripts/cloudflare/zeref-private-brain-cf-api.mjs', 'scripts/cloudflare/test_zeref_private_brain_cf_api.mjs']
   push:
     branches: [main]
-    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs']
+    paths: ['.github/workflows/zeref-private-brain-deployment.yml', 'scripts/cloudflare/zeref-private-brain-deploy.mjs', 'scripts/cloudflare/zeref-private-brain-cf-api.mjs']
   workflow_dispatch:
     inputs:
       deploy:
@@ -28,7 +28,7 @@ jobs:
           node-version: '24'
       - run: |
           node --check scripts/cloudflare/zeref-private-brain-deploy.mjs
-          node --test scripts/cloudflare/test_zeref_private_brain.mjs
+          node --test scripts/cloudflare/test_zeref_private_brain.mjs scripts/cloudflare/test_zeref_private_brain_cf_api.mjs
       - name: Build exact deployment bundle, no credentials
         run: |
           set -euo pipefail
