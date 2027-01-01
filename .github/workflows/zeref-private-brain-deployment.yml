@@ -37,7 +37,9 @@ jobs:
           node --check "$RUNNER_TEMP/zeref-private-brain.mjs"
   deployment:
     needs: fixture
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.run_attempt == 1) || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+    # Missing credentials fail before any mutation; permit a reviewed main retry.
+    # The deploy script refuses all existing Worker IDs, so this cannot replace a live brain.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
