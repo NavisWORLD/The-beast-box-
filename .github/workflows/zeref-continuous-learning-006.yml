@@ -165,6 +165,7 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_served_shape.py
           python -m unittest discover -s tests -p test_zeref_learning_resume_request.py
       - name: Guard one reviewed overdue learning restart (no growth, no duplicate round)
+        id: push_request
         if: github.event_name == 'push'
         run: |
           set -Eeuo pipefail
@@ -172,8 +173,10 @@ jobs:
           if python -c "import json,sys;d=json.load(open('/tmp/zeref-trigger-commit.json'));sys.exit(0 if any(x.get('filename')=='evidence/zeref-learning-resume-c133/request.json' for x in d.get('files',[])) else 1)"; then
             gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/zeref-continuous-learning-006.yml/runs?branch=main&per_page=100" > /tmp/zeref-current-rounds.json
             python scripts/zeref_learning_resume_request.py "evidence/zeref-learning-resume-c133/request.json" apps/beastbox-cloud/lib/rawrphos-public-pin.json /tmp/zeref-current-rounds.json "${GITHUB_RUN_ID}"
+            echo "mode=normal_resume" >> "$GITHUB_OUTPUT"
           elif python -c "import json,sys;d=json.load(open('/tmp/zeref-trigger-commit.json'));sys.exit(0 if any(x.get('filename')=='evidence/zeref-native-scale50-c130/growth-request.json' for x in d.get('files',[])) else 1)"; then
             echo 'Existing one-shot growth path unchanged.'
+            echo 'mode=width' >> "$GITHUB_OUTPUT"
           else
             echo 'Unrecognized push trigger; refusing duplicate training.' >&2
             exit 1
@@ -317,7 +320,13 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -Eeuo pipefail
-          python scripts/zeref_growth_request.py --request evidence/zeref-native-scale50-c130/growth-request.json --parent "$BEAST_006_PARENT_PATH" --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --github-output "$GITHUB_OUTPUT"
+          if [ "${{ steps.push_request.outputs.mode }}" = normal_resume ]; then
+            echo "add_hidden=0" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.push_request.outputs.mode }}" = width ]; then
+            python scripts/zeref_growth_request.py --request evidence/zeref-native-scale50-c130/growth-request.json --parent "$BEAST_006_PARENT_PATH" --pin apps/beastbox-cloud/lib/rawrphos-public-pin.json --github-output "$GITHUB_OUTPUT"
+          else
+            echo "Unverified push mode" >&2; exit 1
+          fi
       - name: Build EXISTING Beast Box without changing original native cartridge
         working-directory: apps/beastbox-cloud
         run: |
