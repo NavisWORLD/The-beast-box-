@@ -19,6 +19,7 @@ SCALE50_HASHES = ROOT / "evidence/zeref-native-instruct-001/heldout-hashes.json"
 CATEGORY_HASHES = ROOT / "evidence/zeref-contextual-category-001/heldout-hashes.json"
 CREATIVE_PROBE_HASHES = ROOT / "evidence/zeref-instruct-loop-creative/heldout-hashes.json"
 VISION_PROBE_HASHES = ROOT / "evidence/zeref-vision-grounding-001/heldout-hashes.json"
+CLOUD_VISION_HASHES = ROOT / "evidence/zeref-cloud-vision-grounding-002/heldout-hashes.json"
 EARTH_GEOMETRY_HASHES = ROOT / "evidence/zeref-world-onboarding-003/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
@@ -154,6 +155,18 @@ def _gate_hashes(gate_prompts=None):
         gate=gate|frozenset(hashes)
     elif VISION_PROBE_HASHES.with_name("dialogue.jsonl").exists():
         raise ValueError("vision practice present without probe denylist")
+    if CLOUD_VISION_HASHES.exists():
+        d = json.loads(CLOUD_VISION_HASHES.read_text(encoding="utf-8"))
+        hashes = d.get("hashes")
+        if (d.get("schema") != "zeref-cloud-vision-grounding-heldout-hashes/v1"
+                or not isinstance(hashes, list) or not hashes
+                or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+                or len(set(hashes)) != len(hashes) or d.get("count") != len(hashes)
+                or d.get("sha256") != _digest_hashes(hashes)):
+            raise ValueError("invalid cloud vision teacher probe denylist")
+        gate = gate | frozenset(hashes)
+    elif CLOUD_VISION_HASHES.with_name("dialogue.jsonl").exists():
+        raise ValueError("cloud vision teacher pack present without probe denylist")
     if EARTH_GEOMETRY_HASHES.exists():
         d = json.loads(EARTH_GEOMETRY_HASHES.read_text(encoding="utf-8"))
         hashes = d.get("hashes")

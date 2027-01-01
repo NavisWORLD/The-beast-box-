@@ -1,0 +1,69 @@
+{
+  "schema": "zeref-cloud-vision-native-baseline/v1",
+  "pin": 60784,
+  "onnx_sha256": "5f5d9e26396853ee645b71c205024dee4d627dadbe9fa86d8d6f576de1f16b38",
+  "teacher": {
+    "provider": "Cloudflare Workers AI",
+    "model": "@cf/google/gemma-4-26b-a4b-it",
+    "source": "synthetic 256x192 authored red shirt and blue sofa diagram",
+    "response": "A red shirt is positioned to the left of a blue sofa against a plain, light gray background.\n\nZeref, a shirt is a piece of clothing worn on the upper body, while a sofa is a piece of furniture designed for multiple people to sit on.",
+    "tokens": 395,
+    "neurons": 4.572727203369141
+  },
+  "probe": {
+    "question": "What objects can you describe in this selected camera view?",
+    "mode": "matched greedy, zero initial condition and fast state; no durable writes, public graph SHA verified",
+    "arms": [
+      {
+        "name": "authentic",
+        "reply": " The example of the conversation is a conversion of the world.",
+        "kept": true,
+        "evaluated": 19,
+        "first_logit_sha256": "982aa32e91dc13a4a76abb1d0b93d2c123e1d63b576bc693e3fcffebb0dcf0b3"
+      },
+      {
+        "name": "wrong_color_control",
+        "reply": " The example of the conversation is a conversion of the world.",
+        "kept": true,
+        "evaluated": 19,
+        "first_logit_sha256": "59c826a3e87ede6321d0923210189df84fc3fd8323f09a6ec1abc8413b673738"
+      },
+      {
+        "name": "absent",
+        "reply": " The seats of the Earth.",
+        "kept": false,
+        "evaluated": 9,
+        "first_logit_sha256": "9897b375a731b299bda2e7bf77108bf7f384cfa5c63d4ee604b11475b5aa603e"
+      }
+    ],
+    "compact_shadow": [
+      {
+        "name": "authentic",
+        "reply": " The current means to be used to measure the world.",
+        "bias": 0
+      },
+      {
+        "name": "wrong_color_control",
+        "reply": " The current means a person whosect.",
+        "bias": 0
+      },
+      {
+        "name": "authentic",
+        "reply": " The reduced of the world is a small word for the same time. Rawr.",
+        "bias": 1.5,
+        "chosen_token_changes": 1
+      },
+      {
+        "name": "wrong_color_control",
+        "reply": " The greener, or the yellow parts of the same word.",
+        "bias": 1.5,
+        "chosen_token_changes": 2
+      }
+    ],
+    "correct_object_color_pairs": 0,
+    "claim": "Teacher affected logits but the native response did not describe the objects. No guided decoding deployed."
+  },
+  "training_allowed": false,
+  "private_records_accessed": 0,
+  "durable_writes": 0
+}
