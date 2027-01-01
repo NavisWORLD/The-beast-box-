@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash,randomBytes} from 'node:crypto';
 import {primaryStorageConfig,listBlobs} from '../../apps/beastbox-cloud/lib/cosmos/azure-blob.mjs';
 import {makeAzureIO} from './zeref-private-brain-worker.mjs';
+import {cloudflareHeaders,workerMultipart,readCloudflareResponse} from './zeref-private-brain-cf-api.mjs';
 const ACCOUNT='d0c8eb357d314089477aa141219a77f1';
 const NAME='zeref-private-brain', HOST='https://zeref-private-brain.pheras-king.workers.dev';
 const ORIGIN='https://navisworld.github.io';
@@ -34,9 +35,9 @@ const scope='private-pages-bridge/proof-'+run+'-'+randomBytes(6).toString('hex')
 const proofToken=randomBytes(32).toString('hex');
 const apiBase='https://api.cloudflare.com/client/v4/accounts/'+ACCOUNT+'/workers/scripts';
 async function api(method,path,body){
- const r=await fetch(apiBase+path,{method,headers:{authorization:'Bearer '+token,...body instanceof FormData?{}:body?{'content-type':'application/json'}:{}},body:body instanceof FormData?body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
- let j;try{j=await r.json();}catch{}
- if(!r.ok||j?.success!==true)throw Object.assign(Error('CLOUDFLARE_'+method+'_'+r.status),{httpStatus:r.status,providerCodes:Array.isArray(j?.errors)?j.errors.map(e=>e?.code).filter(Number.isSafeInteger).slice(0,5):[]});
+ const r=await fetch(apiBase+path,{method,headers:cloudflareHeaders(token,body),body:body instanceof FormData?body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
+ const {body:j,diagnostic}=await readCloudflareResponse(r);
+ if(!r.ok||j?.success!==true)throw Object.assign(Error('CLOUDFLARE_'+method+'_'+r.status),{httpStatus:r.status,...diagnostic});
  return j.result;
 }
 // A denied inventory read can mean the token is invalid/expired or valid
@@ -44,7 +45,7 @@ async function api(method,path,body){
 // never fetch token details or report the response body, ID, or credential.
 async function verifyCloudflareToken(path){
  try{
-  const response=await fetch('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(12000)});
+  const response=await fetch('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:cloudflareHeaders(token),redirect:'error',signal:AbortSignal.timeout(12000)});
   let j;try{j=await response.json();}catch{}
   return {status:response.status,active:response.ok&&j?.success===true&&j?.result?.status==='active',codes:Array.isArray(j?.errors)?j.errors.map(e=>e?.code).filter(Number.isSafeInteger).slice(0,5):[]};
  }catch{return {status:null,active:false,codes:[]};}
@@ -58,8 +59,7 @@ async function upload(mode){
  const bindings=[binding('PRIVATE_BRAIN_ENABLED',mode==='disabled'?'false':'true'),binding('AZURE_STORAGE_ACCOUNT_NAME','azurequantumb0ab'),binding('AZURE_STORAGE_CONTAINER','beastbox'),binding('BEASTBOX_CLOUD_AUTH_SECRET',signer,'secret_text'),...secretNames.filter(n=>process.env[n]).map(n=>binding(n,process.env[n],'secret_text')),...limits];
  if(mode==='proof')bindings.push(binding('PRIVATE_BRAIN_PROOF_SCOPE',scope),binding('PRIVATE_BRAIN_PROOF_TOKEN',proofToken,'secret_text'));
  const metadata={main_module:'worker.mjs',compatibility_date:'2026-12-31',compatibility_flags:['nodejs_compat'],bindings,logpush:false,observability:{enabled:false}};
- const form=new FormData();form.append('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}));form.append('worker.mjs',new Blob([source],{type:'application/javascript+module'}),'worker.mjs');
- await api('PUT','/'+NAME,form);
+ await api('PUT','/'+NAME,workerMultipart(source,metadata));
 }
 async function request(method,path,body,credential=null,{proof=true,origin=ORIGIN}={}){
  const response=await fetch(HOST+path,{method,headers:{origin,'User-Agent':'Mozilla/5.0 (compatible; ZerefPrivateBrainDeployment/1.0)',...proof?{'x-zeref-proof':proofToken}:{},...credential?{authorization:'Bearer '+credential}:{},...body!==undefined?{'content-type':'application/json'}:{}},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
@@ -94,10 +94,10 @@ try{
  for(const c of [first,second]){const del=await request('DELETE','/v1/session',{confirm:true},c);assert.equal(del.status,200);assert.equal(del.data.activeRecordAbsent,true);assert.equal((await request('GET','/v1/ledger',undefined,c)).status,401);}
  passed=true;
 }catch(err){
- receipt('failed',{at:stage,code:/^[A-Z_0-9]+$/.test(err?.message||'')?err.message:'ASSERTION_OR_NETWORK_FAILURE',providerCodes:err?.providerCodes||[]});
- if(stage==='inventory'&&[401,403].includes(err?.httpStatus)){
+ receipt('failed',{at:stage,code:/^[A-Z_0-9]+$/.test(err?.message||'')?err.message:'ASSERTION_OR_NETWORK_FAILURE',providerCodes:err?.providerCodes||[],responseFormat:err?.responseFormat||null,parsedJson:err?.parsedJson??null,challenge:err?.challenge===true});
+ if((stage==='inventory'||stage==='stage-private-probe')&&[401,403].includes(err?.httpStatus)){
   const [user,account]=await Promise.all([verifyCloudflareToken('/user/tokens/verify'),verifyCloudflareToken('/accounts/'+ACCOUNT+'/tokens/verify')]);
-  receipt('token-diagnostic',{user,account,inventoryAuthorized:false});
+  receipt('token-diagnostic',{user,account,inventoryAuthorized:stage==='stage-private-probe'});
  }
 }
 finally{
