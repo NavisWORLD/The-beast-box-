@@ -7,7 +7,11 @@ import {makeAzureIO} from './zeref-private-brain-worker.mjs';
 const ACCOUNT='d0c8eb357d314089477aa141219a77f1';
 const NAME='zeref-private-brain', HOST='https://zeref-private-brain.pheras-king.workers.dev';
 const ORIGIN='https://navisworld.github.io';
-const run=process.env.GITHUB_RUN_ID, token=process.env.CLOUDFLARE_API_TOKEN;
+const run=process.env.GITHUB_RUN_ID, rawToken=String(process.env.CLOUDFLARE_API_TOKEN||'');
+// Normalize accidental copy/paste of whitespace or the Authorization prefix.
+// Never output token length, value, or header; provider codes only.
+const trimmedToken=rawToken.trim(),hadBearerPrefix=/^Bearer\s+/i.test(trimmedToken);
+const token=trimmedToken.replace(/^Bearer\s+/i,'').trim();
 const providedSigner=process.env.BEASTBOX_CLOUD_AUTH_SECRET;
 const signerRequested=process.env.PRIVATE_BRAIN_USE_CONFIGURED_SIGNER==='true';
 const configuredSigner=signerRequested&&typeof providedSigner==='string'&&providedSigner.length>=32;
@@ -22,7 +26,7 @@ if(process.env.GITHUB_REF!=='refs/heads/main'||!/^\d{5,20}$/.test(run||'')||proc
 let cfg;
 try{cfg=primaryStorageConfig(process.env);}catch{}
 const presence={cloudflare:!!token,stableSigner:typeof signer==='string'&&signer.length>=32,azure:!!cfg,accountMatches:!process.env.CLOUDFLARE_ACCOUNT_ID||process.env.CLOUDFLARE_ACCOUNT_ID===ACCOUNT};
-receipt('credential-presence',{...presence,signerSource:configuredSigner?'configured':'generated-first-install'});
+receipt('credential-presence',{...presence,signerSource:configuredSigner?'configured':'generated-first-install',tokenNormalized:rawToken!==token});
 if(!Object.values(presence).every(Boolean)){process.exitCode=1;throw Error('DEPLOY_CREDENTIALS_MISSING_OR_MISMATCHED');}
 const secretNames=['AZURE_STORAGE_ACCOUNT_KEY','AZURE_STORAGE_CONNECTION_STRING','AZURE_STORAGE_SAS_TOKEN','AZURE_STORAGE_CONTAINER_SAS_TOKEN','AZURE_STORAGE_CONTAINER_SAS_URL'];
 const source=await readFile(process.argv[2],'utf8');
@@ -32,8 +36,18 @@ const apiBase='https://api.cloudflare.com/client/v4/accounts/'+ACCOUNT+'/workers
 async function api(method,path,body){
  const r=await fetch(apiBase+path,{method,headers:{authorization:'Bearer '+token,...body instanceof FormData?{}:body?{'content-type':'application/json'}:{}},body:body instanceof FormData?body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
  let j;try{j=await r.json();}catch{}
- if(!r.ok||j?.success!==true)throw Error('CLOUDFLARE_'+method+'_'+r.status);
+ if(!r.ok||j?.success!==true)throw Object.assign(Error('CLOUDFLARE_'+method+'_'+r.status),{httpStatus:r.status,providerCodes:Array.isArray(j?.errors)?j.errors.map(e=>e?.code).filter(Number.isSafeInteger).slice(0,5):[]});
  return j.result;
+}
+// A denied inventory read can mean the token is invalid/expired or valid
+// but lacks Worker permissions. Verify read-only in both token namespaces;
+// never fetch token details or report the response body, ID, or credential.
+async function verifyCloudflareToken(path){
+ try{
+  const response=await fetch('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(12000)});
+  let j;try{j=await response.json();}catch{}
+  return {status:response.status,active:response.ok&&j?.success===true&&j?.result?.status==='active',codes:Array.isArray(j?.errors)?j.errors.map(e=>e?.code).filter(Number.isSafeInteger).slice(0,5):[]};
+ }catch{return {status:null,active:false,codes:[]};}
 }
 const binding=(name,text,type='plain_text')=>({type,name,text});
 const limits=[
@@ -79,7 +93,13 @@ try{
  stage='proof-erase';
  for(const c of [first,second]){const del=await request('DELETE','/v1/session',{confirm:true},c);assert.equal(del.status,200);assert.equal(del.data.activeRecordAbsent,true);assert.equal((await request('GET','/v1/ledger',undefined,c)).status,401);}
  passed=true;
-}catch(err){receipt('failed',{at:stage,code:/^[A-Z_0-9]+$/.test(err?.message||'')?err.message:'ASSERTION_OR_NETWORK_FAILURE'});}
+}catch(err){
+ receipt('failed',{at:stage,code:/^[A-Z_0-9]+$/.test(err?.message||'')?err.message:'ASSERTION_OR_NETWORK_FAILURE',providerCodes:err?.providerCodes||[]});
+ if(stage==='inventory'&&[401,403].includes(err?.httpStatus)){
+  const [user,account]=await Promise.all([verifyCloudflareToken('/user/tokens/verify'),verifyCloudflareToken('/accounts/'+ACCOUNT+'/tokens/verify')]);
+  receipt('token-diagnostic',{user,account,inventoryAuthorized:false});
+ }
+}
 finally{
  if(staged){try{const io=makeAzureIO(process.env);for(const name of await listBlobs(cfg,scope+'/',{max:10})){if(!name.startsWith(scope+'/'))throw Error();const record=await io.get(name);if(record)await io.delete(name,{ifMatch:record.etag});}clean=(await listBlobs(cfg,scope+'/',{max:10})).length===0;}catch{}}
 }
