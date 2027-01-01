@@ -9,9 +9,11 @@ const NAME='zeref-private-brain', HOST='https://zeref-private-brain.pheras-king.
 const ORIGIN='https://navisworld.github.io';
 const run=process.env.GITHUB_RUN_ID, token=process.env.CLOUDFLARE_API_TOKEN;
 const providedSigner=process.env.BEASTBOX_CLOUD_AUTH_SECRET;
-const configuredSigner=typeof providedSigner==='string'&&providedSigner.length>=32;
+const signerRequested=process.env.PRIVATE_BRAIN_USE_CONFIGURED_SIGNER==='true';
+const configuredSigner=signerRequested&&typeof providedSigner==='string'&&providedSigner.length>=32;
+if(signerRequested&&!configuredSigner)throw Error('CONFIGURED_SIGNER_MISSING_OR_TOO_SHORT');
 // New install only: create a stable, cryptographically random Worker secret
-// if the admin did not supply one. Never print it. The inventory gate below
+// by default. An admin can explicitly select a separately generated private signer. Never print it. The inventory gate below
 // refuses all existing Workers; future reviewed updates must inherit this binding,
 // not rotate it or generate another signer for existing identities.
 const signer=configuredSigner?providedSigner:randomBytes(32).toString('hex');
