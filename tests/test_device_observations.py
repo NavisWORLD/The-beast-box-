@@ -57,7 +57,8 @@ def test_bounded_envelope_has_provenance_and_no_raw_media():
     lambda p: p["observations"][1].update({"audio": "waveform"}),
     lambda p: p["observations"][1].update({"text": "x" * 241}),
     lambda p: p["observations"][0].update({"timestamp": "2024-01-01T00:00:00Z"}),
-    lambda p: p["observations"][0].update({"timestamp": "2027-01-01T00:00:00Z"}),
+    # Relative to the fresh fixture, not a calendar date that can become valid.
+    lambda p: p["observations"][0].update({"timestamp": (datetime.fromisoformat(p["observations"][0]["timestamp"]) + timedelta(days=1)).isoformat()}),
     lambda p: p["observations"][1].update({"timestamp": "2026-09-21T04:12:10"}),
 ])
 def test_rejects_unconsented_bogus_media_stale_and_unbounded(change):
