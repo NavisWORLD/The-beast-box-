@@ -1,0 +1,139 @@
+{
+  "schema": "zeref-self-study-semantic-audit/v1",
+  "source_run": 53237641119,
+  "source_commit": "096af90a5dfcab50e91bb3db351f38200d229031",
+  "base_commit": "af97946ffb612ef4f8169fb11f2eb04414695f21",
+  "retained": 6,
+  "deferred": 8,
+  "prior_rows": 15,
+  "final_rows": 21,
+  "production_weights_changed": false,
+  "rows": [
+    {
+      "prompt": "What does call mean?",
+      "assistant": "To call is to reach out with one's voice.",
+      "origin": "https://en.wiktionary.org/wiki/call",
+      "source_excerpt": "The word call means To reach out with one's voice . To request , summon , or beckon.",
+      "row_candidate_sha256": "aa8355f84dba8b01e08a1651b1a743a68c6a1eec2370ab9bb2a88bfa73f667cf",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    },
+    {
+      "prompt": "What does cave mean?",
+      "assistant": "The cave is large, naturally-occurring cavity formed underground or.",
+      "origin": "https://en.wiktionary.org/wiki/cave",
+      "source_excerpt": "The word cave means A large, naturally-occurring cavity formed underground or in the face of a cliff or a hillside.",
+      "row_candidate_sha256": "bf9bfda184afa165c6569013e0a850132cba7925e4db2a1790e8882556ee39d3",
+      "decision": "defer",
+      "reason": "truncated dangling conjunction"
+    },
+    {
+      "prompt": "What does dried mean?",
+      "assistant": "The dried is without water or moisture.",
+      "origin": "https://en.wiktionary.org/wiki/dried",
+      "source_excerpt": "The word dried means Without water or moisture , said of something that has previously been wet or moist; resulting from the process of drying.",
+      "row_candidate_sha256": "5fedc1117c31545cc0e1089be885b8de67646df7eeb4699c16f74e2bf1e0f9c7",
+      "decision": "defer",
+      "reason": "malformed adjective definition"
+    },
+    {
+      "prompt": "What does year mean?",
+      "assistant": "The year is a period of time akin.",
+      "origin": "https://en.wiktionary.org/wiki/year",
+      "source_excerpt": "The word year means A period of time akin to the time taken for the Earth to undergo a full cycle of seasons.",
+      "row_candidate_sha256": "85c8c4aa26b13339b5068afda1224cfed9c21c059a717a78a2f2a643576d9fbe",
+      "decision": "defer",
+      "reason": "truncated missing defining duration"
+    },
+    {
+      "prompt": "What does people mean?",
+      "assistant": "The people is persons forming or belonging.",
+      "origin": "https://en.wiktionary.org/wiki/people",
+      "source_excerpt": "The word people means Persons forming or belonging to a particular group, such as a nation , class , ethnic group, country , family , etc.",
+      "row_candidate_sha256": "0fa8cd81c16576ccf4bf81f3c36d832aaaa914218de8f1f237c94c4043f7d569",
+      "decision": "defer",
+      "reason": "truncated dangling verb"
+    },
+    {
+      "prompt": "What does first mean?",
+      "assistant": "The first is preceding all others.",
+      "origin": "https://en.wiktionary.org/wiki/first",
+      "source_excerpt": "The word first means Preceding all others of a series or kind; the ordinal of one; earliest.",
+      "row_candidate_sha256": "dc942050c4ea606a147c54d98dfafb3cb3de6d114fa8d9a7a77e0943da0d28d3",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    },
+    {
+      "prompt": "What does fly mean?",
+      "assistant": "The fly is any insect of the order diptera.",
+      "origin": "https://en.wiktionary.org/wiki/fly",
+      "source_excerpt": "The word fly means Any insect of the order Diptera ; characterized by having two wings (except for some wingless species), also called true flies.",
+      "row_candidate_sha256": "a89620626fd66e5507c8e24c2e0edab82d12428ad7befe70f025d6f3b251e94d",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    },
+    {
+      "prompt": "What does several mean?",
+      "assistant": "Several means Separate, distinct, or particular.",
+      "origin": "https://en.wiktionary.org/wiki/several",
+      "source_excerpt": "The word several means Separate , distinct ; particular.",
+      "row_candidate_sha256": "3f5c73160df33e38de710051fda1d83b147d0bb357e899e61978529d7769cea6",
+      "decision": "defer",
+      "reason": "uncommon sense only; everyday quantity not covered"
+    },
+    {
+      "prompt": "What does sentences mean?",
+      "assistant": "The sentences is the decision or judgement.",
+      "origin": "https://en.wiktionary.org/wiki/sentence",
+      "source_excerpt": "The word sentences means The decision or judgement of a jury or court; a verdict.",
+      "row_candidate_sha256": "8392674ec3152cbfb08359142150c3c276fd5c503f5ec7f57847942c786639c5",
+      "decision": "defer",
+      "reason": "narrow legal sense with malformed number agreement"
+    },
+    {
+      "prompt": "What does butterfly mean?",
+      "assistant": "The butterfly is a flying insect of the order lepidoptera.",
+      "origin": "https://en.wiktionary.org/wiki/butterfly",
+      "source_excerpt": "The word butterfly means A flying insect of the order Lepidoptera , distinguished from moths by their diurnal activity and generally brighter colouring.",
+      "row_candidate_sha256": "9f428c4661ffbe715021c84bf3dfdef5395a47c1fa2b6062e29354ac2573e0db",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    },
+    {
+      "prompt": "What does becomes mean?",
+      "assistant": "The becomes is word \"teach\" in the original sentence means.",
+      "origin": "https://en.wiktionary.org/wiki/become",
+      "source_excerpt": "The word becomes means begin to be ; turn into.",
+      "row_candidate_sha256": "a374a8ab1a5ada45bf09ff02133ac830cf506d00697d068e9ff470041c6c584a",
+      "decision": "defer",
+      "reason": "wrong target word and incomplete answer"
+    },
+    {
+      "prompt": "What does after mean?",
+      "assistant": "The word after refers to something that is behind or later in time, following something else.",
+      "origin": "https://en.wiktionary.org/wiki/after",
+      "source_excerpt": "The word after means Behind ; later in time; following.",
+      "row_candidate_sha256": "e3ce1607188dd2c4c2acd7ec9c93bf4359112b9310f3e95f2c2c887e4acf3f37",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    },
+    {
+      "prompt": "What does earth mean?",
+      "assistant": "The earth is any general rock -based material.",
+      "origin": "https://en.wiktionary.org/wiki/earth",
+      "source_excerpt": "The word earth means Any general rock -based material.",
+      "row_candidate_sha256": "70404cbd4f48702caf103c329c780a267f287050eef72fdcabc9b31385d281f8",
+      "decision": "defer",
+      "reason": "narrow material sense with malformed phrasing; defer until sense clarified"
+    },
+    {
+      "prompt": "What does make mean?",
+      "assistant": "The word make means to create or produce something.",
+      "origin": "https://en.wiktionary.org/wiki/make",
+      "source_excerpt": "The word make means To create . To build , construct , produce , or originate.",
+      "row_candidate_sha256": "fd8c44a21729fe4f5f5e9c1abc4625f702842fb1abaa82ed313cb541306b8574",
+      "decision": "retain_exact",
+      "reason": "complete and supported by recorded excerpt"
+    }
+  ]
+}
