@@ -1024,8 +1024,10 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   # TAUGHT rows keep full fresh weight, everything else weight 1.
   chat_weights=torch.tensor([row_fresh_weight(r,fresh_weight) for r in chat_pool],dtype=torch.float)
  # Actual encoded pool and sampler weights, distinct from the JSONL join receipt.
- from zeref_lesson_dose import Exposure
- exposure=Exposure(chat_pool,chat_weights)
+ from zeref_lesson_dose import Exposure, recall_feedback
+ recall=recall_feedback(CHAT_MIX.with_name("prior-recollection.json"),Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+ exposure=Exposure(chat_pool,chat_weights,recall=recall)
+ print("ZEREF_006_RECALL_FEEDBACK="+json.dumps({**recall,"eligible":sorted(exposure.recall_rows)},sort_keys=True),flush=True)
  study_pool={}
  for _sr in chat_pool:
   _key=_sr.get("study_source_row_sha256")
@@ -1076,7 +1078,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
    else:
     cb=[chat_pool[int(torch.randint(len(chat_pool),(1,),generator=g))] for _ in range(chat_pb)]
    if chat_weights is not None and fresh_weight>=20:
-    cb=exposure.reserve(cb)
+    cb=exposure.reserve(cb,n+1)
    batch+=cb
    for r in cb:src[r.get("source","chat")]+=1
   if PRETRAIN_POOL and pre_pb>0:
@@ -1136,6 +1138,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   cond,dropped,cloud_vision_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-cloud-vision-grounding-002")
   cond,dropped,teacher_instruction_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-teacher-instruction-binding-001")
   cond,dropped,public_training_rows=mask_concept_conditions(batch,cond,dropped,source="zeref-public-training-001")
+  # A verified prior miss uses the original plain-text row, in the same
+  # batch, with unrelated virtual conditions absent. No source is re-labelled.
+  if any(r.get("recall_rehearsal") is True for r in batch):
+   _recall_mask_rows=[dict(r,source="recall-rehearsal") if r.get("recall_rehearsal") is True else r for r in batch]
+   cond,dropped,_=mask_concept_conditions(_recall_mask_rows,cond,dropped,source="recall-rehearsal")
   if LOSS_WEIGHTING=="row" and not LENGTH_GROUPING:raise ValueError("row loss weighting needs ZEREF_006_LENGTH_GROUPING=1")
   if not LENGTH_GROUPING:  # exact old path: one batch padded to its longest row
    out=model(x,targets=y,attention_mask=m,**({} if cond is None else {"condition54":cond}));loss=out["loss"]

@@ -32,6 +32,14 @@ class PublicRecollectionTests(unittest.TestCase):
             self.assertEqual(self.d["summary"]["candidate"][arm]["all"],
                              {"hits":0,"planned":15,"scored":15,"rate":0})
 
+    def test_actual_public_receipt_reconnects_only_taught_source_identities(self):
+        from zeref_lesson_dose import recall_feedback
+        result = recall_feedback(FIXTURE, {"training_steps":59504,"checkpoint_sha256":CHECKPOINT})
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(set(result["targets"]),{x["source_row_sha256"] for x in self.d["plan"]["taught"]})
+        self.assertFalse(set(result["targets"]) & {x["source_row_sha256"] for x in self.d["plan"]["control"]})
+        self.assertNotIn("raw_receipt_json",result)
+
     def test_reject_wrong_pin_or_source(self):
         for patch in ({"pin":56304},{"checkpoint":"0"*64},{"run":"52603492396"},
                       {"attempt":"2"},{"artifact_sha":"bad"}):

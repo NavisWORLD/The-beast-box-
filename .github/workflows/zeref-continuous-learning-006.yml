@@ -53,6 +53,9 @@ on:
       - 'scripts/zeref_english_clarity.py'
       - 'scripts/zeref_study_recollection.py'
       - 'scripts/zeref_public_recollection.py'
+      - 'scripts/zeref_lesson_dose.py'
+      - 'scripts/zeref_study_quality.py'
+      - 'tests/test_zeref_lesson_dose.py'
       - 'tests/test_zeref_public_recollection.py'
       - 'evidence/zeref-recollection-pins/**'
       - 'scripts/zeref_talk_repair*.py'
@@ -479,6 +482,21 @@ jobs:
             printf '%s\n' '{"schema":"zeref-006-self-study-join/v1","status":"transport_unavailable","rows":[]}' > "$receipt"
             echo 'ZEREF_SELF_STUDY_TRANSPORT_UNAVAILABLE (existing training continues)'
           fi
+      - name: Read exact prior native recollection receipt for corrective rehearsal
+        run: |
+          set -Eeuo pipefail
+          out=build/zeref-006/prior-recollection.json
+          pin="$(python -c 'import json;print(json.load(open("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))["checkpoint_sha256"])')"
+          if [[ "$pin" =~ ^[0-9a-f]{64}$ ]] \
+            && commit="$(gh api "repos/${{ github.repository }}/git/ref/heads/zeref-recollection-data" --jq .object.sha)" \
+            && [[ "$commit" =~ ^[0-9a-f]{40}$ ]] \
+            && git fetch --depth=1 --no-tags origin "$commit" \
+            && git show "$commit:evidence/zeref-recollection-pins/$pin.json" > "$out"; then
+            echo "ZEREF_RECALL_FEEDBACK_SOURCE=$commit pin=$pin"
+          else
+            rm -f "$out"
+            echo "ZEREF_RECALL_FEEDBACK_ABSENT (unchanged training)"
+          fi
       - name: Free pretraining slice (TinyStories past the first 50k, CDLA-Sharing-1.0, rotated per run)
         run: |
           set -Eeuo pipefail
@@ -708,7 +726,7 @@ jobs:
                    build/zeref-006/chat-mix.prejoin-heldout-screen.json build/zeref-006/chat-mix.heldout-screen.json \
                    build/zeref-006/pretrain-slice.jsonl build/zeref-006/spark-ticks.jsonl build/zeref-006/recorded-archive.bin \
                    build/zeref-006/english-mix.json build/zeref-006/self-learn-join.json \
-                   build/zeref-006/self-study-join.json \
+                   build/zeref-006/self-study-join.json build/zeref-006/prior-recollection.json \
                    build/zeref-006/public-14k-receipt.json build/zeref-006/train-env.sh \
                    build/zeref-006/run-phase.sh build/zeref-006/trainer.log \
                    build/zeref-006/growth build/public-14k \
@@ -1230,9 +1248,10 @@ jobs:
           python -m unittest discover -s tests -p test_zeref_exact_instruct_growth.py
           python -m unittest discover -s tests -p test_zeref_public_training.py
           python -m unittest discover -s tests -p test_zeref_self_study_join.py
+          python -m unittest discover -s tests -p test_zeref_lesson_dose.py
           python -m py_compile scripts/zeref_continuation_006.py scripts/zeref_round_recovery.py scripts/zeref_resume_parent.py scripts/zeref_served_shape.py scripts/zeref_chat_corpus.py scripts/zeref_promotion_rule.py scripts/zeref_growth_rollback.py scripts/zeref_parallel_aggregate.py
           python -m pip install --quiet pytest
-          python -m pytest tests/test_zeref_growth_torch.py -q
+          python -m pytest tests/test_zeref_growth_torch.py tests/test_zeref_study_quality.py tests/test_zeref_self_study_training.py -q
           python -m pytest tests/test_zeref_teacher_correction_pack.py tests/test_zeref_educational_screen.py -q
           python -m pytest tests/test_recorded_cond62_training.py tests/test_cond_cluster_pairing.py tests/test_zeref_archive_synapse.py -q
       - run: python -m unittest discover -s tests -p test_zeref_study_recollection.py
