@@ -376,7 +376,17 @@ def test_cli_bad_study_event_writes_nothing(tmp_path):
     assert not out.exists()
 
 
-def test_loop_field_overrides_default_is_byte_identical():
+def test_loop_field_overrides_default_is_byte_identical(monkeypatch):
+    # Compare the two paths at an identical instant, not across a real
+    # wall-clock second boundary. Production timestamps stay untouched.
+    from datetime import datetime, timezone
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 2, 0, 0, 0, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(A, "datetime", FixedDatetime)
     r1, _ = A.run_cycle(A.initial_state(), study_event=EVENT)
     r2, _ = A.run_cycle(A.initial_state(), study_event=EVENT,
                         field_overrides=None)

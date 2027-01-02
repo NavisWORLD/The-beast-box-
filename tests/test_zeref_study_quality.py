@@ -109,3 +109,11 @@ def test_dictionary_recovers_common_sense_after_specialist_collision():
     result=fetch_abstract("What does petal mean?", opener=opener)
     assert result["source"]=="Wiktionary" and "flower" in result["abstract"]
     assert "labia" not in result["abstract"]
+
+
+def test_c137_reject_wrong_definition_without_rewriting_history():
+    from zeref_study_quality import usable_recovery_definition
+    assert not usable_recovery_definition("becomes", 'The becomes is word "teach" in the original sentence means.', "The word becomes means begin to be ; turn into.")
+    assert not usable_recovery_definition("snout", "The snout of a pig is long and projecting.", "The word snout means The long, projecting nose, mouth, and jaw of a beast.")
+    assert usable_recovery_definition("snout", "The snout is the projecting nose and jaw of an animal.", "The word snout means The long, projecting nose, mouth, and jaw of a beast.")
+    assert usable_recovery_definition("caterpillar", "The caterpillar is the larva of a butterfly or moth.", "The word caterpillar means The larva of a butterfly or moth; leafworm.")

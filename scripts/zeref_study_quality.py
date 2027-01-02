@@ -150,7 +150,14 @@ def usable_recovery_source(topic: str, source: str, question: str = "") -> bool:
 def usable_recovery_definition(topic: str, answer: str, source: str, question: str = "") -> bool:
     if not usable_recovery_source(topic, source, question):
         return False
-    if _DANGLING.search(str(answer or "").strip()):
+    # C137 exposed two teacher-PASS rows whose stated definitions do not
+    # match the admitted source. Preserve old receipts; screen future reads.
+    answer = str(answer or "").strip()
+    if re.search(r"\bin the original sentence means\b", answer, re.I):
+        return False
+    if _topic_words(topic) == "snout" and not re.search(r"\b(?:nose|mouth|jaw|muzzle)\b", answer, re.I):
+        return False
+    if _DANGLING.search(answer):
         return False
     if re.search(r"\b(?:the|a)\s+(?:commonly|widely)\s+cultivated\s+species\s*[.!?]$", answer, re.I):
         return False

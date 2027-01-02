@@ -1,6 +1,10 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
-from scripts.zeref_lesson_dose import Exposure, link
+from scripts.zeref_lesson_dose import Exposure, link, recall_feedback
 
 
 class DoseTest(unittest.TestCase):
@@ -27,6 +31,46 @@ class DoseTest(unittest.TestCase):
         self.assertEqual(exposure.reserve(ordinary), ordinary)
         with self.assertRaises(ValueError):
             Exposure([pool[0], pool[0]], None)
+
+    def test_verified_miss_reuses_only_existing_study_row_within_budget(self):
+        def sample(i):
+            src = "zeref-self-study-taught"
+            row = dict(source=src, label="TAUGHT", user=f"Item {i}", assistant="A definition",
+                       origin="https://en.wiktionary.org/wiki/test", license="CC-BY-SA-4.0")
+            entry = {"source": src}
+            link(row, entry, hex(i)[2:].zfill(64))
+            return entry
+        pool = list(map(sample, range(3)))
+        h = pool[1]["study_source_row_sha256"]
+        e = Exposure(pool, [20]*3, {"status":"verified","targets":[h,"a"*64],"receipt_sha256":"b"*64})
+        empty = [{} for _ in range(15)]
+        for step in range(1,81):
+            batch = e.reserve(empty, step)
+            self.assertEqual(len(batch),15)
+            tagged = [r for r in batch if r.get("recall_rehearsal")]
+            if tagged:
+                self.assertEqual(tagged[0]["study_source_row_sha256"],h)
+                self.assertEqual(len(tagged),1)
+            if step != 1:  # failed batch does not consume a rehearsal
+                e.commit(step,batch)
+        self.assertEqual(e.recall_counts[h],8)
+        receipt=e.receipt(32)["recall_rehearsal"]
+        self.assertEqual(receipt["kept"][h],7)
+        self.assertEqual(receipt["evaluation_prompts_added"],0)
+        self.assertEqual(receipt["eligible_source_rows"],[h])
+        self.assertFalse(any(r.get("recall_rehearsal") for r in pool))
+
+    def test_wrong_pin_or_tampered_receipt_never_enters_replay(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"receipt.json"
+            pin={"training_steps":62064,"checkpoint_sha256":"a"*64}
+            self.assertEqual(recall_feedback(p,pin)["targets"],[])
+            p.write_text(json.dumps({"schema":"zeref-public-recollection/v1","pin_step":62063,
+                                    "checkpoint_sha256":"a"*64}))
+            self.assertEqual(recall_feedback(p,pin)["status"],"stale_or_mismatched")
+            p.write_text(json.dumps({"schema":"zeref-public-recollection/v1","pin_step":62064,
+                                    "checkpoint_sha256":"a"*64,"raw_receipt_json":"{}","raw_receipt_sha256":"b"*64}))
+            self.assertEqual(recall_feedback(p,pin)["status"],"invalid")
 
     def test_same_copy_is_never_reserved_and_sampled_twice(self):
         row = dict(source="zeref-talk-copy-shape", user="Remember the word.",
