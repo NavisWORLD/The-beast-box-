@@ -165,7 +165,7 @@ def run(a,locked):
  _,summary['shuffled_targets']=phase('shuffled_targets',zero,old,ACQUIRE,SEED,old_projection,0,n0,shuffled=True)
  acquired,summary['matched_source']=phase('matched_source',zero,old,ACQUIRE,SEED,old_projection,0,n0)
  learned,summary['new_source']=phase('new_source',acquired,new,WASH,SEED+1,whole_projection,n0,n1,parent_head=summary['matched_source']['receipt']['chain_head'])
- _,summary['later_source']=phase('later_source',learned,later,WASH,SEED+2,whole_projection,n1,n2,parent_head=summary['new_source']['receipt']['chain_head'])
+ final_params,summary['later_source']=phase('later_source',learned,later,WASH,SEED+2,whole_projection,n1,n2,parent_head=summary['new_source']['receipt']['chain_head'])
  def hits(stage,role,panel):
   return {r['prompt'] for r in json.loads((a.out/(stage+'-native.json')).read_text()) if r['role']==role and r['panel']==panel and r['exact']}
  out={}
@@ -184,7 +184,16 @@ def run(a,locked):
  summary['criteria']=out
  summary.update(base_hash=parameter_hash(m),disk_hash_unchanged=hash_file(a.checkpoint/'model.safetensors')==PIN,production_changed=False,independent_native_weight_recall=False,route_proposal_eligible=False)
  assert summary['base_hash']==full and summary['disk_hash_unchanged']
+ dump(a.out/'summary.json',summary)
+ if a.candidate_out is not None:
+  if not summary['criteria']['semantic_met']:raise RuntimeError('candidate export refused: scientific gate')
+  from safetensors.torch import save_file
+  a.candidate_out.mkdir(parents=True,exist_ok=False)
+  tensors={'carrier':final_params[0].detach().cpu().contiguous(),'bias':final_params[1].detach().cpu().contiguous(),'projector':whole_projection[0].cpu().contiguous(),'dual':whole_projection[1].cpu().contiguous()}
+  path=a.candidate_out/'association.safetensors';save_file(tensors,str(path))
+  meta=dict(schema='cst-staged-association-candidate/v1',scope='owner',label='TAUGHT',base_checkpoint_sha256=PIN,base_parameter_hash=full,source_sha256=locked['source_sha256'],support_sha256=digest,carrier_sha256=hash_file(path),shapes={k:list(v.shape) for k,v in tensors.items()},criteria=summary['criteria'],production_routed=False,independent_native_weight_recall=False)
+  dump(a.candidate_out/'association-manifest.json',meta)
  dump(a.out/'summary.json',summary);print('STAGED_FINAL',json.dumps(summary),flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--corpus',type=Path,required=True);p.add_argument('--oracle',type=Path,required=True);p.add_argument('--locked',type=Path,required=True);p.add_argument('--checkpoint',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();locked=plan(a.source,a.corpus,a.oracle);assert locked==json.loads(a.locked.read_text());a.out.mkdir(parents=True,exist_ok=False);run(a,locked)
+ p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--corpus',type=Path,required=True);p.add_argument('--oracle',type=Path,required=True);p.add_argument('--locked',type=Path,required=True);p.add_argument('--checkpoint',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--candidate-out',type=Path);a=p.parse_args();locked=plan(a.source,a.corpus,a.oracle);assert locked==json.loads(a.locked.read_text());a.out.mkdir(parents=True,exist_ok=False);run(a,locked)
 
