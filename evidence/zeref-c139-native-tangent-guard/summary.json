@@ -1,0 +1,162 @@
+{
+  "anchor_count": 30,
+  "baseline": {
+    "anchor_kl_max": 1.1602136140709263e-08,
+    "anchor_kl_mean": 1.3060303949430363e-09,
+    "block_displacement_norm": 0.0,
+    "chat_a": 3.451748850941658,
+    "chat_b": 3.6106162691116332,
+    "ffn_linear_proxy_rms": 0.0,
+    "game_heldout_nll": 0.0030913231561758687,
+    "general_retention": 4.3998332023620605,
+    "native": {
+      "control": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 16
+      }
+    },
+    "parameter_sha256": "45a1dac068a2f26c70570a23db4eeb2d1cc33d0b22c0334a556135dd7bfa2f2b"
+  },
+  "checkpoint_sha256": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "disk_hash_unchanged": true,
+  "full_parameters": 49994832,
+  "maximum_parameters_updated": 1049341,
+  "native_cache_max_error": 0.0,
+  "plan_sha256": "e98c49e7081ed4ad7aeaf6870b1677820eb77027ef387239eabe18b709e8594d",
+  "production_changed": false,
+  "rank_receipt": {
+    "anchor_valid_tokens": 2139,
+    "block_parameter_norm": 27.479169845581055,
+    "block_params": 1049341,
+    "ffn_hidden": 1531,
+    "ffn_weight_norm": 0.042928438633680344,
+    "numerical_rank": 1531,
+    "prior_ffn_acquisition_cap": 0.010732109658420086,
+    "projection_params": 391936,
+    "rank_relative_tolerance": 1e-06,
+    "same_block_acquisition_cap": 6.869792461395264,
+    "source_residual_ratios": {
+      "nullspace": 4.121744154872431e-07,
+      "plain": 1.0,
+      "spectral_tail": 0.12851282954216003
+    },
+    "spectral_captured_energy": 0.9990037895720613,
+    "spectral_rank": 905
+  },
+  "restored_parameter_hash": true,
+  "result": "Preregistered whole-block tangent acquisition did not yield a new exact old query; no delayed retention claim.",
+  "scaled_ffn_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 0,
+    "committed": 192,
+    "measurement": {
+      "anchor_kl_max": 0.4959805905818939,
+      "anchor_kl_mean": 0.23376236855983734,
+      "block_displacement_norm": 6.869786262512207,
+      "chat_a": 3.9281019765138625,
+      "chat_b": 4.061097234487534,
+      "ffn_linear_proxy_rms": 0.35724957626401166,
+      "game_heldout_nll": 0.00405034249914544,
+      "general_retention": 4.084486484527588,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 1,
+          "keywords": 2,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "98e11b842b37c4988bce4dbf09105377037e8706dd8612c433e456259fd510aa"
+    },
+    "tangent_projections": 0
+  },
+  "scaled_spectral_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 192,
+    "committed": 192,
+    "measurement": {
+      "anchor_kl_max": 9.731182944960892e-05,
+      "anchor_kl_mean": 4.251143036526628e-05,
+      "block_displacement_norm": 6.869792461395264,
+      "chat_a": 3.451643580794334,
+      "chat_b": 3.611784921884537,
+      "ffn_linear_proxy_rms": 0.0036602357003444916,
+      "game_heldout_nll": 0.003097105571734054,
+      "general_retention": 4.3433003425598145,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "24479d4c45f9fd1acf8a68603a2e2315151054800b847a3585e50d5ca859ee69"
+    },
+    "tangent_projections": 0
+  },
+  "schema": "zeref-c139-native-tangent-guard/v1",
+  "whole_block_tangent_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 2381,
+    "committed": 26,
+    "measurement": {
+      "anchor_kl_max": 0.0567329041659832,
+      "anchor_kl_mean": 0.02500009909272194,
+      "block_displacement_norm": 1.6854164600372314,
+      "chat_a": 3.5504278647899628,
+      "chat_b": 3.7242212224006654,
+      "ffn_linear_proxy_rms": 0.05945660778824339,
+      "game_heldout_nll": 0.0031993810885718892,
+      "general_retention": 4.294468402862549,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "3bc97528d781d6e9cd670ce4942fd5d48b26078e0108d7d24731e750563182cc"
+    },
+    "tangent_projections": 431
+  }
+}
