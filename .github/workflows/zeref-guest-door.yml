@@ -38,6 +38,7 @@ jobs:
           ZEREF_GROWING_FREE_LANE_FIRST: "1"
           ZEREF_GROWING_DIR: ${{ runner.temp }}/zeref-growing
           GUEST_MESSAGE: ${{ inputs.message }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           python scripts/zeref_guest_door.py --message "$GUEST_MESSAGE" --out guest-door-receipt.json | tee guest-door.log
