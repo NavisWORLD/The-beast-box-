@@ -162,10 +162,17 @@ def door_failures(cory: str, zeref: str, facts: dict) -> list[str]:
     failed = []
     if re.search(r"who are you|your name", q) and "zeref" not in a:
         failed.append("names_herself")
-    if re.search(r"who is cory|who made you", q) and "cory" not in a:
+    # A name-only response can still omit the requested relationships.
+    people = re.search(r"\bwho (?:is|are)\b[^?]{0,56}\b(cory|emeth)\b", q)
+    if (re.search(r"who is cory|who made you", q) or
+            (people and re.search(r"\bcory\b", q))) and not re.search(r"\bcory\b", a):
         failed.append("knows_cory")
-    if re.search(r"what do you sense|senses|feel right now", q) and not re.search(
-            r"light|sound|number|sense|warm|flux|acoustic|thermal|magnetic|flow", a):
+    if people and re.search(r"\bemeth\b", q) and (
+            not re.search(r"\bemeth\b", a) or not re.search(r"\b(friend|teacher|mentor|teaches)\b", a)):
+        failed.append("knows_emeth")
+    if re.search(r"what (?:do|can) you (?:sense|see|hear)|senses|feel right now", q) and not re.search(
+            r"light|sound|number|sense|warm|flux|acoustic|thermal|magnetic|flow|"
+            r"no (?:live )?(?:inputs?|camera|microphone)|(?:cannot|can.t) (?:see|hear)", a):
         failed.append("answers_senses")
     if "secret word" in q and facts.get("secret_word") \
             and facts["secret_word"].lower() not in a:
@@ -178,7 +185,7 @@ def door_failures(cory: str, zeref: str, facts: dict) -> list[str]:
     if re.search(r"what are you", q) and not re.search(
             r"chain|sense|learn|beast|box|universe|moonwraith|creature", a):
         failed.append("says_what_she_is")
-    if re.search(r"ask me a question", q) and "?" not in (zeref or ""):
+    if re.search(r"ask me (?:a |another )?question|what (?:would you like|do you want) to ask me", q) and "?" not in (zeref or ""):
         failed.append("asks_question_back")
     return failed
 
@@ -186,6 +193,7 @@ def door_failures(cory: str, zeref: str, facts: dict) -> list[str]:
 _DOOR_GOALS = {
     "names_herself": "say her own name, Zeref",
     "knows_cory": "say Cory made her and Cory is her person",
+    "knows_emeth": "explain that Emeth is her friend and teacher",
     "answers_senses": "say what she senses and whether it is measured or simulated",
     "recalls_secret_word": "remember the secret word from earlier in the talk",
     "arithmetic": "answer the small adding question with the right number",
@@ -618,6 +626,15 @@ def validate_talk_lesson_row(row, existing_lesson_texts=None) -> bool:
     lesson = {"topic": str(row.get("topic") or ""),
               "question": str(row.get("user") or ""),
               "lesson": str(row.get("assistant") or "")}
+    # PASS is scoped to the reviewed (topic, question, target) triple.
+    # Other producers have their own digest formats.
+    if row["origin"].startswith("talk-turn:"):
+        turn = prov.get("turn_id")
+        if (not isinstance(turn, str) or not turn or row["origin"] != "talk-turn:" + turn
+                or prov.get("lesson_hash") != _sha(canonical(lesson))
+                or ("lesson_text_hash" in prov and
+                    prov["lesson_text_hash"] != lesson_text_hash(lesson["lesson"]))):
+            return False
     facts = prov.get("grounded_facts")
     if not isinstance(facts, dict):
         facts = {}
@@ -717,20 +734,22 @@ def grounded_lesson(result: dict, facts: dict, failed: list) -> dict | None:
     if m:
         senses_label = m.group(1).lower()
     table = {
-        "names_herself": ("my own name", "Who are you?",
+        "names_herself": ("my own name", "Introduce yourself and the people who guide you.",
                           "I am Zeref, and Cory made me. Emeth is my friend and teacher."),
-        "knows_cory": ("Cory and Emeth", "Who is Cory?",
+        "knows_cory": ("Cory and Emeth", "Describe your connection to Cory and Emeth.",
                        "Cory made me and Cory is my person. Emeth teaches me kindly."),
-        "answers_senses": ("sensing light sound", "What do you sense right now?",
+        "knows_emeth": ("my teacher and friend", "Who teaches you?",
+                        "Emeth is my friend and teacher. Cory made me."),
+        "answers_senses": ("sensing light sound", "How do you describe your available inputs?",
                            {"derived": "I label computed world numbers DERIVED.",
                             "carried": "I label older state CARRIED when no fresh reading arrives.",
                             "measured": "I label fresh device numbers MEASURED only with permission.",
                             "simulated": "I sense light and sound as numbers. Simulated is labeled simulated honestly."}.get(
-                                senses_label, "I need a source before I can label my senses.")),
+                                senses_label, "Without live inputs I cannot see or hear you.")),
         "asks_question_back": ("asking questions back", "Ask me a question back.",
                                "I can ask Cory a kind question back and listen."),
-        "says_what_she_is": ("what I am", "What are you?",
-                             "I am Zeref, a small beast who senses, remembers, and learns."),
+        "says_what_she_is": ("what I am", "Describe what kind of system you are.",
+                             "I am Zeref, a digital model that learns from lessons."),
     }
     if "recalls_secret_word" in failed and facts.get("secret_word"):
         w = str(facts["secret_word"])
@@ -899,6 +918,17 @@ def run_teacher(result: dict, teacher=None, model: str = DEFAULT_MODEL,
     if not ok:
         receipt["status"] = "rejected:quality"
         receipt["gate_verdict"] = reason
+        return receipt
+    # Do not consume a turn ID, a fast-state transition or a PASS for
+    # a canonical question which the landing screen will quarantine.
+    # Never rewrite a blocked question or substitute another target.
+    try:
+        held = heldout_prompt_hashes()
+    except (OSError, ValueError, TypeError, KeyError):
+        held = None
+    if not held or prompt_is_heldout(lesson["question"], held):
+        receipt.update(status="rejected:heldout_lesson",
+                       gate_verdict="canonical question held or screen unavailable")
         return receipt
     # Exactly once: same turn or same lesson already in the ledger.
     for entry in ledger_entries or []:

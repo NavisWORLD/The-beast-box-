@@ -317,7 +317,12 @@ def test_duplicate_lesson_text_across_topics_rejected():
     assert not ok and why == "duplicate_lesson_text"
     row = {**POISON_ROWS[1], "assistant": text}
     assert tt.validate_talk_lesson_row(row, [text]) is False
+    # A new answer cannot reuse the poisoned answer's review.
+    assert tt.validate_talk_lesson_row(row, []) is False
+    reviewed = dict(topic=row["topic"], question=row["user"], lesson=text)
+    row["provenance"] = dict(row["provenance"], lesson_hash=tt._sha(tt.canonical(reviewed)))
     assert tt.validate_talk_lesson_row(row, []) is True
+    assert tt.validate_talk_lesson_row(row, [text]) is False
 
 
 def test_run_teacher_rejects_poison_and_duplicate_text():
@@ -471,3 +476,43 @@ def test_recorded_exact_question_quality_and_heldout_reject_whole():
     assert receipt["status"] == "rejected:heldout_exact_question"
     assert receipt["recorded_question_preserved"] is True
     assert "row" not in receipt
+
+
+def test_partial_identity_and_paraphrases_reach_teacher_goals():
+    failures = tt.door_failures("Say your name. Who are Emeth and Cory?", "I am Zeref.", {})
+    assert failures == ["knows_cory", "knows_emeth"]
+    assert not tt.door_failures("Who are Cory and Emeth?",
+                                "Cory made me and Emeth is my teacher.", {})
+    assert tt.door_failures("What can you hear now?", "I remember.", {}) == ["answers_senses"]
+    assert not tt.door_failures("What can you see?", "I cannot see you.", {})
+    assert tt.door_failures("What do you want to ask me?", "Hello.", {}) == ["asks_question_back"]
+
+
+def test_review_does_not_follow_an_edited_target_or_wrong_turn():
+    receipt = tt.run_teacher(RESULT, teacher=fake_teacher_factory(), hebbian_fn=fake_hebbian)
+    row = receipt["row"]
+    assert tt.validate_talk_lesson_row(row)
+    for patch in ({"assistant": "The tree has a woody trunk."}, {"user": "What is a tree?"},
+                  {"topic": "woody trees"}, {"origin": "talk-turn:another"},
+                  {"provenance": dict(row["provenance"], lesson_text_hash="a"*64)}):
+        assert not tt.validate_talk_lesson_row({**row, **patch})
+
+
+def test_canonical_heldout_never_spends_review_or_hebbian(monkeypatch):
+    import hashlib
+    teacher = fake_teacher_factory()
+    block = hashlib.sha256(b"who are you zeref").hexdigest()
+    monkeypatch.setattr(tt, "heldout_prompt_hashes", lambda: {block})
+    receipt = tt.run_teacher(RESULT, teacher=teacher)
+    assert receipt["status"] == "rejected:heldout_lesson"
+    assert len(teacher.calls) == 1
+    assert "row" not in receipt and not receipt["hebbian"]["applied"]
+
+
+def test_grounded_repairs_are_separate_training_material():
+    held = tt.heldout_prompt_hashes()
+    for key in ("names_herself", "knows_cory", "knows_emeth", "answers_senses",
+                "asks_question_back", "says_what_she_is"):
+        candidate = tt.grounded_lesson({}, {}, [key])
+        assert tt.lesson_quality_ok(candidate)[0]
+        assert not tt.prompt_is_heldout(candidate["question"], held)
