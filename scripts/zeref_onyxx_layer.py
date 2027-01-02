@@ -478,7 +478,7 @@ def run_world_spark_bridge(state12, condition54, previous_state=None):
 
 
 def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
-                   study_event_id=None, spark_info=None, qvm_receipt=None):
+                   study_event_id=None, spark_info=None, qvm_receipt=None, execution=None):
     """Advance all seven CNS roles, including verified simulated QVM evidence."""
     if _CNS is None or _MissionState is None:
         raise RuntimeError("CNS controller unavailable: " + str(_CNS_IMPORT_ERROR))
@@ -566,6 +566,9 @@ def run_cns_bridge(state12, previous_state=None, cycle_tick=None,
         "quantum_provenance": quantum_provenance,
     }
     roles = controller.tick(mission, packet)
+    if execution is not None:
+        controller.bind_execution(mission, roles, workers=execution["workers"],
+                                  evidence_refs=execution["evidence_refs"])
     persisted = {
         "schema": "zeref-cns-state/v1",
         "controller": asdict(controller),
@@ -877,6 +880,9 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     caller's state untouched and nothing is appended anywhere.
     """
     new_state = copy.deepcopy(state)
+    from scripts.zeref_state_sync import _bundle, stamp_onyxx_bundle
+    if new_state.get("onyxx_continuity") is not None and _bundle(new_state) is None:
+        raise ValueError("saved Onyxx continuity receipt does not match its bundle")
     onyxx = dict(new_state.get("onyxx") or {})
     last_step = int(onyxx.get("injector_last_step", -1) or -1)
 
@@ -982,10 +988,35 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     # cross-layer projection at the interface.
     her54_state12 = [max(-1.0, min(1.0, float(value)))
                      for value in her54["output_condition54"][:12]]
+    # The roles are fed by actual already-executed stages, not names of
+    # invented background processes. Heartbeat-only ticks do not learn.
+    workers = [
+        {"name": "appetite", "kind": "inline_stage", "status": "completed",
+         "receipt_sha256": record["chain_head"]},
+        {"name": "world_spark", "kind": "inline_stage", "status": "completed",
+         "receipt_sha256": world_spark["state_sha256"]},
+        {"name": "her54", "kind": "inline_stage", "status": "completed",
+         "receipt_sha256": her54["output_state_sha256"]},
+        {"name": "hebbian_study", "kind": "inline_stage",
+         "status": "completed" if record["hebbian"]["applied"] else
+         "no_update" if record["mode"] == "study" else "not_due",
+         "receipt_sha256": record["hebbian"]["weights_sha256"]},
+        {"name": "memory_chain", "kind": "inline_stage", "status": "completed",
+         "receipt_sha256": record["chain_head"]},
+        {"name": "qvm_receipt", "kind": "inline_stage",
+         "status": "completed" if qvm_receipt is not None else "unavailable",
+         "receipt_sha256": _canonical_hash(qvm_receipt) if qvm_receipt else None},
+    ]
+    evidence_refs = [{"chain_head": record["chain_head"]}]
+    if record["mode"] == "study":
+        evidence_refs.append({"study_event_sha256": (record.get("study") or {}).get("event_sha256")})
+    if qvm_receipt:
+        evidence_refs.append({"qvm_receipt_sha256": _canonical_hash(qvm_receipt)})
     cns, cns_state = run_cns_bridge(
         her54_state12, new_state.get("cns_state"),
         cycle_tick=record["tick"], study_event_id=study_evidence_ref,
-        spark_info=world_spark["info"], qvm_receipt=qvm_receipt)
+        spark_info=world_spark["info"], qvm_receipt=qvm_receipt,
+        execution={"workers": workers, "evidence_refs": evidence_refs})
     loop_state["cns_state"] = cns_state
 
     if injector is not None:
@@ -1085,6 +1116,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
     experiment_id = _canonical_hash(experiment_body)
     experiment = {**experiment_body, "experiment_id": experiment_id}
     loop_state["last_experiment_id"] = experiment_id
+    continuity = stamp_onyxx_bundle(loop_state)
 
     published_at = datetime.now(timezone.utc)
     onyxx_record = {
@@ -1101,6 +1133,7 @@ def run_onyxx_cycle(state: dict, study_event: dict | None = None,
         "sampling_temperature": sampling_temperature,
         "her54_feedback_state12_sha256": _canonical_hash(her54_state12),
         "cns": cns,
+        "onyxx_continuity": continuity,
         "experiment": experiment,
         "hebb_spark": record.get("hebb_spark"),
         "spark_signal": spark_signal_block(spark_ticks, spark_now),

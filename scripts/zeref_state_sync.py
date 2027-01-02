@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -46,6 +47,61 @@ def _consumed(side: dict) -> tuple[set, set]:
         if isinstance(payload, dict) and payload.get("study_hash"):
             hashes.add(str(payload["study_hash"]))
     return ids, hashes
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def _anchor(side, tick):
+    """Find the actual existing chain entry, without rewriting that chain."""
+    rows = side.get("ledger") or []
+    for entry in reversed(rows):
+        payload = entry.get("payload") if isinstance(entry, dict) else None
+        if isinstance(payload, dict) and payload.get("tick") == tick:
+            try:
+                expected = _digest({"seq": entry["seq"], "prev": entry["prev"], "payload": payload})
+                if expected == entry.get("hash"):
+                    return expected
+            except (KeyError, ValueError, TypeError):
+                return None
+    return None
+
+
+def _bundle(side):
+    cns = side.get("cns_state") or {}
+    mission = cns.get("mission") or {}
+    controller = cns.get("controller") or {}
+    tick, step = mission.get("current_step"), controller.get("step")
+    if (cns.get("schema") != "zeref-cns-state/v1" or type(tick) is not int
+            or type(step) is not int or not 0 < step <= tick <= int(side.get("tick", 0))
+            or any(side.get(k) is None for k in ONYXX_KEYS)):
+        return None
+    anchor = _anchor(side, tick)
+    if not anchor:
+        return None
+    try:
+        bundle_sha = _digest({k: side[k] for k in ONYXX_KEYS})
+    except (ValueError, TypeError):
+        return None
+    receipt = {"schema": "zeref-onyxx-continuity/v1", "cns_step": step,
+               "cycle_tick": tick, "chain_head": anchor, "bundle_sha256": bundle_sha}
+    saved = side.get("onyxx_continuity")
+    if saved is not None and saved != receipt:
+        return None
+    return receipt
+
+
+def stamp_onyxx_bundle(side):
+    # This is called after all existing cycle outputs and experiment hash have
+    # landed in the same state. No new model state or chain entry is created.
+    side.pop("onyxx_continuity", None)
+    receipt = _bundle(side)
+    if receipt is None:
+        raise ValueError("Onyxx bundle cannot be bound to its actual cycle")
+    side["onyxx_continuity"] = receipt
+    return receipt
 
 
 def merge_states(a: dict | None, b: dict | None) -> dict | None:
@@ -70,10 +126,35 @@ def merge_states(a: dict | None, b: dict | None) -> dict | None:
         "base_tick": int(base_side.get("tick", 0)),
         "source_ticks": sorted(int(s.get("tick", 0)) for s in sides),
     }
-    for s in sides:
+    # Appetite can be the longer lived chain while carrying an older copy
+    # of Onyxx's CNS/HER54/Spark bundle. Keep the latest coherent bundle
+    # from the SAME chain, as a unit, rather than mixing individual epochs.
+    candidates = []
+    for side in sides:
+        receipt = _bundle(side)
+        if receipt and _anchor(base_side, receipt["cycle_tick"]) == receipt["chain_head"]:
+            candidates.append((side, receipt))
+    if candidates:
+        latest, receipt = max(candidates, key=lambda item: (
+            item[1]["cycle_tick"], item[1]["cns_step"], item[0].get("onyxx_continuity") is not None))
         for key in ONYXX_KEYS:
-            if base.get(key) is None and s.get(key) is not None:
-                base[key] = copy.deepcopy(s[key])
+            base[key] = copy.deepcopy(latest[key])
+        base["onyxx_continuity"] = receipt
+        base["onyxx_sync"] = {"status": "coherent_existing_bundle",
+                              "source_tick": int(latest.get("tick", 0)),
+                              "cycle_tick": receipt["cycle_tick"],
+                              "bundle_sha256": receipt["bundle_sha256"]}
+    else:
+        # Historical partial states retain their previous behavior. Do not
+        # claim a verified bundle or import a stamped but invalid bundle.
+        if any(s.get("onyxx_continuity") is not None for s in sides):
+            base["onyxx_sync"] = {"status": "unverified_stamped_bundle_not_imported"}
+        else:
+            for side in sides:
+                for key in ONYXX_KEYS:
+                    if base.get(key) is None and side.get(key) is not None:
+                        base[key] = copy.deepcopy(side[key])
+            base["onyxx_sync"] = {"status": "legacy_partial_or_unanchored"}
     return base
 
 
