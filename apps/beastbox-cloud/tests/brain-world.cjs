@@ -12,9 +12,13 @@ const key='beastbox-companion-session-v1';
 const rooms=['/','/spark/index.html','/beast-cage','/sol-game','/brain-bay','/research','/settings'];
 async function readSession(page){return page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key);}
 async function openSharedChat(page){
- await page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]').click();
+ const launcher=page.locator('button[data-critical-control][aria-controls="beast-chat-overlay"]');
+ await launcher.click(); // Single user click, no retry or forced open.
  const dialog=page.locator('[data-companion-chat-overlay]');
- await expect(dialog).toBeVisible();
+ try{await expect(dialog).toBeVisible();}catch(error){
+  const state=await page.evaluate(()=>({historyMarker:history.state?.beastboxChat||null,ready:document.readyState,launcherExpanded:document.querySelector('[data-beast-chat-launcher]')?.getAttribute('aria-expanded'),launcherDisabled:document.querySelector('[data-beast-chat-launcher]')?.disabled,hostCount:document.querySelectorAll('[data-companion-chat-host]').length,dialogHidden:document.querySelector('[data-companion-chat-overlay]')?.hidden}));
+  console.error('CHAT_OPEN_SINGLE_CLICK_FAILURE',JSON.stringify(state));throw error;
+ }
  return dialog;
 }
 function invariant(session){
