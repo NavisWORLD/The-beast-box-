@@ -1,6 +1,6 @@
 ---
 title: Lessons
-chain_head: 70bbcabd28c392aab6c8024e7b15f465b8bd3337de2a2fbfcc425b208d87d11d
+chain_head: a506d3388bf6262f32f1a2f09415e61a6076c6336a9ec3c06eb7a82f45fc345f
 pin: 61744
 cycle: 136
 checkpoint: 860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3
