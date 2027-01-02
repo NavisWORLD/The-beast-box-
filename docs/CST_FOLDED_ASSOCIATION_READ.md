@@ -1,0 +1,9 @@
+# CST folded association read: residual interface
+
+Cory Shane Davis / Cosmic Synapse Theory.
+
+Existing native RawrphosLM calls the checked owner-only ContextMemoryRead immediately after Hebbian state, before tied output logits. Preserve it unchanged. This shadow additive extension implements the requested residual h_out = h_native + α Rθ(h_native,m). The dense state m consists solely of a learned matrix and gate vector/bias, bound to exact checkpoint and typed TAUGHT source digest by a hash-chained update receipt. No raw lesson strings, prompt lookup, answer token IDs or teacher output are consumed by the inference read. It is bounded by the existing 0.5 relative hidden norm. α=0 returns unchanged hidden object, and exact native text is compared against no-memory calls. Guest access fails even when α=0.
+
+Train using only screened approved source support and public train-only anchors. The native C140 tensors remain frozen; training changes the explicit local sidecar alone. The native output is generated with no teacher and no textual retrieval. Compare matched labels, shuffled labels, alpha-zero, new acquisition after 320 further updates, matched rehearsal and cold-memory reload. Broad teacher-forced NLL uses captured genuine native states to evaluate the exact post-Hebbian residual at each target token; report its distinction from dialogue generation.
+
+The memory is finite-dimensional and bounded; the receipt chain may append without a fixed resident history window. Neither unlimited storage nor no-collapse is asserted. Memory-on results are explicitly **memory-assisted**, not proof of native base-weight recall. The earlier CST-NRCL remains a separate training-time consolidation controller. This experiment is owner-only shadow, not a new default serving path. Any future routing must establish exact checkpoint/permission/consent scope, zero-gain parity, safe persistence/revocation and independently measured behavior.
