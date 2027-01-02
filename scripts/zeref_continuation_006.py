@@ -821,8 +821,11 @@ def grouped_backward(model,batch,y,m,game_n,cond):
   if not bool(torch.isfinite(part)):raise FloatingPointError("Nonfinite Zeref CPU training loss")
   part.backward();total+=float(part.detach())
  return torch.tensor(total)
-def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0,ema_decay=None,dose_tolerance=0.0,selection_chat_a_bar=None):
+def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr=None,min_frac=None,recovery_candidate=None,anchor_mult=1.0,chat_per_batch=None,pretrain_per_batch=None,eval_every=None,fresh_weight=1.0,ema_decay=None,dose_tolerance=0.0,selection_chat_a_bar=None,*,public_assay_replay=(),public_assay_measure=None):
  """Configured bounded AdamW attempts with action-balanced sampling and parent anchor."""
+ public_assay=bool(public_assay_replay) or public_assay_measure is not None
+ if public_assay and (os.environ.get("ZEREF_006_PUBLIC_RETENTION_ASSAY")!="1" or recovery_candidate is not None):
+  raise ValueError("Public retention assay is an isolated direct train_variant call, never recovery or production")
  from collections import defaultdict, Counter
  torch.set_num_threads(training_threads())  # an Engine(..., threads=2) must not leave the update loop at 2
  parent=load_checkpoint(parent_path,load_training_state=True)
@@ -1026,13 +1029,20 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  # Actual encoded pool and sampler weights, distinct from the JSONL join receipt.
  from zeref_lesson_dose import Exposure, recall_feedback
  recall=recall_feedback(CHAT_MIX.with_name("prior-recollection.json"),Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
+ if public_assay and not public_assay_replay:recall={"status":"unavailable","targets":[],"receipt_sha256":None}
  # Explicit shadow candidate only; default production and paired controls unchanged.
- protected_recall=(recovery_candidate==2 and os.environ.get("ZEREF_006_PROTECTED_RECALL_SHADOW")=="1")
- exposure=Exposure(chat_pool,chat_weights,recall=recall,protected=protected_recall)
+ protected_recall=(recovery_candidate==2 and os.environ.get("ZEREF_006_PROTECTED_RECALL_SHADOW")=="1") or bool(public_assay_replay)
+ exposure_pool=list(chat_pool)+list(public_assay_replay)
+ exposure_weights=chat_weights
+ if public_assay_replay:
+  if chat_weights is None:raise ValueError("Public assay requires normal weighted sampler")
+  exposure_weights=list(chat_weights.tolist())+[row_fresh_weight(r,fresh_weight) for r in public_assay_replay]
+ exposure=Exposure(exposure_pool,exposure_weights,recall=recall,protected=protected_recall)
+ if public_assay_replay and not exposure.recall_variants:raise ValueError("Public assay rehearsal lacks verified source variants")
  recall_support=[r for vs in exposure.recall_variants.values() for r in vs]
  print("ZEREF_006_RECALL_FEEDBACK="+json.dumps({**recall,"eligible":sorted(exposure.recall_rows),"plain_reencoded":sorted(exposure.recall_plain_reencoded)},sort_keys=True),flush=True)
  study_pool={}
- for _sr in chat_pool:
+ for _sr in exposure_pool:
   _key=_sr.get("study_source_row_sha256")
   if _key:
    _rec=study_pool.setdefault(_key,{"encoded_repeats":0,"sampling_weight":row_fresh_weight(_sr,fresh_weight) if chat_weights is not None else 1.0})
@@ -1294,6 +1304,11 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
     consider(ce,"ema",lambda:{k:v.clone() for k,v in ema.items()})
     model.load_state_dict(live)
    print("ZEREF_006_INCYCLE_SELECTION="+json.dumps({"step":n+1,"selection_score":c,"lr":opt.param_groups[0]["lr"]}),flush=True)
+ if public_assay_measure is not None:
+  # Terminal and kept measurements are report-only and happen after all
+  # selection decisions; no heldout answer or score may choose a snapshot.
+  public_assay_measure(model,"terminal_raw",attempted,applied)
+  model.train()
  if recovery_candidate is not None and not protected_recall:
   from zeref_round_recovery import save_snapshot
   # Save raw latest weights before the existing best-on-A selection restores an earlier state.
@@ -1309,6 +1324,9 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
   print("ZEREF_006_KEPT_OPTIMIZER="+json.dumps(_resume,sort_keys=True),flush=True)
   logs.append({"kept_optimizer":_resume})
   model.load_state_dict(best[2]);logs.append({"best_in_cycle_step":best[1],"best_in_cycle_applied_steps":best[4],"best_in_cycle_skipped_before_kept":best[1]-best[4],"best_in_cycle_selection_score":best[0],"best_in_cycle_snapshot_kind":best[3],"best_in_cycle_min_selection_score":min_score,"ema_decay":decay,"dose_tolerance":dose_tolerance,"parent_weight_at_kept":ema_parent_weight(decay,best[4]) if best[3]=="ema" else 0.0,"effective_dose":effective_dose(best[4],decay,best[3])})
+ if public_assay_measure is not None:
+  public_assay_measure(model,"kept",best[1] if best is not None else attempted,best[4] if best is not None else applied)
+  model.train()
  if tick_round_start is not None:
   _terminal=STEP_INFO["tick_synapse"]
   if kept_tick_receipt is None:
@@ -1547,6 +1565,7 @@ def split_final_state(parent,selection_bars_actual=None):
   "best_in_cycle":best},sort_keys=True),flush=True)
  return control,cands,(best["selection_score"],best["index"],model,opt,gen,st["logs"],st["skipped"],st["opt_resume"])
 def main(recovery=False):
+ if os.environ.get("ZEREF_006_PUBLIC_RETENTION_ASSAY")=="1":raise ValueError("Public assay cannot use canonical main")
  if recovery and PROTECTED_RECALL_SHADOW:raise ValueError("Shadow candidate cannot enter recovery scoring")
  global UPDATES
  now=time.perf_counter()
