@@ -22,6 +22,7 @@ VISION_PROBE_HASHES = ROOT / "evidence/zeref-vision-grounding-001/heldout-hashes
 CLOUD_VISION_HASHES = ROOT / "evidence/zeref-cloud-vision-grounding-002/heldout-hashes.json"
 INSTRUCTION_BINDING_HASHES = ROOT / "evidence/zeref-teacher-instruction-binding-001/heldout-hashes.json"
 EARTH_GEOMETRY_HASHES = ROOT / "evidence/zeref-world-onboarding-003/heldout-hashes.json"
+TEACHER_CORRECTION_HASHES = ROOT / "evidence/zeref-teacher-correction-c136/heldout-hashes.json"
 SCHEMA = "zeref-educational-heldout-screen/v1"
 _HEX = re.compile(r"[a-f0-9]{64}")
 
@@ -192,6 +193,18 @@ def _gate_hashes(gate_prompts=None):
         gate = gate | frozenset(hashes)
     elif EARTH_GEOMETRY_HASHES.with_name("dialogue.jsonl").exists():
         raise ValueError("Earth geometry pack present without probe denylist")
+    if TEACHER_CORRECTION_HASHES.exists():
+        d = json.loads(TEACHER_CORRECTION_HASHES.read_text(encoding="utf-8"))
+        hashes = d.get("hashes")
+        if (d.get("schema") != "zeref-teacher-correction-heldout-hashes/v1"
+                or not isinstance(hashes, list) or not hashes
+                or any(not isinstance(h, str) or not _HEX.fullmatch(h) for h in hashes)
+                or len(set(hashes)) != len(hashes) or d.get("count") != len(hashes)
+                or d.get("sha256") != _digest_hashes(hashes)):
+            raise ValueError("invalid teacher correction probe denylist")
+        gate = gate | frozenset(hashes)
+    elif TEACHER_CORRECTION_HASHES.with_name("dialogue.jsonl").exists():
+        raise ValueError("teacher correction pack present without probe denylist")
     gate = gate | creative_probe_hashes()
     return gate
 

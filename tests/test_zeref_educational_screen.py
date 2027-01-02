@@ -13,10 +13,10 @@ def test_empty_prompt_row_is_excluded_with_receipt_not_crash():
               "oracle_source_sha256": "b" * 64, "oracle_file_sha256": "c" * 64}
     kept, receipt = S.screen_mix_rows(
         [{"user": "?!?", "assistant": "x", "source": "fixture"},
-         {"user": "What is a caterpillar?", "assistant": "y", "source": "fixture"}],
+         {"user": "What is the fictional fixture marker ZQ184?", "assistant": "y", "source": "fixture"}],
         oracle=oracle, gate_prompts=["unrelated gate prompt"],
         exclude_unhashable_candidates=True)
-    assert [row["user"] for row in kept] == ["What is a caterpillar?"]
+    assert [row["user"] for row in kept] == ["What is the fictional fixture marker ZQ184?"]
     assert receipt["invalid_rows"] == 1
     assert receipt["excluded_rows"] == 1
     assert receipt["invalid_excluded_by_source"] == {"fixture": 1}
