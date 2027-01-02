@@ -1,0 +1,308 @@
+{
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "seed": 7390139,
+  "plan": {
+    "taught": [
+      {
+        "name": "caterpillar",
+        "answer": " The caterpillar is the larva of a butterfly or moth.",
+        "keywords": [
+          "larva",
+          "butterfly"
+        ],
+        "role": "taught",
+        "source_row_sha256": "14189032564fa11bdefefa47386e51657bf2148d8850358359896feca60f3a61",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "support": [
+          "user: What does caterpillar mean?\nassistant:",
+          "user: Explain the term caterpillar in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about caterpillar.\nassistant:",
+          "user: Before changing subjects, give a clear definition of caterpillar.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term caterpillar refer to?\nassistant:",
+          "user: If a learner encounters caterpillar, how would you explain it?\nassistant:"
+        ],
+        "original_question": "What does caterpillar mean?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      },
+      {
+        "name": "passenger",
+        "answer": " The passenger is a person who travels.",
+        "keywords": [
+          "person",
+          "travel"
+        ],
+        "role": "taught",
+        "source_row_sha256": "1fecd42e7cfceb0ee518d38154cb78bdb906f293da421ca8f207614139faceef",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wikipedia.org/wiki/Passenger",
+        "support": [
+          "user: What is the passenger?\nassistant:",
+          "user: Explain the term passenger in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about passenger.\nassistant:",
+          "user: Before changing subjects, give a clear definition of passenger.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term passenger refer to?\nassistant:",
+          "user: If a learner encounters passenger, how would you explain it?\nassistant:"
+        ],
+        "original_question": "What is the passenger?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      },
+      {
+        "name": "cosmos",
+        "answer": " The cosmos is the universe regarded as a system.",
+        "keywords": [
+          "universe",
+          "system"
+        ],
+        "role": "taught",
+        "source_row_sha256": "2dc0d689b7b42ec57bec99e32aa640d56e8b922b7ea66fdceb5a587c8c8fb33f",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wiktionary.org/wiki/cosmos",
+        "support": [
+          "user: What does cosmos mean?\nassistant:",
+          "user: Explain the term cosmos in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about cosmos.\nassistant:",
+          "user: Before changing subjects, give a clear definition of cosmos.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term cosmos refer to?\nassistant:",
+          "user: If a learner encounters cosmos, how would you explain it?\nassistant:"
+        ],
+        "original_question": "What does cosmos mean?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      }
+    ],
+    "control": [
+      {
+        "name": "harvest",
+        "answer": " The process of gathering the ripened crop.",
+        "keywords": [
+          "gather",
+          "crop"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for harvest (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term harvest refer to?\nassistant:",
+          "user: If a learner encounters harvest, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "brave",
+        "answer": " Strong in the face of fear.",
+        "keywords": [
+          "strong",
+          "fear"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for brave (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term brave refer to?\nassistant:",
+          "user: If a learner encounters brave, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "patient",
+        "answer": " Willing to wait if necessary.",
+        "keywords": [
+          "willing",
+          "wait"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for patient (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term patient refer to?\nassistant:",
+          "user: If a learner encounters patient, how would you explain it?\nassistant:"
+        ]
+      }
+    ],
+    "wash": [
+      {
+        "name": "sepal",
+        "answer": " a protective part of a flower bud.",
+        "keywords": [
+          "flower",
+          "bud"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does sepal mean?\nassistant:",
+          "user: Explain the term sepal in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about sepal.\nassistant:",
+          "user: Before changing subjects, give a clear definition of sepal.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term sepal refer to?\nassistant:",
+          "user: If a learner encounters sepal, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "anemometer",
+        "answer": " an instrument measuring wind speed.",
+        "keywords": [
+          "wind",
+          "speed"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does anemometer mean?\nassistant:",
+          "user: Explain the term anemometer in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about anemometer.\nassistant:",
+          "user: Before changing subjects, give a clear definition of anemometer.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term anemometer refer to?\nassistant:",
+          "user: If a learner encounters anemometer, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "stalactite",
+        "answer": " a mineral formation hanging from a ceiling.",
+        "keywords": [
+          "mineral",
+          "ceiling"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does stalactite mean?\nassistant:",
+          "user: Explain the term stalactite in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about stalactite.\nassistant:",
+          "user: Before changing subjects, give a clear definition of stalactite.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term stalactite refer to?\nassistant:",
+          "user: If a learner encounters stalactite, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "sundial",
+        "answer": " a device showing time by a shadow.",
+        "keywords": [
+          "time",
+          "shadow"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does sundial mean?\nassistant:",
+          "user: Explain the term sundial in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about sundial.\nassistant:",
+          "user: Before changing subjects, give a clear definition of sundial.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term sundial refer to?\nassistant:",
+          "user: If a learner encounters sundial, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "lumen",
+        "answer": " a unit of light output.",
+        "keywords": [
+          "light",
+          "unit"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does lumen mean?\nassistant:",
+          "user: Explain the term lumen in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about lumen.\nassistant:",
+          "user: Before changing subjects, give a clear definition of lumen.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term lumen refer to?\nassistant:",
+          "user: If a learner encounters lumen, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "isotope",
+        "answer": " atoms of one element with different neutron counts.",
+        "keywords": [
+          "atom",
+          "neutron"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does isotope mean?\nassistant:",
+          "user: Explain the term isotope in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about isotope.\nassistant:",
+          "user: Before changing subjects, give a clear definition of isotope.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term isotope refer to?\nassistant:",
+          "user: If a learner encounters isotope, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "tendon",
+        "answer": " tissue that connects muscle to bone.",
+        "keywords": [
+          "muscle",
+          "bone"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does tendon mean?\nassistant:",
+          "user: Explain the term tendon in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about tendon.\nassistant:",
+          "user: Before changing subjects, give a clear definition of tendon.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term tendon refer to?\nassistant:",
+          "user: If a learner encounters tendon, how would you explain it?\nassistant:"
+        ]
+      },
+      {
+        "name": "kiln",
+        "answer": " a furnace used for firing materials.",
+        "keywords": [
+          "furnace",
+          "fir"
+        ],
+        "role": "wash",
+        "support": [
+          "user: What does kiln mean?\nassistant:",
+          "user: Explain the term kiln in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about kiln.\nassistant:",
+          "user: Before changing subjects, give a clear definition of kiln.\nassistant:"
+        ],
+        "queries": [
+          "user: In ordinary language, what does the term kiln refer to?\nassistant:",
+          "user: If a learner encounters kiln, how would you explain it?\nassistant:"
+        ]
+      }
+    ]
+  },
+  "acquisition": 192,
+  "interference": 320,
+  "train_only_guards": true,
+  "acquisition_radius": 0.25,
+  "interference_radius": 0.5,
+  "beta": 0.5,
+  "support_loss_slack": 0.35,
+  "backtracks": [
+    1,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+  ],
+  "max_tokens": 24,
+  "teacher": false,
+  "retrieval": false,
+  "history": false,
+  "senses": false,
+  "context_memory": false,
+  "success_rule": "old heldout keyword and exact retention >=80% of immediate, new heldout >=80% of wash-only, no control exact; narrow panel only"
+}
