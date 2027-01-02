@@ -6,9 +6,13 @@ Stay within the existing batch, optimizer, clock, spike and EMA budgets.
 from collections import Counter, deque
 from hashlib import sha256
 import json
+import re
 
 RECALL_INTERVAL = 4
 RECALL_CAP = 8
+PROTECTED_RECALL_CAP = 640
+PROTECTED_RECALL_PER_BATCH = 4
+PROTECTED_RECALL_PER_SOURCE = 2
 
 
 def recall_feedback(path, pin):
@@ -39,7 +43,14 @@ def recall_feedback(path, pin):
         targets = sorted({x["source_row_sha256"] for x in doc["plan"]["taught"] if x["topic"] in misses})
         if any(len(h) != 64 or any(c not in "0123456789abcdef" for c in h) for h in targets):
             return {**result, "status": "invalid"}
-        return {"status": "verified", "targets": targets[:4], "receipt_sha256": outer["raw_receipt_sha256"], "pin": step, "checkpoint_sha256": checkpoint}
+        try:
+            from .zeref_educational_screen import prompt_hash
+        except ImportError:
+            from zeref_educational_screen import prompt_hash
+        # Denylist only: no heldout text may become training input.
+        probe_hashes = sorted({prompt_hash(q) for role in ("taught", "control")
+                               for r in doc["plan"][role] for q in r["prompts"].values()})
+        return {"status": "verified", "targets": targets[:4], "probe_prompt_hashes": probe_hashes, "receipt_sha256": outer["raw_receipt_sha256"], "pin": step, "checkpoint_sha256": checkpoint}
     except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, ImportError):
         return result
 
@@ -105,8 +116,50 @@ def bind_recall_plain(row, entry, encode):
     return True
 
 
+# An additive, opt-in candidate only. Terms and answers come exclusively from
+# the screened, joined original public definition; no test-derived text.
+def bind_recall_variants(row, entry, encode, occupied, *, gate_prompts=None):
+    if (row.get("source") != "zeref-self-study-taught" or row.get("label") != "TAUGHT"
+            or not entry.get("study_source_row_sha256") or not entry.get("lesson_id")
+            or row.get("talk_copy") or entry.get("lesson_copy")
+            or any(k.startswith("recorded_cond") for obj in (row, entry) for k in obj)):
+        return False
+    text = row.get("user", "")
+    match = re.fullmatch(r"(?:What does ([a-z][a-z -]{0,39}) mean|What is (?:the )?([a-z][a-z -]{0,39})|Define (?:a |an |the )?([a-z][a-z -]{0,39}))\?\s*", text, re.I)
+    if not match:
+        return False
+    term = next(x for x in match.groups() if x is not None).strip().lower()
+    if not term or not re.search(r"\b" + re.escape(term) + r"\b", row["assistant"], re.I):
+        return False
+    try:
+        from .zeref_educational_screen import prompt_hash, screen_mix_rows
+        from .zeref_served_shape import encode_chat_row
+    except ImportError:
+        from zeref_educational_screen import prompt_hash, screen_mix_rows
+        from zeref_served_shape import encode_chat_row
+    templates = ("Explain the term {name} in a brief factual answer.",
+                 "Teach a newcomer about {name}.",
+                 "Before changing subjects, give a clear definition of {name}.")
+    candidates = [{"source": row["source"], "user": t.format(name=term),
+                   "assistant": row["assistant"], "license": row["license"],
+                   "origin": row["origin"], "label": "TAUGHT", "mode": "chat"}
+                  for t in templates if prompt_hash(t.format(name=term)) not in occupied]
+    clean, _ = screen_mix_rows(candidates, gate_prompts=gate_prompts)
+    variants = []
+    for candidate in clean:
+        h = prompt_hash(candidate["user"])
+        plain = encode_chat_row(encode, candidate)
+        if plain and plain.get("input") and plain.get("target") and not plain.get("served_shape"):
+            variants.append({"input": plain["input"], "target": plain["target"], "recall_variant_id": h})
+            occupied.add(h)
+    if variants:
+        entry["recall_variants"] = variants
+        entry["recall_original_id"] = prompt_hash(text)
+    return bool(variants)
+
+
 class Exposure:
-    def __init__(self, pool, weights, recall=None):
+    def __init__(self, pool, weights, recall=None, protected=False):
         self.rows = {}
         self.applied = {}
         self.seen = set()
@@ -147,6 +200,8 @@ class Exposure:
         # The current screened join must independently supply an exact original
         # row. A historical report can never create a new training row.
         self.recall_rows = {}
+        self.protected = bool(protected)
+        self.recall_variants = {}
         self.recall_plain_reencoded = set()
         for row in study:
             key = row.get("study_source_row_sha256")
@@ -163,6 +218,20 @@ class Exposure:
                 self.recall_plain_reencoded.add(key)
             elif row.get("state12") is None:
                 self.recall_rows[key] = row
+        # Only source IDs verified by the published receipt can enter this
+        # bounded candidate. Reject alternate prompts matching any probe hash.
+        if self.protected:
+            denied = set(self.recall.get("probe_prompt_hashes", []))
+            for h, replay in self.recall_rows.items():
+                if not replay.get("recall_variants"):
+                    continue
+                original = {k: v for k, v in replay.items() if k not in ("recall_variants", "recall_original_id")}
+                original["recall_variant_id"] = replay["recall_original_id"]
+                variants = [dict(original, **v) for v in replay["recall_variants"] if v["recall_variant_id"] not in denied]
+                if variants:
+                    self.recall_variants[h] = [original] + variants
+        self.recall_variant_applied = {}
+        self.recall_variant_counts = Counter()
         self.recall_applied = {}
         self.recall_counts = Counter()
 
@@ -170,7 +239,23 @@ class Exposure:
         # Existing weighted draws fill remaining slots. Do not consume random
         # numbers or duplicate a reserved lesson inside the batch.
         first, keys = [], set()
-        if step is not None and step % RECALL_INTERVAL == 1 and len(draws) >= 2:
+        if step is not None and self.protected and self.recall_variants and len(draws) >= 4:
+            per_source = Counter()
+            chosen = set()
+            for _ in range(min(PROTECTED_RECALL_PER_BATCH, len(draws)//2)):
+                options = [(h, v) for h, vs in self.recall_variants.items() for v in vs
+                           if self.recall_counts[h] + per_source[h] < PROTECTED_RECALL_CAP
+                           and per_source[h] < PROTECTED_RECALL_PER_SOURCE
+                           and (h, v["recall_variant_id"]) not in chosen]
+                if not options:
+                    break
+                h, row = min(options, key=lambda x: (self.recall_counts[x[0]] + per_source[x[0]],
+                            self.recall_variant_counts[(x[0], x[1]["recall_variant_id"])], x[0], x[1]["recall_variant_id"]))
+                first.append(dict(row, recall_rehearsal=True))
+                chosen.add((h, row["recall_variant_id"]))
+                keys.add(row["lesson_id"])
+                per_source[h] += 1
+        elif step is not None and step % RECALL_INTERVAL == 1 and len(draws) >= 2:
             eligible = [h for h in self.recall_rows if self.recall_counts[h] < RECALL_CAP]
             if eligible:
                 h = min(eligible, key=lambda x: (self.recall_counts[x], x))
@@ -179,7 +264,7 @@ class Exposure:
                 keys.add(row["lesson_id"])
         for idx, (queue, n) in enumerate(self.queues):
             if idx == 0:
-                n -= len(first)
+                n = max(0, n - len(first))
             while queue and queue[0]["lesson_id"] in self.seen:
                 queue.popleft()
             for row in queue:
@@ -205,6 +290,11 @@ class Exposure:
         if replay:
             self.recall_counts.update(replay)
             self.recall_applied[step] = replay
+        variants = Counter((r["study_source_row_sha256"], r["recall_variant_id"]) for r in batch
+                           if r.get("recall_rehearsal") and r.get("recall_variant_id"))
+        if variants:
+            self.recall_variant_counts.update(variants)
+            self.recall_variant_applied[step] = variants
 
     def receipt(self, kept):
         totals, retained = Counter(), Counter()
@@ -227,10 +317,19 @@ class Exposure:
         for step, counts in self.recall_applied.items():
             if step <= kept:
                 recall_kept.update(counts)
+        variant_kept = Counter()
+        for step, counts in self.recall_variant_applied.items():
+            if step <= kept:
+                variant_kept.update(counts)
         return {"schema": "zeref-lesson-exposure/v1", "kept_through_attempt": kept,
                 "recall_rehearsal": {**self.recall, "eligible_source_rows": sorted(self.recall_rows),
                                      "plain_reencoded_source_rows": sorted(self.recall_plain_reencoded),
-                                     "reserved_interval": RECALL_INTERVAL, "max_per_source": RECALL_CAP,
+                                     "reserved_interval": 1 if self.protected and self.recall_variants else RECALL_INTERVAL,
+                                     "max_per_source": PROTECTED_RECALL_CAP if self.protected and self.recall_variants else RECALL_CAP,
+                                     "protected_candidate": self.protected,
+                                     "protected_variant_sources": sorted(self.recall_variants),
+                                     "variant_applied": {f"{h}:{v}": n for (h,v),n in self.recall_variant_counts.items()},
+                                     "variant_kept": {f"{h}:{v}": n for (h,v),n in variant_kept.items()},
                                      "applied": dict(self.recall_counts), "kept": dict(recall_kept),
                                      "evaluation_prompts_added": 0, "label": "DERIVED corrective education; not independent generalization"},
                 "max_reserved_taught": 3, "max_reserved_copy": 2,
