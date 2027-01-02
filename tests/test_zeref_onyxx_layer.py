@@ -571,3 +571,56 @@ def test_old_local_injector_receipt_never_refreshes_by_read(tmp_path):
     old = time.time() - 481
     os.utime(path, (old, old))
     assert O.read_injector_receipt(path, last_step=-1) is None
+
+
+def test_connected_role_receipts_bind_real_workers_and_do_not_invent_learning():
+    record, state = O.run_onyxx_cycle(O.initial_state())
+    roles = record["cns"]["roles"]
+    execution = roles["awareness"]["execution"]
+    workers = {w["name"]: w for w in execution["workers"]}
+    assert set(roles["daemons"]) == set(workers)
+    assert execution["independent_processes_claimed"] is False
+    assert workers["appetite"]["receipt_sha256"] == record["chain_head"]
+    assert workers["world_spark"]["receipt_sha256"] == record["world_spark"]["state_sha256"]
+    assert workers["her54"]["receipt_sha256"] == record["her54"]["output_state_sha256"]
+    assert workers["hebbian_study"]["status"] == "not_due"
+    assert workers["qvm_receipt"]["status"] == "unavailable"
+    assert roles["emeth"]["current_reference_count"] == 1
+    assert state["cns_state"]["controller"]["daemons"] == roles["daemons"]
+    assert record["cns"]["controller_state_sha256"] == O._canonical_hash(state["cns_state"]["controller"])
+    second, state2 = O.run_onyxx_cycle(state, study_event=EVENT)
+    assert second["cns"]["roles"]["awareness"]["execution"]["step"] == 2
+    assert second["cns"]["roles"]["emeth"]["current_reference_count"] == 2
+    assert next(w for w in second["cns"]["roles"]["awareness"]["execution"]["workers"]
+                if w["name"] == "hebbian_study")["status"] == "completed"
+
+
+def test_longer_appetite_chain_does_not_rewind_onyxx_bundle():
+    from scripts.zeref_state_sync import merge_states
+    _, first = O.run_onyxx_cycle(O.initial_state())
+    _, second = O.run_onyxx_cycle(first)
+    # Appetite consumes the same first/second ledger but carries an older
+    # copy of the body organs, then advances its own clock.
+    import copy
+    stale = copy.deepcopy(second)
+    for key in ("onyxx", "her54_state", "spark_sensor_state", "cns_state",
+                "last_experiment_id", "onyxx_continuity"):
+        stale[key] = copy.deepcopy(first[key])
+    _, longer = A.run_cycle(stale)
+    assert longer["tick"] == 3
+    assert longer["cns_state"]["controller"]["step"] == 1
+    merged = merge_states(longer, second)
+    assert merged["tick"] == 3 and merged["ledger"] == longer["ledger"]
+    assert merged["weights"] == longer["weights"]
+    assert merged["cns_state"] == second["cns_state"]
+    assert merged["her54_state"] == second["her54_state"]
+    assert merged["spark_sensor_state"] == second["spark_sensor_state"]
+    assert merged["onyxx_continuity"] == second["onyxx_continuity"]
+    assert merged["onyxx_sync"]["cycle_tick"] == 2
+    record4, state4 = O.run_onyxx_cycle(merged)
+    assert record4["tick"] == 4 and record4["cns"]["tick"] == 3
+    assert state4["onyxx_continuity"]["cycle_tick"] == 4
+    tampered = copy.deepcopy(second)
+    tampered["cns_state"]["controller"]["step"] = 999
+    with pytest.raises(ValueError, match="continuity"):
+        O.run_onyxx_cycle(tampered)

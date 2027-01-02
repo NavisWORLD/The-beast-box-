@@ -55,6 +55,46 @@ class CNS:
             raise ValueError("conditioning_vector must contain 12 finite values in [-1,1]")
         return [float(value) for value in raw]
 
+    def bind_execution(self, mission_state, roles, *, workers, evidence_refs):
+        """Bind existing executed worker/maintenance receipts to the seven-role CNS.
+
+        Called only by the runtime after its real stages settle. No worker is
+        spawned here, no provider is invoked, no raw evidence is exported, and
+        no change is made to dyn12, PHOS, trust, or the Hebbian update rule.
+        """
+        allowed_status = {"completed", "failed", "not_due", "unavailable", "no_update"}
+        clean = []
+        for worker in workers:
+            name, kind, status = worker["name"], worker["kind"], worker["status"]
+            if (not isinstance(name, str) or not name or len(name) > 80
+                    or kind not in {"inline_stage", "heartbeat_task"}
+                    or status not in allowed_status):
+                raise ValueError("invalid CNS worker receipt")
+            clean.append({**worker})
+        if len(clean) > 16 or len({w["name"] for w in clean}) != len(clean):
+            raise ValueError("CNS worker registry invalid or oversized")
+        refs = list(evidence_refs)
+        if len(refs) > 16:
+            raise ValueError("too many current CNS evidence references")
+        self.daemons = [w["name"] for w in clean]
+        self.emeth = {**self.emeth, "evidence_count": len(mission_state.evidence),
+                      "current_reference_count": len(refs),
+                      "current_reference_sha256": sha256_obj(refs) if refs else None,
+                      "source": "actual selected evidence references, hash only"}
+        self.awareness = {**self.awareness,
+                          "execution": {"label": "DERIVED", "step": self.step,
+                                        "state_sha256": mission_state.digest(),
+                                        "dyn12_l2": math.sqrt(sum(float(v)**2 for v in mission_state.dyn12)),
+                                        "worker_count": len(clean),
+                                        "workers": clean,
+                                        "independent_processes_claimed": False}}
+        self.surgeon = {**self.surgeon,
+                        "maintenance_status": "FAILED" if any(w["status"] == "failed" for w in clean)
+                        else "RECORDED" if clean else "UNWIRED"}
+        roles.update(emeth=self.emeth, awareness=self.awareness,
+                     daemons=list(self.daemons), surgeon=self.surgeon)
+        return roles
+
     def tick(self, mission_state, bridge_packet: dict[str, Any] | None = None) -> dict[str, Any]:
         self.step += 1
         packet = bridge_packet or {}

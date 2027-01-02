@@ -179,6 +179,18 @@ class CosmosRuntime:
         self.slow.evolution.learn("conversation_turn")
         self.slow.monologue.add(f"turn={self.turn}; evidence={len(memories)}; state={state.digest()[:12]}")
         ran = self.heartbeat.tick()
+        # The CNS daemon role previously stayed empty despite these exact
+        # registered workers running. Bind their real execution results.
+        workers = []
+        for task in self.heartbeat.tasks:
+            status = ("completed" if task.name in ran else "failed"
+                      if task.last_tick == self.heartbeat.tick_count else "not_due")
+            workers.append({"name": task.name, "kind": "heartbeat_task",
+                            "status": status, "last_tick": task.last_tick,
+                            "every_ticks": task.every_ticks,
+                            "failure_count": len(task.failures)})
+        self.cns.bind_execution(state, cns_state, workers=workers,
+                                evidence_refs=[{"selected_memory_id": m.id} for m in memories])
         self.ledger.append(
             "conversation_turn",
             {
