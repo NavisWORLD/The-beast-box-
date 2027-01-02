@@ -48,27 +48,65 @@ for(const entry of entries){
   if(!Number.isSafeInteger(entry.tick)||typeof entry.hash!=='string'||!entry.hash)throw new Error('Invalid diary event at tick '+entry.tick+'.');
 }
 
-await ensureContainer(cfg);
+// The mirror re-verifies every canonical event on each diary tick. Doing
+// thousands of create-only PUT/GET pairs strictly sequentially made one
+// transient fetch timeout fail the whole diary loop after the tick had
+// already committed. Retry only transient transport/server failures (the
+// create-only condition makes a retried PUT safe: if the first attempt
+// landed, the retry conflicts and the existing bytes are verified), and
+// bound concurrency so the full verification finishes well inside the job.
+const TRANSIENT_STATUSES=new Set([408,429,500,502,503,504]);
+const MIRROR_CONCURRENCY=12;
+let retries=0;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function isTransient(error){
+  return error?.name==='TimeoutError'||error?.name==='AbortError'||
+    TRANSIENT_STATUSES.has(error?.status)||
+    /fetch failed|network|timeout/i.test(String(error?.message||''));
+}
+async function retryTransient(operation,label){
+  for(let attempt=1;attempt<=4;attempt++){
+    try{return await operation();}
+    catch(error){
+      if(attempt===4||!isTransient(error))throw error;
+      retries+=1;
+      console.warn(`ZEREF_ETERNITY_RETRY label=${label} attempt=${attempt} error=${error?.name||error?.status||'transient'}`);
+      await sleep(1000*(2**(attempt-1)));
+    }
+  }
+}
+
+await retryTransient(()=>ensureContainer(cfg),'ensure-container');
 let created=0,alreadyPresent=0,existingVerified=0;
 async function putImmutable(name,value){
   const body=JSON.stringify(value)+'\n';
-  try{
-    await putBlob(cfg,name,body,{ifNoneMatch:'*'});
-    created+=1;
-  }catch(error){
-    if(error?.status===409||error?.status===412){
-      const existing=await getBlob(cfg,name);
-      if(!existing||existing.text!==body)throw new Error('Existing immutable event differs from expected payload: '+name);
-      alreadyPresent+=1;existingVerified+=1;return;
+  await retryTransient(async()=>{
+    try{
+      await putBlob(cfg,name,body,{ifNoneMatch:'*'});
+      created+=1;
+    }catch(error){
+      if(error?.status===409||error?.status===412){
+        const existing=await getBlob(cfg,name);
+        if(!existing||existing.text!==body)throw new Error('Existing immutable event differs from expected payload: '+name);
+        alreadyPresent+=1;existingVerified+=1;return;
+      }
+      throw error;
     }
-    throw error;
+  },'put-immutable');
+}
+let nextEntry=0;
+async function mirrorWorker(){
+  while(nextEntry<entries.length){
+    const entry=entries[nextEntry++];
+    const payload={schema:'beastbox-eternity-event/v1',identity:diaryIdentity,diary_identity:diaryIdentity,model_identity:modelIdentity,tick:entry.tick,hash:entry.hash,entry};
+    const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    await putImmutable(`zeref/events/${String(entry.tick).padStart(12,'0')}-${digest}.json`,payload);
   }
 }
-for(const entry of entries){
-  const payload={schema:'beastbox-eternity-event/v1',identity:diaryIdentity,diary_identity:diaryIdentity,model_identity:modelIdentity,tick:entry.tick,hash:entry.hash,entry};
-  const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
-  await putImmutable(`zeref/events/${String(entry.tick).padStart(12,'0')}-${digest}.json`,payload);
-}
+await Promise.all(Array.from(
+  {length:Math.min(MIRROR_CONCURRENCY,entries.length)},
+  ()=>mirrorWorker()
+));
 const checkpoint={schema:'beastbox-eternity-checkpoint/v1',identity:diaryIdentity,diary_identity:diaryIdentity,model_identity:modelIdentity,tick:state.tick,head_hash:state.last_entry_hash||null,state};
 const checkpointHash=createHash('sha256').update(JSON.stringify(checkpoint)).digest('hex');
 await putImmutable(`zeref/checkpoints/${String(state.tick).padStart(12,'0')}-${checkpointHash}.json`,checkpoint);
@@ -85,6 +123,8 @@ console.log('ZEREF_ETERNITY_MIRROR '+JSON.stringify({
   already_present:alreadyPresent,
   existing_verified:existingVerified,
   writes:created,
+  retries,
+  concurrency:MIRROR_CONCURRENCY,
   deletes:0,
   mode:'append-only-create-only'
 }));
