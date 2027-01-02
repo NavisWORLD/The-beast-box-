@@ -1027,7 +1027,7 @@ def train_variant(parent_path,tokenizer,pool,seed,chat_pool=(),chat_eval=None,lr
  from zeref_lesson_dose import Exposure, recall_feedback
  recall=recall_feedback(CHAT_MIX.with_name("prior-recollection.json"),Path("apps/beastbox-cloud/lib/rawrphos-public-pin.json"))
  exposure=Exposure(chat_pool,chat_weights,recall=recall)
- print("ZEREF_006_RECALL_FEEDBACK="+json.dumps({**recall,"eligible":sorted(exposure.recall_rows)},sort_keys=True),flush=True)
+ print("ZEREF_006_RECALL_FEEDBACK="+json.dumps({**recall,"eligible":sorted(exposure.recall_rows),"plain_reencoded":sorted(exposure.recall_plain_reencoded)},sort_keys=True),flush=True)
  study_pool={}
  for _sr in chat_pool:
   _key=_sr.get("study_source_row_sha256")
@@ -1615,8 +1615,9 @@ def main(recovery=False):
    example=M12.encode_row(tokenizer.encode,r) if MOUTH12 else encode_chat_row(tokenizer.encode,r)
    if example is None:continue
    chat_pool.append(M12.pool_entry(example))  # one builder both lanes: preserves fresh_tranche (plain inline dict dropped it)
-   from zeref_lesson_dose import link
+   from zeref_lesson_dose import link, bind_recall_plain
    link(r,chat_pool[-1],study_tracked.get(study_digest(study_canonical(r))) if study_tracked else None)
+   bind_recall_plain(r,chat_pool[-1],tokenizer.encode)
    if r.get("served_shape") is True:served_probe_rows.append(r)
  else:
   if not recovery:raise ValueError("Missing final actual chat mix for technical screening")

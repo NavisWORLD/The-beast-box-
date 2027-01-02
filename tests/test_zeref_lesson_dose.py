@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.zeref_lesson_dose import Exposure, link, recall_feedback
+from scripts.zeref_lesson_dose import Exposure, link, recall_feedback, bind_recall_plain
 
 
 class DoseTest(unittest.TestCase):
@@ -59,6 +59,38 @@ class DoseTest(unittest.TestCase):
         self.assertEqual(receipt["evaluation_prompts_added"],0)
         self.assertEqual(receipt["eligible_source_rows"],[h])
         self.assertFalse(any(r.get("recall_rehearsal") for r in pool))
+
+    def test_screened_served_shape_source_has_separate_plain_rehearsal(self):
+        # Mirrors the real C137 join: an original public TAUGHT source already
+        # in the shaped mix has a synthetic state descriptor and is tracked.
+        h = "a"*64
+        row = dict(source="zeref-self-study-taught", label="TAUGHT", user="Define a caterpillar.",
+                   assistant="A caterpillar is a larval insect.", origin="https://en.wiktionary.org/wiki/caterpillar",
+                   license="CC-BY-SA-4.0", served_shape=True, messages=[{"role":"system","content":"synthetic descriptor"}])
+        entry = dict(source=row["source"], input=[7,8,9], target=[-100,8,9], state12=[0.2]*12, hidden={"input":[7],"target":[8]})
+        link(row,entry,h)
+        def encode(text, add_bos=False, add_eos=False):
+            return ([1] if add_bos else [])+[ord(c)%200+3 for c in text]+([2] if add_eos else [])
+        self.assertTrue(bind_recall_plain(row,entry,encode))
+        plain=entry["recall_plain"]
+        e=Exposure([entry], [20], {"status":"verified","targets":[h]})
+        batch=e.reserve([{}]*15,1)
+        self.assertEqual(len(batch),15)
+        tagged=batch[0];self.assertTrue(tagged["recall_rehearsal"])
+        self.assertEqual(tagged["input"],plain["input"]);self.assertEqual(tagged["target"],plain["target"])
+        self.assertNotIn("state12",tagged);self.assertNotIn("hidden",tagged)
+        self.assertEqual(tagged["lesson_id"],entry["lesson_id"])
+        self.assertEqual(entry["input"],[7,8,9]);self.assertIn("state12",entry)
+        self.assertEqual(e.recall_plain_reencoded,{h})
+        e.commit(1,batch);self.assertEqual(e.receipt(1)["recall_rehearsal"]["kept"],{h:1})
+        # Recorded source, unscreened row, and corrective copy still fail closed.
+        for bad in (dict(row, recorded_cond62=[0]*62),dict(row,talk_copy=True),dict(row,label="CORRECTIVE_COPY")):
+            copy=dict(entry);copy.pop("recall_plain")
+            self.assertFalse(bind_recall_plain(bad,copy,encode))
+        copy=dict(entry);copy.pop("recall_plain");copy.pop("study_source_row_sha256")
+        self.assertFalse(bind_recall_plain(row,copy,encode))
+        copy=dict(entry);copy["recorded_cond62"]=[0]*62
+        self.assertEqual(Exposure([copy],None,{"status":"verified","targets":[h]}).recall_rows,{})
 
     def test_wrong_pin_or_tampered_receipt_never_enters_replay(self):
         with tempfile.TemporaryDirectory() as td:
