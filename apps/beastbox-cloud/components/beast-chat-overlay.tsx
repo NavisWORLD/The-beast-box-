@@ -23,35 +23,40 @@ export default function BeastChatOverlay(){
  const [geometry,setGeometry]=useState({height:720,bottom:0}),[game,setGame]=useState<GameChatBridge|null>(null);
  const [host,setHost]=useState<HTMLDivElement|null>(null),[modalRoot,setModalRoot]=useState<Element|null>(null);
  const panel=useRef<HTMLElement|null>(null),restore=useRef<HTMLElement|null>(null),marker=useRef('');
- const historyLeaving=useRef(false),reopenQueued=useRef(false);
- useEffect(()=>{
+ const historyLeaving=useRef(false),reopenQueued=useRef(false),ownsHistory=useRef(false);
+ // Direct launch does not depend on the global event subscription being ready.
+ // A reload can deliver a popstate from the previous document; only close the
+ // modal for history this mounted overlay actually created.
+ const show=useCallback((opener?:HTMLElement)=>{const focused=opener||document.activeElement;if(focused instanceof HTMLElement&&!panel.current?.contains(focused))restore.current=focused;const container=document.fullscreenElement||document.body,target=panel.current?.parentElement;if(target&&target.parentElement!==container)container.append(target);setModalRoot(container);if(historyLeaving.current){reopenQueued.current=true;return;}setOpen(true);},[]);
+ useLayoutEffect(()=>{
   marker.current=crypto.randomUUID();const target=document.createElement('div');target.dataset.companionChatHost='true';
   const relocate=()=>{const container=document.fullscreenElement||document.body;container.append(target);setModalRoot(container);};relocate();setHost(target);
   document.addEventListener('fullscreenchange',relocate);
   return()=>{document.removeEventListener('fullscreenchange',relocate);target.remove();};
  },[]);
- useEffect(()=>{
-  const show=(event:Event)=>{const opener=(event as CustomEvent).detail?.opener,focused=opener instanceof HTMLElement?opener:document.activeElement;if(focused instanceof HTMLElement&&!panel.current?.contains(focused))restore.current=focused;const container=document.fullscreenElement||document.body;if(panel.current?.parentElement)container.append(panel.current.parentElement);setModalRoot(container);if(historyLeaving.current){reopenQueued.current=true;return;}setOpen(true);};
-  const back=()=>{if(historyLeaving.current){historyLeaving.current=false;if(reopenQueued.current){reopenQueued.current=false;setOpen(true);}else setFocusReturn(n=>n+1);return;}if(history.state?.beastboxChat!==marker.current)setOpen(false);};
+ useLayoutEffect(()=>{
+  const onShow=(event:Event)=>{const opener=(event as CustomEvent).detail?.opener;show(opener instanceof HTMLElement?opener:undefined);};
+  const back=()=>{if(historyLeaving.current){historyLeaving.current=false;ownsHistory.current=false;if(reopenQueued.current){reopenQueued.current=false;setOpen(true);}else setFocusReturn(n=>n+1);return;}if(ownsHistory.current&&history.state?.beastboxChat!==marker.current){ownsHistory.current=false;setOpen(false);}};
   const bridge=(e:Event)=>{const value=(e as CustomEvent).detail;if(value&&typeof value.token==='string'&&typeof value.key==='string')setGame(value);};
   const release=(e:Event)=>setGame(old=>old?.token===(e as CustomEvent).detail?null:old);
-  window.addEventListener('beastbox:open-chat',show);window.addEventListener('beastbox:game-chat-bridge',bridge);window.addEventListener('beastbox:game-chat-release',release);
+  window.addEventListener('beastbox:open-chat',onShow);window.addEventListener('beastbox:game-chat-bridge',bridge);window.addEventListener('beastbox:game-chat-release',release);
   window.addEventListener('popstate',back);
   // Recover registration even when the player mounted before this listener.
   window.dispatchEvent(new Event('beastbox:request-game-chat-bridge'));
-  return()=>{window.removeEventListener('beastbox:open-chat',show);window.removeEventListener('beastbox:game-chat-bridge',bridge);window.removeEventListener('beastbox:game-chat-release',release);window.removeEventListener('popstate',back);};
- },[]);
- useEffect(()=>{
+  return()=>{window.removeEventListener('beastbox:open-chat',onShow);window.removeEventListener('beastbox:game-chat-bridge',bridge);window.removeEventListener('beastbox:game-chat-release',release);window.removeEventListener('popstate',back);};
+ },[show]);
+ useLayoutEffect(()=>{
   const media=window.matchMedia('(max-width:700px)');const resize=()=>{setMobile(media.matches);setGeometry(chatViewport(window.innerHeight,window.visualViewport));};resize();
   media.addEventListener('change',resize);window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);window.visualViewport?.addEventListener('scroll',resize);
   return()=>{media.removeEventListener('change',resize);window.removeEventListener('resize',resize);window.visualViewport?.removeEventListener('resize',resize);window.visualViewport?.removeEventListener('scroll',resize);};
  },[]);
- const close=useCallback(()=>{reopenQueued.current=false;setOpen(false);if(panel.current?.contains(document.activeElement)&&(document.activeElement instanceof HTMLElement))document.activeElement.blur();if(history.state?.beastboxChat===marker.current){historyLeaving.current=true;history.back();}},[]);
+ const close=useCallback(()=>{reopenQueued.current=false;setOpen(false);if(panel.current?.contains(document.activeElement)&&(document.activeElement instanceof HTMLElement))document.activeElement.blur();if(ownsHistory.current&&history.state?.beastboxChat===marker.current){historyLeaving.current=true;history.back();}else ownsHistory.current=false;},[]);
  useLayoutEffect(()=>{if(open)panel.current?.querySelector<HTMLElement>('button')?.focus({preventScroll:true});},[open]);
  // Inert the background before paint, so the modal never exposes page navigation to assistive technology.
  useLayoutEffect(()=>{
   if(!open||!mobile)return;
   if(history.state?.beastboxChat!==marker.current)history.pushState({...history.state,beastboxChat:marker.current},'');
+  ownsHistory.current=true;
   const body=document.body,html=document.documentElement,x=window.scrollX,y=window.scrollY,previous={body:body.getAttribute('style'),html:html.style.overflow,behavior:html.style.scrollBehavior};
   // Focus the dialog before hiding siblings, preventing focus inside an aria-hidden ancestor.
   if(!panel.current?.contains(document.activeElement))panel.current?.querySelector<HTMLElement>('button')?.focus({preventScroll:true});
@@ -70,7 +75,7 @@ export default function BeastChatOverlay(){
  },[open,mobile,close]);
  const changed=useCallback((state:TalkState)=>window.dispatchEvent(new CustomEvent('beastbox:talk-state',{detail:{state}})),[]);
  return <>
-  {path!=='/brain-bay'&&(path!=='/sol-game'||!game)?<button className={styles.launcher} type="button" data-beast-chat-launcher data-critical-control aria-controls="beast-chat-overlay" aria-expanded={open} aria-label={`Talk to ${persona.name.split(/\s+·\s+/)[0]}`} title={`Talk to ${persona.name.split(/\s+·\s+/)[0]}`} disabled={!host} onClick={event=>window.dispatchEvent(new CustomEvent('beastbox:open-chat',{detail:{opener:event.currentTarget}}))}>TALK TO {persona.name}</button>:null}
+  {path!=='/brain-bay'&&(path!=='/sol-game'||!game)?<button className={styles.launcher} type="button" data-beast-chat-launcher data-critical-control aria-controls="beast-chat-overlay" aria-expanded={open} aria-label={`Talk to ${persona.name.split(/\s+·\s+/)[0]}`} title={`Talk to ${persona.name.split(/\s+·\s+/)[0]}`} disabled={!host} onClick={event=>show(event.currentTarget)}>TALK TO {persona.name}</button>:null}
   {host?createPortal(<>
    {open&&mobile?<button type="button" className={styles.scrim} aria-label="Dismiss creature chat" onClick={close}/>:null}
    <section ref={panel} id="beast-chat-overlay" role="dialog" aria-modal={mobile||undefined} aria-label={`Talk to ${persona.name}`} data-companion-chat-overlay data-expanded={expanded||undefined} className={styles.panel} hidden={!open} style={{'--chat-vh':geometry.height+'px','--chat-bottom':geometry.bottom+'px'} as React.CSSProperties}>
