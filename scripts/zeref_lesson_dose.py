@@ -78,6 +78,33 @@ def link(row, entry, study_hash=None):
         entry["study_source_row_sha256"] = study_hash
 
 
+def bind_recall_plain(row, entry, encode):
+    """Bind an alternate text-only encoding to an existing screened TAUGHT row.
+
+    The ordinary served-shape entry is left unchanged. A synthetic descriptor
+    in an already-in-mix row must not make the exact public source ineligible
+    forever. Actual recorded conditions, copied examples, and untracked rows
+    are never stripped or converted. No probe question or answer is accepted.
+    """
+    if (row.get("source") != "zeref-self-study-taught" or row.get("label") != "TAUGHT"
+            or not entry.get("study_source_row_sha256") or not entry.get("lesson_id")
+            or row.get("talk_copy") or entry.get("lesson_copy")
+            or any(k.startswith("recorded_cond") for obj in (row, entry) for k in obj)):
+        return False
+    if not row.get("served_shape") and entry.get("state12") is None:
+        return False  # already plain
+    try:
+        from .zeref_served_shape import encode_chat_row
+    except ImportError:
+        from zeref_served_shape import encode_chat_row
+    original = {k: row[k] for k in ("source", "user", "assistant")}
+    plain = encode_chat_row(encode, original)
+    if plain is None or plain.get("served_shape") or not plain.get("input") or not plain.get("target"):
+        return False
+    entry["recall_plain"] = {"input": plain["input"], "target": plain["target"]}
+    return True
+
+
 class Exposure:
     def __init__(self, pool, weights, recall=None):
         self.rows = {}
@@ -120,9 +147,21 @@ class Exposure:
         # The current screened join must independently supply an exact original
         # row. A historical report can never create a new training row.
         self.recall_rows = {}
+        self.recall_plain_reencoded = set()
         for row in study:
             key = row.get("study_source_row_sha256")
-            if key in requested and row["source"] == "zeref-self-study-taught" and row.get("state12") is None and not any(k.startswith("recorded_cond") for k in row):
+            if key not in requested or row["source"] != "zeref-self-study-taught" or any(k.startswith("recorded_cond") for k in row):
+                continue
+            plain = row.get("recall_plain")
+            if plain:
+                # Only the separately bound original question/answer encoding
+                # gets the absent-condition rehearsal; the ordinary pool row,
+                # label, provenance and lesson identity do not change.
+                replay = {k: v for k, v in row.items() if k not in ("state12", "hidden", "cond_cluster", "recall_plain")}
+                replay.update(plain)
+                self.recall_rows[key] = replay
+                self.recall_plain_reencoded.add(key)
+            elif row.get("state12") is None:
                 self.recall_rows[key] = row
         self.recall_applied = {}
         self.recall_counts = Counter()
@@ -190,6 +229,7 @@ class Exposure:
                 recall_kept.update(counts)
         return {"schema": "zeref-lesson-exposure/v1", "kept_through_attempt": kept,
                 "recall_rehearsal": {**self.recall, "eligible_source_rows": sorted(self.recall_rows),
+                                     "plain_reencoded_source_rows": sorted(self.recall_plain_reencoded),
                                      "reserved_interval": RECALL_INTERVAL, "max_per_source": RECALL_CAP,
                                      "applied": dict(self.recall_counts), "kept": dict(recall_kept),
                                      "evaluation_prompts_added": 0, "label": "DERIVED corrective education; not independent generalization"},
