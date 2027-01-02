@@ -1,0 +1,355 @@
+{
+  "all_projection_min_sv": 0.9223242465020705,
+  "alpha_zero_exact": true,
+  "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+  "base_parameters": 49994832,
+  "base_unchanged": true,
+  "baseline": {
+    "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+    "chat_a": {
+      "gate_active": 0,
+      "nll": 3.4668884152173995,
+      "tokens": 1087
+    },
+    "chat_b": {
+      "gate_active": 0,
+      "nll": 3.6246657729148866,
+      "tokens": 1052
+    },
+    "game": {
+      "gate_active": 0,
+      "nll": 0.0029762634575100882,
+      "tokens": 143
+    },
+    "memory_assisted": false,
+    "native": {
+      "control": {
+        "exact": 0,
+        "planned": 12
+      },
+      "interference": {
+        "exact": 0,
+        "planned": 16
+      },
+      "taught": {
+        "exact": 0,
+        "planned": 12
+      },
+      "wash": {
+        "exact": 0,
+        "planned": 16
+      }
+    }
+  },
+  "criteria": {
+    "broad_ok": true,
+    "control_hits": 0,
+    "matched_acquisition_hits": 11,
+    "semantic_met": true,
+    "shuffled_taught_hits": 0,
+    "taught": {
+      "primary": {
+        "acquired": 6,
+        "facts_acquired": 3,
+        "facts_retained": 3,
+        "meets80": true,
+        "retained": 6
+      },
+      "secondary": {
+        "acquired": 5,
+        "facts_acquired": 2,
+        "facts_retained": 2,
+        "meets80": true,
+        "retained": 5
+      }
+    },
+    "wash": {
+      "primary": {
+        "acquired": 6,
+        "facts_acquired": 3,
+        "facts_retained": 3,
+        "meets80": true,
+        "retained": 6
+      },
+      "secondary": {
+        "acquired": 7,
+        "facts_acquired": 3,
+        "facts_retained": 3,
+        "meets80": true,
+        "retained": 7
+      }
+    }
+  },
+  "disk_hash_unchanged": true,
+  "guest_refused": true,
+  "independent_native_weight_recall": false,
+  "later_source": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 0,
+        "nll": 3.4668884152173995,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 0,
+        "nll": 3.6246657729148866,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 0,
+        "nll": 0.0029762634575100882,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 12
+        },
+        "interference": {
+          "exact": 15,
+          "planned": 16
+        },
+        "taught": {
+          "exact": 11,
+          "planned": 12
+        },
+        "wash": {
+          "exact": 13,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "abb80f5c293822410b64a902a7fcb01a21170068090461da18f4c79ec381d809",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "078a1f9c622d6bcbc4004b9820cfb51cf78714f0da47ea18176a2f074b1c0bbe",
+      "min_singular_value": 0.9223242465020705,
+      "projector_sha256": "6e085c7c3b71cf941d51ab6c101bec17a0938af63347b0e1080a600f4b5d42ac",
+      "shape": [
+        [
+          11,
+          256,
+          256
+        ],
+        [
+          11,
+          256
+        ],
+        [
+          1024,
+          1024
+        ],
+        [
+          1024,
+          11
+        ]
+      ],
+      "support_sha256": "775512bb9ec490d2a49b7b2db1c4955d57ffe0289513e5c8e75ea1c2faea4350"
+    }
+  },
+  "matched_source": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 0,
+        "nll": 3.4668884152173995,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 0,
+        "nll": 3.6246657729148866,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 0,
+        "nll": 0.0029762634575100882,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 12
+        },
+        "interference": {
+          "exact": 0,
+          "planned": 16
+        },
+        "taught": {
+          "exact": 11,
+          "planned": 12
+        },
+        "wash": {
+          "exact": 0,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "aceb4bbe5f510a4c2b8698519bc8869f797543848facda82ecae6406fdac2fa9",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "7e2baefe5c1a37349fb0a0203d8b615d288ff0db93204f48e02fa865866e24e8",
+      "min_singular_value": 0.9223242465020705,
+      "projector_sha256": "6e085c7c3b71cf941d51ab6c101bec17a0938af63347b0e1080a600f4b5d42ac",
+      "shape": [
+        [
+          11,
+          256,
+          256
+        ],
+        [
+          11,
+          256
+        ],
+        [
+          1024,
+          1024
+        ],
+        [
+          1024,
+          11
+        ]
+      ],
+      "support_sha256": "775512bb9ec490d2a49b7b2db1c4955d57ffe0289513e5c8e75ea1c2faea4350"
+    }
+  },
+  "new_source": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 0,
+        "nll": 3.4668884152173995,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 0,
+        "nll": 3.6246657729148866,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 0,
+        "nll": 0.0029762634575100882,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 12
+        },
+        "interference": {
+          "exact": 0,
+          "planned": 16
+        },
+        "taught": {
+          "exact": 11,
+          "planned": 12
+        },
+        "wash": {
+          "exact": 13,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "2d6511d679c0060c8b3ffd0ce4ef83841899db0d1aa40935422765236f5437e4",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "e6139cf778437827ea2981bc6ffb61950b993f8d400c9763948227dadc86de24",
+      "min_singular_value": 0.9223242465020705,
+      "projector_sha256": "6e085c7c3b71cf941d51ab6c101bec17a0938af63347b0e1080a600f4b5d42ac",
+      "shape": [
+        [
+          11,
+          256,
+          256
+        ],
+        [
+          11,
+          256
+        ],
+        [
+          1024,
+          1024
+        ],
+        [
+          1024,
+          11
+        ]
+      ],
+      "support_sha256": "775512bb9ec490d2a49b7b2db1c4955d57ffe0289513e5c8e75ea1c2faea4350"
+    }
+  },
+  "old_projection_min_sv": 0.9223242465020705,
+  "pin": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+  "production_changed": false,
+  "route_proposal_eligible": false,
+  "schema": "cst-staged-folded-c140/v1",
+  "shuffled_targets": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 0,
+        "nll": 3.4668884152173995,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 0,
+        "nll": 3.6246657729148866,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 0,
+        "nll": 0.0029762634575100882,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 12
+        },
+        "interference": {
+          "exact": 0,
+          "planned": 16
+        },
+        "taught": {
+          "exact": 0,
+          "planned": 12
+        },
+        "wash": {
+          "exact": 0,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "0be349fb2f05f9a8b56c81a716e72ecca96831b48488bd7de1c92b9a1c7e0b57",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "24d11d4dd4ba492d4b25f042373c18e853cb4c2e7542e2e69f7106a256faa67b",
+      "min_singular_value": 0.9223242465020705,
+      "projector_sha256": "6e085c7c3b71cf941d51ab6c101bec17a0938af63347b0e1080a600f4b5d42ac",
+      "shape": [
+        [
+          11,
+          256,
+          256
+        ],
+        [
+          11,
+          256
+        ],
+        [
+          1024,
+          1024
+        ],
+        [
+          1024,
+          11
+        ]
+      ],
+      "support_sha256": "775512bb9ec490d2a49b7b2db1c4955d57ffe0289513e5c8e75ea1c2faea4350"
+    }
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "anchor_count": 30,
+  "baseline": {
+    "anchor_kl_max": 2.4789917612893685e-14,
+    "anchor_kl_mean": 9.632728282679906e-15,
+    "chat_a": 3.451748780608177,
+    "chat_b": 3.61061604142189,
+    "game_heldout_nll": 0.00309133150481752,
+    "general_retention": 4.399831771850586,
+    "native": {
+      "control": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 16
+      }
+    },
+    "parameter_sha256": "45a1dac068a2f26c70570a23db4eeb2d1cc33d0b22c0334a556135dd7bfa2f2b",
+    "secondary_native": {
+      "control": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 16
+      }
+    }
+  },
+  "checkpoint_sha256": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "criteria": {
+    "finite_anchor_met": false,
+    "general_chat_met": false,
+    "panels": [
+      {
+        "additional_control_hits": 0,
+        "semantic_met": true,
+        "taught": {
+          "acquired_facts": 2,
+          "acquired_queries": 5,
+          "kept_facts": 2,
+          "kept_queries": 5,
+          "meets_80": true
+        },
+        "wash": {
+          "acquired_facts": 5,
+          "acquired_queries": 12,
+          "kept_facts": 4,
+          "kept_queries": 11,
+          "meets_80": true
+        }
+      },
+      {
+        "additional_control_hits": 0,
+        "semantic_met": false,
+        "taught": {
+          "acquired_facts": 1,
+          "acquired_queries": 4,
+          "kept_facts": 1,
+          "kept_queries": 4,
+          "meets_80": true
+        },
+        "wash": {
+          "acquired_facts": 1,
+          "acquired_queries": 9,
+          "kept_facts": 0,
+          "kept_queries": 7,
+          "meets_80": false
+        }
+      }
+    ],
+    "route_proposal_eligible": false,
+    "semantic_met": false
+  },
+  "disk_hash_unchanged": true,
+  "full_parameters": 49994832,
+  "last1_parameters": 1049341,
+  "last4_joint": {
+    "active_parameters": 4238263,
+    "attempts": 192,
+    "committed": 192,
+    "lr": 0.0009951633313900203,
+    "measurement": {
+      "anchor_kl_max": 0.3657323724746282,
+      "anchor_kl_mean": 0.05617777706072433,
+      "chat_a": 3.6086242318153383,
+      "chat_b": 3.786672534942627,
+      "game_heldout_nll": 0.003421023887182985,
+      "general_retention": 4.39125919342041,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 5,
+          "keywords": 6,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "06fa82d7a9cf42bcc07cb534999544620dd49de4e3f61f7a31769533acd6e87a",
+      "secondary_native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 4,
+          "keywords": 4,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      }
+    }
+  },
+  "last4_matched_replay": {
+    "active_parameters": 4238263,
+    "attempts": 320,
+    "committed": 320,
+    "lr": 0.0009951633313900203,
+    "measurement": {
+      "anchor_kl_max": 0.39064727978031527,
+      "anchor_kl_mean": 0.16863183146546235,
+      "chat_a": 3.8828124523162844,
+      "chat_b": 4.059328268766404,
+      "game_heldout_nll": 0.005212803504296711,
+      "general_retention": 4.26639461517334,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 5,
+          "keywords": 5,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 14,
+          "keywords": 14,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "6f28f2909f13a58c27cce68182d6358d1fd878c99ec6ec29dabd79b9627f2970",
+      "secondary_native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 4,
+          "keywords": 4,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 8,
+          "keywords": 8,
+          "planned": 16
+        }
+      }
+    }
+  },
+  "last4_wash_only": {
+    "active_parameters": 4238263,
+    "attempts": 320,
+    "committed": 320,
+    "lr": 0.0009951633313900203,
+    "measurement": {
+      "anchor_kl_max": 0.5193742262816127,
+      "anchor_kl_mean": 0.15652894310950863,
+      "chat_a": 3.7993112301826475,
+      "chat_b": 4.058678267002105,
+      "game_heldout_nll": 0.00484754444499101,
+      "general_retention": 4.197600364685059,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 12,
+          "keywords": 13,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "01c3b65e3f64e583983b3ba63053ba4cbf813eb1dea27cbc3810c11a9e42363d",
+      "secondary_native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 9,
+          "keywords": 10,
+          "planned": 16
+        }
+      }
+    }
+  },
+  "maximum_parameters_updated": 4238263,
+  "native_cache_max_error": 1.3828277587890625e-05,
+  "plan_sha256": "2f6a8600458d5d684402f1975432f5962c35cbb8963930398a4517fa06124e48",
+  "production_changed": false,
+  "restored_parameter_hash": true,
+  "retention_consolidation": {
+    "attempts": 96,
+    "committed": 63,
+    "measurement": {
+      "anchor_kl_max": 0.038882367092967156,
+      "anchor_kl_mean": 0.025939877636167962,
+      "chat_a": 3.6791724908351897,
+      "chat_b": 3.8825794398784637,
+      "game_heldout_nll": 0.0039858397961195025,
+      "general_retention": 4.16175651550293,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 5,
+          "keywords": 5,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 14,
+          "keywords": 14,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "df37f83e4c31d2c91f30c440adfe3e5cd7f7be09f36af5c54603e33b6359e63e",
+      "secondary_native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 4,
+          "keywords": 4,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 7,
+          "keywords": 7,
+          "planned": 16
+        }
+      }
+    }
+  },
+  "schema": "cst-native-retention-consolidation/v1"
+}

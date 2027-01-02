@@ -1,0 +1,107 @@
+{
+  "acquisition": {
+    "kept": {
+      "applied": 16,
+      "attempted": 16,
+      "game_heldout_nll": 0.003113354789093137,
+      "general_chat_a_nll": 3.4655368691682815,
+      "general_chat_b_nll": 3.6289851915836335,
+      "general_retention_nll": 4.354380130767822,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "791b52128e16151ed09f9adce33dfe61866b45289a99b130c565a9f5d127343c",
+      "stage": "acquisition-kept"
+    },
+    "terminal_raw": {
+      "applied": 320,
+      "attempted": 320,
+      "game_heldout_nll": 0.006731317112488406,
+      "general_chat_a_nll": 3.8021526449918746,
+      "general_chat_b_nll": 4.027581806182861,
+      "general_retention_nll": 4.434410572052002,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "2ce973ffd1de9062045e91f0d58347cab4d23fbbb7de3cc9ca02a09424b4b38a",
+      "stage": "acquisition-terminal_raw"
+    }
+  },
+  "archive_synapse_enabled": false,
+  "baseline": {
+    "applied": 0,
+    "attempted": 0,
+    "game_heldout_nll": 0.00309133150481752,
+    "general_chat_a_nll": 3.451748780608177,
+    "general_chat_b_nll": 3.61061604142189,
+    "general_retention_nll": 4.399831771850586,
+    "native": {
+      "control": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 16
+      }
+    },
+    "parameter_sha256": "45a1dac068a2f26c70570a23db4eeb2d1cc33d0b22c0334a556135dd7bfa2f2b",
+    "stage": "baseline"
+  },
+  "disk_hash_unchanged": true,
+  "native_game_replayed": true,
+  "normal_batch": 16,
+  "parent_parameter_sha256": "45a1dac068a2f26c70570a23db4eeb2d1cc33d0b22c0334a556135dd7bfa2f2b",
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "production_changed": false,
+  "public_only": true,
+  "recipe": {
+    "anchor_mult": 20.0,
+    "chat_per_batch": 15,
+    "dose_tolerance": 0.012,
+    "ema_decay": 0.98,
+    "eval_every": 16,
+    "fresh_weight": 20.0,
+    "lr_floor": 0.1,
+    "lr_mult": 0.15,
+    "paired_seed": false,
+    "pretrain_per_batch": 0
+  },
+  "result": "No new exact old-query acquisition in the normal kept prefix; retention comparison cannot honestly be claimed.",
+  "schema": "zeref-public-full-trainer-assay/v1"
+}

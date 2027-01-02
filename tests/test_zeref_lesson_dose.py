@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.zeref_lesson_dose import Exposure, link, recall_feedback, bind_recall_plain
+from scripts.zeref_lesson_dose import Exposure, link, recall_feedback, bind_recall_plain, bind_recall_variants
 
 
 class DoseTest(unittest.TestCase):
@@ -91,6 +91,45 @@ class DoseTest(unittest.TestCase):
         self.assertFalse(bind_recall_plain(row,copy,encode))
         copy=dict(entry);copy["recorded_cond62"]=[0]*62
         self.assertEqual(Exposure([copy],None,{"status":"verified","targets":[h]}).recall_rows,{})
+
+    def test_protected_lane_variants_bounded_and_never_copy_probe(self):
+        from scripts.zeref_educational_screen import prompt_hash
+        pool=[]
+        def encode(text, add_bos=False, add_eos=False):
+            return ([1] if add_bos else [])+[ord(c)%200+3 for c in text]+([2] if add_eos else [])
+        occupied=set()
+        for i, term in enumerate(("caterpillar", "cosmos", "passenger")):
+            row=dict(source="zeref-self-study-taught", label="TAUGHT", mode="chat",
+                     user=f"What does {term} mean?", assistant=f"The {term} is a definition.",
+                     origin=f"https://en.wiktionary.org/wiki/{term}", license="CC-BY-SA-4.0")
+            entry=dict(source=row["source"], input=[1,2], target=[-100,2])
+            link(row,entry,hex(i)[2:].zfill(64))
+            self.assertTrue(bind_recall_variants(row,entry,encode,occupied,gate_prompts=["A heldout gate prompt."]))
+            pool.append(entry)
+            bad=dict(entry,recorded_cond62=[0]*62)
+            self.assertFalse(bind_recall_variants(row,bad,encode,occupied,gate_prompts=["A heldout gate prompt."]))
+        denied=prompt_hash("Teach a newcomer about caterpillar.")
+        recall={"status":"verified","targets":[r["study_source_row_sha256"] for r in pool],"probe_prompt_hashes":[denied]}
+        e=Exposure(pool,[20]*3,recall,protected=True)
+        ordinary=[{}]*15
+        for step in range(1,11):
+            batch=e.reserve(ordinary,step)
+            tagged=[r for r in batch if r.get("recall_rehearsal")]
+            self.assertEqual(len(batch),15)
+            self.assertEqual(len(tagged),4)
+            self.assertEqual(len({r["recall_variant_id"] for r in tagged}),4)
+            self.assertNotIn(denied,[r["recall_variant_id"] for r in tagged])
+            self.assertLessEqual(max(__import__("collections").Counter(r["study_source_row_sha256"] for r in tagged).values()),2)
+            if step>1:e.commit(step,batch)
+        receipt=e.receipt(5)["recall_rehearsal"]
+        self.assertEqual(sum(receipt["applied"].values()),36)
+        self.assertEqual(sum(receipt["kept"].values()),16)
+        self.assertEqual(sum(receipt["variant_kept"].values()),16)
+        self.assertEqual(receipt["evaluation_prompts_added"],0)
+        self.assertFalse(any(r.get("recall_rehearsal") for r in pool))
+        legacy=Exposure(pool,[20]*3,recall)
+        self.assertEqual(len([r for r in legacy.reserve(ordinary,1) if r.get("recall_rehearsal")]),1)
+        self.assertEqual(len([r for r in legacy.reserve(ordinary,2) if r.get("recall_rehearsal")]),0)
 
     def test_wrong_pin_or_tampered_receipt_never_enters_replay(self):
         with tempfile.TemporaryDirectory() as td:

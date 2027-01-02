@@ -1,0 +1,271 @@
+{
+  "alpha_zero_exact": true,
+  "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+  "base_parameters": 49994832,
+  "base_unchanged": true,
+  "baseline": {
+    "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+    "chat_a": {
+      "gate_active": 0,
+      "nll": 3.4668884152173995,
+      "tokens": 1087
+    },
+    "chat_b": {
+      "gate_active": 0,
+      "nll": 3.6246657729148866,
+      "tokens": 1052
+    },
+    "game": {
+      "gate_active": 0,
+      "nll": 0.0029762634575100882,
+      "tokens": 143
+    },
+    "memory_assisted": false,
+    "native": {
+      "control": {
+        "exact": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "planned": 16
+      }
+    }
+  },
+  "criteria": {
+    "broad_ok": false,
+    "control_hits": 0,
+    "matched_acquisition_hits": 1,
+    "semantic_met": false,
+    "shuffled_taught_hits": 0,
+    "taught": {
+      "acquired": 1,
+      "facts_acquired": 0,
+      "facts_retained": 0,
+      "meets80": false,
+      "retained": 0
+    },
+    "wash": {
+      "acquired": 1,
+      "facts_acquired": 0,
+      "facts_retained": 0,
+      "meets80": false,
+      "retained": 0
+    }
+  },
+  "disk_hash_unchanged": true,
+  "guest_refused": true,
+  "independent_native_weight_recall": false,
+  "matched_replay": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 433,
+        "nll": 3.758008658885956,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 484,
+        "nll": 4.009019954204559,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 9,
+        "nll": 0.0029332376018698725,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 1,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 1,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "889233dbeff3c013be517e9367899101862fd23ed21cce54869c3bc4494fcd2e",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "e2ce6adc324c593b0f7690ecfa74b548d28ae9abb7894025ae75b34b7d224285",
+      "shape": [
+        [
+          256,
+          256
+        ],
+        [
+          256
+        ],
+        []
+      ],
+      "support_sha256": "7797b2d6eab58a4ae159d45c3601e62a8cff69064f7753fbd8065226a36e8af1"
+    }
+  },
+  "matched_source": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 165,
+        "nll": 3.5787712848186493,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 157,
+        "nll": 3.770390022993088,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 3,
+        "nll": 0.0029997459246910046,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 1,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "15afd27ecce186d92e132600ae59602208e5b55e9b3f6567607530e3dbc47487",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "dd892e4459c1e0b8aa4a4ccf0c9a3d70e1cd70cff10f043a0afa94414c1113c6",
+      "shape": [
+        [
+          256,
+          256
+        ],
+        [
+          256
+        ],
+        []
+      ],
+      "support_sha256": "7797b2d6eab58a4ae159d45c3601e62a8cff69064f7753fbd8065226a36e8af1"
+    }
+  },
+  "pin": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+  "production_changed": false,
+  "route_proposal_eligible": false,
+  "schema": "cst-folded-association-c140/v1",
+  "shuffled_targets": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 246,
+        "nll": 3.6174302726984022,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 217,
+        "nll": 3.798426421880722,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 3,
+        "nll": 0.0030007237302405493,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "125b08f48b707f2e06a1ed0e128492ad1a2ac2fb4094751a4905481a9f292b62",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "278719af31556b1ced4c33a3a74623899959ca530b59ac31e89c2f0a3d98e0c3",
+      "shape": [
+        [
+          256,
+          256
+        ],
+        [
+          256
+        ],
+        []
+      ],
+      "support_sha256": "7797b2d6eab58a4ae159d45c3601e62a8cff69064f7753fbd8065226a36e8af1"
+    }
+  },
+  "wash_only": {
+    "measurement": {
+      "base_hash": "e5b11920155440e1db6dcdc799a225607a0f4467990bfb7b0d0fd1dbbe109615",
+      "chat_a": {
+        "gate_active": 354,
+        "nll": 3.692915428876877,
+        "tokens": 1087
+      },
+      "chat_b": {
+        "gate_active": 395,
+        "nll": 3.932089601755142,
+        "tokens": 1052
+      },
+      "game": {
+        "gate_active": 10,
+        "nll": 0.002961892817568566,
+        "tokens": 143
+      },
+      "memory_assisted": true,
+      "native": {
+        "control": {
+          "exact": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 1,
+          "planned": 16
+        }
+      }
+    },
+    "receipt": {
+      "chain_head": "903ebc7be195e803e3cafaa4413823adf9cc75abbeb32d382c2bf762f326a77b",
+      "checkpoint_sha256": "d7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856",
+      "memory_sha256": "a656deab3351773075ec8088de4690dbbc1544ab583dc9baeb9480b211e7c0ef",
+      "shape": [
+        [
+          256,
+          256
+        ],
+        [
+          256
+        ],
+        []
+      ],
+      "support_sha256": "7797b2d6eab58a4ae159d45c3601e62a8cff69064f7753fbd8065226a36e8af1"
+    }
+  }
+}

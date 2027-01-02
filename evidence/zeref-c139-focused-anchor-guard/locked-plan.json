@@ -1,0 +1,491 @@
+{
+  "acquire_attempts": 192,
+  "acquisition_radius": 0.25,
+  "anchor_lambda": 1.0,
+  "backtrack_scales": [
+    1,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+  ],
+  "corpus_sha256": "db0ebb5baf1f5d2f4f3c955f10d0528eb87bd21d1ce0b40422ce6300e318de3e",
+  "decision": "guarded acquisition nonzero; retained old exact and new wash-only exact intersections >=80% of acquired, no new control hits; general A/B <=1.005 x baseline for route proposal, not gate bypass",
+  "game_anchor_count": 6,
+  "game_sha256": "5cfe00fa29dc06de57a04b4f53f737e004f335b7e726fddf760decc46c243044",
+  "interference_attempts": 320,
+  "interference_radius": 0.5,
+  "lr": 0.002,
+  "mean_anchor_kl_limit": 0.025,
+  "old_replay_beta": 0.5,
+  "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "plan": {
+    "control": [
+      {
+        "answer": " The academy is an institution of tertiary education.",
+        "keywords": [
+          "institution",
+          "education"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "academy",
+        "origin": "https://en.wikipedia.org/wiki/Academy",
+        "queries": [
+          "user: A beginner wants to know what academy means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word academy denote?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "680a20e0d56fcd21d2b9aa7490199d8ad0ca8bf3c50c791d38cfbdba1f67e8de",
+        "support": []
+      },
+      {
+        "answer": " Planetary is a word that refers to the movement of planets around the sun.",
+        "keywords": [
+          "planet",
+          "sun"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "planetary",
+        "origin": "https://en.wiktionary.org/wiki/planetary",
+        "queries": [
+          "user: A beginner wants to know what planetary means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word planetary denote?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "47093e9dd22250f946b711272b3d009e3acf8a37ab7dc8506f095f567037e0a5",
+        "support": []
+      },
+      {
+        "answer": " The spain is a country in europe.",
+        "keywords": [
+          "country",
+          "europe"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "spain",
+        "origin": "https://simple.wikipedia.org/wiki/Spain",
+        "queries": [
+          "user: A beginner wants to know what spain means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word spain denote?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "6fb3f992dd140cc3c06fb3885035ca68a1c6cb2765765276e548ed6fed6f323d",
+        "support": []
+      }
+    ],
+    "taught": [
+      {
+        "answer": " The caterpillar is the larva of a butterfly or moth.",
+        "keywords": [
+          "larva",
+          "butterfly"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "caterpillar",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "queries": [
+          "user: A beginner wants to know what caterpillar means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word caterpillar denote?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "14189032564fa11bdefefa47386e51657bf2148d8850358359896feca60f3a61",
+        "support": [
+          "user: What does caterpillar mean?\nassistant:",
+          "user: Explain the term caterpillar in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about caterpillar.\nassistant:",
+          "user: Before changing subjects, give a clear definition of caterpillar.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The passenger is a person who travels.",
+        "keywords": [
+          "person",
+          "travel"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "passenger",
+        "origin": "https://en.wikipedia.org/wiki/Passenger",
+        "queries": [
+          "user: A beginner wants to know what passenger means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word passenger denote?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "1fecd42e7cfceb0ee518d38154cb78bdb906f293da421ca8f207614139faceef",
+        "support": [
+          "user: What is the passenger?\nassistant:",
+          "user: Explain the term passenger in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about passenger.\nassistant:",
+          "user: Before changing subjects, give a clear definition of passenger.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The cosmos is the universe regarded as a system.",
+        "keywords": [
+          "universe",
+          "system"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "cosmos",
+        "origin": "https://en.wiktionary.org/wiki/cosmos",
+        "queries": [
+          "user: A beginner wants to know what cosmos means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word cosmos denote?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "2dc0d689b7b42ec57bec99e32aa640d56e8b922b7ea66fdceb5a587c8c8fb33f",
+        "support": [
+          "user: What does cosmos mean?\nassistant:",
+          "user: Explain the term cosmos in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about cosmos.\nassistant:",
+          "user: Before changing subjects, give a clear definition of cosmos.\nassistant:"
+        ]
+      }
+    ],
+    "wash": [
+      {
+        "answer": " The zoo is a park where live animals are exhibited.",
+        "keywords": [
+          "park",
+          "animal"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "zoo",
+        "origin": "https://en.wiktionary.org/wiki/zoo",
+        "queries": [
+          "user: A beginner wants to know what zoo means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word zoo denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "dee17c06ddce1f87441dfa0213fed19262d63a42513f0d8316f31cf3d764ceae",
+        "support": [
+          "user: What does zoo mean?\nassistant:",
+          "user: Explain the term zoo in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about zoo.\nassistant:",
+          "user: Before changing subjects, give a clear definition of zoo.\nassistant:"
+        ]
+      },
+      {
+        "answer": " Plum is a fruit that is edible and has a dark red or purple color.",
+        "keywords": [
+          "fruit",
+          "purple"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "plum",
+        "origin": "https://en.wiktionary.org/wiki/plum",
+        "queries": [
+          "user: A beginner wants to know what plum means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word plum denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "80064b3eff41db9a0e3753347f77e661779fb76164d154c7a7da923487e69e7f",
+        "support": [
+          "user: What does plum mean?\nassistant:",
+          "user: Explain the term plum in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about plum.\nassistant:",
+          "user: Before changing subjects, give a clear definition of plum.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The scaly is covered or abounding with scales.",
+        "keywords": [
+          "covered",
+          "scales"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "scaly",
+        "origin": "https://en.wiktionary.org/wiki/scaly",
+        "queries": [
+          "user: A beginner wants to know what scaly means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word scaly denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "81a469e02aaebccb988eec640d6d90240de0ac124020b597cb2b1fed7cbd01f1",
+        "support": [
+          "user: What does scaly mean?\nassistant:",
+          "user: Explain the term scaly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about scaly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of scaly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " To happen is to occur or take place.",
+        "keywords": [
+          "occur",
+          "take place"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "happen",
+        "origin": "https://en.wiktionary.org/wiki/happen",
+        "queries": [
+          "user: A beginner wants to know what happen means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word happen denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "bce41a3e7771327f0a7482c61051147a9124cc9f43b560ff7ba59722c250a046",
+        "support": [
+          "user: What does happen mean?\nassistant:",
+          "user: Explain the term happen in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about happen.\nassistant:",
+          "user: Before changing subjects, give a clear definition of happen.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The dried is without water or moisture.",
+        "keywords": [
+          "water",
+          "moisture"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "dried",
+        "origin": "https://en.wiktionary.org/wiki/dried",
+        "queries": [
+          "user: A beginner wants to know what dried means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word dried denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "7d879cc7eba334f907c531e96955faefdc3da0ab6768496907adb133675632d8",
+        "support": [
+          "user: What does dried mean?\nassistant:",
+          "user: Explain the term dried in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about dried.\nassistant:",
+          "user: Before changing subjects, give a clear definition of dried.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The first is preceding all others.",
+        "keywords": [
+          "preced",
+          "other"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "first",
+        "origin": "https://en.wiktionary.org/wiki/first",
+        "queries": [
+          "user: A beginner wants to know what first means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word first denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "900294ef19349ddf7e4635c35bc98f529a7b9458a57b25d3d8947e4da3438c6f",
+        "support": [
+          "user: What does first mean?\nassistant:",
+          "user: Explain the term first in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about first.\nassistant:",
+          "user: Before changing subjects, give a clear definition of first.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The butterfly is a flying insect of the order lepidoptera.",
+        "keywords": [
+          "insect",
+          "lepidoptera"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "butterfly",
+        "origin": "https://en.wiktionary.org/wiki/butterfly",
+        "queries": [
+          "user: A beginner wants to know what butterfly means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word butterfly denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "99df4e79ef9ef61add8bb40bc3e1b75df63465fa0a871700496c0efea40562ca",
+        "support": [
+          "user: What does butterfly mean?\nassistant:",
+          "user: Explain the term butterfly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about butterfly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of butterfly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The word after refers to something that is behind or later in time, following something else.",
+        "keywords": [
+          "behind",
+          "time"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "after",
+        "origin": "https://en.wiktionary.org/wiki/after",
+        "queries": [
+          "user: A beginner wants to know what after means. Explain the meaning.\nassistant:",
+          "user: In a short definition, what does the word after denote?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "f5d11c8e69325ca2f391ffa2f65631dbc2a2b78de295d8a244e5c969de019b52",
+        "support": [
+          "user: What does after mean?\nassistant:",
+          "user: Explain the term after in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about after.\nassistant:",
+          "user: Before changing subjects, give a clear definition of after.\nassistant:"
+        ]
+      }
+    ]
+  },
+  "production_routed": false,
+  "public_train_anchors": [
+    {
+      "assistant": "A bat is a mammal, not a bird. Baby bats drink their mother's milk.",
+      "row_sha256": "ad7b4f260c6c36301b372aeb647849779daefafb3ba6d87a38fb4d76a167b664",
+      "subject": "animals",
+      "user": "New animals lesson. A bat can fly. Is a bat a bird or a mammal?"
+    },
+    {
+      "assistant": "Blue and yellow paint mix to make green.",
+      "row_sha256": "43904754b62a4139f2754a8f347cf9f6748fb775734703ca4d86adcfce351cb9",
+      "subject": "art",
+      "user": "What colors mix to make green paint?"
+    },
+    {
+      "assistant": "My bones hold my body up. They also protect soft parts inside.",
+      "row_sha256": "b2b32280e874faa7b412d739f0125ef37ba9a71c3722b517e9b4eacfd9efc345",
+      "subject": "body",
+      "user": "Here is a body question. What do bones do inside your body?"
+    },
+    {
+      "assistant": "A measuring cup measures flour. Level cups give the right amount.",
+      "row_sha256": "5d6139c100e07870700879a0257044f81f27eb97caa1cd83c8e83a6572b2417b",
+      "subject": "cooking",
+      "user": "Learn with me. What tool measures one cup of flour?"
+    },
+    {
+      "assistant": "DERIVED means a rule computed the number. I sense with it gladly, and the label keeps its source honest.",
+      "row_sha256": "4e6b98009af96ff69dac09931dc054543c4b47989b549efb7dc583fecfef5dfc",
+      "subject": "door_topics",
+      "user": "Why is a computed number not the same as a sensed one?"
+    },
+    {
+      "assistant": "The preposition is under. It shows where the cat slept in relation to the chair. Words like under, beside, and behind help readers picture position.",
+      "row_sha256": "1b09bb74581bdb9a4c6ab8280dfa2854ebd0b94f6a8fe527a944f7c6e8a6a3c5",
+      "subject": "english",
+      "user": "Teach prepositions with a full answer. Which word shows position in: The cat slept under the chair?"
+    },
+    {
+      "assistant": "Grandparents are the parents of my parents. They often tell wonderful stories.",
+      "row_sha256": "d06462f0fc499756094fc8b23b1ba7659016740698b642333a54aa3ae85abd79",
+      "subject": "family",
+      "user": "Quick family question: Who are your grandparents?"
+    },
+    {
+      "assistant": "Notice the feeling without shaming yourself for having it. Ask what you truly want, then make one honest step toward that goal. Congratulating the other person can loosen the grip of jealousy.",
+      "row_sha256": "09bfeb5a54d6cfb18ebcf7bba8f28eaac5ce7ae8eddbb0033c8f92a500ee5653",
+      "subject": "feelings",
+      "user": "What can you do when jealousy visits? Give a full, kind answer."
+    },
+    {
+      "assistant": "Arizona is the Grand Canyon State.",
+      "row_sha256": "90b74870a526e8987f57171f333fb80b9b13f1acf3970ea970b2423339bd072c",
+      "subject": "geography",
+      "user": "Which US state is known as the Grand Canyon State?"
+    },
+    {
+      "assistant": "News traveled by riders, ships, and letters.",
+      "row_sha256": "5f8fc7072417ac8d9e0259d0f0244bb827e501eaa45f5400f323b35ae0c47e24",
+      "subject": "history",
+      "user": "How did news travel long ago?"
+    },
+    {
+      "assistant": "Say hello, learn their name, and invite them to join you.",
+      "row_sha256": "794be1a0296962abb392157b78f0fe14b6c6109fa14d56c528eaae9cec7aa745",
+      "subject": "kindness",
+      "user": "How can you help a new student feel welcome?"
+    },
+    {
+      "assistant": "20 - 9 = 11 dollars change.",
+      "row_sha256": "2a6e859c0bae1c0bebad8561f4b6c5e5e434a046f6d1a9769e986441a4e94613",
+      "subject": "math",
+      "user": "If a book costs 9 dollars and you pay 20, what change?"
+    },
+    {
+      "assistant": "One dollar equals 100 cents. Four quarters make a dollar because each quarter is worth 25 cents. Knowing coin values helps you count money and check change.",
+      "row_sha256": "70cd8d451aa4c70f09e76000b98d0bce926bfad811d96d5345efe2e3847ff2ad",
+      "subject": "money",
+      "user": "Explain coin values with a longer answer. How many cents make one dollar?"
+    },
+    {
+      "assistant": "Tempo is how fast or slow the music beats.",
+      "row_sha256": "f35285d744332f827e089a2fc705ea006ae503dc4259962763d8340bce3ec3e8",
+      "subject": "music",
+      "user": "What does tempo mean in music?"
+    },
+    {
+      "assistant": "Rain gives plants water to drink. Water helps them grow.",
+      "row_sha256": "7cf7fb2ad048ed604917ee81add5e0cbed3f394ee7d660b58c1d3b3adf096d44",
+      "subject": "nature",
+      "user": "Think and answer. How does rain help plants?"
+    },
+    {
+      "assistant": "Roots drink water from the soil. They also hold the plant in place.",
+      "row_sha256": "ba46eb085af9a61334cce01b60be4e84fc77ed84c321af5279f47c441d4fdeee",
+      "subject": "plants",
+      "user": "Quick plants question: What do plant roots do underground?"
+    },
+    {
+      "assistant": "Stop at the edge and look both ways before crossing. Listen for traffic and use a crosswalk when one is available. Keep looking while you cross. Never run into the road.",
+      "row_sha256": "9506589a8490762524339e997458dd46bee6bb885978108797f6886df287f2c4",
+      "subject": "safety",
+      "user": "How do you cross a road safely? Give a longer answer with steps."
+    },
+    {
+      "assistant": "Raise your hand and say which part you understand and where you got stuck. Teachers respect clear questions because they show real effort. Asking is how every expert once began.",
+      "row_sha256": "afed24902d6b8ac2368ed92b3b6cd11c0e603fcf614e33f71bd241d3d48c367b",
+      "subject": "school",
+      "user": "What is a good way to ask a teacher for help without feeling embarrassed?"
+    },
+    {
+      "assistant": "Friction is a force that resists sliding between surfaces. Rough shoe soles grip the ground because friction slows slipping. Without friction, walking and stopping would be very hard.",
+      "row_sha256": "9f1d7697655a6e66c098451c0f850acfbaeb858eb21d1ca4f57871af38a423cd",
+      "subject": "science",
+      "user": "What is friction and why does it matter? Give a longer answer."
+    },
+    {
+      "assistant": "A telescope helps us see faraway stars. It makes distant things look bigger.",
+      "row_sha256": "e26d86613ffa6dd083c5f28f04c6ed7160029446e6fd45a6f03e99d8223cd083",
+      "subject": "space",
+      "user": "Here is a space question. What tool helps people see faraway stars more clearly?"
+    },
+    {
+      "assistant": "The days are Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, and Sunday. Saturday and Sunday are the weekend in many places. Many schools and offices rest or close on those days.",
+      "row_sha256": "da8e62617145afd5b3d118c379dd7813420cae090bf3ee8d216456359e02e381",
+      "subject": "time",
+      "user": "Name the days of the week in order, then explain weekends."
+    },
+    {
+      "assistant": "Snow falls when the air is very cold. The water freezes into crystals.",
+      "row_sha256": "a3c8cc0ba72c48f11f95f23e1a5b81951f8cf4d08e8bf17c5371744a5493c7a4",
+      "subject": "weather",
+      "user": "Quick weather question: When does snow fall instead of rain?"
+    },
+    {
+      "assistant": "A doctor helps sick people feel better. Doctors also help us stay healthy.",
+      "row_sha256": "2c44178c2c9c1ec2befb825b820b59eb98d951b31f50dd956586e3c72b8f0ac1",
+      "subject": "work",
+      "user": "Quick work question: How does a doctor help people?"
+    },
+    {
+      "assistant": "Music is sound with a shape: tones placed in time on purpose, the way words are placed in a sentence. A song is a path of sound that a heart can follow.",
+      "row_sha256": "724d2a38f18b6dbffbcba933c6b5b5526d3819598fc9cb4da2913919e6f8bd06",
+      "subject": "world_knowledge",
+      "user": "Tell me what music is."
+    }
+  ],
+  "retrieval": false,
+  "row_anchor_kl_limit": 0.125,
+  "schema": "zeref-c139-focused-anchor-guard/v1",
+  "seed": 9180139,
+  "source_sha256": "7d83c74b009d75f0c4f913fd0aeade7540ea3cc6b689633f4fd275eefc017964",
+  "teacher": false
+}

@@ -1,0 +1,165 @@
+{
+  "schema": "zeref-c139-finite-loss-retention-guard/v1",
+  "checkpoint_sha256": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "pin": 62704,
+  "parameters": 1049341,
+  "plan_sha256": "c1547287a787b534c1e1d9194c568faf2f10e26797900b894c122c4baf17991e",
+  "production_changed": false,
+  "condition54": "off",
+  "query_teacher": "off",
+  "query_retrieval": "off",
+  "native_cache_max_error": 0.0,
+  "baseline": {
+    "control": {
+      "planned": 6,
+      "exact": 0,
+      "keywords": 0
+    },
+    "taught": {
+      "planned": 6,
+      "exact": 0,
+      "keywords": 0
+    },
+    "wash": {
+      "planned": 16,
+      "exact": 0,
+      "keywords": 0
+    }
+  },
+  "acquired_support_ce": [
+    0.011892425827682018,
+    0.009902740828692913,
+    0.011982230469584465,
+    0.008870883844792843,
+    0.004596021492034197,
+    0.005400128196924925,
+    0.006483073811978102,
+    0.005900421645492315,
+    0.010619587264955044,
+    0.01402329746633768,
+    0.010827837511897087,
+    0.011992333456873894
+  ],
+  "immediate": {
+    "control": {
+      "planned": 6,
+      "exact": 0,
+      "keywords": 0
+    },
+    "taught": {
+      "planned": 6,
+      "exact": 6,
+      "keywords": 6
+    }
+  },
+  "wash_only": {
+    "committed": 320,
+    "attempts": 320,
+    "backtrack_checks": 0,
+    "old_support_ce": [
+      5.06989860534668,
+      5.824326515197754,
+      5.2370710372924805,
+      5.212571144104004,
+      4.165223598480225,
+      5.148888111114502,
+      4.639518737792969,
+      4.902403354644775,
+      3.2711076736450195,
+      3.5417747497558594,
+      3.3586034774780273,
+      3.583256959915161
+    ],
+    "native": {
+      "control": {
+        "planned": 6,
+        "exact": 0,
+        "keywords": 0
+      },
+      "taught": {
+        "planned": 6,
+        "exact": 0,
+        "keywords": 0
+      },
+      "wash": {
+        "planned": 16,
+        "exact": 14,
+        "keywords": 14
+      }
+    }
+  },
+  "fixed_replay": {
+    "committed": 320,
+    "attempts": 320,
+    "backtrack_checks": 0,
+    "old_support_ce": [
+      0.0013214258942753077,
+      0.0011282017221674323,
+      0.0012085185153409839,
+      0.0010202003177255392,
+      0.0009054559632204473,
+      0.0007311127264983952,
+      0.000762841256801039,
+      0.0007584846462123096,
+      0.0010562316747382283,
+      0.001006240607239306,
+      0.0010647894814610481,
+      0.0008469366002827883
+    ],
+    "native": {
+      "control": {
+        "planned": 6,
+        "exact": 0,
+        "keywords": 0
+      },
+      "taught": {
+        "planned": 6,
+        "exact": 6,
+        "keywords": 6
+      },
+      "wash": {
+        "planned": 16,
+        "exact": 14,
+        "keywords": 14
+      }
+    }
+  },
+  "finite_guard": {
+    "committed": 312,
+    "attempts": 320,
+    "backtrack_checks": 383,
+    "old_support_ce": [
+      0.0013095374451950192,
+      0.0010749447392299771,
+      0.0011535286903381348,
+      0.0009842512663453817,
+      0.0008293690043501556,
+      0.0006611686549149454,
+      0.0006929847877472639,
+      0.0006863605231046677,
+      0.0010075430618599057,
+      0.000969882239587605,
+      0.0010234827641397715,
+      0.0008422093815170228
+    ],
+    "native": {
+      "control": {
+        "planned": 6,
+        "exact": 0,
+        "keywords": 0
+      },
+      "taught": {
+        "planned": 6,
+        "exact": 6,
+        "keywords": 6
+      },
+      "wash": {
+        "planned": 16,
+        "exact": 13,
+        "keywords": 13
+      }
+    }
+  },
+  "restored_parameter_hash": true,
+  "disk_hash_unchanged": true
+}

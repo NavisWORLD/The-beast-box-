@@ -1,0 +1,333 @@
+{
+  "attempts_per_phase": 320,
+  "chat_per_batch": 15,
+  "game_manifest_sha256": "641053116f327d6355e1f143e1dfaeb542095f090fa156e78d4c7cd379b20a12",
+  "game_per_batch": 1,
+  "game_sha256": "5cfe00fa29dc06de57a04b4f53f737e004f335b7e726fddf760decc46c243044",
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "plan": {
+    "control": [
+      {
+        "answer": " The academy is an institution of tertiary education.",
+        "keywords": [
+          "institution",
+          "education"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "academy",
+        "origin": "https://en.wikipedia.org/wiki/Academy",
+        "queries": [
+          "user: Could you state what academy refers to in one sentence?\nassistant:",
+          "user: A student asks about academy. What meaning should they learn?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "680a20e0d56fcd21d2b9aa7490199d8ad0ca8bf3c50c791d38cfbdba1f67e8de",
+        "support": []
+      },
+      {
+        "answer": " Planetary is a word that refers to the movement of planets around the sun.",
+        "keywords": [
+          "planet",
+          "sun"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "planetary",
+        "origin": "https://en.wiktionary.org/wiki/planetary",
+        "queries": [
+          "user: Could you state what planetary refers to in one sentence?\nassistant:",
+          "user: A student asks about planetary. What meaning should they learn?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "47093e9dd22250f946b711272b3d009e3acf8a37ab7dc8506f095f567037e0a5",
+        "support": []
+      },
+      {
+        "answer": " The spain is a country in europe.",
+        "keywords": [
+          "country",
+          "europe"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "spain",
+        "origin": "https://simple.wikipedia.org/wiki/Spain",
+        "queries": [
+          "user: Could you state what spain refers to in one sentence?\nassistant:",
+          "user: A student asks about spain. What meaning should they learn?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "6fb3f992dd140cc3c06fb3885035ca68a1c6cb2765765276e548ed6fed6f323d",
+        "support": []
+      }
+    ],
+    "taught": [
+      {
+        "answer": " The caterpillar is the larva of a butterfly or moth.",
+        "keywords": [
+          "larva",
+          "butterfly"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "caterpillar",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "queries": [
+          "user: Could you state what caterpillar refers to in one sentence?\nassistant:",
+          "user: A student asks about caterpillar. What meaning should they learn?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "14189032564fa11bdefefa47386e51657bf2148d8850358359896feca60f3a61",
+        "support": [
+          "user: What does caterpillar mean?\nassistant:",
+          "user: Explain the term caterpillar in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about caterpillar.\nassistant:",
+          "user: Before changing subjects, give a clear definition of caterpillar.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The passenger is a person who travels.",
+        "keywords": [
+          "person",
+          "travel"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "passenger",
+        "origin": "https://en.wikipedia.org/wiki/Passenger",
+        "queries": [
+          "user: Could you state what passenger refers to in one sentence?\nassistant:",
+          "user: A student asks about passenger. What meaning should they learn?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "1fecd42e7cfceb0ee518d38154cb78bdb906f293da421ca8f207614139faceef",
+        "support": [
+          "user: What is the passenger?\nassistant:",
+          "user: Explain the term passenger in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about passenger.\nassistant:",
+          "user: Before changing subjects, give a clear definition of passenger.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The cosmos is the universe regarded as a system.",
+        "keywords": [
+          "universe",
+          "system"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "cosmos",
+        "origin": "https://en.wiktionary.org/wiki/cosmos",
+        "queries": [
+          "user: Could you state what cosmos refers to in one sentence?\nassistant:",
+          "user: A student asks about cosmos. What meaning should they learn?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "2dc0d689b7b42ec57bec99e32aa640d56e8b922b7ea66fdceb5a587c8c8fb33f",
+        "support": [
+          "user: What does cosmos mean?\nassistant:",
+          "user: Explain the term cosmos in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about cosmos.\nassistant:",
+          "user: Before changing subjects, give a clear definition of cosmos.\nassistant:"
+        ]
+      }
+    ],
+    "wash": [
+      {
+        "answer": " The zoo is a park where live animals are exhibited.",
+        "keywords": [
+          "park",
+          "animal"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "zoo",
+        "origin": "https://en.wiktionary.org/wiki/zoo",
+        "queries": [
+          "user: Could you state what zoo refers to in one sentence?\nassistant:",
+          "user: A student asks about zoo. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "dee17c06ddce1f87441dfa0213fed19262d63a42513f0d8316f31cf3d764ceae",
+        "support": [
+          "user: What does zoo mean?\nassistant:",
+          "user: Explain the term zoo in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about zoo.\nassistant:",
+          "user: Before changing subjects, give a clear definition of zoo.\nassistant:"
+        ]
+      },
+      {
+        "answer": " Plum is a fruit that is edible and has a dark red or purple color.",
+        "keywords": [
+          "fruit",
+          "purple"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "plum",
+        "origin": "https://en.wiktionary.org/wiki/plum",
+        "queries": [
+          "user: Could you state what plum refers to in one sentence?\nassistant:",
+          "user: A student asks about plum. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "80064b3eff41db9a0e3753347f77e661779fb76164d154c7a7da923487e69e7f",
+        "support": [
+          "user: What does plum mean?\nassistant:",
+          "user: Explain the term plum in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about plum.\nassistant:",
+          "user: Before changing subjects, give a clear definition of plum.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The scaly is covered or abounding with scales.",
+        "keywords": [
+          "covered",
+          "scales"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "scaly",
+        "origin": "https://en.wiktionary.org/wiki/scaly",
+        "queries": [
+          "user: Could you state what scaly refers to in one sentence?\nassistant:",
+          "user: A student asks about scaly. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "81a469e02aaebccb988eec640d6d90240de0ac124020b597cb2b1fed7cbd01f1",
+        "support": [
+          "user: What does scaly mean?\nassistant:",
+          "user: Explain the term scaly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about scaly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of scaly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " To happen is to occur or take place.",
+        "keywords": [
+          "occur",
+          "take place"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "happen",
+        "origin": "https://en.wiktionary.org/wiki/happen",
+        "queries": [
+          "user: Could you state what happen refers to in one sentence?\nassistant:",
+          "user: A student asks about happen. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "bce41a3e7771327f0a7482c61051147a9124cc9f43b560ff7ba59722c250a046",
+        "support": [
+          "user: What does happen mean?\nassistant:",
+          "user: Explain the term happen in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about happen.\nassistant:",
+          "user: Before changing subjects, give a clear definition of happen.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The dried is without water or moisture.",
+        "keywords": [
+          "water",
+          "moisture"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "dried",
+        "origin": "https://en.wiktionary.org/wiki/dried",
+        "queries": [
+          "user: Could you state what dried refers to in one sentence?\nassistant:",
+          "user: A student asks about dried. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "7d879cc7eba334f907c531e96955faefdc3da0ab6768496907adb133675632d8",
+        "support": [
+          "user: What does dried mean?\nassistant:",
+          "user: Explain the term dried in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about dried.\nassistant:",
+          "user: Before changing subjects, give a clear definition of dried.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The first is preceding all others.",
+        "keywords": [
+          "preced",
+          "other"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "first",
+        "origin": "https://en.wiktionary.org/wiki/first",
+        "queries": [
+          "user: Could you state what first refers to in one sentence?\nassistant:",
+          "user: A student asks about first. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "900294ef19349ddf7e4635c35bc98f529a7b9458a57b25d3d8947e4da3438c6f",
+        "support": [
+          "user: What does first mean?\nassistant:",
+          "user: Explain the term first in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about first.\nassistant:",
+          "user: Before changing subjects, give a clear definition of first.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The butterfly is a flying insect of the order lepidoptera.",
+        "keywords": [
+          "insect",
+          "lepidoptera"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "butterfly",
+        "origin": "https://en.wiktionary.org/wiki/butterfly",
+        "queries": [
+          "user: Could you state what butterfly refers to in one sentence?\nassistant:",
+          "user: A student asks about butterfly. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "99df4e79ef9ef61add8bb40bc3e1b75df63465fa0a871700496c0efea40562ca",
+        "support": [
+          "user: What does butterfly mean?\nassistant:",
+          "user: Explain the term butterfly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about butterfly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of butterfly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The word after refers to something that is behind or later in time, following something else.",
+        "keywords": [
+          "behind",
+          "time"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "after",
+        "origin": "https://en.wiktionary.org/wiki/after",
+        "queries": [
+          "user: Could you state what after refers to in one sentence?\nassistant:",
+          "user: A student asks about after. What meaning should they learn?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "f5d11c8e69325ca2f391ffa2f65631dbc2a2b78de295d8a244e5c969de019b52",
+        "support": [
+          "user: What does after mean?\nassistant:",
+          "user: Explain the term after in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about after.\nassistant:",
+          "user: Before changing subjects, give a clear definition of after.\nassistant:"
+        ]
+      }
+    ]
+  },
+  "production_routed": false,
+  "recipe_index": 2,
+  "replayed_observations": true,
+  "retrieval_off_at_score": true,
+  "schema": "zeref-public-full-trainer-assay/v1",
+  "seed": 8390139,
+  "source_sha256": "7d83c74b009d75f0c4f913fd0aeade7540ea3cc6b689633f4fd275eefc017964",
+  "spark_archive_absent": true,
+  "success_rule": "terminal and kept compared separately; preserve >=80% of newly acquired old prompt intersection and >=80% of newly acquired unprotected new prompt intersection, both nonzero; no additional exact control vs baseline; no semantic gate bypass",
+  "teacher_off_at_score": true
+}

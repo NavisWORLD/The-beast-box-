@@ -1,0 +1,316 @@
+{
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "seed": 7390139,
+  "plan": {
+    "taught": [
+      {
+        "name": "caterpillar",
+        "answer": " The caterpillar is the larva of a butterfly or moth.",
+        "keywords": [
+          "larva",
+          "butterfly"
+        ],
+        "role": "taught",
+        "source_row_sha256": "14189032564fa11bdefefa47386e51657bf2148d8850358359896feca60f3a61",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "support": [
+          "user: What does caterpillar mean?\nassistant:",
+          "user: Explain the term caterpillar in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about caterpillar.\nassistant:",
+          "user: Before changing subjects, give a clear definition of caterpillar.\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of caterpillar that you remember.\nassistant:",
+          "user: Cory here. Can you tell me what caterpillar means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does caterpillar mean?\nassistant:",
+          "user: Use caterpillar correctly in a sentence.\nassistant:"
+        ],
+        "original_question": "What does caterpillar mean?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      },
+      {
+        "name": "passenger",
+        "answer": " The passenger is a person who travels.",
+        "keywords": [
+          "person",
+          "travel"
+        ],
+        "role": "taught",
+        "source_row_sha256": "1fecd42e7cfceb0ee518d38154cb78bdb906f293da421ca8f207614139faceef",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wikipedia.org/wiki/Passenger",
+        "support": [
+          "user: What is the passenger?\nassistant:",
+          "user: Explain the term passenger in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about passenger.\nassistant:",
+          "user: Before changing subjects, give a clear definition of passenger.\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of passenger that you remember.\nassistant:",
+          "user: What does passenger mean?\nassistant:",
+          "user: Cory here. Can you tell me what passenger means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does passenger mean?\nassistant:",
+          "user: Use passenger correctly in a sentence.\nassistant:"
+        ],
+        "original_question": "What is the passenger?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      },
+      {
+        "name": "cosmos",
+        "answer": " The cosmos is the universe regarded as a system.",
+        "keywords": [
+          "universe",
+          "system"
+        ],
+        "role": "taught",
+        "source_row_sha256": "2dc0d689b7b42ec57bec99e32aa640d56e8b922b7ea66fdceb5a587c8c8fb33f",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "license": "CC-BY-SA-4.0",
+        "origin": "https://en.wiktionary.org/wiki/cosmos",
+        "support": [
+          "user: What does cosmos mean?\nassistant:",
+          "user: Explain the term cosmos in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about cosmos.\nassistant:",
+          "user: Before changing subjects, give a clear definition of cosmos.\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of cosmos that you remember.\nassistant:",
+          "user: Cory here. Can you tell me what cosmos means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does cosmos mean?\nassistant:",
+          "user: Use cosmos correctly in a sentence.\nassistant:"
+        ],
+        "original_question": "What does cosmos mean?",
+        "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be"
+      }
+    ],
+    "control": [
+      {
+        "name": "harvest",
+        "answer": " The process of gathering the ripened crop.",
+        "keywords": [
+          "gather",
+          "crop"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for harvest (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of harvest that you remember.\nassistant:",
+          "user: What does harvest mean?\nassistant:",
+          "user: Cory here. Can you tell me what harvest means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does harvest mean?\nassistant:",
+          "user: Use harvest correctly in a sentence.\nassistant:"
+        ]
+      },
+      {
+        "name": "brave",
+        "answer": " Strong in the face of fear.",
+        "keywords": [
+          "strong",
+          "fear"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for brave (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of brave that you remember.\nassistant:",
+          "user: What does brave mean?\nassistant:",
+          "user: Cory here. Can you tell me what brave means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does brave mean?\nassistant:",
+          "user: Use brave correctly in a sentence.\nassistant:"
+        ]
+      },
+      {
+        "name": "patient",
+        "answer": " Willing to wait if necessary.",
+        "keywords": [
+          "willing",
+          "wait"
+        ],
+        "role": "control",
+        "support": [
+          "user: Teaching example for patient (not trained):\nassistant:"
+        ],
+        "queries": [
+          "user: Repeat exactly the definition of patient that you remember.\nassistant:",
+          "user: What does patient mean?\nassistant:",
+          "user: Cory here. Can you tell me what patient means?\nassistant:",
+          "user: We talked about light, then sound, then our day. After all that, what does patient mean?\nassistant:",
+          "user: Use patient correctly in a sentence.\nassistant:"
+        ]
+      }
+    ],
+    "wash": [
+      {
+        "name": "sepal",
+        "answer": " a protective part of a flower bud.",
+        "keywords": [
+          "flower",
+          "bud"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe sepal in a short statement.\nassistant:",
+          "user: Explain the meaning of sepal.\nassistant:",
+          "user: Tell me the basic definition of sepal.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by sepal?\nassistant:",
+          "user: Suppose I am unfamiliar with sepal. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "anemometer",
+        "answer": " an instrument measuring wind speed.",
+        "keywords": [
+          "wind",
+          "speed"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe anemometer in a short statement.\nassistant:",
+          "user: Explain the meaning of anemometer.\nassistant:",
+          "user: Tell me the basic definition of anemometer.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by anemometer?\nassistant:",
+          "user: Suppose I am unfamiliar with anemometer. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "stalactite",
+        "answer": " a mineral formation hanging from a ceiling.",
+        "keywords": [
+          "mineral",
+          "ceiling"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe stalactite in a short statement.\nassistant:",
+          "user: Explain the meaning of stalactite.\nassistant:",
+          "user: Tell me the basic definition of stalactite.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by stalactite?\nassistant:",
+          "user: Suppose I am unfamiliar with stalactite. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "sundial",
+        "answer": " a device showing time by a shadow.",
+        "keywords": [
+          "time",
+          "shadow"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe sundial in a short statement.\nassistant:",
+          "user: Explain the meaning of sundial.\nassistant:",
+          "user: Tell me the basic definition of sundial.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by sundial?\nassistant:",
+          "user: Suppose I am unfamiliar with sundial. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "lumen",
+        "answer": " a unit of light output.",
+        "keywords": [
+          "light",
+          "unit"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe lumen in a short statement.\nassistant:",
+          "user: Explain the meaning of lumen.\nassistant:",
+          "user: Tell me the basic definition of lumen.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by lumen?\nassistant:",
+          "user: Suppose I am unfamiliar with lumen. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "isotope",
+        "answer": " atoms of one element with different neutron counts.",
+        "keywords": [
+          "atom",
+          "neutron"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe isotope in a short statement.\nassistant:",
+          "user: Explain the meaning of isotope.\nassistant:",
+          "user: Tell me the basic definition of isotope.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by isotope?\nassistant:",
+          "user: Suppose I am unfamiliar with isotope. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "tendon",
+        "answer": " tissue that connects muscle to bone.",
+        "keywords": [
+          "muscle",
+          "bone"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe tendon in a short statement.\nassistant:",
+          "user: Explain the meaning of tendon.\nassistant:",
+          "user: Tell me the basic definition of tendon.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by tendon?\nassistant:",
+          "user: Suppose I am unfamiliar with tendon. What is it?\nassistant:"
+        ]
+      },
+      {
+        "name": "kiln",
+        "answer": " a furnace used for firing materials.",
+        "keywords": [
+          "furnace",
+          "fir"
+        ],
+        "role": "wash",
+        "support": [
+          "user: Describe kiln in a short statement.\nassistant:",
+          "user: Explain the meaning of kiln.\nassistant:",
+          "user: Tell me the basic definition of kiln.\nassistant:"
+        ],
+        "queries": [
+          "user: What is meant by kiln?\nassistant:",
+          "user: Suppose I am unfamiliar with kiln. What is it?\nassistant:"
+        ]
+      }
+    ]
+  },
+  "acquisition": 192,
+  "interference": 320,
+  "train_only_guards": true,
+  "acquisition_radius": 0.25,
+  "interference_radius": 0.5,
+  "beta": 0.5,
+  "support_loss_slack": 0.35,
+  "backtracks": [
+    1,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+  ],
+  "max_tokens": 24,
+  "teacher": false,
+  "retrieval": false,
+  "history": false,
+  "senses": false,
+  "context_memory": false,
+  "success_rule": "old heldout keyword and exact retention >=80% of immediate, new heldout >=80% of wash-only, no control exact; narrow panel only"
+}

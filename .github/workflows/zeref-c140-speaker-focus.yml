@@ -1,0 +1,54 @@
+name: Zeref C140 speaker focus context shadow
+on:
+  push:
+    branches: [nova/c139-fact-retention-guard-20270102]
+    paths:
+      - '.github/workflows/zeref-c140-speaker-focus.yml'
+      - 'scripts/zeref_c140_speaker_focus.py'
+permissions:
+  contents: read
+concurrency:
+  group: zeref-c140-speaker-focus
+  cancel-in-progress: false
+jobs:
+  native-read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Native CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos 'numpy==2.1.3'
+      - name: Fetch and hash verify immutable C140
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/speaker-input" "$RUNNER_TEMP/speaker-output"
+          cd "$RUNNER_TEMP/speaker-input"
+          curl --fail --location --retry 3 --output model.tar.gz 'https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-140-d7ae865be441/zeref-006-cycle-140-d7ae865be441.tar.gz'
+          echo 'a607c3aac00486adc5af2f2e4e40f6a5ef33ef2d947937f57ffbddc1213e83f2  model.tar.gz' | sha256sum -c -
+          tar -xzf model.tar.gz
+          test -f accepted-checkpoint/model.safetensors
+          echo 'd7ae865be44169a1a4b5e483d3a57e994b0f4edd14bf401b496b873fa2797856  accepted-checkpoint/model.safetensors' | sha256sum -c -
+      - name: Native direct context ablation using fresh synthetic self-introductions
+        env:
+          PYTHONPATH: .:models:scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u scripts/zeref_c140_speaker_focus.py --checkpoint "$RUNNER_TEMP/speaker-input/accepted-checkpoint" --out "$RUNNER_TEMP/speaker-output"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zeref-c140-speaker-focus-receipts
+          path: ${{ runner.temp }}/speaker-output/
+          if-no-files-found: warn
+          retention-days: 7

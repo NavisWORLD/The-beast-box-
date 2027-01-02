@@ -1,0 +1,153 @@
+{
+  "anchor_count": 30,
+  "baseline": {
+    "anchor_kl_max": 1.1602136140709263e-08,
+    "anchor_kl_mean": 1.3060303949430363e-09,
+    "anchor_linear_change_rms": 0.0,
+    "chat_a": 3.451748850941658,
+    "chat_b": 3.6106162691116332,
+    "game_heldout_nll": 0.0030913231561758687,
+    "general_retention": 4.3998332023620605,
+    "native": {
+      "control": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "taught": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 6
+      },
+      "wash": {
+        "exact": 0,
+        "keywords": 0,
+        "planned": 16
+      }
+    },
+    "parameter_sha256": "45a1dac068a2f26c70570a23db4eeb2d1cc33d0b22c0334a556135dd7bfa2f2b"
+  },
+  "checkpoint_sha256": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "disk_hash_unchanged": true,
+  "full_parameters": 49994832,
+  "native_cache_max_error": 0.0,
+  "nullspace_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 192,
+    "committed": 192,
+    "measurement": {
+      "anchor_kl_max": 1.5800347696881545e-08,
+      "anchor_kl_mean": 2.0324693039697195e-09,
+      "anchor_linear_change_rms": 6.9379321735566965e-09,
+      "chat_a": 3.451748877167702,
+      "chat_b": 3.6106162416934966,
+      "game_heldout_nll": 0.0030913231561758687,
+      "general_retention": 4.3998332023620605,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "27038f71b688aa71f06df53677194f9e28dfeecb1ee961d653b604d8df523a78"
+    },
+    "tangent_projections": 0
+  },
+  "parameters_updated": 391936,
+  "plain_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 0,
+    "committed": 192,
+    "measurement": {
+      "anchor_kl_max": 1.1375462236173917e-05,
+      "anchor_kl_mean": 4.8605679694446735e-06,
+      "anchor_linear_change_rms": 0.0006946353898936806,
+      "chat_a": 3.4521521705389024,
+      "chat_b": 3.611153458356857,
+      "game_heldout_nll": 0.0030921150131949355,
+      "general_retention": 4.398958206176758,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "3bf64b2f65a20346dcf6d9cf527c1ea6d36fff2dd9d7d4a72d20ff66dc0948b7"
+    },
+    "tangent_projections": 0
+  },
+  "plan_sha256": "3369a7ccd26a0e14e68758ac0b21c45c5269021c3192c643e47c81eb435c84a8",
+  "production_changed": false,
+  "rank_receipt": {
+    "anchor_valid_tokens": 2139,
+    "ffn_hidden": 1531,
+    "numerical_rank": 1531,
+    "projection_params": 391936,
+    "rank_relative_tolerance": 1e-06,
+    "source_residual_ratios": {
+      "nullspace": 4.121744154872431e-07,
+      "plain": 1.0,
+      "spectral_tail": 0.12851282954216003
+    },
+    "spectral_captured_energy": 0.9990037895720613,
+    "spectral_rank": 905
+  },
+  "restored_parameter_hash": true,
+  "result": "Preregistered spectral acquisition did not yield a new exact old query; no delayed retention claim.",
+  "schema": "zeref-c139-activation-subspace-guard/v1",
+  "spectral_acquisition": {
+    "attempts": 192,
+    "backtrack_checks": 192,
+    "committed": 192,
+    "measurement": {
+      "anchor_kl_max": 3.604285225833337e-08,
+      "anchor_kl_mean": 7.553906833379642e-09,
+      "anchor_linear_change_rms": 5.7160008758375766e-06,
+      "chat_a": 3.45174866437912,
+      "chat_b": 3.6106170916557314,
+      "game_heldout_nll": 0.0030913418824119227,
+      "general_retention": 4.39974308013916,
+      "native": {
+        "control": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "taught": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 6
+        },
+        "wash": {
+          "exact": 0,
+          "keywords": 0,
+          "planned": 16
+        }
+      },
+      "parameter_sha256": "0ebe63c69fd81dcce0fda5255f599fe2a79674594912aa1b52cbb0013bf3786b"
+    },
+    "tangent_projections": 0
+  }
+}

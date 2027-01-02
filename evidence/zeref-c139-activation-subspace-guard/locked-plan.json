@@ -1,0 +1,503 @@
+{
+  "acquire_attempts": 192,
+  "acquisition_radius": 0.25,
+  "anchor_lambda": 1.0,
+  "backtrack_scales": [
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625,
+    0.03125,
+    0.015625,
+    0.0078125,
+    0.00390625,
+    0.001953125,
+    0.0009765625,
+    0.00048828125,
+    0.000244140625
+  ],
+  "corpus_sha256": "db0ebb5baf1f5d2f4f3c955f10d0528eb87bd21d1ce0b40422ce6300e318de3e",
+  "decision": "primary spectral-tail acquisition nonzero; retained old exact and new wash-only exact intersections >=80% of acquired, no new control hits; general A/B <=1.005 x baseline for route proposal, not gate bypass; all rank/energy calculations train anchors only",
+  "game_anchor_count": 6,
+  "game_sha256": "5cfe00fa29dc06de57a04b4f53f737e004f335b7e726fddf760decc46c243044",
+  "interference_attempts": 320,
+  "interference_radius": 0.5,
+  "lr": 0.002,
+  "mean_anchor_kl_limit": 0.025,
+  "old_replay_beta": 0.5,
+  "oracle_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+  "pin": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
+  "plan": {
+    "control": [
+      {
+        "answer": " The academy is an institution of tertiary education.",
+        "keywords": [
+          "institution",
+          "education"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "academy",
+        "origin": "https://en.wikipedia.org/wiki/Academy",
+        "queries": [
+          "user: Give a short explanation of academy to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of academy tell us?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "680a20e0d56fcd21d2b9aa7490199d8ad0ca8bf3c50c791d38cfbdba1f67e8de",
+        "support": []
+      },
+      {
+        "answer": " Planetary is a word that refers to the movement of planets around the sun.",
+        "keywords": [
+          "planet",
+          "sun"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "planetary",
+        "origin": "https://en.wiktionary.org/wiki/planetary",
+        "queries": [
+          "user: Give a short explanation of planetary to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of planetary tell us?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "47093e9dd22250f946b711272b3d009e3acf8a37ab7dc8506f095f567037e0a5",
+        "support": []
+      },
+      {
+        "answer": " The spain is a country in europe.",
+        "keywords": [
+          "country",
+          "europe"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "spain",
+        "origin": "https://simple.wikipedia.org/wiki/Spain",
+        "queries": [
+          "user: Give a short explanation of spain to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of spain tell us?\nassistant:"
+        ],
+        "role": "control",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "6fb3f992dd140cc3c06fb3885035ca68a1c6cb2765765276e548ed6fed6f323d",
+        "support": []
+      }
+    ],
+    "taught": [
+      {
+        "answer": " The caterpillar is the larva of a butterfly or moth.",
+        "keywords": [
+          "larva",
+          "butterfly"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "caterpillar",
+        "origin": "https://en.wiktionary.org/wiki/caterpillar",
+        "queries": [
+          "user: Give a short explanation of caterpillar to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of caterpillar tell us?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "14189032564fa11bdefefa47386e51657bf2148d8850358359896feca60f3a61",
+        "support": [
+          "user: What does caterpillar mean?\nassistant:",
+          "user: Explain the term caterpillar in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about caterpillar.\nassistant:",
+          "user: Before changing subjects, give a clear definition of caterpillar.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The passenger is a person who travels.",
+        "keywords": [
+          "person",
+          "travel"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "passenger",
+        "origin": "https://en.wikipedia.org/wiki/Passenger",
+        "queries": [
+          "user: Give a short explanation of passenger to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of passenger tell us?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "1fecd42e7cfceb0ee518d38154cb78bdb906f293da421ca8f207614139faceef",
+        "support": [
+          "user: What is the passenger?\nassistant:",
+          "user: Explain the term passenger in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about passenger.\nassistant:",
+          "user: Before changing subjects, give a clear definition of passenger.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The cosmos is the universe regarded as a system.",
+        "keywords": [
+          "universe",
+          "system"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "cosmos",
+        "origin": "https://en.wiktionary.org/wiki/cosmos",
+        "queries": [
+          "user: Give a short explanation of cosmos to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of cosmos tell us?\nassistant:"
+        ],
+        "role": "taught",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "2dc0d689b7b42ec57bec99e32aa640d56e8b922b7ea66fdceb5a587c8c8fb33f",
+        "support": [
+          "user: What does cosmos mean?\nassistant:",
+          "user: Explain the term cosmos in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about cosmos.\nassistant:",
+          "user: Before changing subjects, give a clear definition of cosmos.\nassistant:"
+        ]
+      }
+    ],
+    "wash": [
+      {
+        "answer": " The zoo is a park where live animals are exhibited.",
+        "keywords": [
+          "park",
+          "animal"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "zoo",
+        "origin": "https://en.wiktionary.org/wiki/zoo",
+        "queries": [
+          "user: Give a short explanation of zoo to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of zoo tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "dee17c06ddce1f87441dfa0213fed19262d63a42513f0d8316f31cf3d764ceae",
+        "support": [
+          "user: What does zoo mean?\nassistant:",
+          "user: Explain the term zoo in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about zoo.\nassistant:",
+          "user: Before changing subjects, give a clear definition of zoo.\nassistant:"
+        ]
+      },
+      {
+        "answer": " Plum is a fruit that is edible and has a dark red or purple color.",
+        "keywords": [
+          "fruit",
+          "purple"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "plum",
+        "origin": "https://en.wiktionary.org/wiki/plum",
+        "queries": [
+          "user: Give a short explanation of plum to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of plum tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "80064b3eff41db9a0e3753347f77e661779fb76164d154c7a7da923487e69e7f",
+        "support": [
+          "user: What does plum mean?\nassistant:",
+          "user: Explain the term plum in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about plum.\nassistant:",
+          "user: Before changing subjects, give a clear definition of plum.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The scaly is covered or abounding with scales.",
+        "keywords": [
+          "covered",
+          "scales"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "scaly",
+        "origin": "https://en.wiktionary.org/wiki/scaly",
+        "queries": [
+          "user: Give a short explanation of scaly to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of scaly tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "81a469e02aaebccb988eec640d6d90240de0ac124020b597cb2b1fed7cbd01f1",
+        "support": [
+          "user: What does scaly mean?\nassistant:",
+          "user: Explain the term scaly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about scaly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of scaly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " To happen is to occur or take place.",
+        "keywords": [
+          "occur",
+          "take place"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "happen",
+        "origin": "https://en.wiktionary.org/wiki/happen",
+        "queries": [
+          "user: Give a short explanation of happen to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of happen tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "bce41a3e7771327f0a7482c61051147a9124cc9f43b560ff7ba59722c250a046",
+        "support": [
+          "user: What does happen mean?\nassistant:",
+          "user: Explain the term happen in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about happen.\nassistant:",
+          "user: Before changing subjects, give a clear definition of happen.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The dried is without water or moisture.",
+        "keywords": [
+          "water",
+          "moisture"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "dried",
+        "origin": "https://en.wiktionary.org/wiki/dried",
+        "queries": [
+          "user: Give a short explanation of dried to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of dried tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "7d879cc7eba334f907c531e96955faefdc3da0ab6768496907adb133675632d8",
+        "support": [
+          "user: What does dried mean?\nassistant:",
+          "user: Explain the term dried in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about dried.\nassistant:",
+          "user: Before changing subjects, give a clear definition of dried.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The first is preceding all others.",
+        "keywords": [
+          "preced",
+          "other"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "first",
+        "origin": "https://en.wiktionary.org/wiki/first",
+        "queries": [
+          "user: Give a short explanation of first to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of first tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "900294ef19349ddf7e4635c35bc98f529a7b9458a57b25d3d8947e4da3438c6f",
+        "support": [
+          "user: What does first mean?\nassistant:",
+          "user: Explain the term first in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about first.\nassistant:",
+          "user: Before changing subjects, give a clear definition of first.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The butterfly is a flying insect of the order lepidoptera.",
+        "keywords": [
+          "insect",
+          "lepidoptera"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "butterfly",
+        "origin": "https://en.wiktionary.org/wiki/butterfly",
+        "queries": [
+          "user: Give a short explanation of butterfly to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of butterfly tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "99df4e79ef9ef61add8bb40bc3e1b75df63465fa0a871700496c0efea40562ca",
+        "support": [
+          "user: What does butterfly mean?\nassistant:",
+          "user: Explain the term butterfly in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about butterfly.\nassistant:",
+          "user: Before changing subjects, give a clear definition of butterfly.\nassistant:"
+        ]
+      },
+      {
+        "answer": " The word after refers to something that is behind or later in time, following something else.",
+        "keywords": [
+          "behind",
+          "time"
+        ],
+        "license": "CC-BY-SA-4.0",
+        "name": "after",
+        "origin": "https://en.wiktionary.org/wiki/after",
+        "queries": [
+          "user: Give a short explanation of after to someone who has never heard the word.\nassistant:",
+          "user: What does a dictionary definition of after tell us?\nassistant:"
+        ],
+        "role": "wash",
+        "source_commit": "23d80b3ac29d91cb7425bf86145884d781f4a9e3",
+        "source_row_sha256": "f5d11c8e69325ca2f391ffa2f65631dbc2a2b78de295d8a244e5c969de019b52",
+        "support": [
+          "user: What does after mean?\nassistant:",
+          "user: Explain the term after in a brief factual answer.\nassistant:",
+          "user: Teach a newcomer about after.\nassistant:",
+          "user: Before changing subjects, give a clear definition of after.\nassistant:"
+        ]
+      }
+    ]
+  },
+  "primary": "spectral_tail",
+  "production_routed": false,
+  "projection": "actual Adam displacement orthogonal to fixed parent FFN activation basis; near-boundary KL tangent and finite backtrack",
+  "public_train_anchors": [
+    {
+      "assistant": "A spider feels vibrations through the web threads when prey lands and struggles. Each thread carries the signal to the spider waiting legs. The web is both trap and telephone.",
+      "row_sha256": "28845e23c2e654615dc3baf34943510f0dd6cacf7cb88335a9b907b74e3db155",
+      "subject": "animals",
+      "user": "How does a spider know when prey lands in its web without seeing it?"
+    },
+    {
+      "assistant": "Sculptors turn their work because a statue must look right from every side. One good angle can hide a lopsided back. Turning keeps the whole form honest.",
+      "row_sha256": "303d5e196c9fcaf4e9c1e6c60641941e85a409fe12072c3f46c3e5a271852f06",
+      "subject": "art",
+      "user": "Why do sculptors turn their work around while shaping it from clay?"
+    },
+    {
+      "assistant": "Your lungs take in oxygen from the air and release carbon dioxide your body made. Breathing trades fresh air for used air all day long. Every breath refuels the blood.",
+      "row_sha256": "58f48ed0f3ababb48ebc7f90d8e467efd3bb7ddc125ed897119db5aa66aa4e19",
+      "subject": "body",
+      "user": "What job do your lungs do every time you breathe in and out?"
+    },
+    {
+      "assistant": "Measuring keeps the balance of flour, liquid, and leavening correct. Too much flour can make a cake dry, while too little can make it fall. Careful measuring makes recipes repeatable and reliable.",
+      "row_sha256": "e1663f6d3fa5f20a7446893491961450baac3bc56eeecf074fc88857425d85d8",
+      "subject": "cooking",
+      "user": "Why does measuring matter in baking? Answer fully."
+    },
+    {
+      "assistant": "My HER54 body signals feed my state as numbers. If a signal is absent, I say so instead of inventing it.",
+      "row_sha256": "a256619de7c3f1c5c97403e1f01af321f3e8b0a4a2a39dc0f5aa9b240514c1bd",
+      "subject": "door_topics",
+      "user": "Tell me about your body signals without guessing."
+    },
+    {
+      "assistant": "Water the garden early in the morning. Morning watering lets roots drink before the hot sun dries the soil. Wet leaves also dry during the day, which helps plants stay healthy.",
+      "row_sha256": "99c355a3a0073e36e4f6331b402b94e21777a259a634de4bf10aba3c7ad0e5cd",
+      "subject": "english",
+      "user": "Start with a verb, then explain why that action helps a garden."
+    },
+    {
+      "assistant": "Families celebrate to share joy. A birthday honors the person who was born.",
+      "row_sha256": "0e11d4542a20a1b2092d0d8e6713f82f8e7928ab0deb8d09646cc7f4a75c1255",
+      "subject": "family",
+      "user": "Think and answer. Why do families celebrate birthdays together?"
+    },
+    {
+      "assistant": "Mia feels happy. A hug from someone she loves feels good.",
+      "row_sha256": "53afc1e3ad6edc4d1917aaf15db90f8c4b163931ee23f9b04bb8099d43095654",
+      "subject": "feelings",
+      "user": "Feelings lesson. Mia got a hug from her grandmother and smiled. How does Mia feel?"
+    },
+    {
+      "assistant": "The Pacific Ocean is the largest ocean on Earth. It covers more area than all the land on Earth combined. The Atlantic, Indian, Southern, and Arctic Oceans are smaller by comparison.",
+      "row_sha256": "391c3e9740e5aa60ab7fb83ebea0148916afec7932ff166fc68744f4167678d4",
+      "subject": "geography",
+      "user": "Which ocean is the largest, and how does it compare with the others?"
+    },
+    {
+      "assistant": "The great pyramids were built in ancient Egypt. They are made of huge stones.",
+      "row_sha256": "ba4d3ba8b19b31227cc1378a23db67f779fa11938026f819811e727ebaadd70c",
+      "subject": "history",
+      "user": "Teach me history: The great pyramids were built in which ancient land?"
+    },
+    {
+      "assistant": "I can share my crayons. Sharing helps my friend join in.",
+      "row_sha256": "d0c642c6333c3857d1e2e1e59680dd472e3589720250b6db29eed46cc381c0a0",
+      "subject": "kindness",
+      "user": "Kindness lesson. Your friend has no crayons. What kind thing can you do?"
+    },
+    {
+      "assistant": "8 + 1 = 9. Count up: 9.",
+      "row_sha256": "b26d7c5741344d6c37c1287281496e148d1d7c96419cd9c678da0e1c645e580e",
+      "subject": "math",
+      "user": "Count with me: what is eight plus one?"
+    },
+    {
+      "assistant": "Spending means using money to buy something. I choose carefully before I spend.",
+      "row_sha256": "83566c23abb70a2425aaace75f0fa1048ece5bd62506625a8c7ebf56cea04033",
+      "subject": "money",
+      "user": "Learn with me. What does it mean to spend money?"
+    },
+    {
+      "assistant": "Singing together blends many voices into one song. It feels joyful to share music.",
+      "row_sha256": "49c07cad0e9c8e3bc3d70bf1ef91e9fa12a61da6abc1ba6d0ea21acff697ac11",
+      "subject": "music",
+      "user": "Think and answer. Why do people sing together in a choir?"
+    },
+    {
+      "assistant": "Rain gives plants water to drink. Water helps them grow.",
+      "row_sha256": "7cf7fb2ad048ed604917ee81add5e0cbed3f394ee7d660b58c1d3b3adf096d44",
+      "subject": "nature",
+      "user": "Think and answer. How does rain help plants?"
+    },
+    {
+      "assistant": "Roots drink water from the soil. They also hold the plant in place.",
+      "row_sha256": "ba46eb085af9a61334cce01b60be4e84fc77ed84c321af5279f47c441d4fdeee",
+      "subject": "plants",
+      "user": "Quick plants question: What do plant roots do underground?"
+    },
+    {
+      "assistant": "I keep my hands away from a hot stove. I ask an adult for help.",
+      "row_sha256": "52c14fa496096012536e32ca278073d22744568a3d6751ebf788fa55b11f6e16",
+      "subject": "safety",
+      "user": "Quick safety question: A stove is hot. What should you do?"
+    },
+    {
+      "assistant": "Homework is practice work done at home. It helps lessons stick in my mind.",
+      "row_sha256": "cacca079147f9d66a5eef0f7f76a185d235ba750f19f2032c8f1c7b86e90c9c3",
+      "subject": "school",
+      "user": "New school lesson. What is homework?"
+    },
+    {
+      "assistant": "Plants use sunlight to make food and grow.",
+      "row_sha256": "c2920828beb613725763876f8fc7047490d09e31ca70a89952e0e4689f2a61a0",
+      "subject": "science",
+      "user": "What do plants need from sunlight?"
+    },
+    {
+      "assistant": "The planets are Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. Earth is the third planet from the Sun. It is the only planet known to support life.",
+      "row_sha256": "a30a9cbaed777fca74b2b220c4905f7c6b3c5bcc3a091d53c03f1e9789583d08",
+      "subject": "space",
+      "user": "Name the planets in order from the Sun, then give a closing fact."
+    },
+    {
+      "assistant": "One hour has 60 minutes. Each minute has 60 seconds.",
+      "row_sha256": "29ea7bb24edfe44f19a34029a6f99908a4ce0c6b0b072ecceb55ad2e3fe304c2",
+      "subject": "time",
+      "user": "Learn with me. How many minutes are in one hour?"
+    },
+    {
+      "assistant": "A farmer reads clouds, wind, and sunset colors for signs of coming rain or fair weather. Red evening skies often promise a calm morning. Sky watching is the oldest forecast.",
+      "row_sha256": "dbb4dc049b05b48cb46fa25c333028f48f6a18637db59831352bf093470f4ffc",
+      "subject": "weather",
+      "user": "How can watching the sky help a farmer plan the next day work?"
+    },
+    {
+      "assistant": "A plan shows sizes, materials, and the order of building steps. Following it keeps walls straight and rooms the right shape. Plans also help inspectors check that the building is safe.",
+      "row_sha256": "20747f7dd2913b2355b2549a7b3008a738814e288c046ace909d3a90d1a9b668",
+      "subject": "work",
+      "user": "Why do builders follow a plan? Explain in three sentences."
+    },
+    {
+      "assistant": "I use her name: yes, Wren, I remember. A name held and used kindly is proof that the other mind was truly listening, and listening is the root of every talk.",
+      "row_sha256": "e419ef8748c51328f132394fb788dbd7bbd24386bdb1710e6a35968980727fcc",
+      "subject": "world_knowledge",
+      "user": "Zeref, a new friend tells you her name is Wren, and later in the talk you speak to her again. What small thing makes her feel remembered?"
+    }
+  ],
+  "rank_relative_tolerance": 1e-06,
+  "retrieval": false,
+  "row_anchor_kl_limit": 0.125,
+  "schema": "zeref-c139-activation-subspace-guard/v1",
+  "seed": 10180139,
+  "source_sha256": "7d83c74b009d75f0c4f913fd0aeade7540ea3cc6b689633f4fd275eefc017964",
+  "spectral_energy_fraction": 0.999,
+  "teacher": false
+}

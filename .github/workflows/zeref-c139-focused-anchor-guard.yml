@@ -1,0 +1,85 @@
+name: Zeref C139 focused native anchor guard shadow
+on:
+  push:
+    branches: [nova/c139-fact-retention-guard-20270102]
+    paths:
+      - '.github/workflows/zeref-c139-focused-anchor-guard.yml'
+      - 'scripts/zeref_c139_focused_anchor_guard.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zeref-c139-focused-anchor-guard
+  cancel-in-progress: false
+jobs:
+  focused-shadow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install native CPU runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install -e . -e ./models/rawrphos 'numpy==2.1.3'
+      - name: Download exact public archived game evidence report
+        uses: actions/download-artifact@v4
+        with:
+          name: zeref-006-observed-training-report-53301721340
+          path: ${{ runner.temp }}/public-game-download
+          repository: NavisWORLD/The-beast-box-
+          run-id: 53301721340
+          github-token: ${{ github.token }}
+      - name: Copy only two public emulator observation files, discard other report files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/zeref-006/inputs
+          cp "$RUNNER_TEMP/public-game-download/inputs/native-observation-actions.jsonl" build/zeref-006/inputs/
+          cp "$RUNNER_TEMP/public-game-download/inputs/native-evidence-manifest.json" build/zeref-006/inputs/
+          sha256sum --check <<'CHECKSUMS'
+          5cfe00fa29dc06de57a04b4f53f737e004f335b7e726fddf760decc46c243044  build/zeref-006/inputs/native-observation-actions.jsonl
+          641053116f327d6355e1f143e1dfaeb542095f090fa156e78d4c7cd379b20a12  build/zeref-006/inputs/native-evidence-manifest.json
+          CHECKSUMS
+          rm -rf "$RUNNER_TEMP/public-game-download"
+      - name: Fetch and verify exact C139 public checkpoint and approved source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/zeref-focused-input" "$RUNNER_TEMP/zeref-focused-output"
+          cd "$RUNNER_TEMP/zeref-focused-input"
+          curl --fail --location --retry 3 --output model.tar.gz 'https://github.com/NavisWORLD/The-beast-box-/releases/download/zeref-006-cycle-139-ceba4735766d/zeref-006-cycle-139-ceba4735766d.tar.gz'
+          curl --fail --location --retry 3 --output source.jsonl 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/23d80b3ac29d91cb7425bf86145884d781f4a9e3/zeref/self-study-rows.jsonl'
+          sha256sum --check <<'CHECKSUMS'
+          e25288e33a4b19d20ccdd1050929839987d08bfa22fdcd926278301733369020  model.tar.gz
+          7d83c74b009d75f0c4f913fd0aeade7540ea3cc6b689633f4fd275eefc017964  source.jsonl
+          CHECKSUMS
+          mkdir checkpoint
+          tar --extract --gzip --file model.tar.gz --directory checkpoint --no-same-owner --no-same-permissions
+          mapfile -t models < <(find checkpoint -type f -name model.safetensors)
+          test "${#models[@]}" -eq 1
+          printf '%s  %s\n' ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640 "${models[0]}" | sha256sum --check
+          echo "FOCUSED_CHECKPOINT=$PWD/$(dirname "${models[0]}")" >> "$GITHUB_ENV"
+      - name: Measure focused native block, matched replay and parent distribution guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$GITHUB_WORKSPACE/models:$GITHUB_WORKSPACE/scripts:$GITHUB_WORKSPACE"
+          INPUT="$RUNNER_TEMP/zeref-focused-input"; OUTPUT="$RUNNER_TEMP/zeref-focused-output"
+          python -u scripts/zeref_c139_focused_anchor_guard.py --source "$INPUT/source.jsonl" --corpus evidence/zeref-lessons-006/dialogue.jsonl --oracle evidence/zeref-self-study/heldout-hashes.json --locked evidence/zeref-c139-focused-anchor-guard/locked-plan.json --checkpoint "$FOCUSED_CHECKPOINT" --out "$OUTPUT/experiment" 2>&1 | tee "$OUTPUT/run.log"
+      - name: Preserve only public JSON score receipts and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeref-c139-focused-anchor-guard-receipts
+          path: ${{ runner.temp }}/zeref-focused-output/
+          if-no-files-found: warn
+          retention-days: 7
