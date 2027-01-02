@@ -733,6 +733,10 @@ def test_dictionary_definition_outranks_exact_clean_talk_rows(tmp_path):
             "user": "What does lantern mean?",
             "assistant": answer,
             "provenance": {
+                "turn_id": f"test-{index}",
+                "lesson_hash": hashlib.sha256(json.dumps(
+                    {"topic": "meaning of lantern", "question": "What does lantern mean?",
+                     "lesson": answer}, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
                 "teacher_review_passed": True,
                 "teacher_model": "test-teacher",
                 "label": "TEACHER_NOT_BEAST_VOICE",
