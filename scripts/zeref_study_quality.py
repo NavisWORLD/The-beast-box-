@@ -122,7 +122,7 @@ _WORK_SENSE = re.compile(
     r"(album|film|movie|song|single|novel|band|television series|video game)\b", re.I
 )
 _DANGLING = re.compile(
-    r"\b(?:as if|used|such as|in order to|in|of|at|with|by|for|from|to)\s*[.!?]$", re.I
+    r"\b(?:as if|used|such as|in order to|akin|in|of|at|with|by|for|from|to)\s*[.!?]$", re.I
 )
 
 
