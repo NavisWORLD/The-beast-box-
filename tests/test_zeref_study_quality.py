@@ -117,3 +117,9 @@ def test_c137_reject_wrong_definition_without_rewriting_history():
     assert not usable_recovery_definition("snout", "The snout of a pig is long and projecting.", "The word snout means The long, projecting nose, mouth, and jaw of a beast.")
     assert usable_recovery_definition("snout", "The snout is the projecting nose and jaw of an animal.", "The word snout means The long, projecting nose, mouth, and jaw of a beast.")
     assert usable_recovery_definition("caterpillar", "The caterpillar is the larva of a butterfly or moth.", "The word caterpillar means The larva of a butterfly or moth; leafworm.")
+
+def test_c138_year_truncated_teacher_pass_is_not_rehearsed():
+    from zeref_study_quality import usable_recovery_definition
+    source = "The word year means A period of time akin to the time taken for the Earth to undergo a full cycle of seasons."
+    assert not usable_recovery_definition("year", "The year is a period of time akin.", source)
+    assert usable_recovery_definition("year", "A year is the time taken for Earth to undergo a full cycle of seasons.", source)
