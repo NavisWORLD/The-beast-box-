@@ -117,5 +117,6 @@ def test_workflow_retry_scope_and_owner_handoff():
     assert "steps.preflight.outputs.mode == 'reuse'" in wf
     assert 'secrets.ZEREF_PR_TOKEN || github.token' in wf
     assert 'PENDING_OWNER_PR' in wf and 'No duplicate or reopen' in wf
+    assert 'Preserved handoff is the designed outcome' in wf
     assert 'cancel-in-progress: false' in wf
     assert 'gh pr merge' not in wf and 'gh secret' not in wf

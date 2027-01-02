@@ -132,7 +132,11 @@ jobs:
             --body "Bounded whole-set ingest. Audit every definition for everyday sense, move wrong senses to skipped-no-fit, recount manifest and test counts, then merge on green technical checks. License and source URL ride every entry."; then
             echo "::warning::PENDING_OWNER_PR: $BRANCH ($CANDIDATE_HEAD) is pushed and preserved. The Actions token may be denied PR creation. No new fetch, approval, or merge was performed."
             echo "Pending owner PR: $BRANCH ($CANDIDATE_HEAD), original run $ORIGINAL_RUN. Reuse exact candidate without a new fetch." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            # Preserved handoff is the designed outcome when the Actions
+            # token cannot create PRs (no ZEREF_PR_TOKEN secret). The exact
+            # branch is pushed and reuse-verified next run; failing the run
+            # would only re-report the same preserved candidate forever.
+            exit 0
           fi
       - name: Retain ingest receipt even when owner PR is required
         if: always() && steps.preflight.outputs.mode == 'new'
