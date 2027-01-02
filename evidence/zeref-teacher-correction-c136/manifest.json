@@ -1,0 +1,33 @@
+{
+  "native_pin_at_review": 61744,
+  "schema": "zeref-teacher-correction-c136/v1",
+  "scope": "original public educational practice only; not trained or published weights",
+  "screen": {
+    "excluded_by_source": {},
+    "excluded_prompt_hashes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "excluded_rows": 0,
+    "gate_collision_rows": 0,
+    "gate_collisions_after": 0,
+    "gate_hash_count": 639,
+    "gate_sha256": "042d40c9676020d82487cda891d9d507d49ba10fe50a33b8c9fd37bc791e69b6",
+    "heldout_collisions_after": 0,
+    "input_rows": 36,
+    "invalid_excluded_by_source": {},
+    "invalid_rows": 0,
+    "kept_rows": 36,
+    "oracle_collision_rows": 0,
+    "oracle_file_sha256": "f1ff751c98146a3cfe0917727b9b4375538dd880ade71061a95be41a2b4ab6be",
+    "oracle_hash_count": 5827,
+    "oracle_sha256": "76295ec69d89f5766ef1d9dce222a1dc0f2d15b31a82e9fecd89ffa9e5e63a90",
+    "oracle_source_sha256": "af8ee05959ef03ac07126b64f1dd1c40bff43f9d9325529c66fa6d923b509496",
+    "schema": "zeref-educational-heldout-screen/v1"
+  },
+  "sha256": "1e594d9d6e569c6d863115961525c8d7666500ffa5900485c2dc44200b1e6976",
+  "teacher_context_label": "TEACHER_NOT_BEAST_VOICE",
+  "teacher_inference_receipts": [
+    "chatcmpl-85533bc2-5ac1-4698-8525-122b8bc497c7",
+    "chatcmpl-f4c52a02-b96c-4d0e-8ddd-bc0bcaabc8b2"
+  ],
+  "teacher_model": "@cf/google/gemma-4-26b-a4b-it",
+  "train_rows": 36
+}

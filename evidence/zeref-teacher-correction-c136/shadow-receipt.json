@@ -1,0 +1,110 @@
+{
+  "after_16_unrelated": [
+    {
+      "expected_keyword": "larva",
+      "keyword_screen": true,
+      "question": "What is a caterpillar?",
+      "reply_verbatim": " A caterpillar is the larva of a butterfly or moth."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": true,
+      "question": "What does a caterpillar become as it grows?",
+      "reply_verbatim": " A butterfly or moth."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": true,
+      "question": "What kind of animal does a caterpillar turn into?",
+      "reply_verbatim": " A butterfly or moth."
+    }
+  ],
+  "after_64_authentic": [
+    {
+      "expected_keyword": "larva",
+      "keyword_screen": true,
+      "question": "What is a caterpillar?",
+      "reply_verbatim": " A caterpillar is the larva of a butterfly or moth."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": true,
+      "question": "What does a caterpillar become as it grows?",
+      "reply_verbatim": " A caterpillar is the larva of a butterfly or moth."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": true,
+      "question": "What kind of animal does a caterpillar turn into?",
+      "reply_verbatim": " A caterpillar is the larva of a butterfly or moth."
+    }
+  ],
+  "authentic_loss_after": 0.004183345939964056,
+  "authentic_loss_before": 4.569394111633301,
+  "authentic_parameter_sha256": "e66025e93b25ad2a9167b371ec7993d5f2bab0c9989c68ac9f6d65fa088ce25d",
+  "base_checkpoint_sha256": "860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3",
+  "base_parameter_sha256": "9e630bf01dc6beaf148e2cb1acd9809adca5644c86f0203f1fa86c146d7ea304",
+  "base_step": 61744,
+  "baseline": [
+    {
+      "expected_keyword": "larva",
+      "keyword_screen": false,
+      "question": "What is a caterpillar?",
+      "reply_verbatim": " A kitten is a kitten."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": false,
+      "question": "What does a caterpillar become as it grows?",
+      "reply_verbatim": " A kitten or a friend."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": false,
+      "question": "What kind of animal does a caterpillar turn into?",
+      "reply_verbatim": " A kitten made of a friend."
+    }
+  ],
+  "history_at_scoring": false,
+  "last_block_only": true,
+  "production_routed": false,
+  "restored_exact": true,
+  "retrieval_at_scoring": false,
+  "schema": "c136-disposable-teacher-correction-shadow/v1",
+  "scope": "three narrow keyword checks on a disposable checkpoint; not generalization or deployment proof",
+  "senses_at_scoring": false,
+  "teacher_answer_sha256": "5dacd8d32b9f0bb80aa7009d54f42208e625bf6163148403fa8bf960043a73b9",
+  "teacher_at_scoring": false,
+  "teacher_id": "chatcmpl-85533bc2-5ac1-4698-8525-122b8bc497c7",
+  "teacher_model": "@cf/google/gemma-4-26b-a4b-it",
+  "train_rows": [
+    [
+      "Define a caterpillar.",
+      " A caterpillar is the larva of a butterfly or moth."
+    ],
+    [
+      "What happens when a caterpillar completes metamorphosis?",
+      " It becomes an adult butterfly or moth."
+    ]
+  ],
+  "zero_teacher": [
+    {
+      "expected_keyword": "larva",
+      "keyword_screen": false,
+      "question": "What is a caterpillar?",
+      "reply_verbatim": " A kitten is a friend."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": false,
+      "question": "What does a caterpillar become as it grows?",
+      "reply_verbatim": " A kitten."
+    },
+    {
+      "expected_keyword": "butterfly",
+      "keyword_screen": false,
+      "question": "What kind of animal does a caterpillar turn into?",
+      "reply_verbatim": " A bird."
+    }
+  ]
+}
