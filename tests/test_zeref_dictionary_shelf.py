@@ -606,3 +606,31 @@ def test_tranche18_audit_preserves_prefix_counts_and_source_hashes():
     assert "ten-billionth" in by_word["angstrom"]["definition"]
     assert "inflates" in by_word["airbag"]["definition"]
     assert by_word["amoxicillin"]["definition"].endswith("antibiotic.")
+
+
+def test_tranche19_preserved_candidate_review_and_append_only_admission():
+    path = ENTRIES.parent
+    audit = json.loads((path / "receipts/tranche-19-semantic-audit.json").read_text())
+    original_raw = (path / "receipts/dictionary-ingest-52607334449.json").read_bytes()
+    original = json.loads(original_raw)
+    manifest = json.loads((path / "manifest.json").read_text())
+    assert hashlib.sha256(original_raw).hexdigest() == audit["original_receipt_sha256"]
+    assert original["ingested"] == 500 == len(audit["decisions"]) == sum(audit["counts"].values())
+    assert len({r["word"] for r in audit["decisions"]}) == 500
+    lines = ENTRIES.read_bytes().splitlines(keepends=True)
+    assert hashlib.sha256(b"".join(lines[:audit["prior_entries"]])).hexdigest() == audit["prior_entries_sha256"]
+    assert hashlib.sha256(b"".join(lines[:audit["final_entries"]])).hexdigest() == audit["retained_entries_sha256"]
+    assert audit["final_entries"] == audit["prior_entries"] + audit["retained"]
+    admitted = [json.loads(line) for line in lines[audit["prior_entries"]:audit["final_entries"]]]
+    kept = [r for r in audit["decisions"] if r["decision"] == "keep"]
+    assert [r["word"] for r in admitted] == [r["word"] for r in kept]
+    for entry, decision in zip(admitted, kept):
+        assert validate_entry(entry)
+        assert entry["definition_sha256"] == decision["original_definition_sha256"]
+        assert entry["license"] == decision["license"] and entry["source_url"] == decision["source_url"]
+    skips = [r for r in load_entries(path / "skipped-no-fit.jsonl") if r.get("tranche") == 19]
+    deferred = [r for r in audit["decisions"] if r["decision"] == "defer"]
+    assert [r["word"] for r in skips] == original["no_fit"] + [r["word"] for r in deferred]
+    assert not {r["word"] for r in skips} & {r["word"] for r in admitted}
+    assert manifest["tranche_19_audit"]["retained"] == len(admitted)
+    assert manifest["tranche_19_audit"]["deferred"] == len(deferred)
