@@ -1,13 +1,13 @@
 {
   "schema": "zeref-dictionary-shelf/v1",
-  "tranche": 19,
-  "entries": 3721,
+  "tranche": 20,
+  "entries": 4159,
   "invalid": 0,
   "by_license": {
-    "CC-BY-SA-4.0": 3721
+    "CC-BY-SA-4.0": 4159
   },
   "by_source": {
-    "wiktionary": 3721
+    "wiktionary": 4159
   },
   "whole_dictionary_ingested": false,
   "lifetime_ceiling": null,
@@ -27,16 +27,16 @@
   "coverage": {
     "whole_set": "SCOWL 2020.12.07 en_US size 60 (LibreOffice hunspell en_US.dic)",
     "whole_set_total": 38757,
-    "landed_in_whole_set": 3702,
-    "coverage_percent": 9.5518,
-    "skipped_no_fit_accounted": 944,
+    "landed_in_whole_set": 4140,
+    "coverage_percent": 10.6819,
+    "skipped_no_fit_accounted": 1048,
     "accounted_exclusions": {
       "heldout_prompt": 23,
       "shape_excluded": 2774,
       "inflection_of_headword": 2593
     },
     "accounted_exclusions_total": 5390,
-    "remaining_unaccounted": 28721,
+    "remaining_unaccounted": 28179,
     "shelf_words_outside_whole_set": 19,
     "whole_set_accounted": false,
     "whole_dictionary_ingested": false,
@@ -48,9 +48,9 @@
     "pinned_vocab_size": 4096,
     "tokenizer_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
     "method": "word with the BPE space prefix (U+0120) is a single token in site/weights/tokenizer.json vocab",
-    "shelf_words": 3721,
-    "single_token": 988,
-    "not_single_token": 2733,
+    "shelf_words": 4159,
+    "single_token": 991,
+    "not_single_token": 3168,
     "fragmentation_accepted": true,
     "note": "Derived from the exact shelf and tokenizer; no token reassignment or embedding growth."
   },
@@ -107,5 +107,17 @@
     "prior_entries": 3275,
     "final_entries": 3721,
     "receipt": "receipts/tranche-19-semantic-audit.json"
+  },
+  "skipped_no_fit_tranche_20": 104,
+  "tranche_20_audit": {
+    "candidate": 500,
+    "kept_unchanged": 438,
+    "corrected": 0,
+    "deferred": 62,
+    "source_no_fit": 42,
+    "retained": 438,
+    "prior_entries": 3721,
+    "final_entries": 4159,
+    "receipt": "receipts/tranche-20-semantic-audit.json"
   }
 }
