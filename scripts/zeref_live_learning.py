@@ -136,7 +136,61 @@ def _clean_browser_phrase(value, cap):
         "utf-16-le", errors="surrogatepass")
 
 
-def _explicit_browser_correction(prompt):
+_CATEGORY = re.compile(r"^(?:(?:lol|no|actually)[, ]+)?(a|an) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3}) is ((?:a|an|something) [^.!?]{1,150})\.?$", re.I | re.ASCII)
+_CATEGORY_REPAIR = re.compile(r"^no[, ]+(?:it is|it['’]s) ((?:a|an|something) [^.!?]{1,150})\.?$", re.I | re.ASCII)
+_CATEGORY_QUESTION = re.compile(r"^what is (a|an) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})\?$", re.I | re.ASCII)
+_PRIVATE = re.compile(r"\b(?:my|your|his|her|their|our|password|secret|token|address)\b", re.I | re.ASCII)
+
+
+def _category_statement(prompt):
+    if not isinstance(prompt, str):
+        return None
+    text = prompt.strip()
+    if not text or len(text.encode("utf-16-le", errors="surrogatepass")) > 480 or re.search(r"[?\n\r]", text):
+        return None
+    match = _CATEGORY.fullmatch(text)
+    if not match or _PRIVATE.search(match[2] + " " + match[3]):
+        return None
+    return match[1], match[2], match[3]
+
+
+def _category_browser_correction(prompt, prior):
+    """Mirror the explicit browser grammar, not an asserted payload."""
+    definition = _category_statement(prompt)
+    kind = "category_definition"
+    antecedent = None
+    if definition is None and isinstance(prompt, str) and prior and not re.search(r"[?\n\r]", prompt):
+        repair = _CATEGORY_REPAIR.fullmatch(prompt.strip())
+        previous = _event_content(prior)
+        preceding_prompt = previous.get("prompt")
+        response = previous.get("response")
+        if repair and not _PRIVATE.search(repair[1]):
+            statement = _category_statement(preceding_prompt)
+            if statement:
+                definition = statement[0], statement[1], repair[1]
+                kind = "category_followup"
+            elif isinstance(preceding_prompt, str) and isinstance(response, str) and response.strip() and len(response.encode("utf-16-le", errors="surrogatepass")) <= 4800:
+                question = _CATEGORY_QUESTION.fullmatch(preceding_prompt.strip())
+                if question and not _PRIVATE.search(question[2]):
+                    definition = question[1], question[2], repair[1]
+                    kind = "category_question_followup"
+            if definition:
+                antecedent = _clean_browser_phrase(preceding_prompt, 240)
+    if not definition:
+        return None
+    article, subject, answer = definition
+    trigger = _clean_browser_phrase(subject, 80)
+    result = {"trigger": trigger, "user": f"What is {article.lower()} {trigger}?",
+              "assistant": _clean_browser_phrase(answer, 160), "kind": kind,
+              "ownerText": _clean_browser_phrase(prompt, 1200)}
+    if antecedent is not None:
+        result["antecedentText"] = antecedent
+    if kind == "category_question_followup":
+        result.update(targetTurnHash=prior["hash"], targetTurnSequence=prior["sequence"])
+    return result
+
+
+def _explicit_browser_correction(prompt, prior=None):
     text = _clean_browser_phrase(prompt, 1200)
     flags = re.I | re.ASCII
     match = re.search(r"\bwhen i say\s+([^,.!?]+?)\s*,?\s*(?:please\s+)?say\s+([^.!?]+[.!?]?)", text, flags)
@@ -149,7 +203,7 @@ def _explicit_browser_correction(prompt):
         else:
             match = re.search(r"\bplease say\s+([^.!?]+[.!?]?)", text, flags)
             if not match:
-                return None
+                return _category_browser_correction(prompt, prior)
             trigger, answer, kind = "the last request", _clean_browser_phrase(match[1], 160), "please_say"
     if not answer:
         return None
@@ -192,12 +246,25 @@ def _verified_correction_source(event, data, verified_by_hash):
     if not isinstance(checkpoint_sha, str) or not HEX.fullmatch(checkpoint_sha):
         checkpoint_sha = None
     original = _event_content(source)
-    expected = _explicit_browser_correction(original.get("prompt"))
+    # A category followup must refer to the immediately preceding verified
+    # native turn, never a teacher message or an arbitrary old answer.
+    prior = next((r for r in reversed(verified_by_hash.values())
+                  if r["sequence"] < source["sequence"] and r.get("type") == "zeref_turn"), None)
+    if prior and (prior["metadata"].get("source") != "zeref_pinned_brain"
+                  or prior["metadata"].get("trainingStatus") != "experience_record"):
+        prior = None
+    expected = _explicit_browser_correction(original.get("prompt"), prior)
     if not expected or any(data.get(key) != value for key, value in expected.items()):
         return None
+    target = {}
+    if expected["kind"] == "category_question_followup":
+        if not explicit or any(meta.get(k) != expected[k] for k in ("targetTurnHash", "targetTurnSequence")):
+            return None
+        target = {"target_turn_hash": expected["targetTurnHash"],
+                  "target_turn_sequence": expected["targetTurnSequence"]}
     return {"source_turn_hash": source_hash, "source_turn_sequence": source["sequence"],
             "source_turn_link": "explicit" if explicit else "verified_legacy_direct_parent",
-            "source_checkpoint_sha256": checkpoint_sha}
+            "source_checkpoint_sha256": checkpoint_sha, **target}
 
 
 def rows_from_bundle_text(text, heldout_prompts=(), *, approved_head):
