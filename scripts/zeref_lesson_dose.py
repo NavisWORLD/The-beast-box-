@@ -239,10 +239,20 @@ class Exposure:
         # Existing weighted draws fill remaining slots. Do not consume random
         # numbers or duplicate a reserved lesson inside the batch.
         first, keys = [], set()
-        if step is not None and self.protected and self.recall_variants and len(draws) >= 4:
+        protected_batch = step is not None and self.protected and self.recall_variants and len(draws) >= 4
+        if protected_batch:
             per_source = Counter()
             chosen = set()
-            for _ in range(min(PROTECTED_RECALL_PER_BATCH, len(draws)//2)):
+            # Share the existing half-batch ceiling. Previously four
+            # protected draws subtracted four from the three first
+            # exposures, starving newly admitted sources indefinitely.
+            # Keep one slot per pending queue when space permits.
+            pending = [any(r["lesson_id"] not in self.seen and
+                           r.get("study_source_row_sha256") not in self.recall_variants
+                           for r in queue) for queue, _ in self.queues]
+            room = len(draws) // 2
+            budget = min(PROTECTED_RECALL_PER_BATCH, max(1, room - sum(pending)))
+            for _ in range(budget):
                 options = [(h, v) for h, vs in self.recall_variants.items() for v in vs
                            if self.recall_counts[h] + per_source[h] < PROTECTED_RECALL_CAP
                            and per_source[h] < PROTECTED_RECALL_PER_SOURCE
@@ -264,13 +274,21 @@ class Exposure:
                 keys.add(row["lesson_id"])
         for idx, (queue, n) in enumerate(self.queues):
             if idx == 0:
-                n = max(0, n - len(first))
+                if protected_batch:
+                    # Leave a corrective-copy slot when possible. The first
+                    # new source takes precedence in a two-slot reservation.
+                    room = len(draws) // 2 - len(first)
+                    n = min(n, room - int(room > 1 and pending[1]))
+                else:
+                    n = max(0, n - len(first))
             while queue and queue[0]["lesson_id"] in self.seen:
                 queue.popleft()
             for row in queue:
                 if not n or len(first) >= len(draws) // 2:
                     break
                 key = row["lesson_id"]
+                if protected_batch and row.get("study_source_row_sha256") in self.recall_variants:
+                    continue  # counted in the balanced replay partition
                 if key not in self.seen and key not in keys:
                     first.append(row)
                     keys.add(key)

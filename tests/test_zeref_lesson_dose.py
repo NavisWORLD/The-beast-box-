@@ -199,3 +199,37 @@ class DoseTest(unittest.TestCase):
             12.0)
         self.assertEqual(
             receipt["copy_by_kind"]["control_secret"]["kept_draws"], 0)
+
+    def test_protected_does_not_starve_new_teacher_and_copy(self):
+        protected = []
+        for i in range(3):
+            row = dict(source="zeref-self-study-taught", label="TAUGHT", user=f"Define word{i}?",
+                       assistant=f"The word{i} is a definition.", license="CC-BY-SA-4.0", origin="test")
+            item = dict(source=row["source"], recall_original_id=f"original{i}",
+                        recall_variants=[dict(recall_variant_id=f"alt{i}")])
+            link(row, item, str(i)*64)
+            protected.append(item)
+        recall = dict(status="verified", targets=[r["study_source_row_sha256"] for r in protected])
+        pool = protected.copy()
+        for i in range(5):
+            row = dict(source="zeref-talk-teacher", label="TAUGHT", user=f"Question {i}?",
+                       assistant="New teacher lesson.", license="test", origin="fixture")
+            item = dict(source=row["source"])
+            link(row, item)
+            pool.append(item)
+        copy = dict(source="zeref-talk-copy-shape")
+        link(dict(copy, talk_copy=True, user="Question?", assistant="Answer."), copy)
+        e = Exposure(pool+[copy], None, recall, protected=True)
+        reserved = e.reserve([{}]*15, 1)
+        self.assertEqual(15, len(reserved))
+        self.assertEqual(4, sum(bool(r.get("recall_rehearsal")) for r in reserved))
+        self.assertEqual(2, sum(r.get("source") == "zeref-talk-teacher" for r in reserved))
+        self.assertIn(copy, reserved)
+        self.assertEqual(reserved, e.reserve([{}]*15, 2))  # skipped update
+        e.commit(2, reserved)
+        e.commit(3, e.reserve([{}]*15, 3))
+        self.assertTrue(all(r["lesson_id"] in e.seen for r in pool[3:]))
+        self.assertEqual(0, sum(r["kept_draws"] for r in e.receipt(1)["rows"].values()))
+        small = Exposure(pool+[copy], None, recall, protected=True).reserve([{}]*4, 1)
+        self.assertEqual(1, sum(bool(r.get("recall_rehearsal")) for r in small))
+        self.assertEqual(1, sum(r.get("source") == "zeref-talk-teacher" for r in small))
