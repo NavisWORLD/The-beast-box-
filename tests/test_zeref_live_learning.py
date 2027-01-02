@@ -199,3 +199,49 @@ def test_corpus_recipe_dose_wiring():
     assert "zeref-live-dialogue" in recipe
     assert "zeref-owner-talk" in recipe
     assert "zeref-autonomous-study" in dose
+
+
+def _category_bundle(previous_prompt=None, previous_reply="A tree.", forged=False, kind="category_definition"):
+    prompt = "A caterpillar is a larva." if previous_prompt is None else "No, it's a larva."
+    meta = {"source": "zeref_pinned_brain", "trainingStatus": "experience_record",
+            "checkpointStep": 61744, "checkpointSha256": "b" * 64}
+    events = []
+    fields = {}
+    if previous_prompt:
+        events.append(("zeref_turn", {"prompt": previous_prompt, "response": previous_reply}, meta))
+        _, target_hash = _bundle(events)
+        if kind == "category_question_followup":
+            fields.update(targetTurnHash="a" * 64 if forged else target_hash, targetTurnSequence=1)
+    events.append(("zeref_turn", {"prompt": prompt, "response": "A flower."}, meta))
+    _, source_hash = _bundle(events)
+    link = {"sourceTurnHash": source_hash, "sourceTurnSequence": len(events)}
+    data = {"schema": "zeref-live-learning/v1", "label": "TAUGHT", "source": "zeref-owner-talk",
+            "trainingStatus": "queued_training_pool", "user": "What is a caterpillar?",
+            "trigger": "caterpillar", "assistant": "a larva", "ownerText": prompt, "kind": kind,
+            "sourceCheckpointSha256": "b" * 64, **fields, **link}
+    if previous_prompt:
+        data["antecedentText"] = previous_prompt
+    receipt = {"source": "zeref-owner-talk", "trainingStatus": "queued_training_pool",
+               "checkpointStep": 61744, "checkpointSha256": "b" * 64, **fields, **link}
+    events.append(("correction_lesson", data, receipt))
+    events.append(("cst_retention_attempt", {"nativeRawReply": "Incorrect", "trainingAdmission": False}, {}))
+    return _bundle(events)
+
+
+@pytest.mark.parametrize("previous,kind", [(None, "category_definition"),
+    ("A caterpillar is a tree.", "category_followup"),
+    ("What is a caterpillar?", "category_question_followup")])
+def test_verified_category_landing(previous, kind):
+    bundle, head = _category_bundle(previous, kind=kind)
+    rows, skipped = rows_from_bundle_text(bundle, approved_head=head)
+    assert len(rows) == 1 and skipped == {}
+    assert rows[0]["user"] == "What is a caterpillar?" and rows[0]["assistant"] == "a larva"
+    if kind == "category_question_followup":
+        assert rows[0]["target_turn_sequence"] == 1
+    assert rows_from_bundle_text(bundle, ["What is a caterpillar?"], approved_head=head) == ([], {"heldout": 1})
+
+
+def test_resealed_category_target_wrong_or_ambiguous_rejected():
+    for prior, forged in [("What is a caterpillar?", True), ("What is a beetle?", False), ("What is it?", False)]:
+        bundle, head = _category_bundle(prior, forged=forged, kind="category_question_followup")
+        assert rows_from_bundle_text(bundle, approved_head=head) == ([], {"unverified_source_turn": 1})
